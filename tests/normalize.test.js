@@ -34,11 +34,11 @@ test('extractPhones：分機、括號註記、一行多支各歸各的', () => {
   assert.equal(one[0].dial, '0223456789,210');
   assert.equal(one[0].display, '02-2345-6789 分機210');
 
-  const two = Normalize.extractPhones('王小明0900-000111陳大文(員工?)0988-888-999');
-  assert.deepEqual(two.map((p) => p.dial), ['0900000111', '0988888999']);
-  assert.match(two[0].note, /王小明/);
-  assert.match(two[1].note, /陳大文/);
-  assert.doesNotMatch(two[0].note, /陳大文/, '第二支的名字不能算到第一支頭上');
+  const two = Normalize.extractPhones('王大明0912-345678李小華(員工?)0987-654-321');
+  assert.deepEqual(two.map((p) => p.dial), ['0912345678', '0987654321']);
+  assert.match(two[0].note, /王大明/);
+  assert.match(two[1].note, /李小華/);
+  assert.doesNotMatch(two[0].note, /李小華/, '第二支的名字不能算到第一支頭上');
 
   // 分機自己一行 → 掛回上一支電話
   const ext = Normalize.extractPhones('02-2345-6789\n分機210(財務長鍾小姐)');
@@ -56,14 +56,14 @@ test('extractPhones：分機、括號註記、一行多支各歸各的', () => {
 
 test('phoneRows／serializePhones 互相讀得回來', () => {
   const rows = [
-    { number: '0900-000111', ext: '23', note: '王小明' },
+    { number: '0912-345678', ext: '23', note: '王大明' },
     { number: '02-2345-6789', ext: '', note: '' },
     { number: '123', ext: '', note: '不是電話' },   // 不足 8 碼會被丟掉
   ];
   const text = Normalize.serializePhones(rows);
-  assert.equal(text, '0900-000111 分機23 (王小明)\n02-2345-6789');
+  assert.equal(text, '0912-345678 分機23 (王大明)\n02-2345-6789');
   assert.deepEqual(Normalize.phoneRows(text), [
-    { number: '0900-000111', digits: '0900000111', ext: '23', note: '王小明' },
+    { number: '0912-345678', digits: '0912345678', ext: '23', note: '王大明' },
     { number: '02-2345-6789', digits: '0223456789', ext: '', note: '' },
   ]);
 });
