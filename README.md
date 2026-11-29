@@ -6136,3 +6136,13 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 
 測試：新增 `tests/e2e/test-topic-boost.js`（10 項：沒設時只有請人訊號的不挑、過期的主題不算、對到 3 家先挑 2 家、備註、再補、對不上的不挑、
 跟佇列共用一天上限、「每天的量」那一行、按「不要了」）；`test-topic-queue.js`、`test-daily-feed.js`、`test-feed-merge.js`、`test-hiring.js` 照舊全過。版號 20261130-458。
+
+## 標案補抓只算上班日（版本 459）
+
+使用者 11/29（看 Mac 補 7 天要兩小時）：「只要是假日就不用算在 7 天裡面了」。決標公告週末、國定假日、颱風假本來就沒有，以前照樣去抓、也佔掉 7 天的額度。
+
+- `tools/fetch-pcc.py`：`taiwan_offdays()` 讀網站的 `assets/js/holidays.js`（平日放假、週末補班）跟 `leads/holidays-extra.json`（颱風假）；
+  `is_workday()` 判斷；`catchup_dates()` 往回補時假日跳過、也不算在 `catchup_days`（7）裡；都補過了而昨天是假日就什麼都不抓（印一行、結束代碼 0）；
+  第一次跑、昨天是週日就抓最近一個上班日。`--date D --days N` 改成 `back_dates()`：D 一定抓，再往回數 N−1 個上班日。
+- 用真的 `index.json` 試：上次抓到 11/20、昨天 11/28 → 補 11/23～11/27 共 5 天（原本會連 11/22、11/28 兩個週末日一起補 7 天）。
+- 測試：`pcc_test/test_fetch_pcc.py` 的 `test_catchup` 改寫（跳過週末、元旦、颱風假、光復節補假；昨天週日且都抓過→不抓；`back_dates`），Mac 上跑過 5 項全過。版號 20261130-459。
