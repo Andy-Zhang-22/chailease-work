@@ -127,18 +127,22 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  chk(ml && ml.indRank===2 && jy && jy.indRank<2, `「不是目標」兩次以上的行業排到最後一級：名祿 indRank ${ml&&ml.indRank}、甲一 ${jy&&jy.indRank}`);
  // 版本 437（使用者 11/18「好」：證據優先、手機其次）：排序＝成立 10 年以上最後 → 需求證據（跟同業借 → 剛得標 → 買設備 → 增資／新廠 → 進出口 → 其他）→ 同一層有手機的先 → 近；版本 428 是有手機的先
  const live=pv.filter(x=>!x.old);
- const okOrder=live.every((x,i)=>i===0 || live[i-1].tier<x.tier || (live[i-1].tier===x.tier && Number(live[i-1].mobile)>=Number(x.mobile)));
+ // 版本 451：同一層裡成立 2～7 年的先（young），再來才是有手機的
+ const okOrder=live.every((x,i)=>i===0 || live[i-1].tier<x.tier || (live[i-1].tier===x.tier && (Number(live[i-1].young)>Number(x.young) || (live[i-1].young===x.young && Number(live[i-1].mobile)>=Number(x.mobile)))));
  const firstPlainEvid=live.findIndex(x=>!x.mobile && x.tier<4), firstMobileNoEvid=live.findIndex(x=>x.mobile && x.tier>=4);
  chk(firstPlainEvid>=0 && firstMobileNoEvid>=0 && firstPlainEvid<firstMobileNoEvid, `有證據沒手機的排在沒證據有手機的前面：${firstPlainEvid} < ${firstMobileNoEvid}`);
- chk(okOrder, `需求證據先、同一層有手機的先：${live.map(x=>x.name+'('+(x.mobile?'M':'-')+x.tier+')').join('|')}`);
+ chk(okOrder, `需求證據先、同一層成立 2～7 年的先、再來有手機的先：${live.map(x=>x.name+'('+(x.young?'Y':'-')+(x.mobile?'M':'-')+x.tier+')').join('|')}`);
+ chk(live.some(x=>x.young) && live.some(x=>!x.young), `假資料裡成立 2～7 年的與其他的都有，上面那條才驗得到：${live.filter(x=>x.young).length}／${live.length}`);
  // 版本 438（使用者：「補助的門檻放寬到300萬以上吧」）：剛拿到補助的資本額 300 萬以上就算，其他公司照舊 1,000 萬；5 億以上、未達 300 萬的補助公司照樣不挑
  const sz=await pg.evaluate(()=>{ const g=()=>new Set(['剛拿到研發補助（補助 80 萬）']), s=()=>new Set(['剛拿到創業補助（補助 50 萬）']), n=()=>new Set(['本期增資']);
    return [{capital:5e6,signals:g()},{capital:3e6,signals:s()},{capital:2.5e6,signals:g()},{capital:5e6,signals:n()},{capital:1e7,signals:n()},{capital:6e8,signals:g()},{capital:0,signals:g()},{capital:1e6,signals:n(),loanMax:9e6}].map(window.feedSizeOk); });
  chk(JSON.stringify(sz)==='[true,true,false,false,true,false,false,true]', `規模門檻：補助 500 萬／300 萬算、補助 250 萬不算、沒補助 500 萬不算、1,000 萬算、5 億以上不算、查不到不算、動保 900 萬算：${JSON.stringify(sz)}`);
  const ix=(n)=>pv.findIndex(x=>x.name===n);
- chk(ix('乙二機械股份有限公司')===0 && top.tier===0 && top.mobile, `乙二：有手機＋跟同業借＝最前：${ix('乙二機械股份有限公司')}`);
+ chk(ix('乙二機械股份有限公司')===0 && top.tier===2 && top.mobile, `乙二：有手機＋買設備（C 層；版本 451 跟同業借挪到 E 層，不再讓它排 A）＝最前：${ix('乙二機械股份有限公司')}／tier ${top.tier}`);
  const many=pv.find(x=>x.name==='多訊號無設備有限公司'), buy=pv.find(x=>x.name==='買設備兩訊號有限公司');
- chk(many && many.tier===3 && buy && buy.tier===0, `需求證據分層：多訊號無設備（增資＝D）${many&&many.tier}、買設備兩訊號（跟同業借＝A）${buy&&buy.tier}`);
+ chk(many && many.tier===3 && buy && buy.tier===2, `需求證據分層：多訊號無設備（增資＝D）${many&&many.tier}、買設備兩訊號（買設備＝C；跟同業借版本 451 起是 E）${buy&&buy.tier}`);
+ const peerOnly=await pg.evaluate(()=>{ const t=(sig)=>window.needTierOf({signals:new Set(sig)}); return [t(['跟同業借（和潤）']),t(['剛做進出口']),t(['利率不敏感（剛開電子發票）']),t(['剛拿到研發補助（補助 80 萬）']),t(['104 徵才中（3 件）'])]; });
+ chk(JSON.stringify(peerOnly)==='[4,4,0,0,5]', `版本 451 的分層：只有跟同業借＝E（跟剛做進出口同層）、利率不敏感與補助照舊 A、只有 104 徵才中＝沒有證據：${JSON.stringify(peerOnly)}`);
  // 104 徵才中：版本 428 起只是「活著」的證據，不再排第一層；有需求證據的在前面
  await pg.evaluate(async()=>{ const head='公司名稱,統編,分級,成立,資本額,電話,負責人,KEYMAN,產業別,下次聯絡日,最近聯絡日,訪談內容,地址,名單新增日期,國家';
    const row='徵才中有限公司,24908677,,2019,"20,000",02-2222-3333,,,機械製造業,__DAY__,,"104 徵才中：6 件（11/7 查）",新北市新莊區中正路107號,2026-11-07,';

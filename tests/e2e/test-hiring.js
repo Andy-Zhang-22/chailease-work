@@ -103,14 +103,14 @@ const mk=(i)=>({id:`r${i}`,source:'A.csv',company:`主力${i}有限公司`,alias
  // 版本 428：104 不再是門檻——額度 1 家時挑有手機又剛得標的丁四（不在池子，但有需求證據就打）；只有徵才的寅三、辰六排後面
  await pg.evaluate(()=>localStorage.setItem('new-quota','1'));
  const df=await pg.evaluate(()=>window.dailyFeed({more:true,awaitPhones:false})); await pg.waitForTimeout(1200);
- chk(df && df.picked===1 && df.hiringPicked===0 && df.excluded && df.excluded.hiring===0 && Object.keys(df.bySrc||{}).every(k=>k==='政府標案得標'), `額度 1：有需求證據的丁四先，不看在不在 104：${JSON.stringify({picked:df&&df.picked,hiringPicked:df&&df.hiringPicked,excluded:df&&df.excluded,bySrc:df&&df.bySrc})}`);
+ chk(df && df.picked===1 && df.hiringPicked===0 && df.excluded && df.excluded.hiring===1 && Object.keys(df.bySrc||{}).every(k=>k==='政府標案得標'), `額度 1：有需求證據的丁四先，不看在不在 104；只是在徵才、沒有其他證據的寅三剔除（版本 451，excluded.hiring 1）：${JSON.stringify({picked:df&&df.picked,hiringPicked:df&&df.hiringPicked,excluded:df&&df.excluded,bySrc:df&&df.bySrc})}`);
  let names=await pg.evaluate(async()=>(await window.Store.allRecords()).map(r=>r.company));
  chk(names.includes('丁四營造有限公司') && !names.includes('寅三實業有限公司'), `丁四進了、寅三還沒：${names.join('|')}`);
- // 額度放回 15：只有徵才的寅三、辰六接著進來（徵才中＝活著的證據，沒證據又沒徵才的才剔除）
+ // 額度放回 15（版本 451：只是在 104 徵才的不算需求證據，不挑）：有「徵才擴編」的辰六算證據、進來；只有徵才的寅三不進來
  await pg.evaluate(()=>localStorage.setItem('new-quota','15'));
  const df2=await pg.evaluate(()=>window.dailyFeed({more:true,awaitPhones:false})); await pg.waitForTimeout(1200);
  names=await pg.evaluate(async()=>(await window.Store.allRecords()).map(r=>r.company));
- chk(df2 && df2.picked===2 && df2.hiringPicked===2 && names.includes('寅三實業有限公司') && names.includes('辰六精機有限公司'), `徵才中的接著進來：${JSON.stringify({picked:df2&&df2.picked,hiringPicked:df2&&df2.hiringPicked,bySrc:df2&&df2.bySrc})}`);
+ chk(df2 && df2.picked===1 && df2.hiringPicked===1 && !names.includes('寅三實業有限公司') && names.includes('辰六精機有限公司'), `徵才擴編的辰六進來、只有徵才的寅三不挑：${JSON.stringify({picked:df2&&df2.picked,hiringPicked:df2&&df2.hiringPicked,bySrc:df2&&df2.bySrc})}`);
  // 版本 442：沒電話的——後台拿去找電話（huntBatch 新北且資本額符合先）、找到的搬進池子帶電話與來源、沒找到的記查過、記這個月花費
  const ad=await pg.evaluate(async()=>{
    await window.Store.setSetting('hiring-pool-104-nophone', JSON.stringify({at:Date.now(),list:[
