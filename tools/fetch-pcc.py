@@ -42,6 +42,13 @@ CONFIG = {
 HEAD = ["統編", "名稱", "組織型態", "地址", "電話", "最近決標日", "標案名稱", "招標機關", "決標金額", "得標件數", "首次決標日", "案號", "成立日期", "資本額", "近三件"]
 RECENT_KEEP = 3   # 近三件（版本 425）：每家留最近三標 [[日期, 標案名稱, 招標機關, 決標金額], …]，JSON 字串放在一格
 RESULT_HEAD = ["決標日期", "標案名稱", "招標機關", "案號", "得標廠商", "統編", "組織型態", "地址", "電話", "決標金額", "總決標金額", "是否中小企業", "員工人數", "留下", "刷掉原因"]
+# 版本 457：只走 IPv4。11/29 晚上這台 Mac 走 IPv6 連 pcc-api 一律 403（同一時間 IPv4 都 200），整批明細被跳過；
+# Actions、公司電腦本來就是 IPv4，不受影響。
+import socket as _socket
+_getaddrinfo = _socket.getaddrinfo
+def _ipv4_only(host, port, family=0, type=0, proto=0, flags=0):
+    return _getaddrinfo(host, port, _socket.AF_INET, type, proto, flags)
+_socket.getaddrinfo = _ipv4_only
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36", "Accept": "application/json"}
 
 # ---------- 純函式（測試在 pcc_test/test_fetch_pcc.py） ----------
