@@ -20,6 +20,9 @@
  *   --research yes：每日新名單候選上網查擴張訊號（版本 349 起預設不查）。--model：查訊號用哪個模型（版本 335，預設 sonnet）。--recheck-max：主力客戶一次查幾家（預設 120；版本 348 使用者要把到期的點數用掉）。--compare yes：比較模式，不管今天挑過沒都再挑一批（跟網站「再補」一樣），
  *   只能配 report（不寫回），拿來看另一個模型在同一批候選上查到幾家訊號。
  *   recheck（版本 328）：主力客戶每月 1 日上網查一次擴張訊號（customerIntel，一個月最多 120 家，約 NT$80）
+ *   --import-json <檔> --import-name <來源名稱.csv>（版本 454；使用者 11/29 看了整理好的名單：「請直接匯入給我」）：
+ *   只做「同步 → 把檔裡的列匯進名單 → 寫回」，不挑每日新名單、不找電話。檔是 { head: [...15 或 16 欄欄名], rows: [[...], ...] }；
+ *   名單上已經有的、以前刪掉過的（依統編）先濾掉；report 模式一樣不寫回，只看會匯幾家。記錄只印家數。
  *   需要：GDRIVE_ACCESS_TOKEN（或 GDRIVE_SERVICE_ACCOUNT）、PLACES_API_KEY；本機測試可設 PW_CHROMIUM 指定瀏覽器。
  *   Claude（版本 322）：有 Workload Identity 聯合的環境變數（ANTHROPIC_FEDERATION_RULE_ID…，workflow 設）或 ANTHROPIC_API_KEY，
  *   就在挑名單前用 Claude＋網路搜尋查候選的擴張訊號（tools/intel.mjs），查到的排前面。
@@ -43,6 +46,14 @@ const RECHECK = opt('recheck', 'auto');
 const MODEL_NAME = (process.env.INTEL_MODEL || opt('model', 'sonnet')).toLowerCase() === 'opus' ? 'opus' : 'sonnet';
 const COMPARE = opt('compare', 'no') === 'yes' && MODE !== 'write';   // 比較模式一定不寫回
 const RESEARCH = (process.env.RESEARCH || opt('research', 'no')).toLowerCase() === 'yes';   // 每日新名單要不要上網查（版本 349 預設不查）
+const IMPORT_JSON = opt('import-json', '');   // 版本 454：直接匯入一份整理好的名單
+// 版本 455：不直接匯入，改放進「時事名單」佇列（設定 topic-queue），每天挑新名單時帶幾家；--queue-topic 有給就是這個用法
+const QUEUE_TOPIC = opt('queue-topic', '');
+const QUEUE_PER_DAY = Math.max(1, Math.min(50, Number(opt('queue-per-day', '3')) || 3));
+const QUEUE_UNTIL = /^\d{4}-\d{2}-\d{2}$/.test(opt('queue-until', '')) ? opt('queue-until', '') : '';
+const QUEUE_REPLACE = opt('queue-replace', 'no') === 'yes';   // 預設把新的排在前面、舊的還沒帶完的接在後面；yes＝整份換掉
+const QUEUE_LIMIT = Math.max(1, Math.min(1000, Number(opt('queue-limit', '1000')) || 1000));   // 這次最多放幾家（檔裡的順序，前面的先）
+const IMPORT_NAME = opt('import-name', '') || `後台匯入-${new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}.csv`;
 const REDO = (process.env.REDO || opt('redo', 'no')).toLowerCase() === 'yes' && MODE === 'write';   // 重挑今天的（版本 428；使用者：「今天的電話也重挑給我」）：只在 write 模式
 const RECHECK_MAX = Math.max(1, Math.min(2000, Number(process.env.RECHECK_MAX || opt('recheck-max', '260')) || 260));   // 主力客戶一次查幾家（版本 348；版本 351 預設 260）
 // 主力客戶用哪個模型（版本 351；使用者選「做 2」：主力客戶改用 Opus）：預設 opus，跟每日新名單的 --model 分開
@@ -155,6 +166,69 @@ async function main() {
     const n = await page.evaluate(async () => (await window.Store.allRecords()).length);
     out(`同步完成：名單 ${n} 筆`);
 
+    // 2-1. 直接匯入（版本 454）：只匯這一份就寫回，後面每日新名單那一串都不跑
+    if (IMPORT_JSON) {
+      const data = JSON.parse(fs.readFileSync(IMPORT_JSON, 'utf8'));
+      const head = data.head || []; const rows = data.rows || [];
+      const taxCol = head.indexOf('統編');
+      if (taxCol < 0 || !head.includes('公司名稱')) throw new Error('匯入檔的欄名要有「公司名稱」「統編」');
+      const known = await page.evaluate(async () => {
+        const digits = (s) => String(s || '').replace(/\D/g, '');
+        const have = (await window.Store.allRecords()).map((r) => digits(r.taxId)).filter(Boolean);
+        const tombs = (await window.Store.getMeta('tombstones')) || {};
+        const gone = Object.values(tombs.companies || {}).map((x) => digits(x && x.taxId)).filter(Boolean);
+        return { have, gone };
+      });
+      const have = new Set(known.have); const gone = new Set(known.gone); const seen = new Set();
+      let dupHave = 0; let dupGone = 0; let dupSelf = 0;
+      const keep = rows.filter((r) => {
+        const k = String(r[taxCol] || '').replace(/\D/g, '');
+        if (k && have.has(k)) { dupHave += 1; return false; }
+        if (k && gone.has(k)) { dupGone += 1; return false; }
+        if (k && seen.has(k)) { dupSelf += 1; return false; }
+        if (k) seen.add(k);
+        return true;
+      });
+      out(`直接匯入「${IMPORT_NAME}」：檔裡 ${rows.length} 家，名單上已經有 ${dupHave}、以前刪掉過 ${dupGone}、檔裡重複 ${dupSelf}，要匯 ${keep.length} 家`);
+      let added = 0;
+      if (QUEUE_TOPIC) {
+        // 時事名單：整份放進設定 topic-queue，網站每天挑新名單時從前面帶 perDay 家（app.js 的 topicTake）
+        const fresh = keep.slice(0, QUEUE_LIMIT).map((r) => ({ key: String(r[taxCol] || '').replace(/\D/g, ''), row: r.slice(0, 15) }));
+        // 舊的時事名單還沒帶完的接在後面（新的時事先帶）；同一家只留一次
+        const old = QUEUE_REPLACE ? null : await page.evaluate(() => { try { const q = JSON.parse(localStorage.getItem('topic-queue') || 'null'); return q && Array.isArray(q.list) ? { until: String(q.until || ''), list: q.list } : null; } catch (e) { return null; } });
+        const keys = new Set(fresh.map((x) => x.key).filter(Boolean));
+        const rest = old ? old.list.filter((x) => x && Array.isArray(x.row) && !(x.key && keys.has(x.key))) : [];
+        const list = [...fresh, ...rest];
+        const until = old && old.until > QUEUE_UNTIL && QUEUE_UNTIL ? old.until : QUEUE_UNTIL;
+        if (fresh.length) await page.evaluate(({ v }) => window.Store.setSetting('topic-queue', v), { v: JSON.stringify({ at: Date.now(), topic: QUEUE_TOPIC, perDay: QUEUE_PER_DAY, until, list }) });
+        added = fresh.length;
+        out(`放進時事名單「${QUEUE_TOPIC}」：這次 ${fresh.length} 家排在前面${rest.length ? `，之前還沒帶完的 ${rest.length} 家接在後面` : ''}，每天帶 ${QUEUE_PER_DAY} 家${until ? `，到 ${until}` : ''}（沒有直接匯進名單）`);
+      } else if (keep.length) {
+        const q = (v) => { const s = String(v == null ? '' : v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+        const text = `\uFEFF${[head, ...keep].map((r) => r.map(q).join(',')).join('\n')}\n`;
+        await page.evaluate(async ({ text: t, name }) => { await window.importQuiet(new File([t], name, { type: 'text/csv' })); }, { text, name: IMPORT_NAME });
+        await nap(3000);
+        const n2 = await page.evaluate(async () => (await window.Store.allRecords()).length);
+        added = n2 - n;
+        out(`匯入後名單 ${n2} 筆（多了 ${added} 筆）`);
+        if (added !== keep.length) out(`※ 多出來的筆數（${added}）跟要匯的（${keep.length}）不一樣，請開網站看「管理已匯入名單」`);
+      }
+      if (MODE === 'write' && added > 0) {
+        const pinned = await pinCurrentRevision(token, file.id);
+        const before = await modifiedTimeOf(token, file.id);
+        const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
+        if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+        await nap(6000);
+        await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+        const after = await modifiedTimeOf(token, file.id);
+        out(after !== before ? `已寫回雲端硬碟（${after}）${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。${QUEUE_TOPIC ? '明天起每天挑新名單時會帶進來。' : '開網站同步就看得到，放在「未排定」。'}`
+          : '※ 雲端硬碟的修改時間沒變，寫回可能沒成功，請看 Actions 紀錄。');
+      } else if (MODE !== 'write') out('（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
+
     // 3. 挑今天的新名單（跟網站一模一樣的那條，照使用者的設定：自動挑關著就不挑、今天挑過就不重挑），等補電話跑完
     await page.evaluate((on) => { window.researchDaily = on; }, CLAUDE_ON && RESEARCH);
     // 3-0. 重挑（版本 428）：今天挑的、還沒打過的（沒結果、沒聯絡日）整批刪掉（不記墓碑，讓它們照新邏輯還有機會被挑回來），打過的留著；再用 force 補滿額度
@@ -188,7 +262,7 @@ async function main() {
     else {
       const src = Object.entries(res.bySrc || {}).map(([k, v]) => `${k} ${v}`).join('、');
       const ph = res.phones || {};
-      line = `${today} 後台挑了 ${res.picked} 家（${src}${res.biz ? `；商行／企業社 ${res.biz}` : ''}${res.hiringPicked != null ? `；其中 104 徵才中 ${res.hiringPicked} 家` : ''}），排在 ${res.day}`
+      line = `${today} 後台挑了 ${res.picked} 家（${src}${res.biz ? `；商行／企業社 ${res.biz}` : ''}${res.hiringPicked != null ? `；其中 104 徵才中 ${res.hiringPicked} 家` : ''}${res.topic ? `；時事名單 ${res.topic.n} 家（${res.topic.name}，還剩 ${res.topic.left} 家）` : ''}），排在 ${res.day}`
         + `${res.excluded ? `；剔除：成立 10 年以上 ${res.excluded.old}、規模不合 ${res.excluded.capital}、沒電話 ${res.excluded.phone}、不是目標的行業 ${res.excluded.industry}、營造／擴張 ${res.excluded.signal}、沒有需求證據 ${res.excluded.hiring}、收現金的商行 ${res.excluded.cash || 0}` : ''}`
         + `${res.lost > 0 ? `；${res.lost} 家匯入時比對到已在名單上，略過` : ''}`
         + `${ph.trade ? `；出進口電話表對到 ${ph.trade.found}/${ph.trade.tried}` : ''}${ph.google ? `，Google 地圖找到 ${ph.google.found}/${ph.google.tried}` : ''}`
