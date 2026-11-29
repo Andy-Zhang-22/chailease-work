@@ -114,6 +114,9 @@
     臺北市產業發展獎勵補助的逐家名單在 data.gov.tw 121519（沒統編，用名稱對稅籍檔；版本 435）。
     它一年才更新一次；每月的核定公告在 www.industry-incentive.taipei（版本 445）：Actions 連得到、公司電腦與開發環境連不上，抓過的存 `leads/industry/tpe-news-cache.json`，
     只更新這份快取用「每月產業名單」workflow 的 `tpe_news_only=yes`。
+- 整理好的名單要直接匯進使用者的名單（版本 454，使用者 2026/11/29「請直接匯入給我」）：在 Actions 上從公開資料把名單組出來（不經 repo、不放 artifact），用 `tools/feed-drive.mjs --import-json <檔> --import-name <來源名稱.csv>` 同步 → 匯入 → 寫回；
+  先用 `--mode report` 空跑看家數，再 `--mode write`。名單上已經有的、以前刪掉過的會自動濾掉；匯進去放「未排定」。一次性的 workflow 跑完就刪。
+  開發環境連不到 GitHub 放 artifact 的主機；真的要把 Actions 上的檔拿回來，只能暫存在 Google 值區幾分鐘（檔名從事件檔讀、遮起來），下載完就刪。
 - 新資料來源的做法：
   1. 先寫一次性的探路腳本，只印欄位與筆數。
   2. 看完就刪掉腳本，結論寫進 README。

@@ -20,6 +20,9 @@
  *   --research yes：每日新名單候選上網查擴張訊號（版本 349 起預設不查）。--model：查訊號用哪個模型（版本 335，預設 sonnet）。--recheck-max：主力客戶一次查幾家（預設 120；版本 348 使用者要把到期的點數用掉）。--compare yes：比較模式，不管今天挑過沒都再挑一批（跟網站「再補」一樣），
  *   只能配 report（不寫回），拿來看另一個模型在同一批候選上查到幾家訊號。
  *   recheck（版本 328）：主力客戶每月 1 日上網查一次擴張訊號（customerIntel，一個月最多 120 家，約 NT$80）
+ *   --import-json <檔> --import-name <來源名稱.csv>（版本 454；使用者 11/29 看了整理好的名單：「請直接匯入給我」）：
+ *   只做「同步 → 把檔裡的列匯進名單 → 寫回」，不挑每日新名單、不找電話。檔是 { head: [...15 或 16 欄欄名], rows: [[...], ...] }；
+ *   名單上已經有的、以前刪掉過的（依統編）先濾掉；report 模式一樣不寫回，只看會匯幾家。記錄只印家數。
  *   需要：GDRIVE_ACCESS_TOKEN（或 GDRIVE_SERVICE_ACCOUNT）、PLACES_API_KEY；本機測試可設 PW_CHROMIUM 指定瀏覽器。
  *   Claude（版本 322）：有 Workload Identity 聯合的環境變數（ANTHROPIC_FEDERATION_RULE_ID…，workflow 設）或 ANTHROPIC_API_KEY，
  *   就在挑名單前用 Claude＋網路搜尋查候選的擴張訊號（tools/intel.mjs），查到的排前面。
@@ -43,6 +46,8 @@ const RECHECK = opt('recheck', 'auto');
 const MODEL_NAME = (process.env.INTEL_MODEL || opt('model', 'sonnet')).toLowerCase() === 'opus' ? 'opus' : 'sonnet';
 const COMPARE = opt('compare', 'no') === 'yes' && MODE !== 'write';   // 比較模式一定不寫回
 const RESEARCH = (process.env.RESEARCH || opt('research', 'no')).toLowerCase() === 'yes';   // 每日新名單要不要上網查（版本 349 預設不查）
+const IMPORT_JSON = opt('import-json', '');   // 版本 454：直接匯入一份整理好的名單
+const IMPORT_NAME = opt('import-name', '') || `後台匯入-${new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}.csv`;
 const REDO = (process.env.REDO || opt('redo', 'no')).toLowerCase() === 'yes' && MODE === 'write';   // 重挑今天的（版本 428；使用者：「今天的電話也重挑給我」）：只在 write 模式
 const RECHECK_MAX = Math.max(1, Math.min(2000, Number(process.env.RECHECK_MAX || opt('recheck-max', '260')) || 260));   // 主力客戶一次查幾家（版本 348；版本 351 預設 260）
 // 主力客戶用哪個模型（版本 351；使用者選「做 2」：主力客戶改用 Opus）：預設 opus，跟每日新名單的 --model 分開
@@ -154,6 +159,57 @@ async function main() {
     if (first.firstTime) throw new Error('網站找不到同步檔、想新建一個：服務帳號沒有儲存空間，不能這樣。請確認同步檔已分享給服務帳號');
     const n = await page.evaluate(async () => (await window.Store.allRecords()).length);
     out(`同步完成：名單 ${n} 筆`);
+
+    // 2-1. 直接匯入（版本 454）：只匯這一份就寫回，後面每日新名單那一串都不跑
+    if (IMPORT_JSON) {
+      const data = JSON.parse(fs.readFileSync(IMPORT_JSON, 'utf8'));
+      const head = data.head || []; const rows = data.rows || [];
+      const taxCol = head.indexOf('統編');
+      if (taxCol < 0 || !head.includes('公司名稱')) throw new Error('匯入檔的欄名要有「公司名稱」「統編」');
+      const known = await page.evaluate(async () => {
+        const digits = (s) => String(s || '').replace(/\D/g, '');
+        const have = (await window.Store.allRecords()).map((r) => digits(r.taxId)).filter(Boolean);
+        const tombs = (await window.Store.getMeta('tombstones')) || {};
+        const gone = Object.values(tombs.companies || {}).map((x) => digits(x && x.taxId)).filter(Boolean);
+        return { have, gone };
+      });
+      const have = new Set(known.have); const gone = new Set(known.gone); const seen = new Set();
+      let dupHave = 0; let dupGone = 0; let dupSelf = 0;
+      const keep = rows.filter((r) => {
+        const k = String(r[taxCol] || '').replace(/\D/g, '');
+        if (k && have.has(k)) { dupHave += 1; return false; }
+        if (k && gone.has(k)) { dupGone += 1; return false; }
+        if (k && seen.has(k)) { dupSelf += 1; return false; }
+        if (k) seen.add(k);
+        return true;
+      });
+      out(`直接匯入「${IMPORT_NAME}」：檔裡 ${rows.length} 家，名單上已經有 ${dupHave}、以前刪掉過 ${dupGone}、檔裡重複 ${dupSelf}，要匯 ${keep.length} 家`);
+      let added = 0;
+      if (keep.length) {
+        const q = (v) => { const s = String(v == null ? '' : v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+        const text = `\uFEFF${[head, ...keep].map((r) => r.map(q).join(',')).join('\n')}\n`;
+        await page.evaluate(async ({ text: t, name }) => { await window.importQuiet(new File([t], name, { type: 'text/csv' })); }, { text, name: IMPORT_NAME });
+        await nap(3000);
+        const n2 = await page.evaluate(async () => (await window.Store.allRecords()).length);
+        added = n2 - n;
+        out(`匯入後名單 ${n2} 筆（多了 ${added} 筆）`);
+        if (added !== keep.length) out(`※ 多出來的筆數（${added}）跟要匯的（${keep.length}）不一樣，請開網站看「管理已匯入名單」`);
+      }
+      if (MODE === 'write' && added > 0) {
+        const pinned = await pinCurrentRevision(token, file.id);
+        const before = await modifiedTimeOf(token, file.id);
+        const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
+        if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+        await nap(6000);
+        await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+        const after = await modifiedTimeOf(token, file.id);
+        out(after !== before ? `已寫回雲端硬碟（${after}）${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。開網站同步就看得到，放在「未排定」。`
+          : '※ 雲端硬碟的修改時間沒變，寫回可能沒成功，請看 Actions 紀錄。');
+      } else if (MODE !== 'write') out('（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
 
     // 3. 挑今天的新名單（跟網站一模一樣的那條，照使用者的設定：自動挑關著就不挑、今天挑過就不重挑），等補電話跑完
     await page.evaluate((on) => { window.researchDaily = on; }, CLAUDE_ON && RESEARCH);
