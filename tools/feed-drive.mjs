@@ -16,7 +16,7 @@
  * report 模式：整套照跑，但送去雲端硬碟的「上傳」都被攔下來假裝成功，什麼都不會寫回（只看筆數對不對）。
  * 這個 repo 是公開的，Actions 的紀錄誰都看得到：這裡只印筆數，不印公司名、電話。
  *
- * 用法：node tools/feed-drive.mjs [--mode report|write] [--nophone auto|yes|no] [--recheck auto|yes|no] [--model sonnet|opus] [--compare yes] [--hunt104 20] [--hunt104-usd 50]
+ * 用法：node tools/feed-drive.mjs [--mode report|write] [--nophone auto|yes|no] [--recheck auto|yes|no] [--model sonnet|opus] [--compare yes] [--hunt104 0] [--hunt104-usd 50]
  *   --research yes：每日新名單候選上網查擴張訊號（版本 349 起預設不查）。--model：查訊號用哪個模型（版本 335，預設 sonnet）。--recheck-max：主力客戶一次查幾家（預設 120；版本 348 使用者要把到期的點數用掉）。--compare yes：比較模式，不管今天挑過沒都再挑一批（跟網站「再補」一樣），
  *   只能配 report（不寫回），拿來看另一個模型在同一批候選上查到幾家訊號。
  *   recheck（版本 328）：主力客戶每月 1 日上網查一次擴張訊號（customerIntel，一個月最多 120 家，約 NT$80）
@@ -47,7 +47,7 @@ const REDO = (process.env.REDO || opt('redo', 'no')).toLowerCase() === 'yes' && 
 const RECHECK_MAX = Math.max(1, Math.min(2000, Number(process.env.RECHECK_MAX || opt('recheck-max', '260')) || 260));   // 主力客戶一次查幾家（版本 348；版本 351 預設 260）
 // 主力客戶用哪個模型（版本 351；使用者選「做 2」：主力客戶改用 Opus）：預設 opus，跟每日新名單的 --model 分開
 // 104 池子裡沒電話的，每天讓 Claude 找幾家（版本 442；0＝關）；這段每月估價到上限就停（使用者 11/18：點數每月送 US$100、不儲值、別浪費）
-const HUNT104 = Math.max(0, Math.min(200, Number(process.env.HUNT104 || opt('hunt104', '20')) || 0));   // 版本 446：30 → 20（實際每家約 US$0.10，20 家／天一個月約 US$45，在上限內）
+const HUNT104 = Math.max(0, Math.min(200, Number(process.env.HUNT104 || opt('hunt104', '0')) || 0));   // 版本 451：預設 0＝停掉（使用者 11/29「照你說的做看看」：120 家找到 20 家、每支約 US$0.75，而只靠徵才挑的 13 家 0 約訪）；要再開用 --hunt104 N 或環境變數
 const HUNT104_USD = Math.max(0, Number(process.env.HUNT104_USD || opt('hunt104-usd', '50')) || 0);
 const RECHECK_MODEL = (process.env.RECHECK_MODEL || opt('recheck-model', 'opus')).toLowerCase() === 'sonnet' ? 'sonnet' : 'opus';
 const PLACES_KEY = (process.env.PLACES_API_KEY || '').trim();
@@ -189,7 +189,7 @@ async function main() {
       const src = Object.entries(res.bySrc || {}).map(([k, v]) => `${k} ${v}`).join('、');
       const ph = res.phones || {};
       line = `${today} 後台挑了 ${res.picked} 家（${src}${res.biz ? `；商行／企業社 ${res.biz}` : ''}${res.hiringPicked != null ? `；其中 104 徵才中 ${res.hiringPicked} 家` : ''}），排在 ${res.day}`
-        + `${res.excluded ? `；剔除：成立 10 年以上 ${res.excluded.old}、規模不合 ${res.excluded.capital}、沒電話 ${res.excluded.phone}、不是目標的行業 ${res.excluded.industry}、營造／擴張 ${res.excluded.signal}、沒徵才又沒證據 ${res.excluded.hiring}、收現金的商行 ${res.excluded.cash || 0}` : ''}`
+        + `${res.excluded ? `；剔除：成立 10 年以上 ${res.excluded.old}、規模不合 ${res.excluded.capital}、沒電話 ${res.excluded.phone}、不是目標的行業 ${res.excluded.industry}、營造／擴張 ${res.excluded.signal}、沒有需求證據 ${res.excluded.hiring}、收現金的商行 ${res.excluded.cash || 0}` : ''}`
         + `${res.lost > 0 ? `；${res.lost} 家匯入時比對到已在名單上，略過` : ''}`
         + `${ph.trade ? `；出進口電話表對到 ${ph.trade.found}/${ph.trade.tried}` : ''}${ph.google ? `，Google 地圖找到 ${ph.google.found}/${ph.google.tried}` : ''}`
         + `${res.gate ? `；挑的時候 Google 地圖查了 ${res.gate.tried} 家、查到 ${res.gate.found} 家${res.gate.error ? `（第一個錯：${res.gate.error}）` : ''}` : ''}`

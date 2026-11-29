@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261125-450';
+  const APP_VERSION = '20261129-451';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3417,9 +3417,11 @@
    *   A 跟租賃同業借過 19% → B 剛得標 33%（6 家）→ C 一年內買設備 8%、半年內增資兩次以上（版本 432）→ D 剛增資、新廠／新工地／進駐新商辦、徵財務主管、徵才擴編（版本 430：104 件數週週變多）、剛拿到 SBIR 研發補助（版本 433）、臺北市研發／創業補助（版本 435）→ E 剛做進出口 8.6% → F 其他（只有徵才、剛開始請人、剛開電子發票、身分訊號）
    */
   // 版本 442（使用者 11/18：「請幫我調整到第一層」）：剛拿到研發／創業補助從 D 層調到 A 層——還在拿補助的多半是新創，容易成為客戶，額度要趁小培養
-  const NEED_TIERS = [/^(跟同業借|利率不敏感|剛拿到(研發|創業)補助)/, /^剛得標/, /^(最近買設備|半年內增資)/, /^(本期增資|剛有新|進駐新商辦|正在蓋|辦公室剛蓋好|廠房剛蓋好|新建物剛蓋好|104 徵財務主管|徵才擴編)/, /^剛做進出口/];
+  // 版本 451（使用者 11/29 問明年怎麼培養新客戶，看了 11/20 的成效表「照你說的做看看」）：「跟同業借」打過 24 家只約到 1 家（4%），從 A 層挪到 E 層跟剛做進出口（8%）一起；
+  // 同一層裡成立 2～7 年的先（16 家約到 3 家）。樣本都小，12 月再照成效表看一次
+  const NEED_TIERS = [/^(利率不敏感|剛拿到(研發|創業)補助)/, /^剛得標/, /^(最近買設備|半年內增資)/, /^(本期增資|剛有新|進駐新商辦|正在蓋|辦公室剛蓋好|廠房剛蓋好|新建物剛蓋好|104 徵財務主管|徵才擴編)/, /^(剛做進出口|跟同業借)/];
   const needTier = (c) => { const sigs = [...c.signals]; for (let i = 0; i < NEED_TIERS.length; i += 1) if (sigs.some((x) => NEED_TIERS[i].test(x))) return i; return NEED_TIERS.length; };
-  const EVID_TIERS = 4;   // A～D 層算「有需求證據」（版本 437）；E 剛做進出口、F 其他不算
+  window.needTierOf = needTier;   // 測試用（版本 451）
   const isHiring = (c) => [...c.signals].some((x) => /^104 徵才中/.test(x));
   // 每日新名單剔除的訊號（版本 428）：營造業（有工地）、本期擴張打過的 12 家 0 接通、一半禁止推廣
   const EXCLUDE_SIGNAL_RE = /^(營造業|本期擴張)/;
@@ -3489,7 +3491,8 @@
      * 版本 428 是「有手機的先 → 需求證據」（使用者：「比較有幫助的反而是有手機的名單，可以直接對到老闆」）；結果有證據沒手機的排在沒證據有手機的後面：
      * 合格的 2,170 家裡有證據（A～D 層）的約 300 家只有 46 家有手機，其餘幾個月都輪不到。使用者 11/18「這麼多訊號還找不出我要的客戶目標嗎？」→ 建議證據優先、手機其次 →「好」。
      */
-    out.sort((a, b) => Number(a.ageRank === 4) - Number(b.ageRank === 4) || needTier(a) - needTier(b) || Number(!!b.mobile) - Number(!!a.mobile) || a.branchRank - b.branchRank || a.order - b.order);
+    // 版本 451：同一層裡成立 2～7 年的先（ageRank 0），再來才是有手機的
+    out.sort((a, b) => Number(a.ageRank === 4) - Number(b.ageRank === 4) || needTier(a) - needTier(b) || Number(b.ageRank === 0) - Number(a.ageRank === 0) || Number(!!b.mobile) - Number(!!a.mobile) || a.branchRank - b.branchRank || a.order - b.order);
     return out;
   }
   /** 照總排名挑滿 n 家；srcKeys 給空陣列就是純照排名（版本 428 起每日新名單不保底，只有上網查訊號那條還用「明確訊號的先」） */
@@ -3731,7 +3734,7 @@
     const keys = ['ch', 'le', 'tr', 'nh', 'ei', 'fa', 'in', 'pc', 'hi'];
     await refreshDeleted();
     return mergeFeed(keys.map((key, i) => ({ key, mod: mods[i], list: lists[i] })))
-      .map((c) => ({ key: c.key, name: c.name, signals: [...c.signals], srcs: Object.keys(c.recs), indRank: c.indRank, mobile: !!c.mobile, capOk: !!c.capOk, old: c.ageRank === 4, capital: c.capital || 0, loanMax: c.loanMax || 0, sizeOk: feedSizeOk(c), tier: needTier(c), hiring: isHiring(c) }));
+      .map((c) => ({ key: c.key, name: c.name, signals: [...c.signals], srcs: Object.keys(c.recs), indRank: c.indRank, mobile: !!c.mobile, capOk: !!c.capOk, old: c.ageRank === 4, young: c.ageRank === 0, capital: c.capital || 0, loanMax: c.loanMax || 0, sizeOk: feedSizeOk(c), tier: needTier(c), hiring: isHiring(c) }));
   };
   /**
    * opts.force：不管自動有沒有開、今天挑過沒，補滿今天的額度。
@@ -3742,7 +3745,23 @@
    *   { picked, got, lost, skippedNoPhone, day, have, quota, bySrc, biz, name, phones? }；放假 { holiday }；排滿 { full }
    * opts.awaitPhones：等「出進口電話表 → Google 地圖補電話」跑完再回（平常是背景跑，不擋提示）
    */
+  /**
+   * 每天新名單 15 → 10 家（版本 451；使用者 11/29「照你說的做看看」：11 月挑了 63 家只打到 40 家，一直堆著）。
+   * 只在還是 15 的時候改一次，記號跟著雲端同步；之後使用者在「每天的量」自己改成多少都不再動。
+   */
+  async function quotaRev451() {
+    if (registryPref('new-quota-rev') === '451') return;
+    const q = registryPref('new-quota');
+    if (!q) return;   // 這台還沒有這個設定（新裝的、雲端還沒同步下來）：先不記，不然記號同步出去，別台的 15 就不會改了
+    // 兩個設定要一個寫完再寫下一個：Store.setSetting 是「讀整包、改、寫回」，同時寫會互相蓋掉
+    try {
+      if (q === '15') await window.Store.setSetting('new-quota', '10');
+      await window.Store.setSetting('new-quota-rev', '451');
+      scheduleSync();
+    } catch (err) { console.error('新名單額度改 10 家', err); }
+  }
   async function dailyFeed(opts) {
+    await quotaRev451();
     const { force = false, more = false, awaitPhones = false } = opts || {};
     if (feeding) return { picked: 0, busy: true };
     if (!force && !more && !dailyFeedOn()) return { picked: 0, off: true };
@@ -3831,7 +3850,8 @@
         if (feedNeedPhone() && !c.phone && !researchOn) { excluded.phone += 1; return false; }
         if (c.indRank === 2) { excluded.industry += 1; return false; }
         if ([...c.signals].some((x) => EXCLUDE_SIGNAL_RE.test(x))) { excluded.signal += 1; return false; }
-        if (poolReady && !isHiring(c) && needTier(c) >= NEED_TIERS.length) { excluded.hiring += 1; return false; }
+        // 版本 451：沒有任何需求證據的不挑，不再因為「104 徵才中」放行（只靠徵才挑進來的打過 13 家 0 約訪）；徵財務主管、徵才擴編照舊算證據
+        if (needTier(c) >= NEED_TIERS.length) { excluded.hiring += 1; return false; }
         return true;
       });
       const mergedKeys = new Set(merged.map((c) => c.key));
@@ -3914,8 +3934,8 @@
       const skippedNoPhone = excluded.phone;   // 版本 428：沒電話的直接剔除，不再用 Google 地圖、Claude 找
       // 額度（版本 428）：公司 2/3、商行 1/3（15 家＝10＋5；商行約訪率 13.9% 是公司名單的兩倍），哪邊不夠另一邊補；不再按來源配額、不保底
       // 版本 437：有需求證據（A～D 層）的公司先拿——還夠整份額度時商行不佔名額，不夠的部分才照舊分給商行（最多 1/3）與其他公司
-      const evid = merged.filter((c) => needTier(c) < EVID_TIERS).length;
-      let bizTake = Math.min(bz.length, Math.round(need / 3), Math.max(0, need - evid));
+      // 版本 451：商行固定約 1/3，不再等有證據的公司不夠才給（商行打過 25 家約到 5 家，是各來源最高的）
+      let bizTake = Math.min(bz.length, Math.round(need / 3));
       const mixTake = Math.min(merged.length, need - bizTake);
       bizTake = Math.min(bz.length, need - mixTake);
       // 有上網查的話：明確訊號的先挑，不夠才用其他的補滿額度；沒有就純照排名
@@ -4117,7 +4137,7 @@
         const parts = [...delByOrigin.entries()].filter(([, d]) => d.target).map(([o, d]) => `${o} ${d.target} 家`);
         if (parts.length) host.append(el('p', { className: 'muted', textContent: `最近 90 天刪掉時選「不是目標」的：${parts.join('、')}。只是提醒，不影響排序（版本 356 拿掉排後面那條）。` }));
       }
-      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3，哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 1,000 萬或 5 億以上（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、「不是目標」刪過兩次的行業、營造業（有工地）／本期擴張、沒在徵才又沒任何需求證據的；剩下的照順序取：需求證據（跟租賃同業借過、剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口 → 其他）→ 同一層有手機的先 → 離新莊近。有需求證據的公司夠的時候整份額度都給他們，不夠才分給商行（最多 1/3）。商行／企業社一樣要資本額 1,000 萬以上，照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
+      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 1,000 萬或 5 億以上（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、「不是目標」刪過兩次的行業、營造業（有工地）／本期擴張、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；剩下的照順序取：需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。商行／企業社一樣要資本額 1,000 萬以上，照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
       if (feedBackendActive()) host.append(el('p', { className: 'muted', textContent: `後台每天清晨 05:00 挑（最近 ${dateLabel(registryPref('feed-backend-last'))}），這台不會自己挑；「再補」照用。` }));
 
       const mainOf = (d) => (counts.get(d) || 0) - (freshCounts.get(d) || 0);
@@ -7035,7 +7055,7 @@ export default {
     // 一天打得完幾家：在電腦上設好，手機打開要是同一個數字
     'registry-fields-rev', 'registry-drive-report', 'my-branch', 'my-unit', 'daily-cap', 'main-cap',
     // 新名單的額度、今天挑過了沒、要不要自動挑：手機電腦要一致，不然各挑一次
-    'new-quota', 'daily-feed-on', 'daily-feed-auto',
+    'new-quota', 'new-quota-rev', 'daily-feed-on', 'daily-feed-auto',
     // 後台每月用 Google 地圖幫「找不到電話」的再查一次的結果：各台裝置都要看得到
     'phone-back-google',
     // Google 地圖本月查了幾次（版本 349）：各台加總
