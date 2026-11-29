@@ -90,7 +90,9 @@ JS = r"""(() => {
     const h = (e) => { if (e.origin === RECV_ORIGIN && e.data && pred(e.data)) { clearTimeout(t); removeEventListener('message', h); res(e.data); } };
     addEventListener('message', h);
   });
-  const openRecv = () => { const ready = fromRecv((d) => d.ready, 15000); win = window.open(RECV_PAGE, 'hire104recv'); return ready; };   // 要在點擊裡同步叫
+  // 第一次開接收分頁用固定名字（不會多開）；「重送」一律開新分頁（版本 456）：11/29 接收分頁被拿去看別的網站後，
+  // 兩個分頁的連結就斷了，用同一個名字重開會開到看不見的視窗、訊息送不到，開新分頁（_blank）才送得到。
+  const openRecv = (fresh) => { const ready = fromRecv((d) => d.ready, 15000); win = window.open(RECV_PAGE, fresh ? '_blank' : 'hire104recv'); return ready; };   // 要在點擊裡同步叫
   const button = (label, onclick) => {
     const b = document.createElement('button');
     b.textContent = label;
@@ -126,7 +128,7 @@ JS = r"""(() => {
       const r = await fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': TOKEN }, body });
       if (r.ok) { st.sent = true; st.sendError = ''; return; }
     } catch (e) { /* 照留上面的原因 */ }
-    st.resendAt = button('重送到 Mac（電推系統）', async () => { st.resendAt = null; await openRecv(); await send(); });
+    st.resendAt = button('重送到 Mac（電推系統）', async () => { st.resendAt = null; await openRecv(true); await send(); });
   };
   const crawl = async () => {
     st.started = Date.now();
