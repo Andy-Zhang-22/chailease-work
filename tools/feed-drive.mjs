@@ -51,6 +51,13 @@ const IMPORT_JSON = opt('import-json', '');   // 版本 454：直接匯入一份
 const QUEUE_TOPIC = opt('queue-topic', '');
 const QUEUE_PER_DAY = Math.max(1, Math.min(50, Number(opt('queue-per-day', '3')) || 3));
 const QUEUE_UNTIL = /^\d{4}-\d{2}-\d{2}$/.test(opt('queue-until', '')) ? opt('queue-until', '') : '';
+// 版本 458：時事優先——只寫設定 topic-boost（主題＋行業關鍵字），網站每天從找名單裡先挑對得上的。--pool-industries yes 只印找名單裡各行業幾家（決定關鍵字用）
+const BOOST_TOPIC = opt('boost-topic', '');
+const BOOST_RE = opt('boost-re', '');
+const BOOST_UNTIL = /^\d{4}-\d{2}-\d{2}$/.test(opt('boost-until', '')) ? opt('boost-until', '') : '';
+const BOOST_PER_DAY = Math.max(1, Math.min(20, Number(opt('boost-per-day', '3')) || 3));
+const BOOST_CLEAR = opt('boost-clear', 'no') === 'yes';
+const POOL_INDUSTRIES = opt('pool-industries', 'no') === 'yes';
 const QUEUE_REPLACE = opt('queue-replace', 'no') === 'yes';   // 預設把新的排在前面、舊的還沒帶完的接在後面；yes＝整份換掉
 const QUEUE_LIMIT = Math.max(1, Math.min(1000, Number(opt('queue-limit', '1000')) || 1000));   // 這次最多放幾家（檔裡的順序，前面的先）
 const IMPORT_NAME = opt('import-name', '') || `後台匯入-${new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}.csv`;
@@ -166,6 +173,39 @@ async function main() {
     const n = await page.evaluate(async () => (await window.Store.allRecords()).length);
     out(`同步完成：名單 ${n} 筆`);
 
+    // 2-0. 時事優先（版本 458）：看找名單裡各行業幾家、或把主題寫進設定 topic-boost，後面每日新名單那一串都不跑
+    if (POOL_INDUSTRIES || BOOST_TOPIC || BOOST_CLEAR) {
+      const todayTw = taipeiDate().toISOString().slice(0, 10);
+      const pool = await page.evaluate(async () => (await window.mergedFeedPreview()).filter((x) => !x.old && x.sizeOk).map((x) => ({ t: `${x.industry || ''} ${x.name || ''}`, ind: x.industry || '（沒寫行業）' })));
+      if (POOL_INDUSTRIES) {
+        const by = new Map(); pool.forEach((x) => by.set(x.ind, (by.get(x.ind) || 0) + 1));
+        out(`找名單裡成立 10 年內、規模合的 ${pool.length} 家，各行業（前 40）：${[...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => `${k} ${v}`).join('、')}`);
+      }
+      if (BOOST_TOPIC || BOOST_CLEAR) {
+        let re = null;
+        if (BOOST_TOPIC) { if (!BOOST_RE) throw new Error('時事優先要給 --boost-re（行業或公司名稱的正規式）'); re = new RegExp(BOOST_RE); }
+        const old = await page.evaluate(() => { try { const q = JSON.parse(localStorage.getItem('topic-boost') || 'null'); return q && Array.isArray(q.themes) ? q.themes : []; } catch (e) { return []; } });
+        // 還沒過期的舊主題留著（同名的換掉），新的排最前，最多三個
+        const keepOld = BOOST_CLEAR ? [] : old.filter((t) => t && t.topic && t.re && t.topic !== BOOST_TOPIC && (!t.until || todayTw <= t.until));
+        const themes = [...(BOOST_TOPIC ? [{ topic: BOOST_TOPIC, re: BOOST_RE, until: BOOST_UNTIL }] : []), ...keepOld].slice(0, 3);
+        await page.evaluate(({ v }) => window.Store.setSetting('topic-boost', v), { v: themes.length ? JSON.stringify({ at: Date.now(), perDay: BOOST_PER_DAY, themes }) : '' });
+        out(BOOST_TOPIC
+          ? `時事優先「${BOOST_TOPIC}」${BOOST_UNTIL ? `（到 ${BOOST_UNTIL}）` : ''}：找名單裡現在對到 ${pool.filter((x) => re.test(x.t)).length} 家，一天最多先挑 ${BOOST_PER_DAY} 家；目前有效的主題 ${themes.length} 個`
+          : '時事優先已清掉');
+        if (MODE === 'write') {
+          const pinned = await pinCurrentRevision(token, file.id);
+          const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
+          if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+          await nap(6000);
+          await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+          out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。明天挑新名單就照這個先挑。`);
+        } else out('（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
+      }
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
+
     // 2-1. 直接匯入（版本 454）：只匯這一份就寫回，後面每日新名單那一串都不跑
     if (IMPORT_JSON) {
       const data = JSON.parse(fs.readFileSync(IMPORT_JSON, 'utf8'));
@@ -262,7 +302,7 @@ async function main() {
     else {
       const src = Object.entries(res.bySrc || {}).map(([k, v]) => `${k} ${v}`).join('、');
       const ph = res.phones || {};
-      line = `${today} 後台挑了 ${res.picked} 家（${src}${res.biz ? `；商行／企業社 ${res.biz}` : ''}${res.hiringPicked != null ? `；其中 104 徵才中 ${res.hiringPicked} 家` : ''}${res.topic ? `；時事名單 ${res.topic.n} 家（${res.topic.name}，還剩 ${res.topic.left} 家）` : ''}），排在 ${res.day}`
+      line = `${today} 後台挑了 ${res.picked} 家（${src}${res.biz ? `；商行／企業社 ${res.biz}` : ''}${res.hiringPicked != null ? `；其中 104 徵才中 ${res.hiringPicked} 家` : ''}${res.topic ? `；時事名單 ${res.topic.n} 家（${res.topic.name}，還剩 ${res.topic.left} 家）` : ''}${res.boost ? `；時事優先 ${res.boost.n} 家（${res.boost.names || '今天沒挑到'}；找名單裡對到 ${res.boost.matched} 家）` : ''}），排在 ${res.day}`
         + `${res.excluded ? `；剔除：成立 10 年以上 ${res.excluded.old}、規模不合 ${res.excluded.capital}、沒電話 ${res.excluded.phone}、不是目標的行業 ${res.excluded.industry}、營造／擴張 ${res.excluded.signal}、沒有需求證據 ${res.excluded.hiring}、收現金的商行 ${res.excluded.cash || 0}` : ''}`
         + `${res.lost > 0 ? `；${res.lost} 家匯入時比對到已在名單上，略過` : ''}`
         + `${ph.trade ? `；出進口電話表對到 ${ph.trade.found}/${ph.trade.tried}` : ''}${ph.google ? `，Google 地圖找到 ${ph.google.found}/${ph.google.tried}` : ''}`
