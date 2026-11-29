@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-29T16:49:01.000Z",
+ "generatedAt": "2026-11-29T16:51:05.446Z",
  "source": "https://pcc-api.openfun.app（政府電子採購網決標公告）",
  "cities": [
   "新北市",
@@ -295,7 +295,7 @@
    "kept": 0,
    "api_down": true
   },
-  "20261128": {
+  "20261123": {
    "notices": 0,
    "awards": 0,
    "vendors": 0,
@@ -303,12 +303,20 @@
    "kept": 0,
    "api_down": true
   },
-  "20261127": {
-   "notices": 3656,
-   "awards": 823,
-   "vendors": 1383,
-   "won": 871,
-   "kept": 307,
+  "20261124": {
+   "notices": 0,
+   "awards": 0,
+   "vendors": 0,
+   "won": 0,
+   "kept": 0,
+   "api_down": true
+  },
+  "20261125": {
+   "notices": 3946,
+   "awards": 899,
+   "vendors": 1300,
+   "won": 794,
+   "kept": 241,
    "api_down": false
   },
   "20261126": {
@@ -319,23 +327,15 @@
    "kept": 284,
    "api_down": false
   },
-  "20261125": {
-   "notices": 3946,
-   "awards": 899,
-   "vendors": 1300,
-   "won": 794,
-   "kept": 241,
+  "20261127": {
+   "notices": 3656,
+   "awards": 823,
+   "vendors": 1383,
+   "won": 871,
+   "kept": 307,
    "api_down": false
   },
-  "20261124": {
-   "notices": 0,
-   "awards": 0,
-   "vendors": 0,
-   "won": 0,
-   "kept": 0,
-   "api_down": true
-  },
-  "20261123": {
+  "20261128": {
    "notices": 0,
    "awards": 0,
    "vendors": 0,
@@ -344,6 +344,6 @@
    "api_down": true
   }
  },
- "foundedAt": "2026-11-29T06:20:55.513Z",
+ "foundedAt": "2026-11-29T16:51:05.446Z",
  "autoMerge": "2026-10-24 起 leads/pcc 的推送由 auto-merge-leads.yml 自動合進 main（版本 381）"
 }
