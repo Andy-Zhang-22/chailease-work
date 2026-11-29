@@ -9,6 +9,12 @@
 #   mode=probe  ：只看 ind_re／name_re 對到的各行業有幾家，用來決定 codes，不碰雲端硬碟
 #   mode=report ：組好名單、空跑，看會放幾家，不寫回
 #   mode=write  ：寫進雲端硬碟的同步檔（寫回前的版本會釘住，可退回）
+#
+# 時事優先（版本 458，使用者 2026/11/29：「每天看，根據時事調整從找名單中挑選隔天的電話給我」）：kind=boost。
+# 不組新名單，只把「主題＋關鍵字」寫進設定 topic-boost；網站每天挑新名單時，找名單裡行業或公司名對得上的先挑（一天最多 per_day 家）。
+#   kind=boost、mode=probe  ：只印找名單裡各行業幾家（決定關鍵字用），不寫回
+#   kind=boost、mode=report ：空跑，看關鍵字（ind_re）在找名單裡對到幾家
+#   kind=boost、mode=write  ：寫回。還沒過期的舊主題留著（最多三個）；replace=yes 先清掉舊的，topic 空白＋replace=yes＝全部清掉
 name: 時事名單（放進每天的新名單）
 
 on:
@@ -20,6 +26,12 @@ on:
         default: probe
         type: choice
         options: [probe, report, write]
+      kind:
+        description: 'queue＝從公開資料組名單放進佇列；boost＝時事優先（從找名單裡先挑對得上的）'
+        required: false
+        default: queue
+        type: choice
+        options: [queue, boost]
       topic:
         description: '時事名稱（備註會寫「符合：時事（名稱）」）'
         required: false
@@ -33,11 +45,11 @@ on:
         required: false
         default: ''
       ind_re:
-        description: 'probe 用：行業名稱關鍵字（正規式）'
+        description: 'probe 用：行業名稱關鍵字（正規式）；kind=boost 時是時事優先的關鍵字（對行業或公司名）'
         required: false
         default: ''
       per_day:
-        description: '每天帶幾家'
+        description: '每天帶幾家（kind=boost：一天最多先挑幾家）'
         required: false
         default: '3'
       until:
@@ -71,6 +83,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: 從公開資料組名單（只印行業與家數）
+        if: inputs.kind != 'boost'
         shell: bash
         env:
           MODE: ${{ inputs.mode }}
@@ -150,17 +163,17 @@ jobs:
           PY
 
       - uses: actions/setup-node@v5
-        if: inputs.mode != 'probe'
+        if: inputs.mode != 'probe' || inputs.kind == 'boost'
         with:
           node-version: '22'
 
       - name: 裝 Playwright 與 Chromium
-        if: inputs.mode != 'probe'
+        if: inputs.mode != 'probe' || inputs.kind == 'boost'
         run: npm i --no-save playwright@1.63.0 @anthropic-ai/sdk && npx playwright install --with-deps chromium
 
       - name: 用 Workload Identity 聯盟換 Google 存取權杖
         id: auth
-        if: inputs.mode != 'probe'
+        if: inputs.mode != 'probe' || inputs.kind == 'boost'
         uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
@@ -170,7 +183,7 @@ jobs:
           create_credentials_file: false
 
       - name: 同步、放進時事名單、寫回
-        if: inputs.mode != 'probe'
+        if: inputs.mode != 'probe' && inputs.kind != 'boost'
         env:
           TZ: Asia/Taipei
           GDRIVE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
@@ -182,3 +195,26 @@ jobs:
           LIMIT: ${{ inputs.limit }}
           REPLACE: ${{ inputs.replace }}
         run: node tools/feed-drive.mjs --mode "$MODE" --import-json import.json --queue-topic "$TOPIC" --queue-per-day "$PER_DAY" --queue-until "$UNTIL" --queue-limit "$LIMIT" --queue-replace "$REPLACE"
+
+      - name: 時事優先（看找名單裡各行業幾家／寫主題與關鍵字）
+        if: inputs.kind == 'boost'
+        shell: bash
+        env:
+          TZ: Asia/Taipei
+          GDRIVE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          MODE: ${{ inputs.mode }}
+          TOPIC: ${{ inputs.topic }}
+          BOOST_RE: ${{ inputs.ind_re }}
+          PER_DAY: ${{ inputs.per_day }}
+          UNTIL: ${{ inputs.until }}
+          REPLACE: ${{ inputs.replace }}
+        run: |
+          set -eo pipefail
+          if [ "$MODE" = probe ]; then
+            node tools/feed-drive.mjs --mode report --pool-industries yes
+          elif [ -z "$TOPIC" ] && [ "$REPLACE" != yes ]; then
+            echo '時事優先要給 topic 與 ind_re；要全部清掉就 topic 留白、replace=yes'; exit 1
+          else
+            node tools/feed-drive.mjs --mode "$MODE" --boost-topic "$TOPIC" --boost-re "$BOOST_RE" --boost-until "$UNTIL" --boost-per-day "$PER_DAY" --boost-clear "$REPLACE"
+          fi
