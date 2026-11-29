@@ -47,6 +47,12 @@ const MODEL_NAME = (process.env.INTEL_MODEL || opt('model', 'sonnet')).toLowerCa
 const COMPARE = opt('compare', 'no') === 'yes' && MODE !== 'write';   // 比較模式一定不寫回
 const RESEARCH = (process.env.RESEARCH || opt('research', 'no')).toLowerCase() === 'yes';   // 每日新名單要不要上網查（版本 349 預設不查）
 const IMPORT_JSON = opt('import-json', '');   // 版本 454：直接匯入一份整理好的名單
+// 版本 455：不直接匯入，改放進「時事名單」佇列（設定 topic-queue），每天挑新名單時帶幾家；--queue-topic 有給就是這個用法
+const QUEUE_TOPIC = opt('queue-topic', '');
+const QUEUE_PER_DAY = Math.max(1, Math.min(50, Number(opt('queue-per-day', '3')) || 3));
+const QUEUE_UNTIL = /^\d{4}-\d{2}-\d{2}$/.test(opt('queue-until', '')) ? opt('queue-until', '') : '';
+const QUEUE_REPLACE = opt('queue-replace', 'no') === 'yes';   // 預設把新的排在前面、舊的還沒帶完的接在後面；yes＝整份換掉
+const QUEUE_LIMIT = Math.max(1, Math.min(1000, Number(opt('queue-limit', '1000')) || 1000));   // 這次最多放幾家（檔裡的順序，前面的先）
 const IMPORT_NAME = opt('import-name', '') || `後台匯入-${new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}.csv`;
 const REDO = (process.env.REDO || opt('redo', 'no')).toLowerCase() === 'yes' && MODE === 'write';   // 重挑今天的（版本 428；使用者：「今天的電話也重挑給我」）：只在 write 模式
 const RECHECK_MAX = Math.max(1, Math.min(2000, Number(process.env.RECHECK_MAX || opt('recheck-max', '260')) || 260));   // 主力客戶一次查幾家（版本 348；版本 351 預設 260）
@@ -185,7 +191,19 @@ async function main() {
       });
       out(`直接匯入「${IMPORT_NAME}」：檔裡 ${rows.length} 家，名單上已經有 ${dupHave}、以前刪掉過 ${dupGone}、檔裡重複 ${dupSelf}，要匯 ${keep.length} 家`);
       let added = 0;
-      if (keep.length) {
+      if (QUEUE_TOPIC) {
+        // 時事名單：整份放進設定 topic-queue，網站每天挑新名單時從前面帶 perDay 家（app.js 的 topicTake）
+        const fresh = keep.slice(0, QUEUE_LIMIT).map((r) => ({ key: String(r[taxCol] || '').replace(/\D/g, ''), row: r.slice(0, 15) }));
+        // 舊的時事名單還沒帶完的接在後面（新的時事先帶）；同一家只留一次
+        const old = QUEUE_REPLACE ? null : await page.evaluate(() => { try { const q = JSON.parse(localStorage.getItem('topic-queue') || 'null'); return q && Array.isArray(q.list) ? { until: String(q.until || ''), list: q.list } : null; } catch (e) { return null; } });
+        const keys = new Set(fresh.map((x) => x.key).filter(Boolean));
+        const rest = old ? old.list.filter((x) => x && Array.isArray(x.row) && !(x.key && keys.has(x.key))) : [];
+        const list = [...fresh, ...rest];
+        const until = old && old.until > QUEUE_UNTIL && QUEUE_UNTIL ? old.until : QUEUE_UNTIL;
+        if (fresh.length) await page.evaluate(({ v }) => window.Store.setSetting('topic-queue', v), { v: JSON.stringify({ at: Date.now(), topic: QUEUE_TOPIC, perDay: QUEUE_PER_DAY, until, list }) });
+        added = fresh.length;
+        out(`放進時事名單「${QUEUE_TOPIC}」：這次 ${fresh.length} 家排在前面${rest.length ? `，之前還沒帶完的 ${rest.length} 家接在後面` : ''}，每天帶 ${QUEUE_PER_DAY} 家${until ? `，到 ${until}` : ''}（沒有直接匯進名單）`);
+      } else if (keep.length) {
         const q = (v) => { const s = String(v == null ? '' : v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
         const text = `\uFEFF${[head, ...keep].map((r) => r.map(q).join(',')).join('\n')}\n`;
         await page.evaluate(async ({ text: t, name }) => { await window.importQuiet(new File([t], name, { type: 'text/csv' })); }, { text, name: IMPORT_NAME });
@@ -203,7 +221,7 @@ async function main() {
         await nap(6000);
         await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
         const after = await modifiedTimeOf(token, file.id);
-        out(after !== before ? `已寫回雲端硬碟（${after}）${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。開網站同步就看得到，放在「未排定」。`
+        out(after !== before ? `已寫回雲端硬碟（${after}）${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。${QUEUE_TOPIC ? '明天起每天挑新名單時會帶進來。' : '開網站同步就看得到，放在「未排定」。'}`
           : '※ 雲端硬碟的修改時間沒變，寫回可能沒成功，請看 Actions 紀錄。');
       } else if (MODE !== 'write') out('（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
       if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
@@ -244,7 +262,7 @@ async function main() {
     else {
       const src = Object.entries(res.bySrc || {}).map(([k, v]) => `${k} ${v}`).join('、');
       const ph = res.phones || {};
-      line = `${today} 後台挑了 ${res.picked} 家（${src}${res.biz ? `；商行／企業社 ${res.biz}` : ''}${res.hiringPicked != null ? `；其中 104 徵才中 ${res.hiringPicked} 家` : ''}），排在 ${res.day}`
+      line = `${today} 後台挑了 ${res.picked} 家（${src}${res.biz ? `；商行／企業社 ${res.biz}` : ''}${res.hiringPicked != null ? `；其中 104 徵才中 ${res.hiringPicked} 家` : ''}${res.topic ? `；時事名單 ${res.topic.n} 家（${res.topic.name}，還剩 ${res.topic.left} 家）` : ''}），排在 ${res.day}`
         + `${res.excluded ? `；剔除：成立 10 年以上 ${res.excluded.old}、規模不合 ${res.excluded.capital}、沒電話 ${res.excluded.phone}、不是目標的行業 ${res.excluded.industry}、營造／擴張 ${res.excluded.signal}、沒有需求證據 ${res.excluded.hiring}、收現金的商行 ${res.excluded.cash || 0}` : ''}`
         + `${res.lost > 0 ? `；${res.lost} 家匯入時比對到已在名單上，略過` : ''}`
         + `${ph.trade ? `；出進口電話表對到 ${ph.trade.found}/${ph.trade.tried}` : ''}${ph.google ? `，Google 地圖找到 ${ph.google.found}/${ph.google.tried}` : ''}`
