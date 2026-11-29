@@ -55,14 +55,20 @@ class T(unittest.TestCase):
         self.assertEqual((fp.EXIT_OK, fp.EXIT_ALL_DOWN, fp.EXIT_PARTIAL), (0, 3, 4))   # pcc-daily.sh／.ps1 寫死這三個數字
 
     def test_catchup(self):
-        # 版本 439：沒給日期時從上次抓到的隔天補到昨天，最多 7 天，至少昨天
+        # 版本 439：沒給日期時從上次抓到的隔天補到昨天，最多 7 天；版本 458：週末、國定假日、颱風假跳過也不算天數（11/13 五、14 六、15 日、16 一、17 二）
         ok = lambda: {"api_down": False}; bad = lambda: {"api_down": True}
         self.assertEqual(fp.catchup_dates({}, "20261117"), ["20261117"])                                     # 第一次：只抓昨天
+        self.assertEqual(fp.catchup_dates({}, "20261115"), ["20261113"])                                     # 第一次、昨天是週日：抓最近一個上班日
         self.assertEqual(fp.catchup_dates({"dates": {"20261117": ok()}}, "20261117"), ["20261117"])          # 昨天抓過了：仍抓昨天一次（更正公告）
-        self.assertEqual(fp.catchup_dates({"dates": {"20261112": ok()}}, "20261117"), ["20261113", "20261114", "20261115", "20261116", "20261117"])   # 週末沒開：補 11/13 起
-        self.assertEqual(fp.catchup_dates({"dates": {"20261112": ok(), "20261115": bad()}}, "20261117"), ["20261113", "20261114", "20261115", "20261116", "20261117"])   # API 掛那天不算抓過
-        self.assertEqual(fp.catchup_dates({"dates": {"20261001": ok()}}, "20261117"), [f"202611{d:02d}" for d in range(11, 18)])   # 太久：只補最近 7 天
-        self.assertEqual(fp.catchup_dates({"dates": {"20261001": ok()}}, "20261117", 3), ["20261115", "20261116", "20261117"])
+        self.assertEqual(fp.catchup_dates({"dates": {"20261113": ok()}}, "20261115"), [])                    # 都抓過、昨天是週日：不抓
+        self.assertEqual(fp.catchup_dates({"dates": {"20261112": ok()}}, "20261117"), ["20261113", "20261116", "20261117"])   # 週末沒開：補 11/13 起，跳過六日
+        self.assertEqual(fp.catchup_dates({"dates": {"20261112": ok(), "20261115": bad()}}, "20261117"), ["20261113", "20261116", "20261117"])   # API 掛那天不算抓過
+        self.assertEqual(fp.catchup_dates({"dates": {"20261001": ok()}}, "20261117"), ["20261109", "20261110", "20261111", "20261112", "20261113", "20261116", "20261117"])   # 太久：只補最近 7 個上班日
+        self.assertEqual(fp.catchup_dates({"dates": {"20261001": ok()}}, "20261117", 3), ["20261113", "20261116", "20261117"])
+        self.assertEqual(fp.catchup_dates({"dates": {"20251230": ok()}}, "20260102"), ["20251231", "20260102"])   # 元旦（holidays.js 的 off）跳過
+        self.assertEqual(fp.catchup_dates({"dates": {"20261021": ok()}}, "20261027"), ["20261022", "20261027"])   # 10/23 颱風假（holidays-extra.json）、10/26 光復節補假都跳過
+        self.assertEqual(fp.back_dates("20261117", 3), ["20261117", "20261116", "20261113"])                  # --date --days：D 一定抓，往回數上班日
+        self.assertEqual(fp.back_dates("20261115", 1), ["20261115"])                                         # 指定的日期就算是週日也抓
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)
