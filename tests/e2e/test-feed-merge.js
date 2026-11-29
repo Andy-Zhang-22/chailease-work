@@ -128,10 +128,19 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  // 版本 437（使用者 11/18「好」：證據優先、手機其次）：排序＝成立 10 年以上最後 → 需求證據（跟同業借 → 剛得標 → 買設備 → 增資／新廠 → 進出口 → 其他）→ 同一層有手機的先 → 近；版本 428 是有手機的先
  const live=pv.filter(x=>!x.old);
  // 版本 451：同一層裡成立 2～7 年的先（young），再來才是有手機的
- const okOrder=live.every((x,i)=>i===0 || live[i-1].tier<x.tier || (live[i-1].tier===x.tier && (Number(live[i-1].young)>Number(x.young) || (live[i-1].young===x.young && Number(live[i-1].mobile)>=Number(x.mobile)))));
+ // 版本 453：跟同業借過而且有成長訊號的（combo）排在最前，再來才照證據分層
+ const rankOf=(x)=>[x.combo?0:1,x.tier,x.young?0:1,x.mobile?0:1];
+ const okOrder=live.every((x,i)=>{ if(i===0) return true; const a=rankOf(live[i-1]), b=rankOf(x); for(let k=0;k<4;k++){ if(a[k]!==b[k]) return a[k]<b[k]; } return true; });
  const firstPlainEvid=live.findIndex(x=>!x.mobile && x.tier<4), firstMobileNoEvid=live.findIndex(x=>x.mobile && x.tier>=4);
  chk(firstPlainEvid>=0 && firstMobileNoEvid>=0 && firstPlainEvid<firstMobileNoEvid, `有證據沒手機的排在沒證據有手機的前面：${firstPlainEvid} < ${firstMobileNoEvid}`);
- chk(okOrder, `需求證據先、同一層成立 2～7 年的先、再來有手機的先：${live.map(x=>x.name+'('+(x.young?'Y':'-')+(x.mobile?'M':'-')+x.tier+')').join('|')}`);
+ chk(okOrder, `兩個條件都有的最前 → 需求證據 → 同一層成立 2～7 年的先 → 有手機的先：${live.map(x=>x.name+'('+(x.combo?'C':'-')+(x.young?'Y':'-')+(x.mobile?'M':'-')+x.tier+')').join('|')}`);
+ const combos=live.filter(x=>x.combo), firstPlain=live.findIndex(x=>!x.combo);
+ chk(combos.length>=2 && firstPlain===combos.length && live.slice(0,combos.length).every(x=>x.combo), `版本 453：跟同業借＋成長訊號的 ${combos.length} 家排在所有人前面（不管它們自己落在哪一層）：${live.slice(0,combos.length+1).map(x=>x.name+'('+x.tier+')').join('|')}`);
+ // 連 A 層也排在它們後面：直接用排序函式驗（假資料裡沒有 A 層的公司）
+ const vsA=await pg.evaluate(()=>window.isComboOf({signals:new Set(['跟同業借（和潤）','剛做進出口'])}) && window.needTierOf({signals:new Set(['跟同業借（和潤）','剛做進出口'])})===4 && window.needTierOf({signals:new Set(['剛拿到研發補助（補助 80 萬）'])})===0);
+ chk(vsA, '跟同業借＋剛做進出口自己在 E 層，但算兩個條件都有，排序時先看這個再看分層');
+ const cb=await pg.evaluate(()=>{ const t=(sig)=>window.isComboOf({signals:new Set(sig)}); return [t(['跟同業借（和潤）','本期增資']),t(['跟同業借（和潤）','剛做進出口']),t(['跟同業借（和潤）']),t(['本期增資','剛得標']),t(['跟同業借（和潤）','104 徵才中（3 件）']),t(['利率不敏感（剛開電子發票）','本期增資'])]; });
+ chk(JSON.stringify(cb)==='[true,true,false,false,false,false]', `兩個條件都有才算：跟同業借＋增資／進出口算；只有跟同業借、只有成長訊號、跟同業借＋只是在徵才都不算：${JSON.stringify(cb)}`);
  chk(live.some(x=>x.young) && live.some(x=>!x.young), `假資料裡成立 2～7 年的與其他的都有，上面那條才驗得到：${live.filter(x=>x.young).length}／${live.length}`);
  // 版本 438（使用者：「補助的門檻放寬到300萬以上吧」）：剛拿到補助的資本額 300 萬以上就算，其他公司照舊 1,000 萬；5 億以上、未達 300 萬的補助公司照樣不挑
  const sz=await pg.evaluate(()=>{ const g=()=>new Set(['剛拿到研發補助（補助 80 萬）']), s=()=>new Set(['剛拿到創業補助（補助 50 萬）']), n=()=>new Set(['本期增資']);
