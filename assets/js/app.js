@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261129-453';
+  const APP_VERSION = '20261129-455';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3776,6 +3776,50 @@
       scheduleSync();
     } catch (err) { console.error('新名單額度改 10 家', err); }
   }
+  /*
+   * 時事名單（版本 455）。使用者 11/29：GTA6 上市後問有什麼生意可以服務，整理了一份電玩周邊通路的名單 →
+   * 「先不要填入，這幾間名單請幫我在接下來的每天挑進來給我」。
+   * 一份跟時事有關的名單放在會同步的設定 topic-queue（後台用 feed-drive.mjs --queue-json 寫進來，不進 repo）：
+   *   { at, topic: '時事的名稱', perDay: 一天帶幾家, until: 'YYYY-MM-DD'（過了就不帶）, list: [{ key: 統編, row: 標準 15 欄一列 }] }
+   * 每天挑新名單時先從佇列前面帶 perDay 家（算在當天的新名單額度裡），其餘額度照舊挑；帶進來的、已經在名單上的、以前刪掉過的從佇列拿掉。
+   */
+  const TOPIC_KEY = 'topic-queue';
+  const TOPIC_HEAD = ['公司名稱', '統編', '分級', '成立', '資本額', '電話', '負責人', 'KEYMAN', '產業別', '下次聯絡日', '最近聯絡日', '訪談內容', '地址', '名單新增日期', '國家'];
+  function topicRead() {
+    try { const q = JSON.parse(localStorage.getItem(TOPIC_KEY) || 'null'); return q && Array.isArray(q.list) ? q : null; } catch (e) { return null; }
+  }
+  const topicPerDay = (q) => Math.max(1, Math.min(50, Math.round(Number(q && q.perDay) || 3)));
+  function topicInfo() {
+    const q = topicRead();
+    if (!q || !q.list.length) return null;
+    return { topic: String(q.topic || '時事'), perDay: topicPerDay(q), until: String(q.until || ''), left: q.list.length, expired: !!(q.until && todayISO() > q.until) };
+  }
+  function topicTake(need, today, notBuried) {
+    const q = topicRead();
+    if (!q || !q.list.length) return { rows: [], q: null, keep: [] };
+    if (q.until && today > q.until) return { rows: [], q, keep: q.list };
+    const per = Math.max(0, Math.min(topicPerDay(q), need));
+    const have = new Set(allViews().map((v) => String(v.taxId || '').replace(/\D/g, '')).filter(Boolean));
+    const rows = []; const keep = [];
+    q.list.forEach((it) => {
+      const row = it && it.row;
+      if (!Array.isArray(row) || row.length < 13 || !row[0]) return;   // 壞掉的列丟掉
+      const tax = String(row[1] || '').replace(/\D/g, '');
+      if ((tax && have.has(tax)) || !notBuried(String(row[0]), tax)) return;   // 已經在名單上、以前刪掉過：從佇列拿掉
+      if (rows.length < per && window.Normalize.extractPhones(String(row[5] || '')).length) rows.push(row); else keep.push(it);
+    });
+    return { rows, q, keep };
+  }
+  async function topicSave(q, keep) {
+    await window.Store.setSetting(TOPIC_KEY, keep.length ? JSON.stringify({ ...q, list: keep }) : '');
+    scheduleSync();
+  }
+  const topicCsv = (rows, day, today) => {
+    const cell = (v) => { const s = String(v == null ? '' : v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const lines = [TOPIC_HEAD, ...rows.map((r) => { const x = r.slice(0, 15); while (x.length < 15) x.push(''); x[9] = day; x[13] = today; return x; })];
+    return `\uFEFF${lines.map((r) => r.map(cell).join(',')).join('\n')}\n`;
+  };
+  window.topicInfo = topicInfo;   // 測試用
   async function dailyFeed(opts) {
     await quotaRev451();
     const { force = false, more = false, awaitPhones = false } = opts || {};
@@ -3832,6 +3876,9 @@
       try { tombs = (await window.Store.getTombstones()).companies || {}; } catch (e) { tombs = {}; }
       const buried = (company, taxId) => window.Normalize.companyKeys({ company, taxId }).some((k) => tombs[k] !== undefined && !tombs[k].lifted);
       const notBuried = (company, taxId) => !buried(company, taxId);
+      // 時事名單（版本 455）：先從佇列帶 perDay 家，算在今天的額度裡；剩下的額度（rest）照舊挑
+      const topic = topicTake(need, today, notBuried);
+      const rest = need - topic.rows.length;
       /*
        * 商行以外的五頁揉在一起（使用者：「除了商行那頁外其他五頁揉在一起，照總分挑但每分頁至少保底」）：
        * 依統編合成一家，各頁的訊號加總算分（mergeFeed），每頁先保底挑一家（照總排名），剩下照總分挑。
@@ -3951,9 +3998,9 @@
       // 額度（版本 428）：公司 2/3、商行 1/3（15 家＝10＋5；商行約訪率 13.9% 是公司名單的兩倍），哪邊不夠另一邊補；不再按來源配額、不保底
       // 版本 437：有需求證據（A～D 層）的公司先拿——還夠整份額度時商行不佔名額，不夠的部分才照舊分給商行（最多 1/3）與其他公司
       // 版本 451：商行固定約 1/3，不再等有證據的公司不夠才給（商行打過 25 家約到 5 家，是各來源最高的）
-      let bizTake = Math.min(bz.length, Math.round(need / 3));
-      const mixTake = Math.min(merged.length, need - bizTake);
-      bizTake = Math.min(bz.length, need - mixTake);
+      let bizTake = Math.min(bz.length, Math.round(rest / 3));
+      const mixTake = Math.min(merged.length, rest - bizTake);
+      bizTake = Math.min(bz.length, rest - mixTake);
       // 有上網查的話：明確訊號的先挑，不夠才用其他的補滿額度；沒有就純照排名
       let picks;
       if (research) {
@@ -3963,7 +4010,8 @@
       } else picks = pickMerged(merged, mixTake, []);
       const pickB = bz.slice(0, bizTake);
       if (research) research.pickedStrong = picks.filter(({ c }) => strongKey(c.key)).length + pickB.filter((r) => strongKey(bizKey(r))).length;
-      if (!picks.length && !pickB.length) { registryPref('daily-feed-on', today); if (force || more || skippedNoPhone) toast(skippedNoPhone ? `候選的 ${skippedNoPhone} 家都沒電話，今天沒補` : '九份清冊裡能挑的都已經在名單裡了，沒有可以補的'); return { picked: 0, skippedNoPhone, excluded, have, quota: newQuota(), day }; }
+      if (topic.q && !topic.rows.length && topic.keep.length !== topic.q.list.length) await topicSave(topic.q, topic.keep);   // 沒帶到，但佇列裡有已在名單／刪過的：照樣清掉
+      if (!picks.length && !pickB.length && !topic.rows.length) { registryPref('daily-feed-on', today); if (force || more || skippedNoPhone) toast(skippedNoPhone ? `候選的 ${skippedNoPhone} 家都沒電話，今天沒補` : '九份清冊裡能挑的都已經在名單裡了，沒有可以補的'); return { picked: 0, skippedNoPhone, excluded, have, quota: newQuota(), day }; }
       // 每家用哪一頁的資料匯入：保底挑到的用那一頁，其他照動保 → 登記清冊 → 出進口 → 請人 → 電子發票；「符合：」改寫成合併後的訊號
       const bySrc = new Map(SRC.map((x) => [x.key, []]));
       picks.forEach(({ c, via }) => {
@@ -3984,6 +4032,7 @@
       const parts = [];
       SRC.forEach((x) => { const list = bySrc.get(x.key); if (list.length) parts.push(x.mod.toStandardCsv(list, list.map(() => day))); });
       if (pickB.length) parts.push(window.Biz.toStandardCsv(pickB, pickB.map(() => day)));
+      if (topic.rows.length) parts.push(topicCsv(topic.rows, day, today));
       // 都是同一個標準表頭，接起來只留第一份的表頭
       const csv = parts.map((t, i) => (i ? t.replace(/^﻿?[^\n]*\n/, '') : t)).join('');
       // 來源名稱一天一個；再補的另外取名——同名重匯是「更新」，會把早上那一批整批換掉
@@ -3992,6 +4041,7 @@
       const file = new File([csv], name, { type: 'text/csv' });
       await importFiles([file]);
       registryPref('daily-feed-on', today);
+      if (topic.rows.length) await topicSave(topic.q, topic.keep);   // 帶進來的從佇列拿掉
       // 挑名單前 Google 查到的電話直接填進去（不用等背景再查一次）
       if (googleHits.size) {
         for (const v of allViews().filter((x) => x.source === name && !x.phones.length)) {
@@ -4015,13 +4065,13 @@
         return done;
       })();
       // 匯入時靠名稱比對到已在名單的會被略過（名單上那筆沒統編就只能比名稱），挑了 15 進來 11 要講清楚
-      const picked = picks.length + pickB.length;
+      const picked = picks.length + pickB.length + topic.rows.length;
       const got = state.records.filter((r) => r.source === name).length;
       const lost = picked - got;
       const multi = picks.filter(({ c }) => c.signals.size >= 2).length;
       const bySrcText = SRC.map((x) => (bySrc.get(x.key).length ? `${x.label} ${bySrc.get(x.key).length}` : '')).filter(Boolean).join('、');
-      toast(`${more ? '再補了' : '今天挑了'} ${picked} 家（五頁揉合 ${picks.length} 家${multi ? `，其中 ${multi} 家同時有兩個以上訊號` : ''}${bySrcText ? `：${bySrcText}` : ''}${pickB.length ? `；商行／企業社 ${pickB.length} 家` : ''}），都排在${day === today ? '今天' : `下一個上班日 ${dateLabel(day)}`}${lost > 0 ? `；其中 ${lost} 家匯入時比對到已在名單上（同名），略過` : ''}${have > 0 && !more ? `；今天已有 ${have} 家排好，補到 ${newQuota()} 家` : ''}${skippedNoPhone ? `；沒電話的跳過 ${skippedNoPhone} 家` : ''}`);
-      const summary = { picked, got, lost, skippedNoPhone, excluded, hiringPicked: poolReady ? picks.filter((p) => isHiring(p.c)).length : null, tiers: picks.map((p) => needTier(p.c)), day, have, quota: newQuota(), name, biz: pickB.length, research, gate, hunt,
+      toast(`${more ? '再補了' : '今天挑了'} ${picked} 家（五頁揉合 ${picks.length} 家${multi ? `，其中 ${multi} 家同時有兩個以上訊號` : ''}${bySrcText ? `：${bySrcText}` : ''}${pickB.length ? `；商行／企業社 ${pickB.length} 家` : ''}${topic.rows.length ? `；時事名單 ${topic.rows.length} 家` : ''}），都排在${day === today ? '今天' : `下一個上班日 ${dateLabel(day)}`}${lost > 0 ? `；其中 ${lost} 家匯入時比對到已在名單上（同名），略過` : ''}${have > 0 && !more ? `；今天已有 ${have} 家排好，補到 ${newQuota()} 家` : ''}${skippedNoPhone ? `；沒電話的跳過 ${skippedNoPhone} 家` : ''}`);
+      const summary = { picked, got, lost, skippedNoPhone, excluded, hiringPicked: poolReady ? picks.filter((p) => isHiring(p.c)).length : null, tiers: picks.map((p) => needTier(p.c)), day, have, quota: newQuota(), name, biz: pickB.length, topic: topic.rows.length ? { n: topic.rows.length, name: String(topic.q.topic || '時事'), left: topic.keep.length } : null, research, gate, hunt,
         bySrc: Object.fromEntries(SRC.map((x) => [x.label, bySrc.get(x.key).length]).filter(([, n]) => n)) };
       if (awaitPhones) summary.phones = await phonesDone;
       return summary;
@@ -4154,6 +4204,15 @@
         if (parts.length) host.append(el('p', { className: 'muted', textContent: `最近 90 天刪掉時選「不是目標」的：${parts.join('、')}。只是提醒，不影響排序（版本 356 拿掉排後面那條）。` }));
       }
       host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 1,000 萬或 5 億以上（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、「不是目標」刪過兩次的行業、營造業（有工地）／本期擴張、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；剩下的照順序取：跟租賃同業借過而且有成長訊號的最前（版本 453：付得起高利息＋有成長性）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。商行／企業社一樣要資本額 1,000 萬以上，照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
+      const ti = topicInfo();
+      if (ti) {
+        const off = el('button', { className: 'btn btn-tiny topic-off', type: 'button', textContent: '不要了' });
+        off.onclick = async () => {
+          if (!await askConfirm(`時事名單「${ti.topic}」還有 ${ti.left} 家沒帶進來，確定不要了？`)) return;
+          await window.Store.setSetting(TOPIC_KEY, ''); scheduleSync(); draw();
+        };
+        host.append(el('p', { className: 'muted topic-line' }, [`時事名單「${ti.topic}」：每天帶 ${ti.perDay} 家進新名單（算在上面的額度裡），還有 ${ti.left} 家${ti.until ? `，到 ${dateLabel(ti.until)}` : ''}${ti.expired ? '（已過期，不再帶）' : ''}　`, off]));
+      }
       if (feedBackendActive()) host.append(el('p', { className: 'muted', textContent: `後台每天清晨 05:00 挑（最近 ${dateLabel(registryPref('feed-backend-last'))}），這台不會自己挑；「再補」照用。` }));
 
       const mainOf = (d) => (counts.get(d) || 0) - (freshCounts.get(d) || 0);
