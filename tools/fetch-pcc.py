@@ -36,7 +36,7 @@ CONFIG = {
     "request_gap_sec": 1.0,                            # 每次請求間隔
     "retries": 2,                                      # 失敗重試次數
     "keep_days": 180,                                  # pcc.csv 留最近幾天決標的公司
-    "catchup_days": 7,                                 # --days auto 時最多往回補幾天（一天約 10～15 分鐘）
+    "catchup_days": 7,                                 # --days auto 時最多往回補幾個上班日（一天約 10～15 分鐘；版本 458 起週末、假日不算）
     "base": "https://pcc-api.openfun.app",
 }
 HEAD = ["統編", "名稱", "組織型態", "地址", "電話", "最近決標日", "標案名稱", "招標機關", "決標金額", "得標件數", "首次決標日", "案號", "成立日期", "資本額", "近三件"]
@@ -198,16 +198,56 @@ def get_json(url, cfg=CONFIG, log=print):
 def taipei_yesterday():
     return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8) - datetime.timedelta(days=1)).strftime("%Y%m%d")
 
-def catchup_dates(index, yesterday, max_days=7):
+def taiwan_offdays(base=None):
+    """哪幾天不上班（版本 458）：讀網站的 assets/js/holidays.js（off＝平日放假、work＝週末補班）跟 leads/holidays-extra.json（颱風假）。
+    讀不到就只避週末。回 (off, work)，都是 {'YYYYMMDD'}。"""
+    base = base or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    off, work = set(), set()
+    try:
+        js = open(os.path.join(base, "assets", "js", "holidays.js"), encoding="utf-8").read()
+        for kind, body in re.findall(r"(off|work):\s*\{([^}]*)\}", js):
+            for d in re.findall(r"'(\d{4})-(\d{2})-(\d{2})'", body):
+                (off if kind == "off" else work).add("".join(d))
+    except Exception:
+        pass
+    try:
+        for d in json.load(open(os.path.join(base, "leads", "holidays-extra.json"), encoding="utf-8")):
+            off.add(str(d).replace("-", ""))
+    except Exception:
+        pass
+    return off, work
+
+def is_workday(d, offwork=None):
+    """決標公告只有上班日才有（週末、國定假日、颱風假沒有），補抓時這些天跳過、也不算在天數裡（版本 458，使用者：「只要是假日就不用算在 7 天裡面」）。"""
+    off, work = offwork if offwork is not None else taiwan_offdays()
+    k = d.strftime("%Y%m%d")
+    if k in work: return True
+    return d.weekday() < 5 and k not in off
+
+def catchup_dates(index, yesterday, max_days=7, offwork=None):
     """沒給日期時要抓哪幾天（版本 439）：index.json 的 dates 裡最後一次成功抓到的日期（api_down 的不算）隔天起，補到昨天；
-    最多 max_days 天（太久沒抓就只補最近幾天）；至少抓昨天。回 [YYYYMMDD, …] 由舊到新。"""
+    最多 max_days 個上班日（版本 458：週末、假日不算也不抓）；都補過了就再抓昨天一次（更正公告），昨天是假日就什麼都不抓。回 [YYYYMMDD, …] 由舊到新。"""
+    ow = offwork if offwork is not None else taiwan_offdays()
     y = datetime.datetime.strptime(yesterday, "%Y%m%d").date()
     ok = [k for k, v in ((index or {}).get("dates") or {}).items() if isinstance(v, dict) and not v.get("api_down") and re.fullmatch(r"\d{8}", str(k))]
-    start = y
-    if ok:
-        last = datetime.datetime.strptime(max(ok), "%Y%m%d").date()
-        start = min(y, max(last + datetime.timedelta(days=1), y - datetime.timedelta(days=max_days - 1)))
-    return [(start + datetime.timedelta(days=i)).strftime("%Y%m%d") for i in range((y - start).days + 1)]
+    floor = datetime.datetime.strptime(max(ok), "%Y%m%d").date() + datetime.timedelta(days=1) if ok else None
+    days, d = [], y
+    while len(days) < max_days and (floor is None or d >= floor) and (y - d).days < 60:
+        if is_workday(d, ow): days.append(d)
+        if floor is None and days: break   # 第一次：只抓最近一個上班日
+        d -= datetime.timedelta(days=1)
+    if not days and ok and is_workday(y, ow): days = [y]
+    return [x.strftime("%Y%m%d") for x in reversed(days)]
+
+def back_dates(date, days, offwork=None):
+    """--date D --days N：D 本身一定抓，再往回數 N-1 個上班日（版本 458）。"""
+    ow = offwork if offwork is not None else taiwan_offdays()
+    d0 = datetime.datetime.strptime(date, "%Y%m%d").date()
+    out, d = [d0], d0 - datetime.timedelta(days=1)
+    while len(out) < days and (d0 - d).days < 60:
+        if is_workday(d, ow): out.append(d)
+        d -= datetime.timedelta(days=1)
+    return [x.strftime("%Y%m%d") for x in out]
 
 def fetch_day(date, cfg=CONFIG, log=print):
     """一天：決標公告 → 每案的明細 → 得標廠商（每家一列，含留不留）。回 (rows, stats)"""
@@ -269,8 +309,9 @@ def main():
     else:
         date = date_arg or taipei_yesterday()
         days = 1 if days_arg == "auto" else int(days_arg or 1)
-        d0 = datetime.datetime.strptime(date, "%Y%m%d").date()
-        dates = [(d0 - datetime.timedelta(days=i)).strftime("%Y%m%d") for i in range(days)]
+        dates = back_dates(date, days)
+    if not dates:
+        print("昨天是假日、之前的也都抓過了，這次不用抓"); sys.exit(0)
     date = max(dates)   # index 的 lastFetched、給使用者看的 result-日期.csv 用最新那天
     all_wins = []; day_stats = []
     for d in dates:
