@@ -6108,3 +6108,10 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 
 - `tools/hire104-weekly.py` 網頁程式的 `openRecv(fresh)`：第一次照舊用固定名字開（不會多開分頁）；「重送到 Mac」按鈕改傳 `fresh=true`，一律開新分頁再送。
 - 其他沒動。測試：把產生出來的網頁程式用 JavaScriptCore 檢查語法；這週的結果已用同樣的做法（開新分頁）送回並寫進池子（新進 401 家，池子 9,457 家）。版號 20261129-456。
+
+## 標案抓取只走 IPv4（版本 457）
+
+11/29 晚上 Mac 補抓 11/22～11/28 時，中途每一案都「HTTP Error 403: Forbidden」。查出來是這台 Mac 走 IPv6 時 pcc-api.openfun.app 一律回 403，
+同一時間用 IPv4 連全部 200（API 只開給臺灣的位址，IPv6 的位址大概判不出國家）。`tools/fetch-pcc.py` 開頭把 `socket.getaddrinfo` 換成只回 IPv4，
+其他不動；Actions 與公司電腦本來就走 IPv4。另外 Mac 蓋上蓋子睡覺時 launchd 跑的那支會跟著停、醒來後網路沒接上又一直跳過，
+那一輪的資料不完整，等它結束後用 `--force` 重抓 11/22～11/28 覆蓋。測試：Mac 上用同樣的換法連 listbydate 回 200。版號 20261129-457。
