@@ -52,7 +52,9 @@ const SEED=[mk('1','安達投資有限公司','12345679')];
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(500);
  chk(await pg.locator('.subtab[data-tab=\"listed\"]').count()===1, '找名單底下有「上市櫃公司」');
  await pg.evaluate(()=>window.switchTab('listed')); await pg.waitForSelector('#listed-cards .card'); await pg.waitForTimeout(400);
- chk((await pg.$$eval('#listed-cards .card .card-name',a=>a.map(x=>x.textContent.trim()))).join('|')==='富味鄉食品股份有限公司|茂生農經股份有限公司' && /符合 2 家/.test(await pg.textContent('#listed-count')), '預設剔除實收資本額 50 億以上（台泥 772 億藏起來）');
+ // 版本 460：預設排序從資本額改成最新動態，這裡要驗的是「哪兩家留著」，所以不比先後
+ chk((await pg.$$eval('#listed-cards .card .card-name',a=>a.map(x=>x.textContent.trim()))).sort().join('|')==='富味鄉食品股份有限公司|茂生農經股份有限公司' && /符合 2 家/.test(await pg.textContent('#listed-count')), '預設剔除實收資本額 50 億以上（台泥 772 億藏起來）');
+ chk((await pg.$eval('#listed-sort',e=>e.value))==='active', '預設排序是「最新動態在前」（版本 460）');
  await pg.uncheck('#listed-hideBig'); await pg.waitForTimeout(300);
  const sub=await pg.textContent('#listed-sub');
  chk(/上市 1、上櫃 1、興櫃 1 家/.test(sub) && /投資公司 3 家/.test(sub) && /動態更新 2026\/10\/05（重大訊息到 10\/04、營收到 115\/9）/.test(sub), `副標：${sub}`);
