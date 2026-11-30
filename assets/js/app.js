@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261130-459';
+  const APP_VERSION = '20261130-460';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3465,10 +3465,10 @@
         const f = src.mod.dailyFacts ? src.mod.dailyFacts(r) : null;
         if (!f || !f.key) return;
         let c = byKey.get(f.key);
-        if (!c) { c = { key: f.key, name: f.name, recs: {}, signals: new Set(), ageRank: f.ageRank, capOk: f.capOk, phone: f.phone, mobile: !!f.mobile, branchRank: f.branchRank, order: idx, industry: '', indRank: 1 }; byKey.set(f.key, c); }
+        if (!c) { c = { key: f.key, name: f.name, recs: {}, signals: new Set(), ageRank: f.ageRank, capOk: f.capOk, phone: f.phone, mobile: !!f.mobile, branchRank: f.branchRank, order: idx, industry: '', indRank: 1, sigSrc: {} }; byKey.set(f.key, c); }
         if (c.recs[src.key]) return;   // 動保一家好幾件：留在那一頁排最前面的那件
         c.recs[src.key] = r;
-        f.signals.forEach((x) => c.signals.add(x));
+        f.signals.forEach((x) => { c.signals.add(x); if (!c.sigSrc[x]) c.sigSrc[x] = src.key; });   // sigSrc：這個訊號是哪一份名單給的（版本 460，合併頁照那份的日期排）
         c.ageRank = Math.min(c.ageRank, f.ageRank);
         if (f.capOk) c.capOk = true;
         c.phone = c.phone || f.phone;
@@ -3490,7 +3490,7 @@
       // 版本 436：跟別家借過最大的一件擔保金額（中租自己的不算）＝借得到的量級
       c.loanMax = tax && window.Chattel.casesOf ? window.Chattel.casesOf(tax).reduce((m, x) => (x.family !== 'chailease' && (x.amount || 0) > m ? x.amount : m), 0) : 0;
       const peer = tax && window.Chattel.peerLenderOf ? window.Chattel.peerLenderOf(tax) : '';
-      if (peer) c.signals.add(`跟同業借（${peer}）`);
+      if (peer) { c.signals.add(`跟同業借（${peer}）`); c.sigSrc[`跟同業借（${peer}）`] = 'ch'; }
       // 動保明細裡有兩家以上金主（租賃、銀行都算）＝很會用融資的公司，當強訊號（版本 354 使用者：「明細內有 2 間租賃或銀行的也優先給我」）
       const lenders = tax && window.Chattel.lenderCountOf ? window.Chattel.lenderCountOf(tax) : 0;
       if (lenders >= 2) c.signals.add(`動保 ${lenders} 家金主`);
@@ -3558,6 +3558,15 @@
   // 每次切到合併頁重新比對（版本 336；使用者：「在找名單那我新增過來到重點名單的客戶後他的狀態沒有變更」）：
   // 以前只在第一次合併時比對一次，之後在別的分頁、別台裝置加進名單或同步拉下來的，卡片還是「加入客戶名單」
   window.mixMine = (items) => { const mineOf = mixMineOf(); (items || []).forEach((it) => { it.mine = mineOf(it); }); };
+  /*
+   * 合併頁的「時事」篩選（版本 460；使用者 11/30：「好你幫我多做一個時事的篩選」）：照設定 topic-boost 現在有效的主題，
+   * 幫每一家標上對得上的主題（跟每日新名單 boostOf 同一個比法：行業或公司名稱），回主題名稱的清單。每次切到合併頁重標一次，主題換了不用重載。
+   */
+  window.mixTopics = (items) => {
+    const b = boostRead(todayISO());
+    (items || []).forEach((it) => { it.topic = b.themes.length ? boostOf(it, b.themes) : ''; });
+    return b.themes.map((t) => t.topic);
+  };
   window.mixCandidates = async () => {
     const srcs = MIX_SOURCES.filter((x) => x.mod() && x.mod().dailyCandidates);
     // 名單裡已經有的也列（使用者：「合併頁跟其他分頁不同，其他分頁我加入名單到重點名單後，在該分頁上還是留在上面」），卡片標「已在名單」
@@ -3572,7 +3581,7 @@
     window.mixOldHidden = all.length - merged.length;   // 合併頁底下寫「成立 10 年以上的 N 家不列」
     const mineOf = mixMineOf();
     return merged.map((c) => ({
-      key: c.key, name: c.name, signals: [...c.signals], buy: c.buy, mine: mineOf(c),
+      key: c.key, name: c.name, signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {},
       facts: srcs.filter((x) => c.recs[x.key]).map((x) => ({ key: x.key, tab: x.tab, label: x.label, ...(x.mod().cardFacts ? x.mod().cardFacts(c.recs[x.key]) : { name: c.name }) })),
     }));
   };
