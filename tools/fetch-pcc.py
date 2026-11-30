@@ -45,24 +45,6 @@ RESULT_HEAD = ["決標日期", "標案名稱", "招標機關", "案號", "得標
 # 版本 457 曾鎖只走 IPv4（11/29 晚上這台 Mac 走 IPv6 一律 403、IPv4 通）；版本 462 拿掉：對方是按 IP 限流，哪條線連太久就擋那條，
 # 鎖死一條反而被擋了就整個不能跑。回到系統預設，由作業系統挑線（Actions、公司電腦只有 IPv4，不受影響）。
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36", "Accept": "application/json"}
-# 版本 463：歐噴資料庫（data.openfun.tw）的 API 金鑰。11/30 匿名抓到一半被 429，API 回「若需穩定 API 存取，請前往歐噴資料庫申請帳號」；
-# 帶 Bearer Token 可解除流量限制（skill.md 寫的）。金鑰不進 repo：環境變數 OPENFUN_TOKEN 優先，否則讀使用者電腦上
-# ~/Library/Application Support/chailease-work/openfun-token.txt（跟「今天抓過」的戳記同一個資料夾，launchd 叫起來也讀得到）；都沒有就照舊匿名。
-TOKEN_FILE = os.path.join(os.environ.get("CHAILEASE_STAMP_DIR") or os.path.expanduser("~/Library/Application Support/chailease-work"), "openfun-token.txt")
-def load_token(env=None, path=None):
-    """金鑰：環境變數 OPENFUN_TOKEN → 檔案 → 空字串（匿名）。只回字串，呼叫端不要印出來。"""
-    t = ((os.environ if env is None else env).get("OPENFUN_TOKEN") or "").strip()
-    if t: return t
-    try:
-        with open(path or TOKEN_FILE, encoding="utf-8") as f: return f.read().strip()
-    except OSError:
-        return ""
-def headers(token=None):
-    h = dict(UA)
-    t = TOKEN if token is None else token
-    if t: h["Authorization"] = f"Bearer {t}"
-    return h
-TOKEN = load_token()
 
 # ---------- 純函式（測試在 pcc_test/test_fetch_pcc.py） ----------
 def parse_amount(s):
@@ -196,7 +178,7 @@ def get_json(url, cfg=CONFIG, log=print):
     last = None
     for i in range(cfg["retries"] + 1):
         try:
-            req = urllib.request.Request(url, headers=headers())
+            req = urllib.request.Request(url, headers=UA)
             with urllib.request.urlopen(req, timeout=60) as r:
                 ct = r.headers.get("content-type", "")
                 body = r.read()
@@ -204,8 +186,6 @@ def get_json(url, cfg=CONFIG, log=print):
             return json.loads(body.decode("utf-8", "ignore"))
         except Exception as e:
             last = e
-            if isinstance(e, urllib.error.HTTPError) and e.code == 401 and TOKEN:
-                log("  金鑰被拒（401）：到 https://data.openfun.tw/user 重新取一把，存回 openfun-token.txt")
             if i < cfg["retries"]: time.sleep(cfg["request_gap_sec"] * (i + 2))
     log(f"  請求失敗，跳過：{url.replace(cfg['base'], '')[:80]}（{last}）")
     return None
@@ -327,7 +307,6 @@ def main():
         dates = back_dates(date, days)
     if not dates:
         print("昨天是假日、之前的也都抓過了，這次不用抓"); sys.exit(0)
-    print("帶歐噴資料庫金鑰抓（不受匿名流量限制）" if TOKEN else "沒有金鑰，匿名抓（有流量限制；金鑰放 " + TOKEN_FILE + "）")
     date = max(dates)   # index 的 lastFetched、給使用者看的 result-日期.csv 用最新那天
     all_wins = []; day_stats = []
     for d in dates:

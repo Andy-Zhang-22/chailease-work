@@ -54,18 +54,6 @@ class T(unittest.TestCase):
         self.assertEqual(fp.outcome([bad, dict(bad, date="20261025")]), (fp.EXIT_ALL_DOWN, ["20261026", "20261025"]))
         self.assertEqual((fp.EXIT_OK, fp.EXIT_ALL_DOWN, fp.EXIT_PARTIAL), (0, 3, 4))   # pcc-daily.sh／.ps1 寫死這三個數字
 
-    def test_token(self):
-        # 版本 463：金鑰 環境變數 → 檔案 → 匿名；有金鑰才帶 Authorization
-        import tempfile
-        with tempfile.TemporaryDirectory() as d:
-            p = os.path.join(d, "openfun-token.txt")
-            self.assertEqual(fp.load_token(env={}, path=p), "")                       # 檔案不存在 → 匿名
-            open(p, "w").write("ofk_test_file\n")
-            self.assertEqual(fp.load_token(env={}, path=p), "ofk_test_file")          # 讀檔、去掉換行
-            self.assertEqual(fp.load_token(env={"OPENFUN_TOKEN": " ofk_env "}, path=p), "ofk_env")   # 環境變數優先
-        self.assertEqual(fp.headers("ofk_x")["Authorization"], "Bearer ofk_x")
-        self.assertNotIn("Authorization", fp.headers(""))
-        self.assertEqual(fp.headers("")["Accept"], "application/json")
     def test_catchup(self):
         # 版本 439：沒給日期時從上次抓到的隔天補到昨天，最多 7 天；版本 458：週末、國定假日、颱風假跳過也不算天數（11/13 五、14 六、15 日、16 一、17 二）
         ok = lambda: {"api_down": False}; bad = lambda: {"api_down": True}
