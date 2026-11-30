@@ -45,6 +45,14 @@
   /* ---------------- 讀同步檔的候選池 ---------------- */
   let rows = []; let at = 0; let loadedV = null;
   /** 池子裡一家（row 是 15 欄一列）→ 卡片資料；對不上 15 欄或沒統編的不收 */
+  /** ISO 週次「2026-W48」→ 那一週週一的日期 'YYYY-MM-DD'；看不懂回空字串 */
+  const weekMonday = (w) => {
+    const m = /^(\d{4})-W(\d{1,2})$/.exec(String(w || ''));
+    if (!m) return '';
+    const jan4 = new Date(Date.UTC(Number(m[1]), 0, 4));   // 1/4 一定在第 1 週
+    const mon = new Date(jan4.getTime() + ((Number(m[2]) - 1) * 7 - ((jan4.getUTCDay() || 7) - 1)) * 86400000);
+    return mon.toISOString().slice(0, 10);
+  };
   function toRecord(c, head) {
     const cells = parseLine(String(c.row || ''));
     const col = (name) => { const i = head.indexOf(name); return i >= 0 ? String(cells[i] || '').trim() : ''; };
@@ -59,6 +67,8 @@
     // 徵才擴編（版本 430）：Mac 每週把件數記成 hist=[[週, 件數], …]，最新一週比第一週多＝在擴編；舊格式沒 hist 就看備註那行
     const hist = Array.isArray(c.hist) ? c.hist.filter((h) => Array.isArray(h) && h.length === 2) : [];
     const grow = hist.length >= 2 && Number(hist[hist.length - 1][1]) > Number(hist[0][1]) ? { from: Number(hist[0][1]), to: Number(hist[hist.length - 1][1]) } : gm ? { from: Number(gm[1]), to: Number(gm[2]) } : null;
+    // 件數第一次比第一週多的那一週（版本 461）：名單上的老客戶「之後才開始擴編」要有個日期可以比；週次（2026-W48）換成那週的週一
+    const upAt = grow && hist.length >= 2 ? (hist.find((h) => Number(h[1]) > Number(hist[0][1])) || [])[0] : '';
     const r = {
       key: taxId, taxId, name: String(c.name || col('公司名稱')).trim(), tel: col('電話'), address: col('地址'), industry: col('產業別'),
       capital: (Number(col('資本額').replace(/\D/g, '')) || 0) * 1000,   // 仟元 → 元
@@ -66,7 +76,7 @@
       count: Number(c.count) || (m ? Number(m[1]) : 0), checked: m ? m[2].trim() : '',
       fin: String(c.fin || (fm ? fm[1] : '')).trim(),   // 徵財務主管的職稱（版本 417）
       ai: String(c.ai || (am ? am[1] : '')).trim(),   // 徵 AI 人才的職稱（版本 440；使用者：「想找這幾年有買 GPU 的客戶」→ 徵 AI 職缺當代理訊號，先只掛訊號不動排序）
-      grow,
+      grow, growAt: weekMonday(upAt),
     };
     r.branch = branchOf(r.address);
     return r;
