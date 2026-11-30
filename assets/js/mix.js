@@ -39,14 +39,17 @@
   let limit = PAGE;
   let loading = null;
   let status = [];
-  const f = { src: new Set(), sig: new Set(), cond: new Set(), phone: new Set(), mine: new Set(), q: '' };
+  const f = { src: new Set(), sig: new Set(), cond: new Set(), phone: new Set(), mine: new Set(), topic: new Set(), q: '' };
+  // 時事（版本 460）：現在有效的時事主題（設定 topic-boost）；每家對得上哪個主題由 app.js 的 mixTopics 標在 it.topic
+  let topics = [];
+  const markTopics = () => { topics = typeof global.mixTopics === 'function' ? global.mixTopics(items) : []; [...f.topic].forEach((t) => { if (!topics.includes(t)) f.topic.delete(t); }); };
   // 記住上次的篩選（版本 315；使用次數顯示三天篩了 37 次，多半是每次打開都在重設同一組）
   const FILTER_KEY = 'mix-filters-v1';
-  const saveF = () => { try { localStorage.setItem(FILTER_KEY, JSON.stringify({ src: [...f.src], sig: [...f.sig], cond: [...f.cond], phone: [...f.phone], mine: [...f.mine], q: f.q })); } catch (e) { /* 無痕 */ } };
+  const saveF = () => { try { localStorage.setItem(FILTER_KEY, JSON.stringify({ src: [...f.src], sig: [...f.sig], cond: [...f.cond], phone: [...f.phone], mine: [...f.mine], topic: [...f.topic], q: f.q })); } catch (e) { /* 無痕 */ } };
   const loadF = () => {
     let o = null; try { o = JSON.parse(localStorage.getItem(FILTER_KEY) || 'null'); } catch (e) { o = null; }
     if (!o || typeof o !== 'object') return;
-    ['src', 'sig', 'cond', 'phone', 'mine'].forEach((k) => { f[k] = new Set(Array.isArray(o[k]) ? o[k] : []); });
+    ['src', 'sig', 'cond', 'phone', 'mine', 'topic'].forEach((k) => { f[k] = new Set(Array.isArray(o[k]) ? o[k] : []); });
     f.q = typeof o.q === 'string' ? o.q : '';
   };
   const mmdd = (iso) => { const m = String(iso || '').match(/^\d{4}-(\d{2})-(\d{2})/); return m ? `${+m[1]}/${+m[2]}` : ''; };
@@ -85,6 +88,7 @@
   const PHONE = [['Y', '有電話'], ['M', '有手機'], ['N', '沒電話']];
   function passes(it, except) {
     if (!showHidden && isHid(it)) return false;
+    if (except !== 'topic' && f.topic.size && !f.topic.has(it.topic)) return false;   // 時事：按了幾個主題就列這幾個主題對得上的（或）
     if (except !== 'src' && f.src.size && !it.facts.some((x) => f.src.has(x.key))) return false;
     // 訊號是「且」（版本 424；使用者：「我在篩選訊號時，為什麼數字沒有減少」）：按「104 徵才中」再按「食品工廠」＝徵才中的食品工廠。來源、電話那幾組照舊是「或」
     if (except !== 'sig' && f.sig.size) { const keys = new Set(it.signals.map(sigKey)); for (const k of f.sig) if (!keys.has(k)) return false; }
@@ -95,6 +99,27 @@
     return terms.every((t) => it.blob.includes(t));
   }
   let showHidden = false;
+  /*
+   * 照日期排（版本 460；使用者 11/30：「像是剛得標這種的，明顯可以看出時間序的名單，都幫我預設從日期最近期到最早來看」）：
+   * 按了來源或訊號的籤，就照「那一份名單看到的日期」（得標日、動保登記月、清冊期別、進出口登記月…）從新到舊排；
+   * 同一天（同一月）的照原本的順序。沒有日期的（104 徵才中）排後面；什麼都沒按時照原本的順序（跟每日新名單同一套）。
+   */
+  const factDate = (x) => {
+    const ym = String(x.ym || '');
+    if (!/^\d{4}-\d{2}/.test(ym)) return '';
+    if (ym.length >= 10) return ym.slice(0, 10);
+    const d = String(x.info || '').match(/^\d{4}\/\d{1,2}\/(\d{1,2})/);   // 得標那一句開頭有日（2026/10/13 得標…）
+    return `${ym.slice(0, 7)}-${d ? String(d[1]).padStart(2, '0') : '00'}`;
+  };
+  function sortDate(it) {
+    const keys = new Set(f.src);
+    if (f.sig.size) it.signals.forEach((s) => { if (f.sig.has(sigKey(s)) && it.sigSrc && it.sigSrc[s]) keys.add(it.sigSrc[s]); });
+    let best = '';
+    it.facts.forEach((x) => { if (keys.has(x.key)) { const d = factDate(x); if (d > best) best = d; } });
+    // 「最近買設備」的日期在動保明細裡（不一定是卡片上那一件）
+    const buy = f.sig.has('最近買設備') && it.buy && /^\d{4}\/\d{2}$/.test(String(it.buy.ym || '')) ? `${it.buy.ym.replace('/', '-')}-00` : '';
+    return buy > best ? buy : best;
+  }
 
   function chips(host, options, set) {
     host.textContent = '';
@@ -107,6 +132,8 @@
   }
   function drawChips() {
     const count = (except, pred) => items.filter((it) => pred(it) && passes(it, except)).length;
+    $('#mix-gTopic').hidden = !topics.length;   // 沒有有效的時事主題就整組不出現
+    chips($('#mix-fTopic'), topics.map((t) => [t, t, count('topic', (it) => it.topic === t)]), f.topic);
     chips($('#mix-fSrc'), (global.MIX_SOURCES || []).map((s) => [s.key, s.label, count('src', (it) => it.facts.some((x) => x.key === s.key))]), f.src);
     const sigs = new Map();
     // 籤旁的數字＝「再加這個會剩幾家」：連目前按著的訊號一起算，所以會跟著減少（版本 424）
@@ -128,6 +155,7 @@
     const top = el('div', { className: 'card-top' }, [
       el('span', { className: 'card-name' }, [findbiz(d.taxId, it.name), copyName(it.name)]),
       ...it.signals.map((s) => el('span', { className: 'badge badge-up', textContent: s })),
+      it.topic ? el('span', { className: 'badge badge-up badge-topic', textContent: `時事（${it.topic}）` }) : '',
       d.branchKey ? el('span', { className: 'badge badge-branch', textContent: d.branchKey }) : '',
       !it.mine ? '' : it.mine.declined
         ? el('span', { className: 'badge badge-own', textContent: `名單上是禁止推廣${it.mine.lastDate ? `・${mmdd(it.mine.lastDate)}` : ''}` })
@@ -165,6 +193,12 @@
     if (!root || !items) return;
     drawChips();
     current = items.filter((it) => passes(it, null));
+    let byDate = false;
+    if (f.src.size || f.sig.size) {
+      const rows = current.map((it, i) => [it, sortDate(it), i]);
+      byDate = rows.some((x) => x[1]);
+      if (byDate) current = rows.sort((a, b) => (a[1] === b[1] ? a[2] - b[2] : a[1] < b[1] ? 1 : -1)).map((x) => x[0]);
+    }
     saveF();
     const host = $('#mix-cards');
     host.textContent = '';
@@ -173,7 +207,7 @@
     const mineN = current.filter((it) => it.mine).length;
     const oldN = Number(global.mixOldHidden) || 0;   // 版本 452：成立 10 年以上的不列，寫出藏了幾家
     const notes = [multi ? `${multi} 家出現在兩份以上的名單` : '', mineN ? `${mineN} 家已在名單` : ''].filter(Boolean);
-    $('#mix-count').innerHTML = `符合 <b>${current.length.toLocaleString()}</b> 家<span class="muted">${notes.length ? `　／ 其中 ${notes.join('、')}` : ''}${oldN ? `　／ 成立 10 年以上的 ${oldN.toLocaleString()} 家不列` : ''}</span>`;
+    $('#mix-count').innerHTML = `符合 <b>${current.length.toLocaleString()}</b> 家<span class="muted">${notes.length ? `　／ 其中 ${notes.join('、')}` : ''}${oldN ? `　／ 成立 10 年以上的 ${oldN.toLocaleString()} 家不列` : ''}${byDate ? '　／ 照日期從新到舊排' : ''}</span>`;
     $('#mix-more').hidden = current.length <= limit;
     $('#mix-empty').hidden = !!current.length;
     $('#mix-empty').textContent = items.length ? '沒有符合條件的，把篩選放寬試試。' : '各份名單都還沒載好。';
@@ -201,6 +235,7 @@
       items = got.map((it) => { const d = digest(it); return { ...it, d, blob: [it.name, d.taxId, d.address, d.tel, ...it.signals, ...it.facts.map((x) => `${x.label} ${x.info || ''}`)].join(' ').toLowerCase() }; });
     } catch (err) { console.error(err); toast(`新名單合併失敗：${err.message}`); items = []; }
     $('#mix-loading').hidden = true;
+    markTopics();
     render();
   }
 
@@ -211,6 +246,7 @@
     const filters = el('details', { className: 'leads-filters', id: 'mix-filters' }, [
       el('summary', {}, [el('strong', { textContent: '篩選' })]),
       // data-group：使用統計只記「篩選（哪一組）」，不記籤上的字，才看得出哪一組該改預設
+      Object.assign(group('時事（每天的新名單先挑這些）', el('div', { className: 'chips', id: 'mix-fTopic', 'data-group': '時事' })), { id: 'mix-gTopic', hidden: true }),
       group('來源', el('div', { className: 'chips', id: 'mix-fSrc', 'data-group': '來源' })),
       group('訊號', el('div', { className: 'chips', id: 'mix-fSig', 'data-group': '訊號' })),
       group('電話', el('div', { className: 'chips', id: 'mix-fPhone', 'data-group': '電話' })),
@@ -240,7 +276,7 @@
     $('#mix-q').oninput = (e) => { clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value; limit = PAGE; render(); }, 120); };
     $('#mix-more').onclick = () => { limit += PAGE; render(); };
     $('#mix-hidden').onclick = () => { showHidden = !showHidden; limit = PAGE; render(); };
-    $('#mix-reset').onclick = () => { f.src.clear(); f.sig.clear(); f.cond.clear(); f.phone.clear(); f.mine.clear(); f.q = ''; $('#mix-q').value = ''; showHidden = false; limit = PAGE; render(); };
+    $('#mix-reset').onclick = () => { f.src.clear(); f.sig.clear(); f.cond.clear(); f.phone.clear(); f.mine.clear(); f.topic.clear(); f.q = ''; $('#mix-q').value = ''; showHidden = false; limit = PAGE; render(); };
   }
 
   function show() {
@@ -253,6 +289,7 @@
       return;
     }
     if ((global.srcHiddenVersion || 0) !== seenVersion) { loading = reload(); return; }
+    markTopics();   // 時事主題可能剛同步進來或過期（版本 460）
     if (items && typeof global.mixMine === 'function') global.mixMine(items);   // 名單變了（別的分頁加的、同步拉的）重新比對（版本 336）
     render();
   }
