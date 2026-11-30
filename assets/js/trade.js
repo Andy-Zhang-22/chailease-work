@@ -472,35 +472,50 @@
     );
   }
 
-  let starting = null;
-  function start() {
-    if (starting) return starting;
-    starting = (async () => {
-      build();
+  /*
+   * 只載資料、不畫畫面（版本 461）：主力名單要用統編對「登記進出口」（app.js pubEventsOf → factsOf），
+   * 不能為了這個把整頁隱藏的卡片畫出來。start() 也走這裡；失敗會帶 stage（'index'／'csv'）讓畫面寫對原因，下次再試。
+   */
+  let dataLoading = null;
+  function ensureData() {
+    if (dataLoading) return dataLoading;
+    dataLoading = (async () => {
+      const stage = (name, err) => { err.stage = name; return err; };
       try {
         const res = await fetch(`${DATA_BASE}index.json?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         index = await res.json();
-      } catch (err) {
-        $('#trade-empty').hidden = false;
-        $('#trade-empty').textContent = '還沒有抓好的資料。GitHub Actions 每月會自動抓，也可以到 repo 的 Actions 頁手動執行「每月出進口廠商」。';
-        return;
-      }
-      $('#trade-sub').textContent = `${(index.cities || []).join('、')}的出進口廠商 ${Number(index.total || 0).toLocaleString()} 家（有電話 ${Number(index.withPhone || 0).toLocaleString()}）　·　這裡列原始登記在最近 ${index.months || 24} 個月內的 ${Number(index.recent || 0).toLocaleString()} 家　·　貿易署檔案 ${String(index.lastModified || '').replace(/^\w+, /, '').slice(0, 11)}，上次抓取 ${String(index.generatedAt || '').slice(0, 10).replace(/-/g, '/')}${index.foundedAt ? '　·　成立年、資本額查商工登記補的' : ''}`;
-      $('#trade-loading').hidden = false;
-      $('#trade-loading').textContent = '下載資料…';
+      } catch (err) { throw stage('index', err); }
       try {
         const csvRes = await fetch(`${DATA_BASE}trade.csv?t=${index.generatedAt}`, { cache: 'force-cache' });
         if (!csvRes.ok) throw new Error(`trade.csv：HTTP ${csvRes.status}`);
         const table = parseCsv(await csvRes.text());
         const head = table[0] || [];
+        rows.length = 0;
         table.slice(1).forEach((cells) => { const o = {}; head.forEach((h, i) => { o[h] = cells[i] || ''; }); rows.push(toRecord(o)); });
+      } catch (err) { throw stage('csv', err); }
+    })();
+    dataLoading.catch(() => { dataLoading = null; });
+    return dataLoading;
+  }
+  let starting = null;
+  function start() {
+    if (starting) return starting;
+    starting = (async () => {
+      build();
+      $('#trade-loading').hidden = false;
+      $('#trade-loading').textContent = '下載資料…';
+      try {
+        await ensureData();
       } catch (err) {
         $('#trade-loading').hidden = true;
         $('#trade-empty').hidden = false;
-        $('#trade-empty').textContent = `資料下載失敗：${err.message}`;
+        $('#trade-empty').textContent = err.stage === 'index'
+          ? '還沒有抓好的資料。GitHub Actions 每月會自動抓，也可以到 repo 的 Actions 頁手動執行「每月出進口廠商」。'
+          : `資料下載失敗：${err.message}`;
         return;
       }
+      $('#trade-sub').textContent = `${(index.cities || []).join('、')}的出進口廠商 ${Number(index.total || 0).toLocaleString()} 家（有電話 ${Number(index.withPhone || 0).toLocaleString()}）　·　這裡列原始登記在最近 ${index.months || 24} 個月內的 ${Number(index.recent || 0).toLocaleString()} 家　·　貿易署檔案 ${String(index.lastModified || '').replace(/^\w+, /, '').slice(0, 11)}，上次抓取 ${String(index.generatedAt || '').slice(0, 10).replace(/-/g, '/')}${index.foundedAt ? '　·　成立年、資本額查商工登記補的' : ''}`;
       $('#trade-loading').hidden = true;
       ready = true;
       if (global.Chattel && global.Chattel.ensureData) global.Chattel.ensureData().then(() => { if (ready) render(); }).catch(() => {});   // 動保載好才知道誰跟同業借（利率不敏感）
@@ -568,5 +583,5 @@
     const r = factIdx.get(String(taxId || '').replace(/\D/g, ''));
     return r ? cardFacts(r) : null;
   }
-  global.Trade = { show, dailyFacts, cardFacts, factsOf, toRecord, monthsSince, whenOf, qualOf, ageOf, isMobile, phoneKinds, toStandardCsv, noteFor, phoneOf, ensurePhones, hasPhone, phoneKindsOf, telOf, nearby, dailyCandidates, DAILY_PRIORITY };
+  global.Trade = { show, ensureData, dailyFacts, cardFacts, factsOf, toRecord, monthsSince, whenOf, qualOf, ageOf, isMobile, phoneKinds, toStandardCsv, noteFor, phoneOf, ensurePhones, hasPhone, phoneKindsOf, telOf, nearby, dailyCandidates, DAILY_PRIORITY };
 })(window);
