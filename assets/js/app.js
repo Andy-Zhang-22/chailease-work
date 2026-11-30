@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261130-460';
+  const APP_VERSION = '20261130-461';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1204,6 +1204,8 @@
       const aw = window.Pcc && window.Pcc.lookup ? window.Pcc.lookup(out.taxId) : null;
       out.newAward = aw && aw.regMonths != null && aw.regMonths < 6 ? aw : null;
     }
+    // 公開名單上看到的動靜（版本 461）：補助、新商辦／新廠、登記工廠、登記進出口、徵才擴編——oppOf 拿來標「📈 有新變化」
+    out.pubEvents = pubEventsOf(out.taxId);
     out.chattelKinds = out.chattel.length
       ? ['has', out.chattelNext && out.chattelNext.days <= 92 ? 'm3' : '', out.chattelNext && out.chattelNext.days <= 366 ? 'm12' : ''].filter(Boolean)
       : ['none'];
@@ -2823,6 +2825,35 @@
   const awardDateLabel = (a) => (a && a.ym ? `${a.ym.y}/${String(a.ym.m).padStart(2, '0')}${a.ym.d ? `/${String(a.ym.d).padStart(2, '0')}` : ''}` : '');
   const wanLabel = (n) => `${Math.round(Number(n) / 10000).toLocaleString()} 萬`;
   const OPP_REG_KINDS = ['capitalUp', 'address', 'owner', 'other'];
+  /*
+   * 公開名單上看到的動靜（版本 461；使用者 11/30 問主力名單跟找名單的資訊有沒有串在一起，聽完哪些還沒串：「好照你說的做」）。
+   * 以前名單上的客戶只有得標、動保、商工登記三種會回頭提醒；補助、新商辦／新廠、登記工廠、登記進出口、徵才擴編只在挑進來的當下寫進備註。
+   * 這裡用統編去對各份名單（有載好的才對得到），回 [{ date: 'YYYY-MM' 或 'YYYY-MM-DD', label }]；要不要提醒由 oppOf 決定。
+   */
+  function pubEventsOf(tax) {
+    const t = String(tax || '').replace(/\D/g, '');
+    if (t.length !== 8) return [];
+    const ev = [];
+    const ymS = (ym) => (ym && ym.y ? `${ym.y}-${String(ym.m).padStart(2, '0')}` : '');
+    const push = (date, label) => { if (date && label) ev.push({ date, label }); };
+    try {
+      const ind = window.Industry && window.Industry.lookup ? window.Industry.lookup(t) : null;
+      if (ind) {
+        if (ind.sbir) push(ymS(ind.sbir.ym), `拿到${(ind.kinds || []).includes('創業補助') && !(ind.kinds || []).includes('研發補助') ? '創業' : '研發'}補助`);
+        if (ind.permit) push(ymS(ind.permit.ym), ind.permit.stage === '進駐' ? '進駐新商辦' : ind.permit.stage === '使照' ? `${ind.permit.use}剛蓋好` : `正在蓋${ind.permit.use}`);
+        if (ind.newSite) push(ymS(ind.newSite.ym), `多了${ind.newSite.what}`);
+      }
+      const fac = window.Factory && window.Factory.lookup ? window.Factory.lookup(t) : null;
+      if (fac) push(ymS(fac.ym), '登記工廠');
+      const tr = window.Trade && window.Trade.factsOf ? window.Trade.factsOf(t) : null;
+      if (tr && /^\d{4}-\d{2}$/.test(String(tr.ym || ''))) push(tr.ym, '登記進出口');
+      const hi = window.Hire104 && window.Hire104.lookup ? window.Hire104.lookup(t) : null;
+      if (hi && hi.grow && hi.growAt) push(hi.growAt, `徵才擴編 ${hi.grow.from}→${hi.grow.to} 件`);
+    } catch (e) { console.error('公開名單的動靜', e); }
+    return ev;
+  }
+  /** 這個動靜是不是在上次聯絡之後：有日的看日；只有月份的——比上次聯絡晚一個月以上才算，同一個月的要 30 天沒聯絡才算（分不出先後，剛聯絡完不吵） */
+  const pubEventAfter = (date, last, sinceLast) => (!last ? true : date.length >= 10 ? date >= last : date > last.slice(0, 7) || (date === last.slice(0, 7) && sinceLast >= 30));
   function oppOf(r) {
     if (offLimits(r)) return [];
     const today = todayISO();
@@ -2845,6 +2876,12 @@
       const d = awardIso(r.newAward);
       if (d && (!r.lastDate || d >= r.lastDate) && -dayDiff(d) <= 120) { out.push('fresh'); r.oppFresh = { date: d, award: r.newAward }; }
     }
+    // 聯絡過之後，公開名單上又有新動靜（版本 461）：補助、新商辦／新廠、登記工廠、登記進出口、徵才擴編。120 天內的才提醒，取最近的一個
+    if (!out.includes('fresh') && r.outcome !== 'new') {
+      const hit = (r.pubEvents || []).filter((e) => pubEventAfter(e.date, r.lastDate || '', sinceLast) && -dayDiff(e.date.length >= 10 ? e.date : `${e.date}-01`) <= (e.date.length >= 10 ? 120 : 150))
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0];
+      if (hit) { out.push('fresh'); r.oppFresh = { date: hit.date, pub: hit.label }; }
+    }
     return out;
   }
   /** 卡片、提醒列上的一句話：「新鑫 2026/12 到期」「增資 9/16」 */
@@ -2852,6 +2889,7 @@
     if (kind === 'renew' && r.oppRenew) return `${window.Chattel.lenderShort(r.oppRenew.lender.name)} ${String(r.oppRenew.end || '').slice(0, 7)} 到期`;
     if (kind === 'fresh' && r.oppFresh) {
       if (r.oppFresh.award) return `得標${r.oppFresh.award.amount ? ` ${wanLabel(r.oppFresh.award.amount)}` : ''} ${regKindDateLabel(r.oppFresh.date)}`;
+      if (r.oppFresh.pub) return `${r.oppFresh.pub} ${r.oppFresh.date.length >= 10 ? regKindDateLabel(r.oppFresh.date) : r.oppFresh.date.replace('-', '/')}`;
       const k = (r.oppFresh.kinds || []).filter((x) => OPP_REG_KINDS.includes(x)).map((x) => REG_KIND_LABEL[x]).join('、');
       return `${k} ${regKindDateLabel(r.oppFresh.date)}`;
     }
@@ -4953,7 +4991,7 @@
       r.newFactory ? el('span', { className: 'badge badge-opp', textContent: `🏭 新登記工廠 ${r.newFactory.ym.y}/${String(r.newFactory.ym.m).padStart(2, '0')}`, title: `經濟部生產中工廠清冊：${r.newFactory.name}${r.newFactory.products ? `，主要產品 ${r.newFactory.products}` : ''}` }) : '',
       r.newAward ? el('span', { className: 'badge badge-opp', textContent: `🏆 剛得標 ${awardDateLabel(r.newAward)}${r.newAward.amount ? `（${wanLabel(r.newAward.amount)}）` : ''}`, title: `政府電子採購網決標公告：${r.newAward.tender || ''}${r.newAward.agency ? `（${r.newAward.agency}）` : ''}` }) : '',
       (r.opp || []).includes('renew') ? el('span', { className: 'badge badge-opp', textContent: '🔁 換約時機', title: `跟同業的動保 ${oppText(r, 'renew')}，30 天內沒聯絡過` }) : '',
-      (r.opp || []).includes('fresh') ? el('span', { className: 'badge badge-opp', textContent: `📈 ${oppText(r, 'fresh')}`, title: r.chance === 'no' ? '標了無機會之後，商工登記又有變更' : '很久沒聯絡，這段時間商工登記有變更' }) : '',
+      (r.opp || []).includes('fresh') ? el('span', { className: 'badge badge-opp', textContent: `📈 ${oppText(r, 'fresh')}`, title: r.oppFresh && r.oppFresh.pub ? '上次聯絡之後，公開名單上又有新動靜' : r.chance === 'no' ? '標了無機會之後，商工登記又有變更' : '很久沒聯絡，這段時間商工登記有變更' }) : '',
       r.foreignCorps.length ? el('span', { className: 'badge badge-foreign', textContent: r.havenCorps.length ? '🌏 境外控股' : '🌏 外國法人股東', title: `董監事裡的法人：${r.foreignCorps.join('、')}（商工登記）` }) : '',
       r.remindAt ? el('span', { className: `badge badge-remind ${r.remindAt <= Date.now() ? 'is-due' : ''}`, textContent: `⏰ ${whenLabel(r.remindAt)} 回撥` }) : '',
       r.pinDate ? el('span', { className: 'badge badge-pin', textContent: `📌 固定 ${dateLabel(r.nextDate).slice(5)}`, title: '這天一定要打：重排、挪日、移到下週都不會動到' }) : '',
@@ -9402,6 +9440,13 @@ export default {
     if (window.Pcc && window.Pcc.ensureData) {
       window.Pcc.ensureData().then(() => { chattelVersion += 1; render(); }).catch(() => {});
     }
+    // 版本 461：產業名單（補助、新商辦）、出進口、104 池子也在背景載——名單上的老客戶之後有新動靜才標得出「📈 有新變化」。晚幾秒再載，不擋開場
+    setTimeout(() => {
+      const again = () => { chattelVersion += 1; render(); };
+      if (window.Industry && window.Industry.ensureData) window.Industry.ensureData().then(again).catch(() => {});
+      if (window.Trade && window.Trade.ensureData) window.Trade.ensureData().then(again).catch(() => {});   // 只載資料，不畫那一頁
+      if (window.Hire104 && window.Hire104.ensureData) window.Hire104.ensureData().then(again).catch(() => {});
+    }, 4000);
     checkForUpdate();
     dropOldDossierDb();
     // 查核欄位改版了：把「今天已經跑過」的記號清掉，馬上重查一次補上新欄位
