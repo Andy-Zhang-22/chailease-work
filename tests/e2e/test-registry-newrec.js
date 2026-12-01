@@ -35,6 +35,11 @@ const REG={'12345678':row('12345678','查得到甲',{Capital_Stock_Amount:'90000
  chk(/變更登記\s*未查核：查不到/.test(d)&&/商工登記查不到這家/.test(d), `查不到的註明原因：${d.match(/變更登記.{0,40}/)?.[0]}`);
  const st=await pg.evaluate(async()=>(await window.Store.allStates()).map(s=>({id:s.recordId,regAt:!!s.regAt,err:s.regError||''})));
  chk(st.some(s=>s.regAt&&s.err)&&st.some(s=>s.regAt&&!s.err), `狀態：一筆查到、一筆記了查不到：${JSON.stringify(st)}`);
+ // 這兩項在線上偶爾會掛、本機重現不了（2026/12/01）：掛的時候把當下的提示與查詢回的原因印出來（公司是假的，原因只有來源名稱與錯誤字樣）
+ if(!(st.some(s=>s.regAt&&s.err)&&st.some(s=>s.regAt&&!s.err))){
+   const why=await pg.evaluate(async()=>{ const r=await window.Registry.lookupCompany({taxId:'87654321',name:'查不到乙'},{useMirror:localStorage.getItem('registry-mirror')==='1'}); const sts=(await window.Store.allStates()).map(x=>({id:x.recordId,keys:Object.keys(x).sort().join(',')})); return {toast:(document.querySelector('#toast')||{}).textContent||'', ok:r.ok, reason:String(r.reason||'').slice(0,600), n:(r.attempts||[]).length, sts}; });
+   chk(false, '（診斷，執行器只顯示 FAIL 行）'+JSON.stringify(why));
+ }
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
  const chips=await pg.evaluate(()=>[...document.querySelectorAll('#fltRegChange .chip')].map(c=>c.textContent.trim()));
  chk(chips.includes('1 未查核'), `篩選：查不到的仍算未查核：${chips}`);
@@ -45,6 +50,12 @@ const REG={'12345678':row('12345678','查得到甲',{Capital_Stock_Amount:'90000
  d=(await pg.textContent('#drawerBody')).replace(/\s+/g,' ');
  chk(/變更登記\s*未查核\s*還沒查過商工登記/.test(d), `沒開自動更新：未查核並說明原因：${d.match(/變更登記.{0,30}/)?.[0]}`);
  chk((await pg.locator('#filters [data-group="territory"]').count())===0, '服務區域篩選已拿掉');
+ // 版本 466：同一筆同時被兩個背景動作存（商工登記查核＋法人股東），後寫的不能把先寫的蓋掉。
+ // 以前兩邊都先讀到舊的那一列再各自整列寫回，線上偶爾就把剛記的「查不到」洗掉（上面那兩項掛的原因）；現在同一筆排隊存。
+ const both=await pg.evaluate(async()=>{ const id=(await window.Store.allStates())[0].recordId;
+   await Promise.all([window.saveStateForTest(id,{raceA:'甲寫的'}), window.saveStateForTest(id,{raceB:'乙寫的'}), window.saveStateForTest(id,{raceC:'丙寫的'})]);
+   const s=await window.Store.getState(id); return [s.raceA,s.raceB,s.raceC].join('|'); });
+ chk(both==='甲寫的|乙寫的|丙寫的', `同一筆同時存三次，三個欄位都在（不會互相蓋掉）：${both}`);
  console.log('ERRORS:', errs.length?errs:'none'); console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);
 })();

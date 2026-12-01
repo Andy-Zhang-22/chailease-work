@@ -6210,3 +6210,33 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
   都沒有就照舊匿名。`headers()` 有金鑰才多帶 `Authorization: Bearer …`，每個請求都帶。開跑印一行「帶歐噴資料庫金鑰抓」或「沒有金鑰，匿名抓」，金鑰本身不印。401 時提示去重取一把。
 - 金鑰不進 repo、不進對話：使用者自己存進那個檔案（`echo '金鑰' > "$HOME/Library/Application Support/chailease-work/openfun-token.txt"`）。公司電腦（Windows）用環境變數 `OPENFUN_TOKEN`，但那台連不上 GitHub，暫時用不到。
 - 測試：`pcc_test/test_fetch_pcc.py` 加 `test_token`（檔案不存在→匿名、讀檔去換行、環境變數優先、有金鑰才帶 Authorization），Mac 上 6 項全過。版號 20261201-464。
+
+## 政府標案改在 GitHub Actions 上每天自動抓（版本 465）
+
+使用者 2026/12/01 早上問雲端這邊能不能帶金鑰跑標案；確認真正要解決的是「Mac 不一定每天開、公司電腦又推不上 GitHub，希望每天自動抓」（「沒錯」）。
+
+- **探路**（一次性的 `probe-pcc.yml`，只印狀態碼與筆數，跑完刪了）：12/01 08:3x 從 GitHub Actions **不帶金鑰**連 `pcc-api.openfun.app/api/listbydate` 回 HTTP 200、2,755 筆。
+  以前「從 Actions 連會被 Cloudflare 擋」（版本 378 時的狀況）已經沒有了。同一時間使用者的手機（4G）匿名連是 429——匿名的流量是按 IP 算的。
+  Claude 的雲端環境（不是 Actions）預設連不到這個主機，也不適合每天跑，沒有走那條路。
+- **`.github/workflows/fetch-pcc.yml`**：每天台灣 05:37（`cron: 37 21 * * *`）＋手動觸發（可指定日期、天數）。做的事跟 `tools/pcc-daily.sh` 一樣：
+  `fetch-pcc.py --days auto` 從 `index.json` 記的最後一天接著補到昨天 → 有新資料就在同一支裡補成立日與資本額 → 推上分支 → 叫「得標資料自動合併」。
+  用 `GITHUB_TOKEN` 推的不會觸發別的 workflow，所以補成立日放在同一支、自動合併用 `gh workflow run` 叫。跟 `daily-pcc.yml` 排同一條（`concurrency: daily-pcc`）。
+- **金鑰**：repo secret `OPENFUN_TOKEN` 有設就帶（`fetch-pcc.py` 本來就讀這個環境變數），沒設照舊匿名。匿名一天一次、一次補一兩天夠用；
+  一次要補很多天、或開始被 429 時，到 data.openfun.tw 申請帳號，把金鑰存成 secret（GitHub → Settings → Secrets and variables → Actions → New repository secret）。金鑰不進 repo、不進對話。
+- **Mac、公司電腦的排程不用關**：都是從 `index.json` 接著抓，Actions 先抓到，它們就「之前的都抓過了，這次不用抓」。之後要不要拿掉，使用者決定。
+- GitHub 的排程常延後：Claude 每個上班日 06:35 的排程任務多看這一支，沒跑就手動按。
+- 測試：workflow 的 YAML 驗過；12/01 手動觸發一次（資料已到昨天，走「不用抓」那條）。第一次真的抓是 12/02 清晨那一次，06:35 的檢查會回報。網站程式沒改，版號 20261201-465 只為了對齊 README。
+
+## 同一筆客戶的存檔排隊，背景動作不再互相蓋掉（版本 466）
+
+版本 465 要合併時，線上的自動測試第 1 組偶爾失敗（`test-registry-newrec.js`：新增一家查不到的公司，詳細頁應該寫「未查核：查不到」，結果還是「未查核」）；
+同一個 commit 跑兩次、一次過一次不過，本機怎麼跑都過。
+
+- **原因**（讓測試在失敗時印出當下的狀態才看出來）：提示是「新客戶已查核商工登記（1 筆查不到）」，查核有跑、也存了；
+  但那一筆的狀態只剩 `corps`（法人股東），`regAt`／`regError` 不見了。`saveState` 是「讀資料庫當下那一列 → 合併 → 整列寫回」，中間有 await；
+  新增客戶後「商工登記查核」和「查董監事的法人股東」同時存同一筆，兩邊都先讀到舊的那一列，後寫的把先寫的蓋掉。
+  本機連不到法人股東的來源（那一支不存檔）所以撞不到；線上連得到就偶爾撞上。使用者的裝置也一樣會撞到：新客戶剛查完又變回「未查核」。
+  跟版本 461／465 無關，是原本就有的競爭。
+- **修法**（app.js）：`saveState` 改成每筆一條佇列（`saveQueue`），前一個存完才輪下一個、前一個失敗不擋後面；原本的內容改名 `saveStateNow`。別的筆不互相等。
+- **測試**：`test-registry-newrec.js` 多一項「同一筆同時存三次，三個欄位都在」（拿掉佇列會掛：三次掉兩次）；
+  原本那兩項失敗時會多印一行診斷（提示文字、查詢回的原因、狀態裡有哪些欄位）。`npm test` 與 e2e 四組全過。版號 20261201-466。

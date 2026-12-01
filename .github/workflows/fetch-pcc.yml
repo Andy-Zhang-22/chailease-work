@@ -1,0 +1,103 @@
+# 政府標案得標：在 GitHub Actions 上每天抓（版本 465）。
+# 使用者 2026/12/01：Mac 不一定每天開、公司電腦又推不上 GitHub，想不用開 Mac、每天自動抓標案（「沒錯」）。
+# 探路（一次性的 probe-pcc.yml，跑完刪了）：12/01 從 Actions 不帶金鑰連 /api/listbydate 回 HTTP 200、2,755 筆——
+# 以前「從 Actions 連會被 Cloudflare 擋」（daily-pcc.yml 開頭寫的）的狀況已經沒有了。
+#
+# 做的事跟使用者電腦上的 tools/pcc-daily.sh 一樣：
+#   1. tools/fetch-pcc.py --days auto：從 leads/pcc/index.json 記的最後一天接著補到昨天（台灣時間），最多 7 個上班日
+#   2. 有新資料就在同一支裡補公司成立日與資本額（跟 daily-pcc.yml 同一行指令）
+#   3. 推上分支，再叫「得標資料自動合併」（用 GITHUB_TOKEN 推的不會觸發別的 workflow，所以要自己叫）
+# 金鑰：repo secret OPENFUN_TOKEN 有設就帶（fetch-pcc.py 讀這個環境變數），沒設照舊匿名。
+#   匿名有流量限制（歐噴資料庫按 IP 算），一天一次、一次補一兩天夠用；要穩定就到 data.openfun.tw 申請帳號，把金鑰存成 secret。
+# Mac、公司電腦的排程照舊可以開著：都是從 index.json 接著抓，誰先抓到，另一邊就沒事做，不會重複。
+# 記錄是公開的：fetch-pcc.py 只印每天的筆數統計，不印廠商。
+name: 每日政府標案得標（Actions 抓）
+
+on:
+  schedule:
+    - cron: '37 21 * * *'   # 台灣 05:37（決標公告是前一天的）；GitHub 排程常延後，Claude 06:35 的排程任務會看、沒跑就補按
+  workflow_dispatch:
+    inputs:
+      date:
+        description: '指定日期 YYYYMMDD（不填＝從上次抓到的隔天補到昨天）'
+        required: false
+        default: ''
+      days:
+        description: '從 date 往回抓幾天（不填＝auto）'
+        required: false
+        default: 'auto'
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: write
+  actions: write   # 最後要叫「得標資料自動合併」
+
+concurrency:
+  group: daily-pcc   # 跟補成立日那支排同一條，不會同時推 leads/pcc
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    env:
+      TZ: Asia/Taipei
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 抓決標公告（只印筆數）
+        id: fetch
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
+          DATE: ${{ inputs.date }}
+          DAYS: ${{ inputs.days || 'auto' }}
+        run: |
+          # fetch-pcc.py 的結束代碼：0 每天都抓到；4 有幾天 API 掛、成功的天照寫；3 全掛、什麼都沒寫
+          set +e
+          python3 tools/fetch-pcc.py --date "$DATE" --days "$DAYS" | tee fetch-pcc.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          case "$rc" in
+            0|4) ;;
+            3) git checkout -q -- leads/pcc; echo "標案 API 連不上，這次沒抓到（明天會接著補）" | tee -a fetch-pcc.log ;;
+            *) git checkout -q -- leads/pcc; echo "抓取失敗（結束代碼 $rc）"; exit 1 ;;
+          esac
+          git add leads/pcc
+          if git diff --cached --quiet; then echo "changed=no" >> "$GITHUB_OUTPUT"; echo "沒有新資料，不用推" | tee -a fetch-pcc.log
+          else echo "changed=yes" >> "$GITHUB_OUTPUT"; fi
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-pcc.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@v5
+        if: steps.fetch.outputs.changed == 'yes'
+        with:
+          node-version: '22'
+
+      - name: 補上公司成立日與資本額
+        if: steps.fetch.outputs.changed == 'yes'
+        continue-on-error: true
+        run: node tools/fill-founded.mjs --source pcc --minutes 30 --concurrency 4
+
+      - name: 存回 repo
+        if: steps.fetch.outputs.changed == 'yes'
+        env:
+          RC: ${{ steps.fetch.outputs.rc }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A leads/pcc
+          today="$(date +%Y-%m-%d)"
+          if [ "$RC" = 4 ]; then msg="政府標案得標名單：$today（Actions 抓；部分日期 API 連不上）"; else msg="政府標案得標名單：$today（Actions 抓）"; fi
+          git commit -q -m "$msg"
+          git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME"
+          git push -q origin "HEAD:$GITHUB_REF_NAME"
+          echo "推上 $GITHUB_REF_NAME 了"
+
+      - name: 叫「得標資料自動合併」
+        if: steps.fetch.outputs.changed == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run auto-merge-leads.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
