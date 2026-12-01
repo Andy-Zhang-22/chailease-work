@@ -6200,3 +6200,13 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
   但使用者看了申請頁面後說「我不會用」「請幫我改用之前的方式去抓」「拿掉」，整個 revert 掉（沒用到的功能不留）。費用頁寫手機認證後免費到 2026 年底，以後想接再做。
   現在的做法：匿名抓；一次補多天會被 429，所以每天開 Mac 讓排程抓一天最穩；要補多天就最舊的先、一天補完歇 15 分鐘，被擋就等 30 分鐘再探。
 - 測試：`pcc_test/test_fetch_pcc.py` 5 項照過。版號 20261201-462。
+
+## 標案抓取帶歐噴資料庫的金鑰（版本 464，重做）
+
+使用者 12/01 凌晨看了 429 的回覆：「我去申請」，做好又因「我不會用」退回（版本 463 revert 掉）；06:50 再說「我的金鑰設好了」，同一份改動重做成版本 464。歐噴資料庫（data.openfun.tw）是 pcc-api 的經營者，採購資料集 `tw.openfun~api~procurement` 的 skill.md 寫：
+「使用 data.openfun.tw 核發的 Bearer Token 可解除流量限制；不帶 Token 仍可呼叫，但可能因超過流量門檻被擋」。2026 年全站免費試用、不綁卡；長效金鑰在 https://data.openfun.tw/user 的 Dashboard 取（永不過期），裝置授權那種只有 24 小時、不適合每天排程。
+
+- `tools/fetch-pcc.py`：`load_token()` 讀金鑰——環境變數 `OPENFUN_TOKEN` 優先，否則讀 `~/Library/Application Support/chailease-work/openfun-token.txt`（跟「今天抓過」的戳記同一個資料夾，launchd 叫起來也讀得到；`CHAILEASE_STAMP_DIR` 有設就跟著走）；
+  都沒有就照舊匿名。`headers()` 有金鑰才多帶 `Authorization: Bearer …`，每個請求都帶。開跑印一行「帶歐噴資料庫金鑰抓」或「沒有金鑰，匿名抓」，金鑰本身不印。401 時提示去重取一把。
+- 金鑰不進 repo、不進對話：使用者自己存進那個檔案（`echo '金鑰' > "$HOME/Library/Application Support/chailease-work/openfun-token.txt"`）。公司電腦（Windows）用環境變數 `OPENFUN_TOKEN`，但那台連不上 GitHub，暫時用不到。
+- 測試：`pcc_test/test_fetch_pcc.py` 加 `test_token`（檔案不存在→匿名、讀檔去換行、環境變數優先、有金鑰才帶 Authorization），Mac 上 6 項全過。版號 20261201-464。
