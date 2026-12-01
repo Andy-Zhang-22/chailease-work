@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261201-465';
+  const APP_VERSION = '20261201-466';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -2165,7 +2165,25 @@
     return box;
   }
 
-  async function saveState(recordId, patch, { soft = false } = {}) {
+  /*
+   * 同一筆的存檔要排隊（版本 466）。
+   *
+   * 下面是「讀資料庫當下那一列 → 合併 → 整列寫回」，中間有 await。同一筆同時被兩個背景動作存
+   * （新增客戶後的商工登記查核、查董監事的法人股東）時，兩邊都先讀到舊的那一列，後寫的把先寫的蓋掉：
+   * 剛記下的「查核時間／查不到的原因」不見了，詳細頁又變回「未查核」。
+   * 線上測試（test-registry-newrec.js）偶爾掛就是這個；本機連不到法人股東的來源，那一支不會存檔，所以重現不了。
+   * 做法：每筆一條佇列，前一個存完才輪下一個；前一個失敗不擋後面的。
+   */
+  const saveQueue = new Map();   // recordId → 這一筆最後一個存檔的 promise
+  function saveState(recordId, patch, opts) {
+    const prev = saveQueue.get(recordId) || Promise.resolve();
+    const next = prev.catch(() => {}).then(() => saveStateNow(recordId, patch, opts));
+    saveQueue.set(recordId, next);
+    next.catch(() => {}).then(() => { if (saveQueue.get(recordId) === next) saveQueue.delete(recordId); });
+    return next;
+  }
+  window.saveStateForTest = (recordId, patch) => saveState(recordId, patch);   // 測試用：同時存兩次看會不會互相蓋掉
+  async function saveStateNow(recordId, patch, { soft = false } = {}) {
     /*
      * 合併的底稿要用「資料庫裡當下那一列」，不能只用記憶體裡的副本。
      *

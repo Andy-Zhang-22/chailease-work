@@ -50,6 +50,12 @@ const REG={'12345678':row('12345678','查得到甲',{Capital_Stock_Amount:'90000
  d=(await pg.textContent('#drawerBody')).replace(/\s+/g,' ');
  chk(/變更登記\s*未查核\s*還沒查過商工登記/.test(d), `沒開自動更新：未查核並說明原因：${d.match(/變更登記.{0,30}/)?.[0]}`);
  chk((await pg.locator('#filters [data-group="territory"]').count())===0, '服務區域篩選已拿掉');
+ // 版本 466：同一筆同時被兩個背景動作存（商工登記查核＋法人股東），後寫的不能把先寫的蓋掉。
+ // 以前兩邊都先讀到舊的那一列再各自整列寫回，線上偶爾就把剛記的「查不到」洗掉（上面那兩項掛的原因）；現在同一筆排隊存。
+ const both=await pg.evaluate(async()=>{ const id=(await window.Store.allStates())[0].recordId;
+   await Promise.all([window.saveStateForTest(id,{raceA:'甲寫的'}), window.saveStateForTest(id,{raceB:'乙寫的'}), window.saveStateForTest(id,{raceC:'丙寫的'})]);
+   const s=await window.Store.getState(id); return [s.raceA,s.raceB,s.raceC].join('|'); });
+ chk(both==='甲寫的|乙寫的|丙寫的', `同一筆同時存三次，三個欄位都在（不會互相蓋掉）：${both}`);
  console.log('ERRORS:', errs.length?errs:'none'); console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);
 })();
