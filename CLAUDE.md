@@ -108,6 +108,7 @@
 
 - 純靜態網站（GitHub Pages）。客戶名單存在使用者裝置的 IndexedDB，用 Google 雲端硬碟同步。
 - 公開資料由 `tools/fetch-*.mjs` 搭配 `.github/workflows/` 的排程抓，結果放在 `leads/`。
+- 重挑今天的新名單：「每日新名單」workflow 的 `redo=yes`（只換當天挑的、還沒打的）或 `redo=old`（版本 467，連以前挑的、排在今天以前還沒打的也換；使用者 2026/12/01 選「舊的拿掉」）。使用者開口才用；先 `mode=report` 空跑看家數，再 `write`，最後再 `report` 驗一次。打過的不會動。
 - GitHub 的排程（cron）常被延後好幾小時（2026/11/10 每日新名單到 09:20 還沒跑）。使用者 2026/11/10「Ok」：Claude 這邊有一個每個上班日 06:35 的排程任務，查 Actions 今天跑了沒，沒跑就用 workflow_dispatch 手動跑（mode=write），跟排程做的一樣。
 - 開發環境連不到政府網站；要抓政府資料，到 Actions 上跑。
   - 政府標案（pcc-api.openfun.app）：版本 465 起在 Actions 上每天抓（`.github/workflows/fetch-pcc.yml`，台灣 05:37；2026/12/01 探過，Actions 匿名連回 200，以前被 Cloudflare 擋的狀況沒有了）。匿名按 IP 限流，一次補很多天會 429；金鑰放 repo secret `OPENFUN_TOKEN`（有就帶）。Mac／公司電腦的 `pcc-daily` 是備援，從 `index.json` 接著抓不會重複。Claude 的雲端環境連不到這個主機，不要在這裡抓。
