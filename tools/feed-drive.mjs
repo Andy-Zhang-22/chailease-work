@@ -32,7 +32,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FILE_NAME, resolveAuth, findFile, modifiedTimeOf, pinCurrentRevision } from './drive-lib.mjs';
+import { FILE_NAME, resolveAuth, findFile, modifiedTimeOf, pinCurrentRevision, drive } from './drive-lib.mjs';
 import { researchCompanies, findPhones, emptyUsage, estimateUsd, pickModel } from './intel.mjs';
 
 const require = createRequire(import.meta.url);
@@ -67,6 +67,7 @@ const REDO_RAW = (process.env.REDO || opt('redo', 'no')).toLowerCase();
 const REDO_OLD = REDO_RAW === 'old';
 const REDO = (REDO_RAW === 'yes' || REDO_OLD) && MODE === 'write';   // 重挑今天的（版本 428；使用者：「今天的電話也重挑給我」）：只在 write 模式
 const REDO_PREVIEW = REDO_OLD && MODE !== 'write';
+const REDO_REPAIR = REDO_RAW === 'repair';   // 一次性的補救（版本 467，用完就拿掉）：見下面 3-0b
 const RECHECK_MAX = Math.max(1, Math.min(2000, Number(process.env.RECHECK_MAX || opt('recheck-max', '260')) || 260));   // 主力客戶一次查幾家（版本 348；版本 351 預設 260）
 // 主力客戶用哪個模型（版本 351；使用者選「做 2」：主力客戶改用 Opus）：預設 opus，跟每日新名單的 --model 分開
 // 104 池子裡沒電話的，每天讓 Claude 找幾家（版本 442；0＝關）；這段每月估價到上限就停（使用者 11/18：點數每月送 US$100、不儲值、別浪費）
@@ -291,6 +292,10 @@ async function main() {
           // 記「這一筆刪了」的墓碑（版本 467）：不記的話，接著同步時雲端那份會把它們原封不動補回來，等於沒刪。
           // 只記這一筆的 id，不記公司——之後照新邏輯再被挑到會是新匯入（比墓碑新），照樣進得來。
           await window.Store.addTombstones('records', ids);
+          // id 墓碑會被匯入那一關當成「以前刪掉過的公司」擋下來、還會補一張公司墓碑（app.js dropDeletedCompanies），
+          // 所以同時把這幾家標成「已收回」（liftCompanyTombstones force）：這一筆刪了，但公司之後照新邏輯還可以再挑進來
+          const keys = [...new Set(gone.flatMap((v) => window.Normalize.companyKeys({ company: v.company, taxId: v.taxId || '' })))];
+          await window.Store.liftCompanyTombstones(keys, undefined, { force: true });
         }
         return { total: views.length, gone: gone.length, byDay };
       }, { d: todayTw, old: REDO_OLD, dry: REDO_PREVIEW });
@@ -304,7 +309,30 @@ async function main() {
         await page.evaluate((on) => { window.researchDaily = on; }, CLAUDE_ON && RESEARCH);
       }
     }
-    const res = await page.evaluate(({ more, force }) => window.dailyFeed({ awaitPhones: true, more, force }), { more: COMPARE, force: REDO });
+    // 3-0b. 一次性的補救（版本 467）：12/01 09:41（台灣）那次 redo=old 刪掉的 11 筆只記了 id 墓碑，沒把公司標成「已收回」，
+    // 結果重挑時又挑中的 5 家被匯入那一關當成刪掉過的公司擋掉、還被列進排除名單。這裡從刪之前的那個版本找回這 11 家是誰，補標「已收回」，再把今天的額度補滿。
+    let repaired = false;
+    if (REDO_REPAIR) {
+      const A = Date.parse('2026-12-01T01:39:00Z'); const B = Date.parse('2026-12-01T01:42:00Z');
+      const ids = await page.evaluate(async ({ a, b }) => { const t = await window.Store.getTombstones(); return Object.entries((t && t.records) || {}).filter(([, at]) => typeof at === 'number' && at >= a && at <= b).map(([id]) => id); }, { a: A, b: B });
+      const revs = (await (await drive(token, `https://www.googleapis.com/drive/v3/files/${file.id}/revisions?fields=revisions(id,modifiedTime)&pageSize=1000`)).json()).revisions || [];
+      const before = revs.filter((r) => r.modifiedTime < '2026-12-01T01:41:00.000Z').sort((x, y) => (x.modifiedTime < y.modifiedTime ? 1 : -1))[0];
+      if (!before) throw new Error('找不到刪之前的版本');
+      const old = await (await drive(token, `https://www.googleapis.com/drive/v3/files/${file.id}/revisions/${before.id}?alt=media&supportsAllDrives=true`)).json();
+      const byId = new Map((old.records || []).map((r) => [r.id, r]));
+      const hit = ids.map((id) => byId.get(id)).filter(Boolean).map((r) => ({ company: r.company, taxId: r.taxId || '' }));
+      out(`補救：那次記了刪除記號的 ${ids.length} 筆，在刪之前的版本（${before.modifiedTime}，${(old.records || []).length} 筆）裡對到 ${hit.length} 家`);
+      if (ids.length !== 11 || hit.length !== 11) throw new Error('筆數不是 11，不動，先查清楚');
+      if (MODE === 'write') {
+        const n = await page.evaluate(async (rows) => { const keys = [...new Set(rows.flatMap((r) => window.Normalize.companyKeys(r)))]; return window.Store.liftCompanyTombstones(keys, undefined, { force: true }); }, hit);
+        out(`補救：這 11 家標成「可以再挑」（${n} 個鍵）；接著把今天的額度補滿`);
+        await page.reload(); await page.waitForFunction(() => typeof window.dailyFeed === 'function' && window.Store, null, { timeout: 60000 });
+        await page.waitForFunction(() => typeof window.customerViews === 'function' && window.customerViews().length > 0, null, { timeout: 60000 }).catch(() => null);
+        await page.evaluate((on) => { window.researchDaily = on; }, CLAUDE_ON && RESEARCH);
+        repaired = true;
+      } else out('（空跑：沒有寫）');
+    }
+    const res = await page.evaluate(({ more, force }) => window.dailyFeed({ awaitPhones: true, more, force }), { more: COMPARE, force: REDO || repaired });
     // 3b. 主力名單從公開資料補電話、補手機（版本 363）：清冊這裡都載好了，整份在後台跑，裝置不用每天下載清冊。只印家數。
     const pp = await page.evaluate(() => (window.publicPhones ? window.publicPhones('') : null)).catch(() => null);
     if (pp && (pp.found || pp.mobiles)) out(`公開資料補到電話：${pp.found} 家填了電話、${pp.mobiles} 家多了手機`);
