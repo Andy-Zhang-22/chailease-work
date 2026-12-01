@@ -49,7 +49,7 @@ on:
         required: false
         default: 'no'
         type: choice
-        options: ['no', 'yes', 'old', 'repair']
+        options: ['no', 'yes', 'old']
       recheckmax:
         description: '主力客戶一次查幾家（配 recheck=yes；預設 260）'
         required: false
