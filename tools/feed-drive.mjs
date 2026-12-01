@@ -61,7 +61,12 @@ const POOL_INDUSTRIES = opt('pool-industries', 'no') === 'yes';
 const QUEUE_REPLACE = opt('queue-replace', 'no') === 'yes';   // 預設把新的排在前面、舊的還沒帶完的接在後面；yes＝整份換掉
 const QUEUE_LIMIT = Math.max(1, Math.min(1000, Number(opt('queue-limit', '1000')) || 1000));   // 這次最多放幾家（檔裡的順序，前面的先）
 const IMPORT_NAME = opt('import-name', '') || `後台匯入-${new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}.csv`;
-const REDO = (process.env.REDO || opt('redo', 'no')).toLowerCase() === 'yes' && MODE === 'write';   // 重挑今天的（版本 428；使用者：「今天的電話也重挑給我」）：只在 write 模式
+const REDO_RAW = (process.env.REDO || opt('redo', 'no')).toLowerCase();
+// 版本 467（使用者 12/01：「今天的名單重新挑選」，重挑只換掉當天挑的 2 家，其餘是前幾天挑的、排到今天還沒打的 → 選「舊的拿掉」）：
+// redo=old 連「以前挑的、下次聯絡日在今天以前、還沒打過」的也一起換掉。report 模式只印家數（空跑），write 才真的刪。
+const REDO_OLD = REDO_RAW === 'old';
+const REDO = (REDO_RAW === 'yes' || REDO_OLD) && MODE === 'write';   // 重挑今天的（版本 428；使用者：「今天的電話也重挑給我」）：只在 write 模式
+const REDO_PREVIEW = REDO_OLD && MODE !== 'write';
 const RECHECK_MAX = Math.max(1, Math.min(2000, Number(process.env.RECHECK_MAX || opt('recheck-max', '260')) || 260));   // 主力客戶一次查幾家（版本 348；版本 351 預設 260）
 // 主力客戶用哪個模型（版本 351；使用者選「做 2」：主力客戶改用 Opus）：預設 opus，跟每日新名單的 --model 分開
 // 104 池子裡沒電話的，每天讓 Claude 找幾家（版本 442；0＝關）；這段每月估價到上限就停（使用者 11/18：點數每月送 US$100、不儲值、別浪費）
@@ -272,17 +277,36 @@ async function main() {
     // 3. 挑今天的新名單（跟網站一模一樣的那條，照使用者的設定：自動挑關著就不挑、今天挑過就不重挑），等補電話跑完
     await page.evaluate((on) => { window.researchDaily = on; }, CLAUDE_ON && RESEARCH);
     // 3-0. 重挑（版本 428）：今天挑的、還沒打過的（沒結果、沒聯絡日）整批刪掉（不記墓碑，讓它們照新邏輯還有機會被挑回來），打過的留著；再用 force 補滿額度
-    if (REDO) {
+    if (REDO || REDO_PREVIEW) {
       const todayTw = taipeiDate().toISOString().slice(0, 10);
-      const rd = await page.evaluate(async (d) => {
-        const views = window.customerViews().filter((v) => String(v.source || '').startsWith(`每日新名單-${d}`));
+      const rd = await page.evaluate(async ({ d, old, dry }) => {
+        const dayOf = (v) => (/^每日新名單-(\d{4}-\d{2}-\d{2})/.exec(String(v.source || '')) || [])[1] || '';
+        // 今天挑的；old＝再加上以前挑的、下次聯絡日排在今天以前的（佔著今天額度的那些）
+        const views = window.customerViews().filter((v) => { const day = dayOf(v); return day && (day === d || (old && v.nextDate && v.nextDate <= d)); });
         const gone = views.filter((v) => (!v.outcome || v.outcome === 'new') && !v.lastDate && !v.dueDoneOn);
-        if (gone.length) await window.Store.deleteRecordsById(gone.map((v) => v.id));
-        return { total: views.length, gone: gone.length };
-      }, todayTw);
-      out(`重挑：今天挑的 ${rd.total} 家裡，沒打過的 ${rd.gone} 家刪掉，打過的 ${rd.total - rd.gone} 家留著；照現在的邏輯補滿`);
-      await page.reload(); await page.waitForFunction(() => typeof window.dailyFeed === 'function' && window.Store, null, { timeout: 60000 });
-      await page.evaluate((on) => { window.researchDaily = on; }, CLAUDE_ON && RESEARCH);
+        const byDay = {}; gone.forEach((v) => { const k = dayOf(v).slice(5).replace('-', '/'); byDay[k] = (byDay[k] || 0) + 1; });
+        if (!dry && gone.length) {
+          const ids = gone.map((v) => v.id);
+          await window.Store.deleteRecordsById(ids);
+          // 記「這一筆刪了」的墓碑（版本 467）：不記的話，接著同步時雲端那份會把它們原封不動補回來，等於沒刪。
+          // 只記這一筆的 id，不記公司——之後照新邏輯再被挑到會是新匯入（比墓碑新），照樣進得來。
+          await window.Store.addTombstones('records', ids);
+          // id 墓碑會被匯入那一關當成「以前刪掉過的公司」擋下來、還會補一張公司墓碑（app.js dropDeletedCompanies），
+          // 所以同時把這幾家標成「已收回」（liftCompanyTombstones force）：這一筆刪了，但公司之後照新邏輯還可以再挑進來
+          const keys = [...new Set(gone.flatMap((v) => window.Normalize.companyKeys({ company: v.company, taxId: v.taxId || '' })))];
+          await window.Store.liftCompanyTombstones(keys, undefined, { force: true });
+        }
+        return { total: views.length, gone: gone.length, byDay };
+      }, { d: todayTw, old: REDO_OLD, dry: REDO_PREVIEW });
+      const days = Object.entries(rd.byDay).sort().map(([k, n]) => `${k} 挑的 ${n} 家`).join('、');
+      if (REDO_PREVIEW) out(`重挑（空跑，沒有刪）：今天挑的＋以前挑的排在今天以前的共 ${rd.total} 家，其中沒打過的 ${rd.gone} 家會被換掉${days ? `（${days}）` : ''}，打過的 ${rd.total - rd.gone} 家留著`);
+      else out(`重挑${REDO_OLD ? '（含以前挑的、排在今天以前的）' : ''}：${REDO_OLD ? '共' : '今天挑的'} ${rd.total} 家裡，沒打過的 ${rd.gone} 家刪掉${days && REDO_OLD ? `（${days}）` : ''}，打過的 ${rd.total - rd.gone} 家留著；照現在的邏輯補滿`);
+      if (REDO) {
+        await page.reload(); await page.waitForFunction(() => typeof window.dailyFeed === 'function' && window.Store, null, { timeout: 60000 });
+        // 等名單真的讀進來（版本 467）：重新載入後馬上挑，名單還沒讀完會被當成「名單是空的」而不挑（12/01 撞到）
+        await page.waitForFunction(() => typeof window.customerViews === 'function' && window.customerViews().length > 0, null, { timeout: 60000 }).catch(() => null);
+        await page.evaluate((on) => { window.researchDaily = on; }, CLAUDE_ON && RESEARCH);
+      }
     }
     const res = await page.evaluate(({ more, force }) => window.dailyFeed({ awaitPhones: true, more, force }), { more: COMPARE, force: REDO });
     // 3b. 主力名單從公開資料補電話、補手機（版本 363）：清冊這裡都載好了，整份在後台跑，裝置不用每天下載清冊。只印家數。
