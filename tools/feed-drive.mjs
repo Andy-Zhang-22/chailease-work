@@ -285,7 +285,13 @@ async function main() {
         const views = window.customerViews().filter((v) => { const day = dayOf(v); return day && (day === d || (old && v.nextDate && v.nextDate <= d)); });
         const gone = views.filter((v) => (!v.outcome || v.outcome === 'new') && !v.lastDate && !v.dueDoneOn);
         const byDay = {}; gone.forEach((v) => { const k = dayOf(v).slice(5).replace('-', '/'); byDay[k] = (byDay[k] || 0) + 1; });
-        if (!dry && gone.length) await window.Store.deleteRecordsById(gone.map((v) => v.id));
+        if (!dry && gone.length) {
+          const ids = gone.map((v) => v.id);
+          await window.Store.deleteRecordsById(ids);
+          // 記「這一筆刪了」的墓碑（版本 467）：不記的話，接著同步時雲端那份會把它們原封不動補回來，等於沒刪。
+          // 只記這一筆的 id，不記公司——之後照新邏輯再被挑到會是新匯入（比墓碑新），照樣進得來。
+          await window.Store.addTombstones('records', ids);
+        }
         return { total: views.length, gone: gone.length, byDay };
       }, { d: todayTw, old: REDO_OLD, dry: REDO_PREVIEW });
       const days = Object.entries(rd.byDay).sort().map(([k, n]) => `${k} 挑的 ${n} 家`).join('、');
@@ -293,6 +299,8 @@ async function main() {
       else out(`重挑${REDO_OLD ? '（含以前挑的、排在今天以前的）' : ''}：${REDO_OLD ? '共' : '今天挑的'} ${rd.total} 家裡，沒打過的 ${rd.gone} 家刪掉${days && REDO_OLD ? `（${days}）` : ''}，打過的 ${rd.total - rd.gone} 家留著；照現在的邏輯補滿`);
       if (REDO) {
         await page.reload(); await page.waitForFunction(() => typeof window.dailyFeed === 'function' && window.Store, null, { timeout: 60000 });
+        // 等名單真的讀進來（版本 467）：重新載入後馬上挑，名單還沒讀完會被當成「名單是空的」而不挑（12/01 撞到）
+        await page.waitForFunction(() => typeof window.customerViews === 'function' && window.customerViews().length > 0, null, { timeout: 60000 }).catch(() => null);
         await page.evaluate((on) => { window.researchDaily = on; }, CLAUDE_ON && RESEARCH);
       }
     }
