@@ -37,8 +37,8 @@ const REG={'12345678':row('12345678','查得到甲',{Capital_Stock_Amount:'90000
  chk(st.some(s=>s.regAt&&s.err)&&st.some(s=>s.regAt&&!s.err), `狀態：一筆查到、一筆記了查不到：${JSON.stringify(st)}`);
  // 這兩項在線上偶爾會掛、本機重現不了（2026/12/01）：掛的時候把當下的提示與查詢回的原因印出來（公司是假的，原因只有來源名稱與錯誤字樣）
  if(!(st.some(s=>s.regAt&&s.err)&&st.some(s=>s.regAt&&!s.err))){
-   const why=await pg.evaluate(async()=>{ const r=await window.Registry.lookupCompany({taxId:'87654321',name:'查不到乙'},{useMirror:localStorage.getItem('registry-mirror')==='1'}); return {toast:(document.querySelector('#toast')||{}).textContent||'', ok:r.ok, reason:String(r.reason||'').slice(0,600), n:(r.attempts||[]).length}; });
-   console.log('  （診斷）'+JSON.stringify(why));
+   const why=await pg.evaluate(async()=>{ const r=await window.Registry.lookupCompany({taxId:'87654321',name:'查不到乙'},{useMirror:localStorage.getItem('registry-mirror')==='1'}); const sts=(await window.Store.allStates()).map(x=>({id:x.recordId,keys:Object.keys(x).sort().join(',')})); return {toast:(document.querySelector('#toast')||{}).textContent||'', ok:r.ok, reason:String(r.reason||'').slice(0,600), n:(r.attempts||[]).length, sts}; });
+   chk(false, '（診斷，執行器只顯示 FAIL 行）'+JSON.stringify(why));
  }
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
  const chips=await pg.evaluate(()=>[...document.querySelectorAll('#fltRegChange .chip')].map(c=>c.textContent.trim()));
