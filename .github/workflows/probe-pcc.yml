@@ -1,0 +1,46 @@
+# 一次性探路（跑完就刪，結論寫進 README）：從 GitHub Actions 連政府標案 API（pcc-api.openfun.app），
+# 看「不帶金鑰」「帶金鑰（repo secret OPENFUN_TOKEN，有設才試）」各回什麼。
+# 使用者 2026/12/01：想不用開 Mac、每天自動抓標案。以前的紀錄是 Actions 連會被 Cloudflare 擋（daily-pcc.yml 開頭）。
+# 記錄是公開的：只印狀態碼、筆數、錯誤訊息的前 80 個字，不印標案內容；金鑰由 Actions 自動遮掉，程式也不印。
+name: 探路：標案 API 從 Actions 連不連得到
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 各連一次（不重試）
+        shell: bash
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          URL = 'https://pcc-api.openfun.app/api/listbydate?date=20261124'
+          UA = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36', 'Accept': 'application/json'}
+          def probe(label, extra):
+              req = urllib.request.Request(URL, headers={**UA, **extra})
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as r: code, body = r.status, r.read()
+              except urllib.error.HTTPError as e: code, body = e.code, e.read()
+              except Exception as e: print(label, '連不上：', type(e).__name__); return
+              text = body.decode('utf-8', 'replace')
+              try:
+                  j = json.loads(text)
+                  recs = j.get('records') if isinstance(j, dict) else None
+                  if isinstance(recs, list): what = f'正常的資料，{len(recs)} 筆'
+                  else: what = '訊息：' + str((j.get('message') or j.get('error') or list(j)[:5]) if isinstance(j, dict) else type(j).__name__)[:80]
+              except ValueError:
+                  what = '不是 JSON（' + ('Cloudflare 的擋頁' if 'cloudflare' in text.lower() else '網頁' if '<html' in text.lower() else '其他') + f'，{len(text)} 字）'
+              print(f'{label}：HTTP {code}，{what}')
+          probe('不帶金鑰', {})
+          tok = (os.environ.get('OPENFUN_TOKEN') or '').strip()
+          if tok: probe('帶金鑰', {'Authorization': 'Bearer ' + tok})
+          else: print('帶金鑰：repo 還沒設 OPENFUN_TOKEN，這次沒試')
+          PY
