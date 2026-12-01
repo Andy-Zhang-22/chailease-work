@@ -1,18 +1,18 @@
 {
- "generatedAt": "2026-11-30T23:53:40.284Z",
+ "generatedAt": "2026-12-01T00:09:11.000Z",
  "source": "https://pcc-api.openfun.app（政府電子採購網決標公告）",
  "cities": [
   "新北市",
   "臺北市"
  ],
  "days": 180,
- "total": 3797,
- "withPhone": 3797,
- "latestDate": "2026-11-27",
+ "total": 3899,
+ "withPhone": 3899,
+ "latestDate": "2026-11-30",
  "files": [
   {
    "path": "pcc.csv",
-   "rows": 3797
+   "rows": 3899
   }
  ],
  "note": "佔位檔：抓取在使用者電腦跑（tools/fetch-pcc.py），推上來才有資料",
@@ -20,7 +20,7 @@
   "公司登記",
   "商業登記"
  ],
- "lastFetched": "20261125",
+ "lastFetched": "20261130",
  "apiDown": false,
  "dates": {
   "20261016": {
@@ -342,6 +342,14 @@
    "won": 0,
    "kept": 0,
    "api_down": true
+  },
+  "20261130": {
+   "notices": 2477,
+   "awards": 696,
+   "vendors": 1143,
+   "won": 740,
+   "kept": 275,
+   "api_down": false
   }
  },
  "foundedAt": "2026-11-30T23:53:40.284Z",
