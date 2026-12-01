@@ -1,34 +1,34 @@
 {
- "dailyAt": "2026-11-30T03:27:17.732Z",
- "newsAt": "2026-11-29",
- "newsCount": 8950,
+ "dailyAt": "2026-12-01T10:55:59.828Z",
+ "newsAt": "2026-11-30",
+ "newsCount": 9045,
  "revenueYm": "2026-10",
- "generatedAt": "2026-11-30T03:26:54.181Z",
- "total": 2374,
+ "generatedAt": "2026-12-01T10:55:23.657Z",
+ "total": 2377,
  "markets": {
   "上市": 1098,
-  "上櫃": 899,
-  "興櫃": 377
+  "上櫃": 900,
+  "興櫃": 379
  },
- "chairmen": 2019,
+ "chairmen": 2021,
  "chairmenLeft": 0,
- "withInvest": 1309,
- "investCompanies": 2640,
+ "withInvest": 1311,
+ "investCompanies": 2646,
  "files": [
   {
    "path": "companies.csv",
-   "rows": 2374
+   "rows": 2377
   },
   {
    "path": "owners.json"
   },
   {
    "path": "changes.json",
-   "rows": 431
+   "rows": 466
   },
   {
    "path": "news.json",
-   "rows": 8950
+   "rows": 9045
   },
   {
    "path": "revenue.json",
