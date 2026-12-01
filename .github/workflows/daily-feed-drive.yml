@@ -45,11 +45,11 @@ on:
         type: choice
         options: ['no', 'yes']
       redo:
-        description: '重挑今天的新名單（版本 428）：把今天挑的、還沒打過的刪掉，照現在的邏輯重挑補滿；只在 write 模式有效'
+        description: '重挑今天的新名單（版本 428）：把今天挑的、還沒打過的刪掉，照現在的邏輯重挑補滿；old（版本 467）＝連以前挑的、排在今天以前還沒打的也換掉。write 才會刪；old 配 report 只印家數'
         required: false
         default: 'no'
         type: choice
-        options: ['no', 'yes']
+        options: ['no', 'yes', 'old']
       recheckmax:
         description: '主力客戶一次查幾家（配 recheck=yes；預設 260）'
         required: false
