@@ -110,6 +110,7 @@
 - 公開資料由 `tools/fetch-*.mjs` 搭配 `.github/workflows/` 的排程抓，結果放在 `leads/`。
 - GitHub 的排程（cron）常被延後好幾小時（2026/11/10 每日新名單到 09:20 還沒跑）。使用者 2026/11/10「Ok」：Claude 這邊有一個每個上班日 06:35 的排程任務，查 Actions 今天跑了沒，沒跑就用 workflow_dispatch 手動跑（mode=write），跟排程做的一樣。
 - 開發環境連不到政府網站；要抓政府資料，到 Actions 上跑。
+  - 政府標案（pcc-api.openfun.app）：版本 465 起在 Actions 上每天抓（`.github/workflows/fetch-pcc.yml`，台灣 05:37；2026/12/01 探過，Actions 匿名連回 200，以前被 Cloudflare 擋的狀況沒有了）。匿名按 IP 限流，一次補很多天會 429；金鑰放 repo secret `OPENFUN_TOKEN`（有就帶）。Mac／公司電腦的 `pcc-daily` 是備援，從 `index.json` 接著抓不會重複。Claude 的雲端環境連不到這個主機，不要在這裡抓。
   - 外交部（駐外館處）、經濟部網站連 Actions 也擋，要請使用者下載檔案給你。
   - 中小企業署（www.sme.gov.tw，SBIR 核定名單）也擋（2026/11/17 探過，403）；舊年度的檔沒統編，113 年度起有（版本 433 在公司電腦抓、存快取）。
   - 沒有逐家核定名單的（2026/11/17 探過，別再探）：投資臺灣三大方案（入口網只有新聞稿，三年提到新北的 13 家）、新北市地方型 SBIR（經發局只有 98～100 年度）、經濟部低碳化智慧化升級轉型補助。
