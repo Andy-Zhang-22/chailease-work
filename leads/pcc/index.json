@@ -1,18 +1,18 @@
 {
- "generatedAt": "2026-12-02T18:18:42.087Z",
+ "generatedAt": "2026-12-02T22:47:31.905Z",
  "source": "https://pcc-api.openfun.app（政府電子採購網決標公告）",
  "cities": [
   "新北市",
   "臺北市"
  ],
  "days": 180,
- "total": 4132,
- "withPhone": 4132,
+ "total": 4137,
+ "withPhone": 4137,
  "latestDate": "2026-12-01",
  "files": [
   {
    "path": "pcc.csv",
-   "rows": 4132
+   "rows": 4137
   }
  ],
  "note": "佔位檔：抓取在使用者電腦跑（tools/fetch-pcc.py），推上來才有資料",
@@ -362,12 +362,12 @@
   "20261202": {
    "notices": 4323,
    "awards": 1043,
-   "vendors": 1227,
-   "won": 766,
-   "kept": 275,
+   "vendors": 1320,
+   "won": 814,
+   "kept": 294,
    "api_down": false
   }
  },
- "foundedAt": "2026-12-02T18:18:42.087Z",
+ "foundedAt": "2026-12-02T22:47:31.905Z",
  "autoMerge": "2026-10-24 起 leads/pcc 的推送由 auto-merge-leads.yml 自動合進 main（版本 381）"
 }
