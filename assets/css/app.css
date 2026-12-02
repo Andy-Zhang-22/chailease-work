@@ -389,6 +389,10 @@ details.remind-fold > summary::before { content: '▸ '; color: var(--muted); }
 details.remind-fold[open] > summary::before { content: '▾ '; }
 .nearby-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
 .nearby-row .link-btn { background: none; border: 0; padding: 0; color: var(--primary); font-weight: 600; cursor: pointer; font-size: 14px; }
+/* 版本 468：從附近順訪名單點出去、看完回來 */
+.nearby-row.is-seen .link-btn { color: var(--muted); font-weight: 500; }
+.badge-seen { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+.detail-back { display: block; margin: 0 0 10px; }
 .nearby-leads-toggle { display: block; margin: 10px 0 4px; font-size: 14px; }
 
 .timeline { list-style: none; margin: 0; padding: 0; border-right: 2px solid var(--border); }

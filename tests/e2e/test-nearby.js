@@ -68,6 +68,29 @@ const SEED=[
  await det.locator('.nearby-row').first().locator('button:has-text("記錄")').click(); await pg.waitForTimeout(500);
  chk(/談過同路/.test(await pg.textContent('#drawerBody h2')), '記錄打開那一家');
  chk(await pg.evaluate(()=>document.activeElement && document.activeElement.tagName==='TEXTAREA' && !!document.activeElement.closest('.logform')) && (await pg.locator('#drawerBody details:has-text("記錄這次拜訪")').count())===0, '游標在記這通電話的內容框、沒有拜訪表單');
+ // 版本 468（使用者 12/02：「我點進去每看其他公司的資訊後都需要再重新再找」）：從名單點進另一家，上面有一顆回去的；
+ // 回去後這一段是展開的、看過的標「看過」；關掉詳細頁就忘掉
+ const back=pg.locator('#drawerBody .detail-back');
+ chk((await back.count())===1 && /回到「現在這家.*」附近可以順訪的名單/.test(await back.textContent()), `點進去的那一家上面有回去的按鈕：${(await back.count())?await back.textContent():'沒有'}`);
+ await back.click(); await pg.waitForTimeout(400);
+ chk(/現在這家/.test(await pg.textContent('#drawerBody h2')) && await det.evaluate(e=>e.open), '按了回到原本那家，「附近可以順訪的」是展開的');
+ let seen=await det.locator('.nearby-row.is-seen').allTextContents();
+ chk(seen.length===1 && /談過同路/.test(seen[0]) && /看過/.test(seen[0]) && (await pg.locator('#drawerBody .detail-back').count())===0, `剛看的那一家標「看過」，回來後上面那顆不見：${seen.map(t=>t.replace(/\s+/g,' ').slice(0,20)).join('｜')}`);
+ // 再點第二家的名稱 → 記一筆不會讓按鈕不見 → 回去，兩家都標看過
+ await det.locator('.nearby-row').nth(1).locator('.nearby-name').click(); await pg.waitForTimeout(400);
+ chk(/沒打過同路/.test(await pg.textContent('#drawerBody h2')) && (await pg.locator('#drawerBody .detail-back').count())===1, '點名稱進另一家，一樣有回去的按鈕');
+ await pg.evaluate(()=>window.openCustomer(window.customerViews().find(v=>/沒打過同路/.test(v.company)).id)); await pg.waitForTimeout(300);
+ chk((await pg.locator('#drawerBody .detail-back').count())===1, '那一家的畫面重畫（記完一通電話之類），回去的按鈕還在');
+ await pg.locator('#drawerBody .detail-back').click(); await pg.waitForTimeout(400);
+ seen=await det.locator('.nearby-row.is-seen').allTextContents();
+ chk(seen.length===2 && await det.evaluate(e=>e.open), `回來後兩家都標看過、這一段還是展開的：${seen.length}`);
+ // 關掉詳細頁再開：沒有回去的按鈕、沒有「看過」、這一段照舊收著
+ await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
+ await pg.locator('#cards .card:has-text("談過同路") .card-name').click(); await pg.waitForSelector('#drawerBody h2'); await pg.waitForTimeout(300);
+ chk((await pg.locator('#drawerBody .detail-back').count())===0, '關掉後直接開別家：沒有回去的按鈕');
+ await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
+ await pg.locator('#cards .card:has-text("現在這家") .card-name').click(); await pg.waitForSelector('#drawerBody h2'); await pg.waitForTimeout(300);
+ chk(!(await det.evaluate(e=>e.open)) && (await det.locator('.nearby-row.is-seen').count())===0, '關掉後重開原本那家：這一段收著、「看過」清掉');
  // 連找名單的也列：出進口（晨光 中正路 有電話）、商行（協玖 中正路）；沒電話貿易不列（出進口要有電話）、遠帆別區不列
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
  await pg.locator('#cards .card:has-text("現在這家") .card-name').click(); await pg.waitForSelector('#drawerBody h2'); await pg.waitForTimeout(300);
