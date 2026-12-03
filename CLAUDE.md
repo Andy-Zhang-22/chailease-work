@@ -111,6 +111,10 @@
 
 - 純靜態網站（GitHub Pages）。客戶名單存在使用者裝置的 IndexedDB，用 Google 雲端硬碟同步。
 - 公開資料由 `tools/fetch-*.mjs` 搭配 `.github/workflows/` 的排程抓，結果放在 `leads/`。
+- 改每天的新名單幾家（版本 471，使用者 2026/12/03「調到15間」）：「每日新名單」workflow 的 `quota=<數字>`，只改設定 `new-quota`、不挑名單；先 `mode=report` 再 `write`。使用者開口才改。
+- 使用者看過、確認的名單要放進每天的新名單佇列（2026/12/03 AI 相關 25 家，選「每天帶幾家排最前面」）：名單不能出現在 repo、workflow 的輸入與記錄裡——
+  暫存成使用者雲端硬碟的一個檔（Drive 連接器建、只分享給後台的服務帳號），一次性的 workflow 用檔案 id 下載後跑 `feed-drive.mjs --import-json … --queue-topic …`，跑完刪 workflow、把暫存檔丟垃圾桶。
+  這類名單先上網查實際業務再給使用者看（關鍵字初篩 75 家只有 25 家是真的）；WebSearch 要用加引號的公司簡稱＋extended 才查得到台灣的小公司。
 - 重挑今天的新名單：「每日新名單」workflow 的 `redo=yes`（只換當天挑的、還沒打的）或 `redo=old`（版本 467，連以前挑的、排在今天以前還沒打的也換；使用者 2026/12/01 選「舊的拿掉」）。使用者開口才用；先 `mode=report` 空跑看家數，再 `write`，最後再 `report` 驗一次。打過的不會動。
 - GitHub 的排程（cron）常被延後好幾小時（2026/11/10 每日新名單到 09:20 還沒跑）。使用者 2026/11/10「Ok」：Claude 這邊有一個每個上班日 06:35 的排程任務，查 Actions 今天跑了沒，沒跑就用 workflow_dispatch 手動跑（mode=write），跟排程做的一樣。
 - 開發環境連不到政府網站；要抓政府資料，到 Actions 上跑。

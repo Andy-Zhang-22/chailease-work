@@ -20,6 +20,7 @@
  *   --research yes：每日新名單候選上網查擴張訊號（版本 349 起預設不查）。--model：查訊號用哪個模型（版本 335，預設 sonnet）。--recheck-max：主力客戶一次查幾家（預設 120；版本 348 使用者要把到期的點數用掉）。--compare yes：比較模式，不管今天挑過沒都再挑一批（跟網站「再補」一樣），
  *   只能配 report（不寫回），拿來看另一個模型在同一批候選上查到幾家訊號。
  *   recheck（版本 328）：主力客戶每月 1 日上網查一次擴張訊號（customerIntel，一個月最多 120 家，約 NT$80）
+ *   --new-quota <N>（或環境變數 NEW_QUOTA；版本 471）：只把「每天的新名單幾家」改成 N 就寫回，不挑名單
  *   --import-json <檔> --import-name <來源名稱.csv>（版本 454；使用者 11/29 看了整理好的名單：「請直接匯入給我」）：
  *   只做「同步 → 把檔裡的列匯進名單 → 寫回」，不挑每日新名單、不找電話。檔是 { head: [...15 或 16 欄欄名], rows: [[...], ...] }；
  *   名單上已經有的、以前刪掉過的（依統編）先濾掉；report 模式一樣不寫回，只看會匯幾家。記錄只印家數。
@@ -57,6 +58,9 @@ const BOOST_RE = opt('boost-re', '');
 const BOOST_UNTIL = /^\d{4}-\d{2}-\d{2}$/.test(opt('boost-until', '')) ? opt('boost-until', '') : '';
 const BOOST_PER_DAY = Math.max(1, Math.min(20, Number(opt('boost-per-day', '3')) || 3));
 const BOOST_CLEAR = opt('boost-clear', 'no') === 'yes';
+// 版本 471：只改「每天的新名單幾家」（設定 new-quota）就寫回，其他都不跑。使用者 12/03：「調到15間」
+const SET_QUOTA_RAW = (process.env.NEW_QUOTA || opt('new-quota', '')).trim();
+const SET_QUOTA = /^\d{1,3}$/.test(SET_QUOTA_RAW) ? Math.min(100, Number(SET_QUOTA_RAW)) : null;
 const POOL_INDUSTRIES = opt('pool-industries', 'no') === 'yes';
 const QUEUE_REPLACE = opt('queue-replace', 'no') === 'yes';   // 預設把新的排在前面、舊的還沒帶完的接在後面；yes＝整份換掉
 const QUEUE_LIMIT = Math.max(1, Math.min(1000, Number(opt('queue-limit', '1000')) || 1000));   // 這次最多放幾家（檔裡的順序，前面的先）
@@ -206,6 +210,25 @@ async function main() {
           out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。明天挑新名單就照這個先挑。`);
         } else out('（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
       }
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
+
+    // 2-0. 只改每天的新名單幾家（版本 471）：寫設定 new-quota 就寫回，今天已經挑的不動，明天起照新的量挑
+    if (SET_QUOTA !== null) {
+      const old = await page.evaluate(() => localStorage.getItem('new-quota') || '');
+      await page.evaluate(({ v }) => window.Store.setSetting('new-quota', v), { v: String(SET_QUOTA) });
+      const now = await page.evaluate(() => localStorage.getItem('new-quota') || '');
+      out(`每天的新名單：${old === '' ? '沒設過（用預設）' : `${old} 家`} → ${now} 家`);
+      if (MODE === 'write' && now === String(SET_QUOTA) && old !== now) {
+        const pinned = await pinCurrentRevision(token, file.id);
+        const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
+        if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+        await nap(6000);
+        await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+        out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。今天已經挑的不動，明天起照這個量挑。`);
+      } else out(MODE === 'write' ? '（跟原本一樣，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
       if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
       await writeSummary(summary);
       return;
