@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261202-469';
+  const APP_VERSION = '20261203-470';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -4003,6 +4003,16 @@
         if (needTier(c) >= NEED_TIERS.length && !c.topic) { excluded.hiring += 1; return false; }   // 版本 458：對得上時事的算有證據
         return true;
       });
+      /*
+       * 本命區優先（版本 470）。使用者 12/03：「為甚麼都沒有我本命區的名單?」→「改本命區的，不夠時改以鄰近的為主」。
+       * 原本分公司遠近排在第六順位（證據、成立年、手機都一樣才看），補助、得標這幾層多半登記在臺北市，11/1 起挑的 83 家只有 20 家在自己的行銷區；
+       * 規則頁：原則上不得跨區推廣，跨區一律協銷。改成先分三群——我的分公司（含跟我共用的共同區）→ 鄰近分公司 → 其他，
+       * 群裡照原本的順序（兩個條件都有 → 需求證據 → 成立 2～7 年 → 手機）。只改每日新名單，找名單合併頁的順序不動。
+       */
+      const areaRank = (n) => (n <= 1 ? 0 : n < 8 ? 1 : 2);
+      const areaM = (c) => areaRank(c.branchRank);
+      const areaB = (r) => areaRank(((window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null) || {}).branchRank);
+      merged = merged.map((c, i) => [c, i]).sort((a, b) => areaM(a[0]) - areaM(b[0]) || a[1] - b[1]).map(([c]) => c);
       const mergedKeys = new Set(merged.map((c) => c.key));
       const bizKey = (r) => String(r.taxId || '').replace(/\D/g, '') || String(r.name || '').replace(/\s/g, '');
       const bzSeen = new Set();
@@ -4020,7 +4030,7 @@
       // 不開統一發票的（免用＝每月 20 萬以下的小店；稅籍沒這欄的不算）、稅籍行業前兩碼是零售 47／48、餐飲 56、美容美髮洗衣 96、典當投資 64、住宿 55、娛樂 93、藝文表演 90、停車場 52。
       // 商行那一頁照舊全部列，只有每日自動挑的這份剔除
       bz = bz.filter((r) => { if (r.invoice === false || CASH_CODE_RE.test(String(r.code || ''))) { excluded.cash += 1; return false; } return true; });
-      bz = bz.map((r, i) => [r, i]).sort((a, b) => fitB(b[0]) - fitB(a[0]) || Number(mobileB(b[0])) - Number(mobileB(a[0])) || a[1] - b[1]).map(([r]) => r);
+      bz = bz.map((r, i) => [r, i]).sort((a, b) => areaB(a[0]) - areaB(b[0]) || fitB(b[0]) - fitB(a[0]) || Number(mobileB(b[0])) - Number(mobileB(a[0])) || a[1] - b[1]).map(([r]) => r);
       const googleHits = new Map();   // 版本 428 起挑名單前不查 Google 地圖了；只剩上網查訊號時順便看到的電話（kind 'web'）會放進來
       const addrOf = (c) => { for (const x of SRC) { const rec = c.recs[x.key]; if (rec && x.mod.cardFacts) { const f = x.mod.cardFacts(rec); if (f && f.address) return f.address; } } return ''; };
       /*
@@ -4067,8 +4077,8 @@
           }
         } catch (err) { console.error('網路查擴張訊號', err); research = { asked, withSignals: 0, strong: 0, error: String(err && err.message ? err.message : err) }; }
         const score = (k) => { const v = intel.get(k); return v && v.expansion ? (v.score || 1) : 0; };
-        merged = merged.map((c, i) => [c, i]).sort((a, b) => Number(rulesOkM(b[0])) - Number(rulesOkM(a[0])) || Number(strongKey(b[0].key)) - Number(strongKey(a[0].key)) || score(b[0].key) - score(a[0].key) || a[1] - b[1]).map(([c]) => c);
-        bz = bz.map((r, i) => [r, i]).sort((a, b) => Number(mobileB(b[0])) - Number(mobileB(a[0])) || Number(rulesOkB(b[0])) - Number(rulesOkB(a[0])) || Number(strongKey(bizKey(b[0]))) - Number(strongKey(bizKey(a[0]))) || score(bizKey(b[0])) - score(bizKey(a[0])) || a[1] - b[1]).map(([r]) => r);
+        merged = merged.map((c, i) => [c, i]).sort((a, b) => areaM(a[0]) - areaM(b[0]) || Number(rulesOkM(b[0])) - Number(rulesOkM(a[0])) || Number(strongKey(b[0].key)) - Number(strongKey(a[0].key)) || score(b[0].key) - score(a[0].key) || a[1] - b[1]).map(([c]) => c);
+        bz = bz.map((r, i) => [r, i]).sort((a, b) => areaB(a[0]) - areaB(b[0]) || Number(mobileB(b[0])) - Number(mobileB(a[0])) || Number(rulesOkB(b[0])) - Number(rulesOkB(a[0])) || Number(strongKey(bizKey(b[0]))) - Number(strongKey(bizKey(a[0]))) || score(bizKey(b[0])) - score(bizKey(a[0])) || a[1] - b[1]).map(([r]) => r);
         if (!research) research = { asked, withSignals: [...intel.values()].filter((v) => v.expansion).length, strong: [...intel.values()].filter((v) => v.expansion && (v.score || 0) >= 2).length };
       }
       const gate = { tried: 0, found: 0, error: '' };   // 版本 428 起不查 Google 地圖；留欄位給後台報告
@@ -4169,7 +4179,7 @@
       const multi = picks.filter(({ c }) => c.signals.size >= 2).length;
       const bySrcText = SRC.map((x) => (bySrc.get(x.key).length ? `${x.label} ${bySrc.get(x.key).length}` : '')).filter(Boolean).join('、');
       toast(`${more ? '再補了' : '今天挑了'} ${picked} 家（五頁揉合 ${picks.length} 家${multi ? `，其中 ${multi} 家同時有兩個以上訊號` : ''}${bySrcText ? `：${bySrcText}` : ''}${pickB.length ? `；商行／企業社 ${pickB.length} 家` : ''}${topic.rows.length ? `；時事名單 ${topic.rows.length} 家` : ''}），都排在${day === today ? '今天' : `下一個上班日 ${dateLabel(day)}`}${lost > 0 ? `；其中 ${lost} 家匯入時比對到已在名單上（同名），略過` : ''}${have > 0 && !more ? `；今天已有 ${have} 家排好，補到 ${newQuota()} 家` : ''}${skippedNoPhone ? `；沒電話的跳過 ${skippedNoPhone} 家` : ''}`);
-      const summary = { picked, got, lost, skippedNoPhone, excluded, hiringPicked: poolReady ? picks.filter((p) => isHiring(p.c)).length : null, tiers: picks.map((p) => needTier(p.c)), day, have, quota: newQuota(), name, biz: pickB.length, topic: topic.rows.length ? { n: topic.rows.length, name: String(topic.q.topic || '時事'), left: topic.keep.length } : null,
+      const summary = { picked, got, lost, skippedNoPhone, excluded, hiringPicked: poolReady ? picks.filter((p) => isHiring(p.c)).length : null, tiers: picks.map((p) => needTier(p.c)), area: [0, 1, 2].map((g) => picks.filter((p) => areaM(p.c) === g).length + pickB.filter((r) => areaB(r) === g).length), day, have, quota: newQuota(), name, biz: pickB.length, topic: topic.rows.length ? { n: topic.rows.length, name: String(topic.q.topic || '時事'), left: topic.keep.length } : null,
         boost: boost.themes.length ? { n: picks.filter((p) => p.c.topic).length, matched: boostMatched, names: [...new Set(picks.filter((p) => p.c.topic).map((p) => p.c.topic))].join('、') } : null, research, gate, hunt,
         bySrc: Object.fromEntries(SRC.map((x) => [x.label, bySrc.get(x.key).length]).filter(([, n]) => n)) };
       if (awaitPhones) summary.phones = await phonesDone;
@@ -4302,7 +4312,7 @@
         const parts = [...delByOrigin.entries()].filter(([, d]) => d.target).map(([o, d]) => `${o} ${d.target} 家`);
         if (parts.length) host.append(el('p', { className: 'muted', textContent: `最近 90 天刪掉時選「不是目標」的：${parts.join('、')}。只是提醒，不影響排序（版本 356 拿掉排後面那條）。` }));
       }
-      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 1,000 萬或 5 億以上（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、「不是目標」刪過兩次的行業、營造業（有工地）／本期擴張、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；剩下的照順序取：跟租賃同業借過而且有成長訊號的最前（版本 453：付得起高利息＋有成長性）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。商行／企業社一樣要資本額 1,000 萬以上、成立 10 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
+      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 1,000 萬或 5 億以上（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、「不是目標」刪過兩次的行業、營造業（有工地）／本期擴張、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：跟租賃同業借過而且有成長訊號的最前（版本 453：付得起高利息＋有成長性）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。商行／企業社一樣要資本額 1,000 萬以上、成立 10 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
       const bi = boostRead(todayISO());
       if (bi.themes.length) {
         const offB = el('button', { className: 'btn btn-tiny boost-off', type: 'button', textContent: '不要了' });
