@@ -6340,3 +6340,19 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 
 測試：`tests/normalize.test.js` 多一組（區碼帶括號＋分機＋備註讀得回來、沒有分機只有備註、一行兩支各歸各的、存兩行、只有區碼括號時沒有備註）；
 新 `tests/e2e/test-phone-note.js`（編輯資料填分機與備註 → 詳細頁顯示、撥號連結帶分機、再打開編輯三格都在、加第二支分機各自顯示；把修正拿掉會有 3 項失敗）；`npm test` 與 e2e 四組全過。版號 20261204-472。
+
+## 探路：歐噴資料庫除了標案還有什麼（2026/12/04，沒有改程式）
+
+使用者 2026/12/04：「你可以透過這個金鑰讓我的電推系統更優化嗎?」（金鑰＝歐噴資料庫 data.openfun.tw 的 API 金鑰，12/03 存成 repo secret `OPENFUN_TOKEN`，標案從那天起明細全部取得到）。
+
+一次性的 `probe-openfun.yml`（只用不需要金鑰的搜尋 API `GET /api/v1/search?q=`，只印資料集名稱與代號，跑完刪了）。開發環境連不到 data.openfun.tw，要在 Actions 上查。
+回應是 `{ q, datasets: { total, results: [{ slug, title, description, tags, url, skill_md_url, dataset_role }] }, entities }`。用 30 個關鍵字搜，不重複的資料集 127 個，絕大多數是內政部的統計表（縣市／鄉鎮／村里級的家數、人口），不是逐家公司的資料。
+
+- **跟找客戶有關、逐家的只有這幾份**：
+  - `tw.openfun~api~procurement` 政府採購標案 API——已經在用。
+  - `tw.gov.fia.eip~ref~business-tax` 全國營業（稅籍）登記——已經直接從財政部抓。
+  - `tw.com.twse~ref~listed`、`tw.com.tpex~ref~otc` 上市櫃基本資料——已經有。
+  - `tw.openfun~api~company` 台灣公司資料 API（搜「公司登記」「董監事」都對到）——還沒用；欄位還沒探，可能有董監事名單。
+  - `tw.gov.mof~txn~major-tax-arrears` 全國重大欠稅名單——還沒用；只能當排除用。
+- **搜不到的**（0 個，或對到的都不相干）：動產擔保、SBIR／創新研發補助、進出口、裁判書／支付命令／本票、太陽光電、建造執照（只有預售屋備查與統計）。「補助」對到的都是社會救助；`tw.openfun~txn~tw-country-grants` 是各縣市對民間團體的補捐助，不是對公司。
+- 結論：這把金鑰目前的價值就是標案抓得完整；平台上沒有新的需求訊號來源。要不要接公司資料 API（關係企業）等使用者決定，接之前先探欄位。
