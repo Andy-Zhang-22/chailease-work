@@ -20,6 +20,7 @@
  *   --research yes：每日新名單候選上網查擴張訊號（版本 349 起預設不查）。--model：查訊號用哪個模型（版本 335，預設 sonnet）。--recheck-max：主力客戶一次查幾家（預設 120；版本 348 使用者要把到期的點數用掉）。--compare yes：比較模式，不管今天挑過沒都再挑一批（跟網站「再補」一樣），
  *   只能配 report（不寫回），拿來看另一個模型在同一批候選上查到幾家訊號。
  *   recheck（版本 328）：主力客戶每月 1 日上網查一次擴張訊號（customerIntel，一個月最多 120 家，約 NT$80）
+ *   --found-phones <檔>（版本 473）：把上網查到的電話併進設定 found-phones（依統編，同一家新的蓋舊的；tel 空白＝拿掉那一家）就寫回，只印家數
  *   --new-quota <N>（或環境變數 NEW_QUOTA；版本 471）：只把「每天的新名單幾家」改成 N 就寫回，不挑名單
  *   --import-json <檔> --import-name <來源名稱.csv>（版本 454；使用者 11/29 看了整理好的名單：「請直接匯入給我」）：
  *   只做「同步 → 把檔裡的列匯進名單 → 寫回」，不挑每日新名單、不找電話。檔是 { head: [...15 或 16 欄欄名], rows: [[...], ...] }；
@@ -61,6 +62,8 @@ const BOOST_CLEAR = opt('boost-clear', 'no') === 'yes';
 // 版本 471：只改「每天的新名單幾家」（設定 new-quota）就寫回，其他都不跑。使用者 12/03：「調到15間」
 const SET_QUOTA_RAW = (process.env.NEW_QUOTA || opt('new-quota', '')).trim();
 const SET_QUOTA = /^\d{1,3}$/.test(SET_QUOTA_RAW) ? Math.min(100, Number(SET_QUOTA_RAW)) : null;
+// 版本 473：上網查到的電話放進設定 found-phones（找名單、每日新名單、補電話都會讀）。檔案是 [{ taxId, tel, conf, note, src }]
+const FOUND_PHONES = opt('found-phones', '');
 const POOL_INDUSTRIES = opt('pool-industries', 'no') === 'yes';
 const QUEUE_REPLACE = opt('queue-replace', 'no') === 'yes';   // 預設把新的排在前面、舊的還沒帶完的接在後面；yes＝整份換掉
 const QUEUE_LIMIT = Math.max(1, Math.min(1000, Number(opt('queue-limit', '1000')) || 1000));   // 這次最多放幾家（檔裡的順序，前面的先）
@@ -210,6 +213,43 @@ async function main() {
           out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。明天挑新名單就照這個先挑。`);
         } else out('（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
       }
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
+
+    // 2-00. 上網查到的電話（版本 473）：併進設定 found-phones 就寫回，其他都不跑。只印家數，不印公司與電話
+    if (FOUND_PHONES) {
+      const list = JSON.parse(fs.readFileSync(FOUND_PHONES, 'utf8'));
+      if (!Array.isArray(list)) throw new Error('--found-phones 的檔案要是陣列 [{ taxId, tel, conf, note, src }]');
+      const res = await page.evaluate(async ({ rows }) => {
+        let by = {};
+        try { const j = JSON.parse(localStorage.getItem('found-phones') || 'null'); if (j && j.by && typeof j.by === 'object') by = { ...j.by }; } catch (e) { by = {}; }
+        const before = Object.keys(by).length;
+        let added = 0; let changed = 0; let removed = 0; let bad = 0;
+        for (const r of rows) {
+          const tax = String((r && r.taxId) || '').replace(/\D/g, '');
+          if (tax.length !== 8) { bad += 1; continue; }
+          const tel = String((r && r.tel) || '').trim();
+          if (!tel) { if (by[tax]) { delete by[tax]; removed += 1; } continue; }
+          if (String(tel).replace(/\D/g, '').length < 8) { bad += 1; continue; }
+          const next = { tel, conf: r.conf === '確定' ? '確定' : '可能', note: String(r.note || '').slice(0, 60), src: String(r.src || '').slice(0, 300), at: Date.now() };
+          if (!by[tax]) added += 1; else if (by[tax].tel !== tel || by[tax].conf !== next.conf || by[tax].note !== next.note) changed += 1; else continue;
+          by[tax] = next;
+        }
+        const n = Object.keys(by).length;
+        if (added || changed || removed) await window.Store.setSetting('found-phones', n ? JSON.stringify({ at: Date.now(), by }) : '');
+        return { before, n, added, changed, removed, bad, sure: Object.values(by).filter((x) => x.conf === '確定').length };
+      }, { rows: list });
+      out(`上網查到的電話：檔裡 ${list.length} 筆，新增 ${res.added}、更新 ${res.changed}、拿掉 ${res.removed}${res.bad ? `、格式不對略過 ${res.bad}` : ''}；設定裡 ${res.before} → ${res.n} 家（確定 ${res.sure}、可能 ${res.n - res.sure}）`);
+      if (MODE === 'write' && (res.added || res.changed || res.removed)) {
+        const pinned = await pinCurrentRevision(token, file.id);
+        const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
+        if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+        await nap(6000);
+        await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+        out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。開網站同步後，找名單就看得到這些電話。`);
+      } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
       if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
       await writeSummary(summary);
       return;

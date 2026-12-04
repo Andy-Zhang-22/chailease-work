@@ -1,0 +1,117 @@
+# 把使用者看過、確認過的一份名單（或上網查到的電話）放進使用者的資料。版本 473。
+# 以前每次都寫一支一次性的 workflow、跑完再刪（12/03 AI 相關 25 家、12/04 匯進主力名單 40 家），
+# 每次都讓分支跟 main 有差異、得標資料自動合併跟著卡住。改成固定這一支。
+#
+# 名單不能出現在 repo、workflow 的輸入與記錄裡（repo 與 Actions 記錄都是公開的）：
+#   1. Claude 把名單存成使用者雲端硬碟的一個暫存檔（Drive 連接器建），只分享給後台的服務帳號（檢視者）。
+#   2. 這裡只收檔案 id，下載後交給 tools/feed-drive.mjs；它只印家數。
+#   3. 跑完 Claude 把暫存檔丟進垃圾桶。
+# kind：
+#   import＝直接匯進主力名單，放「未排定」（name＝來源名稱；補匯要換一個名稱，同名會把上一次匯的換掉）
+#   queue ＝放進每天的新名單佇列，每天帶 per_day 家排最前面（topic、until 必填）
+#   phones＝上網查到的電話併進設定 found-phones（找名單、每日新名單、補電話都會讀）；檔案是 [{ taxId, tel, conf, note, src }]
+# 先 mode=report 空跑看家數，再 write。使用者開口才用。
+name: 名單放進使用者的資料（經雲端硬碟暫存檔）
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'report＝空跑；write＝寫回雲端硬碟'
+        required: true
+        default: report
+        type: choice
+        options: [report, write]
+      kind:
+        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話'
+        required: true
+        type: choice
+        options: [import, queue, phones]
+      file_id:
+        description: '雲端硬碟暫存檔的 id'
+        required: true
+      name:
+        description: 'kind=import：來源名稱（.csv）'
+        required: false
+        default: ''
+      topic:
+        description: 'kind=queue：名稱（備註會寫「符合：時事（名稱）」）'
+        required: false
+        default: ''
+      per_day:
+        description: 'kind=queue：每天帶幾家'
+        required: false
+        default: '3'
+      until:
+        description: 'kind=queue：帶到哪一天（YYYY-MM-DD）'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: registry-drive   # 跟每日新名單排同一條，不會同時寫同一個檔
+  cancel-in-progress: false
+
+jobs:
+  put:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: 裝 Playwright 與 Chromium
+        run: npm i --no-save playwright@1.63.0 @anthropic-ai/sdk && npx playwright install --with-deps chromium
+
+      - name: 用 Workload Identity 聯盟換 Google 存取權杖
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive
+          create_credentials_file: false
+
+      - name: 下載暫存檔（只印筆數）
+        shell: bash
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          FILE_ID: ${{ inputs.file_id }}
+        run: |
+          set -eo pipefail
+          code=$(curl -sS -o list.json -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "https://www.googleapis.com/drive/v3/files/$FILE_ID?alt=media")
+          if [ "$code" != 200 ]; then echo "下載失敗（HTTP $code）"; rm -f list.json; exit 1; fi
+          python3 -c "import json; d = json.load(open('list.json', encoding='utf-8')); print('檔裡', len(d) if isinstance(d, list) else len(d.get('rows', [])), '筆')"
+
+      - name: 同步、放進去、寫回
+        shell: bash
+        env:
+          TZ: Asia/Taipei
+          GDRIVE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          MODE: ${{ inputs.mode }}
+          KIND: ${{ inputs.kind }}
+          NAME: ${{ inputs.name }}
+          TOPIC: ${{ inputs.topic }}
+          PER_DAY: ${{ inputs.per_day }}
+          UNTIL: ${{ inputs.until }}
+        run: |
+          set -eo pipefail
+          case "$KIND" in
+            import)
+              [ -n "$NAME" ] || { echo 'kind=import 要給 name（來源名稱）'; exit 1; }
+              node tools/feed-drive.mjs --mode "$MODE" --import-json list.json --import-name "$NAME" ;;
+            queue)
+              [ -n "$TOPIC" ] && [ -n "$UNTIL" ] || { echo 'kind=queue 要給 topic 與 until'; exit 1; }
+              node tools/feed-drive.mjs --mode "$MODE" --import-json list.json --queue-topic "$TOPIC" --queue-per-day "$PER_DAY" --queue-until "$UNTIL" --queue-limit 60 --queue-replace no ;;
+            phones)
+              node tools/feed-drive.mjs --mode "$MODE" --found-phones list.json ;;
+            *) echo "不認得的 kind：$KIND"; exit 1 ;;
+          esac
