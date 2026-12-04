@@ -394,9 +394,10 @@
     const seen = new Set();
     const extOf = (text) => (text.match(/(?:#|分機|轉)\s*(\d{2,5})/) || [])[1] || '';
     const noteOf = (text) => {
-      const m = text.match(/\(([^)]{1,20})\)/);
-      // 排除 (02) 這種把區碼括起來的寫法
-      return m && /[^\d\s-]/.test(m[1]) ? m[1].trim() : '';
+      // 排除 (02) 這種把區碼括起來的寫法：一路往後找第一個不是純數字的括號（版本 472）。
+      // 以前只看第一個括號，「(02)2998-0000 分機501 (李小姐)」第一個是區碼，後面的備註就丟了
+      for (const m of text.matchAll(/\(([^)]{1,20})\)/g)) if (/[^\d\s-]/.test(m[1])) return m[1].trim();
+      return '';
     };
 
     const PHONE_RE_SRC = '\\(?0\\d{1,3}\\)?[\\s-]?\\d{3,4}[\\s-]?\\d{3,4}';
@@ -440,7 +441,8 @@
         const head = line.slice(lastEnd, m.index).replace(/^[\s\-,，、;；/]+/, '');
         lastEnd = m.index + m[0].length;
         const ext = extOf(tail) || (single ? extOf(line) : '');
-        const tailNote = /^[\s\-,，、;；]*\(/.test(tail) ? noteOf(tail) : '';
+        // 括號要緊接著號碼（中間可以隔一個分機）才算這支的：「0912… 分機23 (王大明)」
+        const tailNote = /^[\s\-,，、;；]*(?:(?:#|分機|轉)\s*\d{2,5}[\s\-,，、;；]*)?\(/.test(tail) ? noteOf(tail) : '';
         const headParen = noteOf(head);
         let lead = head.replace(/\([^)]*\)/g, ' ').replace(/[\d\s\-()#、,，;；/:：]/g, ' ').replace(/分機|轉/g, ' ').trim();
         if (STOP_LEAD.test(lead) || lead.length < 2 || lead.length > 12) lead = '';

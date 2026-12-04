@@ -50,6 +50,11 @@ on:
         default: 'no'
         type: choice
         options: ['no', 'yes', 'old']
+      quota:
+        description: '只改每天的新名單幾家（版本 471；填數字就只改這個設定、不挑名單；先 report 空跑再 write）'
+        required: false
+        default: ''
+        type: string
       recheckmax:
         description: '主力客戶一次查幾家（配 recheck=yes；預設 260）'
         required: false
@@ -143,6 +148,7 @@ jobs:
           RECHECK_MODEL: ${{ inputs.recheckmodel || 'opus' }}
           RESEARCH: ${{ inputs.research || 'no' }}
           REDO: ${{ inputs.redo || 'no' }}
+          NEW_QUOTA: ${{ inputs.quota || '' }}
         run: node tools/feed-drive.mjs --mode "$MODE" --nophone "$NOPHONE" --recheck "$RECHECK" --model "$INTEL_MODEL" --compare "$COMPARE"
 
       - name: 颱風假有新的就存回 repo
