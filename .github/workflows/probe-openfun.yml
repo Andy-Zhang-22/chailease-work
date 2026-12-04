@@ -41,17 +41,23 @@ jobs:
                   for k, v in (d.items() if isinstance(d, dict) else []):
                       if isinstance(v, list) and v and isinstance(v[0], dict) and ds0 is None: ds0 = (k, sorted(v[0].keys()))
                   print('第一種清單的欄位：', ds0)
-              lists = [(k, v) for k, v in (d.items() if isinstance(d, dict) else []) if isinstance(v, list)]
-              ds = next((v for k, v in lists if 'dataset' in k.lower()), lists[0][1] if lists else [])
+              box = d.get('datasets') if isinstance(d, dict) else None
+              if isinstance(box, dict):
+                  if not seen and w == WORDS[0]: print('datasets 裡的欄位：', {k: (type(v).__name__, len(v) if hasattr(v, '__len__') else v) for k, v in box.items()})
+                  ds = next((v for v in box.values() if isinstance(v, list)), [])
+                  total = next((v for v in box.values() if isinstance(v, int)), len(ds))
+              else:
+                  ds = box if isinstance(box, list) else []; total = len(ds)
+              if ds and isinstance(ds[0], dict) and not seen: print('一筆資料集的欄位：', sorted(ds[0].keys()))
               names = []
               for x in ds[:8]:
                   if not isinstance(x, dict): continue
                   slug = x.get('slug') or x.get('id') or ''
                   title = x.get('title') or x.get('name') or ''
-                  cnt = x.get('record_count') or x.get('records') or x.get('count') or ''
+                  cnt = next((x[k] for k in ('record_count', 'records_count', 'row_count', 'records', 'count', 'total') if isinstance(x.get(k), int)), '')
                   seen[slug] = (title, cnt)
                   names.append(f'{title}〔{slug}〕{cnt}')
-              print(f'[{w}] 資料集 {len(ds)} 個：' + '；'.join(names)[:900])
+              print(f'[{w}] 資料集 {total} 個：' + '；'.join(names)[:900])
               time.sleep(2)
           print('不重複的資料集共', len(seen), '個')
           PY
