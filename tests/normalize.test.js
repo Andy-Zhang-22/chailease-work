@@ -68,6 +68,25 @@ test('phoneRows／serializePhones 互相讀得回來', () => {
   ]);
 });
 
+test('區碼用括號寫的電話，分機後面的備註讀得回來（版本 472）', () => {
+  // 使用者 12/04：編輯資料裡在電話那一列填了分機的人（備註），存完詳細頁不顯示。
+  // 原因：存成「(02)2998-0000 分機501 (李小姐)」，讀回來時把第一個括號 (02) 當成備註、發現是區碼就放棄了
+  const text = Normalize.serializePhones([{ number: '(02)2998-0000', ext: '501', note: '李小姐' }]);
+  assert.equal(text, '(02)2998-0000 分機501 (李小姐)');
+  assert.deepEqual(Normalize.phoneRows(text), [{ number: '(02)2998-0000', digits: '0229980000', ext: '501', note: '李小姐' }]);
+  assert.equal(Normalize.extractPhones(text)[0].note, '李小姐');
+  // 沒有分機、只有備註
+  assert.equal(Normalize.extractPhones('(02)2998-0000 (財務 王小姐)')[0].note, '財務 王小姐');
+  // 一行兩支：各自的備註歸各自，後面那支的不會被前面那支拿走
+  const two = Normalize.extractPhones('(02)2998-0000 分機501 (李小姐) (02)2998-1234 分機22 (陳先生)');
+  assert.deepEqual(two.map((p) => [p.dial, p.note]), [['0229980000,501', '李小姐'], ['0229981234,22', '陳先生']]);
+  // 兩支存兩行（編輯表單存的格式）
+  const rows = [{ number: '(02)2998-0000', ext: '501', note: '李小姐' }, { number: '(02)2998-0000', ext: '', note: '總機' }];
+  assert.deepEqual(Normalize.phoneRows(Normalize.serializePhones(rows)).map((r) => [r.ext, r.note]), [['501', '李小姐'], ['', '總機']]);
+  // 只有區碼的括號、沒有備註：照舊沒有備註
+  assert.equal(Normalize.extractPhones('(02)2998-0000 分機501')[0].note, '');
+});
+
 test('parseAddress：升格前的舊縣名換成現在的市，鄉鎮市換成區', () => {
   assert.deepEqual(Normalize.parseAddress('臺北縣板橋市文化路一段1號'), { city: '新北市', district: '板橋區' });
   assert.deepEqual(Normalize.parseAddress('桃園縣龜山鄉'), { city: '桃園市', district: '龜山區' });
