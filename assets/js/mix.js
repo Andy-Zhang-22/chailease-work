@@ -69,10 +69,22 @@
     const pick = (fn) => { for (const x of it.facts) { const v = fn(x); if (v) return v; } return ''; };
     const addrFacts = [...it.facts.filter((x) => x.key !== 'ch'), ...it.facts.filter((x) => x.key === 'ch')];
     return {
-      taxId: pick((x) => x.taxId), tel: pick((x) => x.tel), capital: Math.max(0, ...it.facts.map((x) => x.capital || 0)),
+      taxId: pick((x) => x.taxId), tel: pick((x) => x.tel), telPublic: pick((x) => x.tel), telFound: null, capital: Math.max(0, ...it.facts.map((x) => x.capital || 0)),
       years: (it.facts.find((x) => x.years != null) || {}).years, address: (addrFacts.find((x) => x.address) || {}).address || '',
       branchKey: pick((x) => x.branchKey),
     };
+  }
+  /*
+   * 上網查到的電話（版本 473，設定 found-phones）：公開資料沒電話的，顯示查到的那一支，telFound 記著它是查來的。
+   * 跟時事的標記一樣每次打開這一頁都重對一次——設定是同步進來的，不用重新合併九份名單。
+   */
+  function markFound() {
+    const of = typeof global.foundPhoneOf === 'function' ? global.foundPhoneOf : null;
+    items.forEach((it) => {
+      const f = !it.d.telPublic && of ? of(it.d.taxId || it.key) : null;
+      it.d.tel = it.d.telPublic || (f ? f.tel : '');
+      it.d.telFound = f || null;
+    });
   }
   const COND = [
     ['branch', '我的分公司', (it) => it.d.branchKey === myBranch()],
@@ -162,7 +174,9 @@
         : el('span', { className: 'badge badge-mine is-log', textContent: `已在名單${it.mine.addedDate ? `・${mmdd(it.mine.addedDate)} 加入` : ''}${it.mine.lastDate ? `・上次 ${mmdd(it.mine.lastDate)}` : ''}${it.mine.nextDate ? `・下次 ${mmdd(it.mine.nextDate)}` : ''}　📝 記錄`, title: '點一下打開名單上這一筆，直接記這通電話', onclick: () => openLog(it.mine.id) }),
     ]);
     const phone = el('div', { className: 'card-actions phone-search' }, [
-      ...(d.tel ? [el('a', { className: 'tel', href: `tel:${d.tel.replace(/[^\d+#]/g, '')}`, textContent: `📞 ${d.tel}` }), typeof global.copyTel === 'function' ? global.copyTel(d.tel) : ''] : [el('span', { className: 'muted', textContent: '📞 沒電話' })]),
+      ...(d.tel ? [el('a', { className: 'tel', href: `tel:${d.tel.replace(/[^\d+#]/g, '')}`, textContent: `📞 ${d.tel}` }), typeof global.copyTel === 'function' ? global.copyTel(d.tel) : '',
+        d.telFound ? el('span', { className: 'badge badge-found', textContent: d.telFound.conf === '確定' ? '網路查到' : '網路查到・打前核對', title: d.telFound.src || '' }) : '',
+        d.telFound && d.telFound.note ? el('span', { className: 'muted found-note', textContent: d.telFound.note }) : ''] : [el('span', { className: 'muted', textContent: '📞 沒電話' })]),
       ...(typeof global.phoneSearchLinks === 'function' ? global.phoneSearchLinks(it.name, d.address) : []),
     ]);
     const meta = el('div', { className: 'card-meta' }, [
@@ -235,7 +249,7 @@
       items = got.map((it) => { const d = digest(it); return { ...it, d, blob: [it.name, d.taxId, d.address, d.tel, ...it.signals, ...it.facts.map((x) => `${x.label} ${x.info || ''}`)].join(' ').toLowerCase() }; });
     } catch (err) { console.error(err); toast(`新名單合併失敗：${err.message}`); items = []; }
     $('#mix-loading').hidden = true;
-    markTopics();
+    markTopics(); markFound();
     render();
   }
 
@@ -289,7 +303,7 @@
       return;
     }
     if ((global.srcHiddenVersion || 0) !== seenVersion) { loading = reload(); return; }
-    markTopics();   // 時事主題可能剛同步進來或過期（版本 460）
+    markTopics(); markFound();   // 時事主題、上網查到的電話可能剛同步進來（版本 460、473）
     if (items && typeof global.mixMine === 'function') global.mixMine(items);   // 名單變了（別的分頁加的、同步拉的）重新比對（版本 336）
     render();
   }
