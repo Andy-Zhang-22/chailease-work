@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261204-472';
+  const APP_VERSION = '20261204-473';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1739,6 +1739,29 @@
    */
   const isMobileTel = (t) => /^09\d{8}$/.test(taxOnly(t));
   const dialOf = (p) => String((p && (p.dial || p.digits)) || '').split(',')[0];   // 拆出來的電話：dial 是數字（有分機接在逗號後）
+  /*
+   * 上網查到的電話（版本 473）。使用者 12/04：本命區沒電話的 76 家請 Claude 上網找，查到 27 支後——
+   * 「你先把你剛才有找到電話的名單對應統編及名稱匯入找名單的分頁名單中」。
+   * 找名單的資料（leads/）在公開的 repo 上，上網查到的電話不放那裡：存在會同步的設定 found-phones（使用者的雲端硬碟），
+   * { at, by: { 統編: { tel, conf: '確定'｜'可能', note, src, at } } }，後台用 feed-drive.mjs --found-phones 寫。
+   * 用在三個地方：找名單合併頁的卡片（公開資料沒電話時顯示這支，標「網路查到」）、每日新名單（算有電話，不會因為沒電話被剔除）、
+   * 加進名單後補電話（publicPhonesOf 排在公開資料後面，詳細頁標「電話來自 網路查到」）。「可能」的要使用者打之前核對。
+   */
+  const FOUND_PHONES_KEY = 'found-phones';
+  let foundPhonesCache = { raw: null, by: {} };
+  const foundPhones = () => {
+    let raw = '';
+    try { raw = localStorage.getItem(FOUND_PHONES_KEY) || ''; } catch (e) { raw = ''; }
+    if (raw !== foundPhonesCache.raw) {
+      let by = {};
+      try { const j = JSON.parse(raw || 'null'); if (j && j.by && typeof j.by === 'object') by = j.by; } catch (e) { by = {}; }
+      foundPhonesCache = { raw, by };
+    }
+    return foundPhonesCache.by;
+  };
+  const foundPhoneOf = (tax) => { const f = foundPhones()[String(tax || '').replace(/\D/g, '')]; return f && f.tel ? f : null; };
+  const foundPhoneLabel = (f) => (f && f.conf === '確定' ? '網路查到' : '網路查到（可能，打前核對）');
+  window.foundPhoneOf = foundPhoneOf;
   async function publicPhonesOf(tax, { noLoad = false } = {}) {
     const out = [];
     // noLoad（版本 414）：只對已經載在記憶體裡的名單，不去下載（詳細頁打開時用；貿易署電話表要另外載，跳過）
@@ -1751,6 +1774,9 @@
       const f = mod && mod.factsOf ? mod.factsOf(tax) : null;
       if (f && f.tel) out.push({ tel: f.tel, kind: 'public', name: label });
     }
+    // 公開資料都沒有，才輪到上網查到的（版本 473）
+    const web = foundPhoneOf(tax);
+    if (web) out.push({ tel: web.tel, kind: 'found', name: foundPhoneLabel(web) });
     return out;
   }
   async function publicPhones(sourceName, opts = {}) {
@@ -3538,6 +3564,9 @@
     });
     const out = [...byKey.values()];
     out.forEach((c) => {
+      // 上網查到的電話（版本 473）：公開資料沒電話、設定 found-phones 有這個統編的，算有電話
+      const web = foundPhoneOf(c.key);
+      if (web) { c.found = web; if (!c.phone) { c.phone = true; c.mobile = c.mobile || /^09\d{8}$/.test(String(web.tel).replace(/\D/g, '')); } }
       // 版本 356：「不是目標」太多的來源排後面那條拿掉了（使用者：「2 不行」）；demotedOrigins 只留在設定視窗當提醒
       const tax = /^\d{8}$/.test(c.key) ? c.key : '';
       c.buy = tax && window.Chattel.recentBuyOf ? window.Chattel.recentBuyOf(tax) : { grade: 3 };
@@ -3637,7 +3666,7 @@
     window.mixOldHidden = all.length - merged.length;   // 合併頁底下寫「成立 10 年以上的 N 家不列」
     const mineOf = mixMineOf();
     return merged.map((c) => ({
-      key: c.key, name: c.name, signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {},
+      key: c.key, name: c.name, signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {}, found: c.found || null,
       facts: srcs.filter((x) => c.recs[x.key]).map((x) => ({ key: x.key, tab: x.tab, label: x.label, ...(x.mod().cardFacts ? x.mod().cardFacts(c.recs[x.key]) : { name: c.name }) })),
     }));
   };
@@ -6024,6 +6053,8 @@
       body.append(el('p', { className: 'muted phone-source', textContent: `電話來自貿易署出進口廠商登記${r.phoneSource.issued ? `（核發 ${r.phoneSource.issued}）` : ''}` }));
     } else if (r.phoneSource && r.phoneSource.kind === 'public' && r.phones.length) {
       body.append(el('p', { className: 'muted phone-source', textContent: `電話來自${r.phoneSource.name}（公開登記）` }));
+    } else if (r.phoneSource && r.phoneSource.kind === 'found' && r.phones.length) {
+      body.append(el('p', { className: 'muted phone-source', textContent: `電話來自${r.phoneSource.name}` }));   // 版本 473：Claude 上網查到的
     } else if (r.phoneSource && r.phoneSource.kind === 'web' && r.phones.length) {
       body.append(el('p', { className: 'muted phone-source' }, [
         document.createTextNode('電話是上網查擴張訊號時在官網／徵才頁看到的'),
