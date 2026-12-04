@@ -1,0 +1,73 @@
+# 一次性：把使用者看過的一份名單直接匯進主力名單（放「未排定」）。跑完就刪。
+# 使用者 2026/12/04：「我現在就要這些有沾邊以上的都放進主力名單」（12/03 查證過的 AI 相關候選）。
+# 名單不經 repo、不進記錄：暫存在使用者雲端硬碟的一個檔（只分享給後台的服務帳號），
+# 這裡用檔案 id 下載；feed-drive.mjs 只印家數。做法見 CLAUDE.md。
+name: 一次性：直接匯進主力名單
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'report＝空跑；write＝寫回雲端硬碟'
+        required: true
+        default: report
+        type: choice
+        options: [report, write]
+      file_id:
+        description: '雲端硬碟暫存檔的 id'
+        required: true
+      name:
+        description: '來源名稱（.csv）'
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: registry-drive   # 跟每日新名單排同一條，不會同時寫同一個檔
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: 裝 Playwright 與 Chromium
+        run: npm i --no-save playwright@1.63.0 @anthropic-ai/sdk && npx playwright install --with-deps chromium
+
+      - name: 用 Workload Identity 聯盟換 Google 存取權杖
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive
+          create_credentials_file: false
+
+      - name: 下載暫存檔（只印家數）
+        shell: bash
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          FILE_ID: ${{ inputs.file_id }}
+        run: |
+          set -eo pipefail
+          code=$(curl -sS -o import.json -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "https://www.googleapis.com/drive/v3/files/$FILE_ID?alt=media")
+          if [ "$code" != 200 ]; then echo "下載失敗（HTTP $code）"; rm -f import.json; exit 1; fi
+          python3 -c "import json; d = json.load(open('import.json', encoding='utf-8')); print('檔裡', len(d.get('rows', [])), '家，欄位', len(d.get('head', [])))"
+
+      - name: 同步、匯入、寫回
+        env:
+          TZ: Asia/Taipei
+          GDRIVE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          MODE: ${{ inputs.mode }}
+          NAME: ${{ inputs.name }}
+        run: node tools/feed-drive.mjs --mode "$MODE" --import-json import.json --import-name "$NAME"
