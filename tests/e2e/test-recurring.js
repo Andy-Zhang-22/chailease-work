@@ -74,6 +74,15 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
  v=await pg.evaluate(()=>(window.customerViews().find(v=>v.company==='剛成交有限公司').opp||[]).join(','));
  chk(/referral/.test(v), `滿 3 個月沒回訪就跳成交回訪：${v}`);
 
+ // 版本 479：營業額（萬）記在狀態；摘要檔多「成交從哪裡來」與營業額落在目標的家數（只有家數）
+ await pg.locator('#cards .card:has-text("剛成交") .card-name').click(); await pg.waitForSelector('#drawerBody h2');
+ await pg.fill('#drawerBody .revenue-wan','12000'); await pg.locator('#drawerBody .revenue-wan').dispatchEvent('input');
+ chk(/可給額度約 1,200 萬（在目標內）/.test(await pg.textContent('#drawerBody .revenue-hint')), `營業額旁邊算可給額度：${await pg.textContent('#drawerBody .revenue-hint')}`);
+ await pg.locator('#drawerBody .revenue-wan').dispatchEvent('change'); await pg.waitForTimeout(400); await closeDrawer();
+ const sum=await pg.evaluate(()=>{ const s=window.buildSummary(); return { rev: window.customerViews().find(v=>v.company==='剛成交有限公司').revenueWan, deals: s.deals, won: s.funnel && s.byList.main.won }; });
+ chk(sum.rev===12000, `營業額存起來：${sum.rev}`);
+ chk(sum.deals.n===4 && sum.deals.byOrigin['主力名單／自己找的']===4 && sum.deals.revenue.inRange===1 && sum.deals.revenue.wonInRange===1, `摘要的成交來源與營業額：${JSON.stringify(sum.deals)}`);
+ chk(!/有限公司/.test(JSON.stringify(sum.deals)), '摘要沒有公司名');
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);
