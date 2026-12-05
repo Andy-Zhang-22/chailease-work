@@ -1,0 +1,14 @@
+name: 探路：每日新名單規則試算
+on:
+  push:
+    branches: [claude/probe-feedplan]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: node tools/probe-feedplan.mjs
