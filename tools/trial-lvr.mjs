@@ -51,10 +51,18 @@ export function addrKey(a) {
   return { dist, street, no: m[2], sub, key: `${dist}|${street}|${m[2]}${sub ? `-${sub}` : ''}`, keyNoSub: `${dist}|${street}|${m[2]}` };
 }
 
+/** 地址裡的樓層 → Set('8-2','8')；沒寫樓層回空 Set */
+export function floorsOf(a) {
+  const t = String(a || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/號之\d+/, '號');
+  const out = new Set(); const re = /(地下)?([0-9一二三四五六七八九十]+)[樓層](?:之([0-9一二三四五六七八九十]+))?/g; let m;
+  const after = t.slice(t.indexOf('號') + 1);
+  while ((m = re.exec(after))) { const n = `${m[1] ? 'B' : ''}${cnNum(m[2])}`; out.add(m[3] ? `${n}-${cnNum(m[3])}` : n); out.add(`F${n}`); }
+  return out;
+}
 async function main() {
   // 1. 工廠登記：新北、臺北全部生產中
   let ft;
-  try { await get('https://www.ida.gov.tw/opendata/02/SDD6569.csv').catch(() => null); const fz = await get(FACTORY_ZIP); const fe = zipEntries(fz).find((e) => /\.csv$/i.test(e.name)); ft = parseCsv(zipRead(fz, fe).toString('utf8')); }
+  try { const fz = await get1(FACTORY_ZIP); const fe = zipEntries(fz).find((e) => /\.csv$/i.test(e.name)); ft = parseCsv(zipRead(fz, fe).toString('utf8')); }
   catch (e) { // 退而用系統現有的新設工廠名單（最近 12 個月登記）
     log(`清冊抓不到，改用 leads/factory/factory.csv（只有最近 12 個月新登記的）`);
     const c = parseCsv(await fs.readFile('leads/factory/factory.csv', 'utf8'));
@@ -128,6 +136,21 @@ async function main() {
   log(`其中工廠登記日在交易後（買了才登記＝很可能買方就是這家）：${after.length} 筆 → ${uniq(after.map((h) => ({ ...h, fs: h.fs.filter((f) => f.ym >= dYm(h.d)) })))} 家`);
   log(`工廠登記早於交易（原本就在這裡生產，買方可能是它，也可能是房東換人、或它賣掉）：${hitsExact.length - after.length} 筆`);
   const multi = hitsExact.filter((h) => h.fs.length > 1).length; log(`一筆交易對到多家工廠（同門牌多家）：${multi} 筆`);
+  // 樓層也要對：同一棟廠辦大樓不同樓層不算
+  const lvl = (h) => {
+    const df = floorsOf(h.d.loc);
+    let best = 0; // 3=樓層＋之幾都同 2=同樓層 1=只同門牌
+    for (const f of h.fs) { const ff = floorsOf(f.addr);
+      if (!df.size) { if (!ff.size || ff.has('1') || ff.has('F1')) best = Math.max(best, 3); continue; }
+      if ([...df].some((x) => !x.startsWith('F') && ff.has(x))) best = Math.max(best, 3); else if ([...df].some((x) => x.startsWith('F') && ff.has(x))) best = Math.max(best, 2); else best = Math.max(best, 1); }
+    return best; };
+  const gap = (h) => h.fs.map((f) => { const a = dYm(h.d); return (+f.ym.slice(0, 4) - +a.slice(0, 4)) * 12 + (+f.ym.slice(4) - +a.slice(4)); });
+  for (const L of [3, 2, 1]) { const hs = hitsExact.filter((h) => lvl(h) === L); log(`樓層比對 ${['', '只同棟不同樓', '同樓層、之幾不同', '同一戶（同樓層同之幾，或整棟透天）'][L]}：${hs.length} 筆 → ${uniq(hs)} 家`); }
+  const strict = hitsExact.filter((h) => lvl(h) === 3 && gap(h).some((g) => g >= 0 && g <= 18));
+  log(`★ 同一戶＋工廠在買後 0～18 個月內登記：${strict.length} 筆 → ${uniq(strict)} 家（總價：${strict.map((h) => Math.round(h.d.price / 1e4)).sort((a, b) => a - b).join('、')} 萬）`);
+  log(`  其中建物型態：${tally(strict, (h) => h.d.type)}；親友特殊關係交易 ${strict.filter((h) => /親友|特殊關係/.test(h.d.note)).length} 筆、含租約 ${strict.filter((h) => /租約/.test(h.d.note)).length} 筆`);
+  log(`  買到登記相隔月數：${strict.map((h) => Math.min(...gap(h).filter((g) => g >= 0))).sort((a, b) => a - b).join(',')}`);
+  log(`\n★ 樣本：`); for (const h of strict.slice(0, 25)) log(`[${h.d.date} ${h.d.type} ${Math.round(h.d.price / 1e4)}萬 ${h.d.note.slice(0, 12)}] ${h.d.loc} ⇄ ${h.fs.map((f) => `${f.addr}（${f.ym}）`).join('；')}`);
   log(`\n=== 對中的樣本（交易門牌 ⇄ 工廠登記地址；不列公司名）===`);
   for (const h of [...after.slice(0, 15), ...hitsExact.filter((x) => !after.includes(x)).slice(0, 15)]) {
     log(`[${h.d.date} ${h.d.type}/${h.d.use} 總價${Math.round(h.d.price / 1e4)}萬 ${h.d.n}] ${h.d.loc} ⇄ ${h.fs.map((f) => `${f.addr}（登記${f.ym}，${f.ind.slice(0, 10)}）`).join('；')}`);
