@@ -129,8 +129,9 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  const live=pv.filter(x=>!x.old);
  // 版本 451：同一層裡成立 2～7 年的先（young），再來才是有手機的
  // 版本 453：跟同業借過而且有成長訊號的（combo）排在最前，再來才照證據分層
- const rankOf=(x)=>[x.combo?0:1,x.tier,x.young?0:1,x.mobile?0:1];
- const okOrder=live.every((x,i)=>{ if(i===0) return true; const a=rankOf(live[i-1]), b=rankOf(x); for(let k=0;k<4;k++){ if(a[k]!==b[k]) return a[k]<b[k]; } return true; });
+ // 版本 477：循環型（循環借款、經常得標）排在 combo 前面
+ const rankOf=(x)=>[x.recurring?0:1,x.combo?0:1,x.tier,x.young?0:1,x.mobile?0:1];
+ const okOrder=live.every((x,i)=>{ if(i===0) return true; const a=rankOf(live[i-1]), b=rankOf(x); for(let k=0;k<5;k++){ if(a[k]!==b[k]) return a[k]<b[k]; } return true; });
  const firstPlainEvid=live.findIndex(x=>!x.mobile && x.tier<4), firstMobileNoEvid=live.findIndex(x=>x.mobile && x.tier>=4);
  chk(firstPlainEvid>=0 && firstMobileNoEvid>=0 && firstPlainEvid<firstMobileNoEvid, `有證據沒手機的排在沒證據有手機的前面：${firstPlainEvid} < ${firstMobileNoEvid}`);
  chk(okOrder, `兩個條件都有的最前 → 需求證據 → 同一層成立 2～7 年的先 → 有手機的先：${live.map(x=>x.name+'('+(x.combo?'C':'-')+(x.young?'Y':'-')+(x.mobile?'M':'-')+x.tier+')').join('|')}`);
