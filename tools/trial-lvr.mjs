@@ -146,8 +146,11 @@ async function main() {
     return best; };
   const gap = (h) => h.fs.map((f) => { const a = dYm(h.d); return (+f.ym.slice(0, 4) - +a.slice(0, 4)) * 12 + (+f.ym.slice(4) - +a.slice(4)); });
   for (const L of [3, 2, 1]) { const hs = hitsExact.filter((h) => lvl(h) === L); log(`樓層比對 ${['', '只同棟不同樓', '同樓層、之幾不同', '同一戶（同樓層同之幾，或整棟透天）'][L]}：${hs.length} 筆 → ${uniq(hs)} 家`); }
-  const strict = hitsExact.filter((h) => lvl(h) === 3 && gap(h).some((g) => g >= 0 && g <= 18));
-  log(`★ 同一戶＋工廠在買後 0～18 個月內登記：${strict.length} 筆 → ${uniq(strict)} 家（總價：${strict.map((h) => Math.round(h.d.price / 1e4)).sort((a, b) => a - b).join('、')} 萬）`);
+  const strict = hitsExact.filter((h) => lvl(h) === 3 && gap(h).some((g) => g >= 0 && g <= 36));
+  const before = hitsExact.filter((h) => lvl(h) === 3 && !strict.includes(h));
+  log(`同一戶但工廠先登記、後成交（原本租、後來買下，或房東賣給別人）：${before.length} 筆 → ${uniq(before)} 家`);
+  const byYear = {}; strict.forEach((h) => { const y = dYm(h.d).slice(0, 4); byYear[y] = (byYear[y] || 0) + 1; }); log(`★ 依成交年：${JSON.stringify(byYear)}`);
+  log(`★ 同一戶＋工廠在買後 0～36 個月內登記：${strict.length} 筆 → ${uniq(strict)} 家（總價：${strict.map((h) => Math.round(h.d.price / 1e4)).sort((a, b) => a - b).join('、')} 萬）`);
   log(`  其中建物型態：${tally(strict, (h) => h.d.type)}；親友特殊關係交易 ${strict.filter((h) => /親友|特殊關係/.test(h.d.note)).length} 筆、含租約 ${strict.filter((h) => /租約/.test(h.d.note)).length} 筆`);
   log(`  買到登記相隔月數：${strict.map((h) => Math.min(...gap(h).filter((g) => g >= 0))).sort((a, b) => a - b).join(',')}`);
   log(`\n★ 樣本：`); for (const h of strict.slice(0, 25)) log(`[${h.d.date} ${h.d.type} ${Math.round(h.d.price / 1e4)}萬 ${h.d.note.slice(0, 12)}] ${h.d.loc} ⇄ ${h.fs.map((f) => `${f.addr}（${f.ym}）`).join('；')}`);

@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - run: node tools/trial-lvr.mjs --seasons 114S4,115S1,115S2,115S3
+      - run: node tools/trial-lvr.mjs --seasons 112S4,113S1,113S2,113S3,113S4,114S1,114S2,114S3,114S4,115S1,115S2,115S3
