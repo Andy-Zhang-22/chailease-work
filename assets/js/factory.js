@@ -8,6 +8,10 @@
  *   名稱是工廠名稱；同一家好幾個廠只留最近登記的那一個（工廠數另外記）。電話對貿易署的電話表；成立日期（公司的）、資本額是
  *   fill-founded.mjs 查商工登記填的。
  * 程式照「剛開始請人」（nhi.js）那一頁：篩選、加入名單、每日新名單揉合都同一套。
+ *
+ * 剛買廠房（使用者：「透過政府實價登陸的系統跟工廠登記的公開資料去交叉比對」「找近三年的」）：fetch-factory.mjs 拿實價登錄最近約三年的
+ * 廠房／廠辦買賣跟全部工廠比到同一戶（tools/lvr.mjs），工廠在成交後 36 個月內登記的記上 買廠年月,買廠總價,買廠型態；
+ * 不在最近 12 個月裡的也加進來。買廠房多半跟銀行辦房貸、剛付完頭期款，算「剛擴張」，這一頁的「利率不敏感」也算它（每日新名單的順序沒動）。
  */
 (function (global) {
   'use strict';
@@ -88,13 +92,14 @@
       capital: Number(String(o['資本額'] || '').replace(/\D/g, '')) || 0,   // 元；fill-founded 查商工登記填的，0＝還沒查到
       products: String(o['主要產品'] || '').trim(), orgType: String(o['組織型態'] || '').trim(),
       factories: Number(o['工廠數']) || 1,
+      bought: parseYm(o['買廠年月']) ? { ym: parseYm(o['買廠年月']), price: Number(String(o['買廠總價'] || '').replace(/\D/g, '')) || 0, type: String(o['買廠型態'] || '').trim() } : null,
     };
     r.years = r.founded ? yearsSince(r.founded, today) : null;
     r.regMonths = r.ym ? monthsSinceYm(r.ym, today) : null;
     r.branch = branchOf(r.address);
     r.district = r.branch.district || '';
     r.key = r.taxId || r.name;
-    r.blob = [r.name, r.taxId, r.address, r.industry, r.products, r.tel].join(' ').toLowerCase();
+    r.blob = [r.name, r.taxId, r.address, r.industry, r.products, r.tel, r.bought ? '剛買廠房' : ''].join(' ').toLowerCase();
     return r;
   }
 
@@ -125,7 +130,7 @@
   let showHidden = false;
   // 「利率不敏感」預設勾（使用者：「在各來源的分頁裡也預設篩選利率不敏感的」）；rate-filter-default＝'0' 是預設不勾（測試用）
   const rateDefault = () => { try { return localStorage.getItem('rate-filter-default') === '0' ? [] : ['Y']; } catch (e) { return ['Y']; } };
-  const f = { rate: new Set(rateDefault()), branches: new Set(), districts: new Set(), when: new Set(), ages: new Set(), org: new Set(), phone: new Set(), mine: new Set(), q: '' };
+  const f = { bought: new Set(), rate: new Set(rateDefault()), branches: new Set(), districts: new Set(), when: new Set(), ages: new Set(), org: new Set(), phone: new Set(), mine: new Set(), q: '' };
   let hidden = new Set();
   try { hidden = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]')); } catch (e) { hidden = new Set(); }
   const saveHidden = () => { try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hidden])); } catch (e) { /* 無痕 */ } };
@@ -148,6 +153,7 @@
       && (except === 'org' || !f.org.size || f.org.has(orgOf(r)))
       && (except === 'cap' || ((c.min <= 0 && c.max === Infinity) || (r.capital >= c.min && r.capital <= c.max)))   // 沒設門檻時沒查到資本額的也列
       && (except === 'rate' || !f.rate.size || f.rate.has(rateKey(r)))
+      && (except === 'bought' || !f.bought.size || f.bought.has(r.bought ? 'Y' : 'N'))
       && (except === 'phone' || !f.phone.size || [...f.phone].some((k) => phoneKinds(r).has(k)))
       && (except === 'mine' || !f.mine.size || f.mine.has(mineKey(r, c.cm)))
       && (showHidden || !(isHid(r) || deletedOf(r.name, r.taxId)))
@@ -193,6 +199,8 @@
   const findbiz = (taxId, text) => (taxId
     ? el('a', { href: global.Normalize.findbizUrl(taxId, text), target: '_blank', rel: 'noopener', textContent: text, title: '商工登記公示資料（開新分頁）' })
     : el('span', { textContent: text }));
+  const wan = (yuan) => `${Math.round(yuan / 1e4).toLocaleString()} 萬`;
+  const boughtText = (r) => `${ymLabel(r.bought.ym)} 成交${r.bought.price ? `，總價 ${wan(r.bought.price)}` : ''}${r.bought.type ? `（${r.bought.type.replace(/\(.*\)/, '')}）` : ''}`;
   const whenText = (r) => (r.regMonths == null ? '' : r.regMonths < 1 ? '這個月' : `${r.regMonths} 個月前`);
 
   function card(r, c) {
@@ -201,6 +209,7 @@
     const top = el('div', { className: 'card-top' }, [
       el('span', { className: 'card-name' }, [findbiz(r.taxId, r.name), copyName(r.name)]),
       r.regMonths != null && r.regMonths < 3 ? el('span', { className: 'badge badge-up', textContent: '剛登記工廠', title: '最近 3 個月才核准工廠登記：在設廠、擴廠' }) : '',
+      r.bought ? el('span', { className: 'badge badge-up', textContent: '剛買廠房', title: '實價登錄：工廠登記的這一戶（同門牌同樓層）是成交後才登記工廠的，很可能是這家自己買的；買廠房多半有銀行房貸。也可能是房東買來出租，電話確認' }) : '',
       r.factories > 1 ? el('span', { className: 'badge badge-ind', textContent: `${r.factories} 個廠`, title: '清冊裡這家最近一年登記的工廠數' }) : '',
       r.branch.key && r.branch.kind ? el('span', { className: `badge badge-branch${r.branch.kind === 'common' ? ' badge-branch-common' : ''}`, textContent: r.branch.key, title: r.branch.label }) : '',
       mine ? (declined(mine) ? el('span', { className: 'badge badge-own', textContent: '名單上是禁止推廣' }) : el('span', { className: 'badge badge-mine is-log', textContent: `已在名單${mine.addedDate ? `・${mmdd(mine.addedDate)} 加入` : ''}${mine.lastDate ? `・上次 ${mmdd(mine.lastDate)}` : ''}　📝 記錄`, title: '點一下打開名單上這一筆，直接記這通電話', onclick: () => openLog(mine.id) })) : '',
@@ -211,6 +220,7 @@
       r.capital ? el('span', { textContent: `💰 資本額 ${money(r.capital)}`, title: '資本總額，查商工登記來的' }) : el('span', { className: 'muted', textContent: '💰 資本額還沒查到' }),
       r.founded ? el('span', { textContent: `🎂 成立 ${r.founded.y}/${String(r.founded.m).padStart(2, '0')}（${r.years} 年）` }) : el('span', { className: 'muted', textContent: '🎂 成立日不明' }),
       r.ym ? el('span', { textContent: `🏭 ${ymLabel(r.ym)} 登記工廠（${whenText(r)}）`, title: '經濟部生產中工廠清冊：工廠登記核准的年月' }) : '',
+      r.bought ? el('span', { textContent: `🏢 ${boughtText(r)}`, title: '內政部實價登錄：這一戶的成交年月、總價（沒有買方名稱）' }) : '',
       r.products ? el('span', { textContent: `📦 ${r.products}`, title: '主要產品（工廠清冊）' }) : '',
       r.address ? el('span', {}, ['📍 ', el('a', { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.address)}`, target: '_blank', rel: 'noopener', textContent: r.address })]) : '',
       r.taxId ? el('span', { textContent: `#${r.taxId}` }) : '',
@@ -246,6 +256,7 @@
     chips($('#factory-fWhen'), WHEN.map(([k, label]) => [k, label, facet('when', (r) => whenOf(r) === k)]), f.when);
     chips($('#factory-fAge'), AGE.map(([k, label]) => [k, label, facet('ages', (r) => ageOf(r) === k)]), f.ages);
     chips($('#factory-fOrg'), ORG.map(([k, label]) => [k, label, facet('org', (r) => orgOf(r) === k)]), f.org);
+    chips($('#factory-fBought'), [['Y', '剛買廠房'], ['N', '其他']].map(([k, label]) => [k, label, facet('bought', (r) => (r.bought ? 'Y' : 'N') === k)]), f.bought);
     chips($('#factory-fRate'), [['Y', '利率不敏感'], ['N', '其他']].map(([k, label]) => [k, label, facet('rate', (r) => rateKey(r) === k)]), f.rate);
     chips($('#factory-fPhone'), [['Y', '有電話'], ['M', '手機'], ['N', '沒電話']].map(([k, label]) => [k, label, facet('phone', (r) => phoneKinds(r).has(k))]), f.phone);
     chips($('#factory-fMine'), [['out', '名單裡沒有'], ['in', '已在我的名單裡'], ['declined', '名單上禁止推廣']].map(([k, label]) => [k, label, facet('mine', (r) => mineKey(r, c.cm) === k)]), f.mine);
@@ -281,7 +292,7 @@
 
   function noteFor(r) {
     // 只留重點（使用者：「訪談紀錄那的文字有點太多」）
-    return [`工廠登記 ${r.ym ? `${r.ym.y}-${String(r.ym.m).padStart(2, '0')} ` : ''}新登記`, r.products ? `產品 ${r.products}` : (r.industry || '')].filter(Boolean).join('，');
+    return [`工廠登記 ${r.ym ? `${r.ym.y}-${String(r.ym.m).padStart(2, '0')} ` : ''}新登記`, r.bought ? `${ymIso(r.bought.ym)} 剛買廠房${r.bought.price ? ` ${wan(r.bought.price)}` : ''}` : '', r.products ? `產品 ${r.products}` : (r.industry || '')].filter(Boolean).join('，');
   }
   const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   function toStandardCsv(list, dates) {
@@ -324,7 +335,7 @@
     return '';
   };
   // 分頁篩選的「利率不敏感」：跟每日新名單同一套
-  const rateKey = (r) => (rateFreeOf(r) ? 'Y' : 'N');
+  const rateKey = (r) => (rateFreeOf(r) || r.bought ? 'Y' : 'N');
   const capRank = (r) => (r.capital >= 3000000 && r.capital <= 60000000 ? 0 : 1);
   const branchRank = (r) => (global.Rules && global.Rules.branchRank ? global.Rules.branchRank(r.branch.b, myBranch()) : (r.branch.key === myBranch() ? 0 : 9));
   const ageRankOf = (r) => (global.Rules && global.Rules.ageRank ? global.Rules.ageRank(r.years) : (ageOf(r) === '5to10' ? 0 : 3));
@@ -369,9 +380,10 @@
       group('歸屬分公司（同「規則」的劃分表）', el('div', { className: 'chips', id: 'factory-fBranch' })),
       group('區', el('div', { className: 'chips', id: 'factory-fDistrict' })),
       group('什麼時候登記工廠', el('div', { className: 'chips', id: 'factory-fWhen' })),
+      group('剛買廠房（實價登錄近三年，同一戶成交後才登記工廠）', el('div', { className: 'chips', id: 'factory-fBought' })),
       group('公司成立', el('div', { className: 'chips', id: 'factory-fAge' })),
       group('組織', el('div', { className: 'chips', id: 'factory-fOrg' })),
-      group('利率（跟同業借、剛擴張的，比較不在乎利率）', el('div', { className: 'chips', id: 'factory-fRate' })),
+      group('利率（跟同業借、剛擴張、剛買廠房的，比較不在乎利率）', el('div', { className: 'chips', id: 'factory-fRate' })),
       group('電話（對出進口廠商登記來的）', el('div', { className: 'chips', id: 'factory-fPhone' })),
       group('跟我的名單比對', el('div', { className: 'chips', id: 'factory-fMine' })),
       group('資本額（萬元；查商工登記來的）', el('div', { className: 'leads-row' }, [
@@ -408,7 +420,7 @@
       el('div', { className: 'empty', id: 'factory-empty', hidden: true }),
       el('div', { className: 'leads-row leads-more' }, [el('button', { className: 'btn', id: 'factory-more', type: 'button', textContent: '載入更多', hidden: true })]),
       el('div', { className: 'chattel-legend' }, [el('span', {}, [el('i', { className: 'swatch is-up' }), ' 在我的分公司轄區'])]),
-      el('p', { className: 'muted leads-foot', textContent: '資料來源：經濟部「生產中工廠清冊」（政府資料開放平臺 6569「登記工廠名錄」，每月），GitHub Actions 每月抓，只留新北市、臺北市、最近 12 個月核准工廠登記的；同一家好幾個廠只列最近登記的那一個。工廠清冊沒有電話：抓的時候拿統編對貿易署的出進口廠商登記填，對不到的用卡片上的「找電話」。公司成立日、資本額是查商工登記補的。「已在名單」是在這台瀏覽器裡比對的，名單不會上傳。' }),
+      el('p', { className: 'muted leads-foot', textContent: '資料來源：經濟部「生產中工廠清冊」（政府資料開放平臺 6569「登記工廠名錄」，每月），GitHub Actions 每月抓，只留新北市、臺北市、最近 12 個月核准工廠登記的；同一家好幾個廠只列最近登記的那一個。「剛買廠房」：內政部實價登錄最近約三年的廠房／廠辦買賣，門牌和樓層跟工廠登記同一戶、成交後 36 個月內才登記工廠的（不在最近 12 個月裡的也列進來）；實價登錄沒有買方名稱，也可能是房東買來出租。工廠清冊沒有電話：抓的時候拿統編對貿易署的出進口廠商登記填，對不到的用卡片上的「找電話」。公司成立日、資本額是查商工登記補的。「已在名單」是在這台瀏覽器裡比對的，名單不會上傳。' }),
     );
   }
 
@@ -454,7 +466,7 @@
         return;
       }
       $('#factory-loading').hidden = true;
-      $('#factory-sub').textContent = `${(index.cities || []).join('、')}最近 ${index.months || ''} 個月登記的工廠 ${Number(index.total || 0).toLocaleString()} 家（對到電話 ${Number(index.withPhone || 0).toLocaleString()}）　·　資料到 ${index.latestYm || ''}，上次抓取 ${String(index.generatedAt || '').slice(0, 10).replace(/-/g, '/')}${index.foundedAt ? '　·　成立日、資本額查商工登記補的' : ''}`;
+      $('#factory-sub').textContent = `${(index.cities || []).join('、')}最近 ${index.months || ''} 個月登記的工廠${index.bought ? `＋近三年剛買廠房的` : ''} ${Number(index.total || 0).toLocaleString()} 家（對到電話 ${Number(index.withPhone || 0).toLocaleString()}${index.bought ? `，剛買廠房 ${Number(index.bought).toLocaleString()}` : ''}）　·　資料到 ${index.latestYm || ''}，上次抓取 ${String(index.generatedAt || '').slice(0, 10).replace(/-/g, '/')}${index.foundedAt ? '　·　成立日、資本額查商工登記補的' : ''}`;
       $('#factory-loading').hidden = true;
       ready = true;
       if (global.Chattel && global.Chattel.ensureData) global.Chattel.ensureData().then(() => { if (ready) render(); }).catch(() => {});   // 動保載好才知道誰跟同業借（利率不敏感）
@@ -505,7 +517,7 @@
    */
   function cardFacts(r) {
     return { name: r.name, taxId: r.taxId, address: r.address, capital: r.capital || 0, years: r.years, tel: r.tel, branchKey: r.branch.key,
-      info: `${r.ym ? `${ymLabel(r.ym)} ` : ''}登記工廠${r.products ? `，${r.products}` : ''}`, ym: ymIso(r.ym), add: () => addToList([r]) };
+      info: `${r.ym ? `${ymLabel(r.ym)} ` : ''}登記工廠${r.bought ? `，${ymLabel(r.bought.ym)} 剛買廠房` : ''}${r.products ? `，${r.products}` : ''}`, ym: ymIso(r.ym), add: () => addToList([r]) };
   }
   /** 統編 → 這一頁看到的那一句（別的分頁卡片上「🔗 也在」用；名單裡有沒有都算） */
   let factIdx = null; let factIdxN = -1;

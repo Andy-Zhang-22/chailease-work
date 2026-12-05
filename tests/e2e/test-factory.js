@@ -1,4 +1,4 @@
-// 新設工廠分頁（經濟部生產中工廠清冊）：讀資料、預設篩選、卡片（主要產品、登記年月、幾個廠）、加入客戶名單帶電話與行業、來源漏斗
+// 新設工廠分頁（經濟部生產中工廠清冊）：讀資料、預設篩選、卡片（主要產品、登記年月、幾個廠）、剛買廠房（實價登錄）、加入客戶名單帶電話與行業、來源漏斗
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=require('path').resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
@@ -6,10 +6,10 @@ const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index
  fs.readFile(f,(e,b)=>{if(e){rs.writeHead(404);return rs.end();}rs.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});rs.end(b);});}).listen(9589);
 const TODAY='2026-10-05';
 const q=(v)=>/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v;
-const HEAD='統編,名稱,地址,行業代號,行業,成立日期,登記年月,電話,資本額,主要產品,組織型態,工廠數';
+const HEAD='統編,名稱,地址,行業代號,行業,成立日期,登記年月,電話,資本額,主要產品,組織型態,工廠數,買廠年月,買廠總價,買廠型態';
 const ROWS=[
  ['54867253','名祿實業有限公司','新北市新莊區中正路100號','25','金屬製品製造業','108/09/03','202609','02-2960-0000','12000000','金屬模具、其他金屬製品','有限公司','2'],
- ['24908600','宇駿機械有限公司','新北市板橋區文化路1號','29','機械設備製造業','104/08/14','202608','','3000000','金屬切削工具機','有限公司','1'],
+ ['24908600','宇駿機械有限公司','新北市板橋區文化路1號','29','機械設備製造業','104/08/14','202608','','3000000','金屬切削工具機','有限公司','1','202606','46500000','華廈(10層含以下有電梯)'],
  ['02198779','蓮莊工業社','新北市新莊區新樹路497巷11號','22','塑膠製品製造業','105/01/12','202605','','','塑膠日用品','獨資','1'],
  ['11111111','老客戶股份有限公司','新北市新莊區中正路9號','25','金屬製品製造業','100/01/01','202609','02-1111-1111','50000000','金屬結構','股份有限公司','1'],
 ];
@@ -52,6 +52,12 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  chk((await pg.locator('#factory-cards .card:has-text("宇駿") .phone-search').count())===1, '沒電話的有 Google／地圖／104／1111 那排');
  chk(/登記工廠（2 個月前）/.test(await pg.locator('#factory-cards .card:has-text("宇駿")').textContent()), '2 個月前');
  chk(/蓮莊工業社/.test(names.join('|')), '獨資的工業社也在（組織型態看清冊）');
+ // 剛買廠房：只按這顆籤剩宇駿；卡片標籤＋成交年月、總價
+ await pg.locator('#factory-fBought .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
+ names=await pg.$$eval('#factory-cards .card .card-name',a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
+ const bt=(await pg.locator('#factory-cards .card:has-text("宇駿")').textContent()).replace(/\s+/g,' ');
+ chk(names.length===1 && /宇駿/.test(names[0]) && /剛買廠房/.test(bt) && /🏢 2026\/06 成交，總價 4,650 萬（華廈）/.test(bt), `剛買廠房：${names.join(' | ')}／${bt.slice(0,200)}`);
+ await pg.locator('#factory-fBought .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
  // 加入一家：帶電話、行業、成立年、資本額；單張加入直接打開
  await pg.evaluate(()=>{ const c=[...document.querySelectorAll('#factory-cards .card')].find(x=>x.textContent.includes('名祿')); c.querySelector('.factory-add-one').click(); });
  await pg.waitForTimeout(1200);
