@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261204-473';
+  const APP_VERSION = '20261205-475';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -126,6 +126,14 @@
     return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
   };
   window.addMonths = addMonths;   // 測試用
+  /*
+   * 分級的聯絡節奏（版本 475；使用者 2026/12/05 要「培養每年循環的客戶」，看完規劃「照你說的做」）：
+   * S、A 每月，B 每季，C 每半年。只拿來「建議」下次聯絡日，分級本身照舊由使用者自己填（CLAUDE.md：別亂幫我標記）。
+   */
+  const GRADE_MONTHS = { S: 1, A: 1, B: 3, C: 6 };
+  const GRADE_EVERY = { 1: '每月', 3: '每季', 6: '每半年' };
+  const gradeMonths = (g) => GRADE_MONTHS[String(g || '').trim().toUpperCase().charAt(0)] || 0;
+  window.gradeMonths = gradeMonths;   // 測試用
   /*
    * 日期一律顯示西元 yyyy/mm/dd。
    *
@@ -602,7 +610,7 @@
       const on = state.filters.opp.has(k);
       const b = el('button', { className: `btn btn-tiny opp-btn${on ? ' is-on' : ''}`, type: 'button', 'data-opp': k,
         textContent: `${OPP_LABEL[k]} ${who.length} 家${on ? '（看全部）' : ''}`,
-        title: (k === 'renew' ? '跟同業的動保 3 個月內到期、30 天沒聯絡\n' : '標了無機會或久沒聯絡，之後又增資、遷址、換負責人\n') + who.slice(0, 12).map((v) => `${v.company}：${oppText(v, k)}`).join('\n') + (who.length > 12 ? `\n…還有 ${who.length - 12} 家` : '') });
+        title: `${OPP_HINT[k]}\n` + who.slice(0, 12).map((v) => `${v.company}：${oppText(v, k)}`).join('\n') + (who.length > 12 ? `\n…還有 ${who.length - 12} 家` : '') });
       b.onclick = () => {
         state.filters.opp.clear();
         if (!on) { state.filters.opp.add(k); applyDueQuick(''); }
@@ -1217,6 +1225,8 @@
     // 冷名單：連續未接太多次自動移出每日名單（哪天移的）；打通一次就清掉
     out.cold = (mine && mine.cold) || '';
     out.remindNote = (mine && mine.remindNote) || '';
+    // 成交日（版本 475）：詳細頁「往來情形」自己填；3 個月後提醒回訪、請客戶介紹（oppOf 的 referral）
+    out.dealWon = (mine && mine.dealWon) || '';
     // 董監事裡的外國／境外法人（g0v 董監事名單；見 Registry.corpHolders、refreshCorps）
     out.foreignCorps = (mine && mine.corps && mine.corps.foreign) || [];
     out.havenCorps = (mine && mine.corps && mine.corps.haven) || [];
@@ -2858,12 +2868,14 @@
    *   而且 30 天內沒聯絡過——到期前是換約時機，這週該打。
    * 有新變化：標了無機會、或 90 天以上沒聯絡的，之後商工登記又有增資、遷址、換負責人等變更
    *   （120 天內、而且是在上次聯絡／標無機會之後）——當初沒機會，現在情況不一樣了。
+   * 成交回訪（版本 475）：詳細頁填了成交日，滿 3 個月（到半年為止）而且這段期間還沒聯絡過——回訪、請客戶介紹同業或上下游。
    * 禁止推廣的不算；7 天內本來就排了下次聯絡日的也不算（已經在行程上了）。
    */
-  const OPP_LABEL = { renew: '🔁 換約時機', fresh: '📈 有新變化' };
+  const OPP_LABEL = { renew: '🔁 換約時機', fresh: '📈 有新變化', referral: '🤝 成交回訪' };
+  const OPP_HINT = { renew: '跟同業的動保 3 個月內到期、30 天沒聯絡', fresh: '標了無機會或久沒聯絡，之後又增資、遷址、換負責人', referral: '成交滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游' };
   /** 備註裡的「104 徵才中：N 件」「104 徵才中（N 件）」→ { count }（版本 410：每週池經每日新名單或合併頁加進來的，沒有 Mac 寫的狀態） */
   const hiringFromNotes = (rec) => { const t = String((rec && rec.notesRaw) || ''); const m = /104 徵才中[：（]\s*(\d+) 件/.exec(t); const f = /徵財務主管[：（]([^\n；）]+)/.exec(t); const g = /徵 AI 人才[：（]([^\n；）]+)/.exec(t); return m ? { count: Number(m[1]), at: 0, fromNotes: true, fin: f ? f[1].trim() : '', ai: g ? g[1].trim() : '' } : null; };
-  const OPP_ORDER = ['renew', 'fresh'];
+  const OPP_ORDER = ['renew', 'fresh', 'referral'];
   /** 標案的決標日（Pcc.lookup 的 ym：y／m／d）→ 'YYYY-MM-DD'、'2026/10/27'；元 → '4,932 萬' */
   const awardIso = (a) => (a && a.ym && a.ym.d ? `${a.ym.y}-${String(a.ym.m).padStart(2, '0')}-${String(a.ym.d).padStart(2, '0')}` : '');
   const awardDateLabel = (a) => (a && a.ym ? `${a.ym.y}/${String(a.ym.m).padStart(2, '0')}${a.ym.d ? `/${String(a.ym.d).padStart(2, '0')}` : ''}` : '');
@@ -2926,10 +2938,16 @@
         .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0];
       if (hit) { out.push('fresh'); r.oppFresh = { date: hit.date, pub: hit.label }; }
     }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(r.dealWon || '')) {
+      const sinceWon = -dayDiff(r.dealWon);
+      const mark = addMonths(r.dealWon, 3);
+      if (todayISO() >= mark && sinceWon <= 183 && (!r.lastDate || r.lastDate < mark)) out.push('referral');
+    }
     return out;
   }
   /** 卡片、提醒列上的一句話：「新鑫 2026/12 到期」「增資 9/16」 */
   function oppText(r, kind) {
+    if (kind === 'referral' && r.dealWon) return `${dateLabel(r.dealWon)} 成交`;
     if (kind === 'renew' && r.oppRenew) return `${window.Chattel.lenderShort(r.oppRenew.lender.name)} ${String(r.oppRenew.end || '').slice(0, 7)} 到期`;
     if (kind === 'fresh' && r.oppFresh) {
       if (r.oppFresh.award) return `得標${r.oppFresh.award.amount ? ` ${wanLabel(r.oppFresh.award.amount)}` : ''} ${regKindDateLabel(r.oppFresh.date)}`;
@@ -4582,7 +4600,8 @@
     if (state.hideBlocked && !r.blocked && r.groupBlocked) return false;
     // 「隱藏中租往來」對往來情形那組不算（家數照樣看得到）；自己在篩選點了「中租往來」就不藏，不然點了會是空的
     // 但下次聯絡日到了（今天或逾期、今天還沒在提醒列按完成）的照樣列（使用者：藏起來的到期了不能漏打）
-    if (state.hideDealing && r.dealingKind === 'active' && skip !== 'relation' && !state.filters.relation.has('active') && !dealingDue(r)) return false;
+    // 成交回訪（版本 475）也照樣列：成交的客戶多半就是中租往來，藏起來就看不到要回訪的
+    if (state.hideDealing && r.dealingKind === 'active' && skip !== 'relation' && !state.filters.relation.has('active') && !dealingDue(r) && !(r.opp || []).includes('referral')) return false;
     for (const key of Object.keys(FACET_VALUE)) {
       if (key === skip) continue;
       if (f[key].size && !facetHas(f[key], FACET_VALUE[key](r))) return false;
@@ -5051,6 +5070,7 @@
       r.newAward ? el('span', { className: 'badge badge-opp', textContent: `🏆 剛得標 ${awardDateLabel(r.newAward)}${r.newAward.amount ? `（${wanLabel(r.newAward.amount)}）` : ''}`, title: `政府電子採購網決標公告：${r.newAward.tender || ''}${r.newAward.agency ? `（${r.newAward.agency}）` : ''}` }) : '',
       (r.opp || []).includes('renew') ? el('span', { className: 'badge badge-opp', textContent: '🔁 換約時機', title: `跟同業的動保 ${oppText(r, 'renew')}，30 天內沒聯絡過` }) : '',
       (r.opp || []).includes('fresh') ? el('span', { className: 'badge badge-opp', textContent: `📈 ${oppText(r, 'fresh')}`, title: r.oppFresh && r.oppFresh.pub ? '上次聯絡之後，公開名單上又有新動靜' : r.chance === 'no' ? '標了無機會之後，商工登記又有變更' : '很久沒聯絡，這段時間商工登記有變更' }) : '',
+      (r.opp || []).includes('referral') ? el('span', { className: 'badge badge-opp', textContent: '🤝 成交回訪', title: `${oppText(r, 'referral')}，滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游` }) : '',
       r.foreignCorps.length ? el('span', { className: 'badge badge-foreign', textContent: r.havenCorps.length ? '🌏 境外控股' : '🌏 外國法人股東', title: `董監事裡的法人：${r.foreignCorps.join('、')}（商工登記）` }) : '',
       r.remindAt ? el('span', { className: `badge badge-remind ${r.remindAt <= Date.now() ? 'is-due' : ''}`, textContent: `⏰ ${whenLabel(r.remindAt)} 回撥` }) : '',
       r.pinDate ? el('span', { className: 'badge badge-pin', textContent: `📌 固定 ${dateLabel(r.nextDate).slice(5)}`, title: '這天一定要打：重排、挪日、移到下週都不會動到' }) : '',
@@ -6497,6 +6517,18 @@
       const streak = outcomeSel.value === 'noanswer' ? missedStreak(r.id) + 1 : 0;
       // 日期欄預設帶著原本的下次聯絡日，那不算「自己填的」；跟原本不一樣才是
       const userPicked = !!nextInput.value && nextInput.value !== (r.nextDate || '');
+      /*
+       * 依分級建議下次聯絡日（版本 475）：談過（已聯絡）卻沒排下次、內容裡也沒寫日期，而這家有分級——
+       * 問一聲要不要照分級排（S、A 一個月，B 三個月，C 半年）。按「不排」就照舊空著。未接、禁止推廣不問。
+       */
+      const gm = gradeMonths(r.grade);
+      if (!picked && gm && outcomeSel.value === 'contacted') {
+        const got = window.Holidays ? window.Holidays.nextWorkday(addMonths(today, gm)) : { iso: addMonths(today, gm) };
+        const g = String(r.grade).trim().toUpperCase().charAt(0);
+        if (await askConfirm(`沒排下次聯絡日。\n\n這家是 ${g} 級（${GRADE_EVERY[gm]}聯絡），排在 ${dateLabel(got.iso)}（${gm} 個月後）？`, { okText: `排 ${dateLabel(got.iso)}`, cancelText: '不排' })) {
+          picked = got.iso; auto = { iso: got.iso, grade: g, movedFrom: '' };
+        }
+      }
       let cooled = '';
       if (streak >= COLD_AFTER && !userPicked) { picked = ''; auto = null; cooled = 'cold'; }
       else if (streak >= COOL_AFTER && !userPicked) {
@@ -6580,7 +6612,7 @@
       save.disabled = false; save.textContent = wasLabel;
       const extra = members.length ? `（同老闆的 ${members.length} 家一起看得到）` : '';
       const autoNote = auto
-        ? `已儲存${extra}，並依內容把下次聯絡日設為 ${dateLabel(auto.iso)}`
+        ? `已儲存${extra}，並依${auto.grade ? `分級 ${auto.grade} ` : '內容'}把下次聯絡日設為 ${dateLabel(auto.iso)}`
           + (auto.movedFrom ? `（${dateLabel(auto.movedFrom)} 是${auto.reason}，順延了）` : '')
         : '';
       const coolNote = cooled === 'cold' ? `；連續未接 ${streak} 次，移到冷名單、不再排日期（打通一次就解除）` : cooled === 'cool' ? `；連續未接 ${streak} 次，自動排到兩週後 ${dateLabel(picked)}` : '';
@@ -6626,6 +6658,19 @@
       }
       if (r.dealing.snippet) {
         sec.append(el('p', { className: 'relation-snippet', textContent: `「…${r.dealing.snippet}…」` }));
+      }
+      // 成交日（版本 475）：填了，3 個月後名單上方跳「🤝 成交回訪」，提醒回訪、請客戶介紹同業或上下游
+      {
+        const won = el('input', { type: 'date', className: 'deal-won', value: r.dealWon || '', max: todayISO() });
+        won.onchange = async () => {
+          const v = won.value || '';
+          if (v === (r.dealWon || '')) return;
+          try { await saveState(r.id, { dealWon: v }); } catch (err) { console.error('成交日存不進去', err); toast(`成交日存不進去：${err && err.message ? err.message : err}`); return; }
+          toast(v ? `已記成交日 ${dateLabel(v)}，${dateLabel(addMonths(v, 3))} 起提醒回訪、請他介紹` : '已清掉成交日');
+          render(); scheduleSync();
+        };
+        sec.append(el('p', { className: 'row deal-won-row' }, [el('span', { className: 'muted', textContent: '成交日' }), won,
+          el('span', { className: 'muted', textContent: '（填了，3 個月後提醒回訪、請他介紹）' })]));
       }
       sec.append(el('p', { className: `dealing-verdict visit-${r.visitKind}` }, [
         el('strong', { textContent: r.visitKind === 'yes' ? '有拜訪' : '無拜訪' }),
