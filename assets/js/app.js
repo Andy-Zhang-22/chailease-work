@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261205-475';
+  const APP_VERSION = '20261205-476';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3597,6 +3597,16 @@
       // 動保明細裡有兩家以上金主（租賃、銀行都算）＝很會用融資的公司，當強訊號（版本 354 使用者：「明細內有 2 間租賃或銀行的也優先給我」）
       const lenders = tax && window.Chattel.lenderCountOf ? window.Chattel.lenderCountOf(tax) : 0;
       if (lenders >= 2) c.signals.add(`動保 ${lenders} 家金主`);
+      /*
+       * 循環型客戶（版本 476；使用者 12/05 要「每年度都可以固定來輸入我業績的客戶」，「直接在我系統出現就好」）：
+       * 只是標出來＋合併頁多兩個篩選籤，不改每日新名單的順序與剔除（要不要排前面由使用者決定）。
+       *   循環借款：動保 5 年內 3 筆以上、分在 2 個以上年份（Chattel.repeatBorrowOf）
+       *   經常得標：政府標案半年內得標 3 件以上（開口合約、年年投標的廠商）
+       */
+      const rep = tax && window.Chattel.repeatBorrowOf ? window.Chattel.repeatBorrowOf(tax) : null;
+      if (rep) { const s = `循環借款（5 年 ${rep.n} 筆）`; c.signals.add(s); c.sigSrc[s] = 'ch'; }
+      const pcc = tax && window.Pcc && window.Pcc.lookup ? window.Pcc.lookup(tax) : null;
+      if (pcc && pcc.awards >= 3) { const s = `經常得標（半年 ${pcc.awards} 件）`; c.signals.add(s); c.sigSrc[s] = 'pc'; }
     });
     /*
      * 排序（版本 437）：成立 10 年以上最後（每日新名單會剔除，合併頁還看得到）→ 需求證據 A～F → 同一層有手機的先 → 離新莊近 → 原本在各頁的名次。
