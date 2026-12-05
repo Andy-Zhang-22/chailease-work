@@ -131,8 +131,8 @@
     // 「最近買設備」的日期在動保明細裡（不一定是卡片上那一件）
     const buy = f.sig.has('最近買設備') && it.buy && /^\d{4}\/\d{2}$/.test(String(it.buy.ym || '')) ? `${it.buy.ym.replace('/', '-')}-00` : '';
     if (buy > best) best = buy;
-    // 「剛買廠房」照成交年月排（版本 484；訊號字是「剛買廠房（2026/03）」），不是工廠登記的年月
-    if (f.sig.has('剛買廠房')) { const m = it.signals.map((x) => String(x).match(/^剛買廠房（(\d{4})\/(\d{2})）/)).find(Boolean); if (m) best = `${m[1]}-${m[2]}-00`; }
+    // 「剛買廠房」照成交年月排（版本 484；訊號字是「剛買廠房（2026/03，4,650 萬）」，版本 485 加了總價），不是工廠登記的年月
+    if (f.sig.has('剛買廠房')) { const m = it.signals.map((x) => String(x).match(/^剛買廠房（(\d{4})\/(\d{2})/)).find(Boolean); if (m) best = `${m[1]}-${m[2]}-00`; }
     return best;
   }
 
