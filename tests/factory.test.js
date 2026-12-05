@@ -38,10 +38,10 @@ test('分頁：卡片資料、組織型態、剛登記工廠是利率不敏感�
   assert.deepEqual(F.dailyFacts(r).signals, ['剛登記工廠']);
   const old = F.toRecord({ 統編: '87654321', 名稱: '丙有限公司', 地址: '新北市新莊區', 登記年月: '202511', 組織型態: '有限公司' }, TODAY);
   assert.deepEqual(F.dailyFacts(old).signals, []);
-  // 剛買廠房（版本 484）：當訊號，合併頁才看得到
+  // 剛買廠房（版本 484）：當訊號，合併頁才看得到；版本 485 訊號帶總價
   const bought = F.toRecord({ 統編: '87654322', 名稱: '丁有限公司', 地址: '新北市新莊區', 登記年月: '202511', 組織型態: '有限公司', 買廠年月: '202503', 買廠總價: '46500000', 買廠型態: '華廈(10層含以下有電梯)' }, TODAY);
-  assert.deepEqual(F.dailyFacts(bought).signals, ['剛買廠房（2025/03）']);
-  assert.match(F.cardFacts(bought).info, /2025\/03 剛買廠房/);
+  assert.deepEqual(F.dailyFacts(bought).signals, ['剛買廠房（2025/03，4,650 萬）']);
+  assert.match(F.cardFacts(bought).info, /剛買廠房 2025\/03 成交，總價 4,650 萬/);
   const csv = F.toStandardCsv([r], ['2026-10-06']);
   assert.match(csv, /甲精密有限公司,12345678,,2018,"30,000",02-2222-3333/);
   assert.match(csv, /工廠登記 2026-08 新登記，產品 金屬模具/);   // 只留重點
