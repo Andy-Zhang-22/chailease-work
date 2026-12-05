@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261205-481';
+  const APP_VERSION = '20261205-482';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1214,6 +1214,9 @@
     }
     // 公開名單上看到的動靜（版本 461）：補助、新商辦／新廠、登記工廠、登記進出口、徵才擴編——oppOf 拿來標「📈 有新變化」
     out.pubEvents = pubEventsOf(out.taxId);
+    // 排除訊號（版本 481）：拒絕往來廠商、欠薪——名單上的客戶只標警示，不改狀態
+    out.risk = window.Exclusion ? window.Exclusion.labelsOf(out.taxId) : [];
+    out.riskTitle = out.risk.length ? window.Exclusion.titleOf(out.taxId) : '';
     out.chattelKinds = out.chattel.length
       ? ['has', out.chattelNext && out.chattelNext.days <= 92 ? 'm3' : '', out.chattelNext && out.chattelNext.days <= 366 ? 'm12' : ''].filter(Boolean)
       : ['none'];
@@ -3546,6 +3549,9 @@
   const isHiring = (c) => [...c.signals].some((x) => /^104 徵才中/.test(x));
   // 每日新名單剔除的訊號（版本 428）：營造業（有工地）、本期擴張打過的 12 家 0 接通、一半禁止推廣
   const EXCLUDE_SIGNAL_RE = /^(營造業|本期擴張)/;
+  // 排除訊號（版本 481）：拒絕往來廠商、欠薪（exclusion.js），訊號字都以「⚠ 」開頭；每日新名單剔除，合併頁、卡片只標出來
+  const isRisky = (c) => [...c.signals].some((x) => /^⚠ /.test(x));
+  const exclusionReady = () => (window.Exclusion ? window.Exclusion.ensureData().catch(() => null) : Promise.resolve(null));
   /*
    * 每日新名單的規模門檻（版本 436；使用者 11/18：「你自動挑選的名單都是小企業居多」「我基本上要找可以貸放的額度是800-3000萬的客戶」「請以這樣的基準給我相對應的客戶名單」）：
    * 公開資料沒有「可貸額度」，用兩個看得到的代替——
@@ -3609,6 +3615,7 @@
       // 動保明細裡有兩家以上金主（租賃、銀行都算）＝很會用融資的公司，當強訊號（版本 354 使用者：「明細內有 2 間租賃或銀行的也優先給我」）
       const lenders = tax && window.Chattel.lenderCountOf ? window.Chattel.lenderCountOf(tax) : 0;
       if (lenders >= 2) c.signals.add(`動保 ${lenders} 家金主`);
+      if (tax && window.Exclusion) window.Exclusion.labelsOf(tax).forEach((s) => c.signals.add(s));   // 版本 481：⚠ 拒絕往來廠商、⚠ 欠薪
       /*
        * 循環型客戶（版本 476；使用者 12/05 要「每年度都可以固定來輸入我業績的客戶」，「直接在我系統出現就好」）：
        * 標出來＋合併頁多兩個篩選籤；版本 477 起排最前（見 isRecurring）。
@@ -3704,6 +3711,7 @@
     return b.themes.map((t) => t.topic);
   };
   window.mixCandidates = async () => {
+    await exclusionReady();
     const srcs = MIX_SOURCES.filter((x) => x.mod() && x.mod().dailyCandidates);
     // 名單裡已經有的也列（使用者：「合併頁跟其他分頁不同，其他分頁我加入名單到重點名單後，在該分頁上還是留在上面」），卡片標「已在名單」
     const lists = await Promise.all(srcs.map((x) => x.mod().dailyCandidates({ withMine: true }).catch((e) => { console.error(e); return []; })));
@@ -3817,7 +3825,8 @@
     try { tombs = (await window.Store.getTombstones()).companies || {}; } catch (e) { tombs = {}; }
     const buried = (company, taxId) => window.Normalize.companyKeys({ company, taxId }).some((k) => tombs[k] !== undefined && !tombs[k].lifted);
     const SRC = Object.keys(mods).map((key, i) => ({ key, label: labels[key], mod: mods[key], list: lists[i].filter((r) => { const f = mods[key].dailyFacts ? mods[key].dailyFacts(r) : null; return f && !buried(f.name, /^\d{8}$/.test(f.key) ? f.key : ''); }) }));
-    const merged = mergeFeed(SRC).filter((c) => feedSizeOk(c) && c.phone).slice(0, want);   // 版本 436：跟每日新名單同一個規模門檻，不會挑的不用去 104 查
+    await exclusionReady();
+    const merged = mergeFeed(SRC).filter((c) => feedSizeOk(c) && c.phone && !isRisky(c)).slice(0, want);   // 版本 436：跟每日新名單同一個規模門檻，不會挑的不用去 104 查
     const bzAll = await window.Biz.dailyCandidates().catch(() => []);
     const bz = bzAll.filter((r) => { const f = window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null; return f && f.phone && Number(r.capital) >= FEED_CAP_MIN && Number(r.capital) < FEED_CAP_MAX && !(Number(r.years) >= 10) && !buried(r.name, r.taxId); }).slice(0, Math.ceil(want / 4));
     let head = '';
@@ -3894,6 +3903,7 @@
     const lists = await Promise.all(mods.map((m) => m.dailyCandidates().catch(() => [])));
     const keys = ['ch', 'le', 'tr', 'nh', 'ei', 'fa', 'in', 'pc', 'hi'];
     await refreshDeleted();
+    await exclusionReady();
     return mergeFeed(keys.map((key, i) => ({ key, mod: mods[i], list: lists[i] })))
       .map((c) => ({ key: c.key, name: c.name, signals: [...c.signals], srcs: Object.keys(c.recs), indRank: c.indRank, mobile: !!c.mobile, capOk: !!c.capOk, old: c.ageRank === 4, young: c.ageRank === 0, combo: isCombo(c), recurring: isRecurring(c), industry: c.industry || '', capital: c.capital || 0, loanMax: c.loanMax || 0, sizeOk: feedSizeOk(c), tier: needTier(c), hiring: isHiring(c) }));
   };
@@ -4021,6 +4031,7 @@
       const have = allViews().filter((v) => isFreshLead(v) && v.nextDate === today).length;
       const need = more ? Math.max(1, newQuota()) : newQuota() - have;
       if (need <= 0) { registryPref('daily-feed-on', today); if (force) toast(`今天的 ${newQuota()} 家新名單已經排滿`); return { picked: 0, full: true, have, quota: newQuota(), day }; }
+      await exclusionReady();   // 版本 481：排除訊號載好才挑（抓不到就當沒有）
       const [chAll, leAll, bzAll, trAll, nhAll, eiAll, faAll, inAll, pcAll, hiAll] = await Promise.all([
         window.Chattel.dailyCandidates().catch((e) => { console.error(e); return []; }),
         window.Leads.dailyCandidates().catch((e) => { console.error(e); return []; }),
@@ -4068,7 +4079,7 @@
        * 剔除幾家記在 summary.excluded，後台印出來。
        */
       const poolReady = !!(window.Hire104 && window.Hire104.poolInfo && window.Hire104.poolInfo().n > 0);
-      const excluded = { old: 0, capital: 0, phone: 0, industry: 0, signal: 0, hiring: 0, cash: 0 };
+      const excluded = { old: 0, capital: 0, phone: 0, industry: 0, signal: 0, hiring: 0, cash: 0, risk: 0 };
       // 後台 research=yes 時上網查訊號會順便看到官網、徵才頁的電話（版本 322）：那時沒電話的先留著，查完再決定
       const researchOn = typeof window.backendResearch === 'function' && window.researchDaily !== false;
       let merged = mergeFeed(SRC).filter((c) => {
@@ -4079,6 +4090,7 @@
         if (feedNeedPhone() && !c.phone && !researchOn) { excluded.phone += 1; return false; }
         if (c.indRank === 2) { excluded.industry += 1; return false; }
         if ([...c.signals].some((x) => EXCLUDE_SIGNAL_RE.test(x))) { excluded.signal += 1; return false; }
+        if (isRisky(c)) { excluded.risk += 1; return false; }   // 版本 481：拒絕往來廠商、欠薪
         // 版本 451：沒有任何需求證據的不挑，不再因為「104 徵才中」放行（只靠徵才挑進來的打過 13 家 0 約訪）；徵財務主管、徵才擴編照舊算證據
         if (needTier(c) >= NEED_TIERS.length && !c.topic && !isRecurring(c)) { excluded.hiring += 1; return false; }   // 版本 458：對得上時事的算有證據
         return true;
@@ -4109,6 +4121,8 @@
       // 商行剔除收現金的（版本 429；使用者 11/17：「商行的挑選邏輯能避免掉收現金的行業嗎」→「好」）：
       // 不開統一發票的（免用＝每月 20 萬以下的小店；稅籍沒這欄的不算）、稅籍行業前兩碼是零售 47／48、餐飲 56、美容美髮洗衣 96、典當投資 64、住宿 55、娛樂 93、藝文表演 90、停車場 52。
       // 商行那一頁照舊全部列，只有每日自動挑的這份剔除
+      // 商行也剔除拒絕往來廠商、欠薪的（版本 481）
+      if (window.Exclusion) bz = bz.filter((r) => { if (!window.Exclusion.lookup(r.taxId)) return true; excluded.risk += 1; return false; });
       bz = bz.filter((r) => { if (r.invoice === false || CASH_CODE_RE.test(String(r.code || ''))) { excluded.cash += 1; return false; } return true; });
       bz = bz.map((r, i) => [r, i]).sort((a, b) => areaB(a[0]) - areaB(b[0]) || fitB(b[0]) - fitB(a[0]) || Number(mobileB(b[0])) - Number(mobileB(a[0])) || a[1] - b[1]).map(([r]) => r);
       const googleHits = new Map();   // 版本 428 起挑名單前不查 Google 地圖了；只剩上網查訊號時順便看到的電話（kind 'web'）會放進來
@@ -4279,6 +4293,7 @@
     { key: 'nhi', url: 'leads/nhi/index.json', every: '每月 10 日', at: (j) => j.generatedAt, extra: (j) => `${Number(j.total || 0).toLocaleString()} 家` },
     { key: 'einv', url: 'leads/einv/index.json', every: '每月 11 日', at: (j) => j.generatedAt, extra: (j) => `${Number(j.total || 0).toLocaleString()} 家` },
     { key: 'factory', url: 'leads/factory/index.json', every: '每月 20 日', at: (j) => j.generatedAt, extra: (j) => `${Number(j.total || 0).toLocaleString()} 家` },
+    { key: 'exclusion', url: 'leads/exclusion/index.json', every: '每月 12 日', at: (j) => j.generatedAt, extra: (j) => `拒絕往來 ${Number((j.counts || {}).reject || 0).toLocaleString()}、欠薪 ${Number((j.counts || {}).wage || 0).toLocaleString()} 家` },
     { key: 'industry', url: 'leads/industry/index.json', every: '每月 14 日', at: (j) => j.generatedAt, extra: (j) => `${Number(j.total || 0).toLocaleString()} 家` },
     { key: 'pcc', url: 'leads/pcc/index.json', every: '每天', at: (j) => j.generatedAt, extra: (j) => `${Number(j.total || 0).toLocaleString()} 家` },
   ];
@@ -5090,6 +5105,7 @@
       r.branch && r.branch.kind === 'shared' ? el('span', { className: 'badge badge-branch badge-branch-common', textContent: '全公司共同區域' }) : '',
       r.blocked ? el('span', { className: 'badge badge-blocked', textContent: `禁止推廣${r.blockedAt ? ` ${regKindDateLabel(r.blockedAt)}` : ''}`, title: r.blockedReason ? `${r.blockedAt ? `${dateLabel(r.blockedAt)}：` : ''}${r.blockedReason}` : '原因未填' }) : '',
       !r.blocked && r.groupBlocked ? el('span', { className: 'badge badge-blocked', textContent: '關係企業禁止推廣', title: `同老闆的「${r.groupBlockedFrom}」標了禁止推廣` }) : '',
+      ...(r.risk || []).map((s) => el('span', { className: 'badge badge-risk', textContent: s, title: r.riskTitle })),
     ].filter(Boolean));
     node.append(top);
     // 公司名底下：Google／地圖／104／1111＋貼電話的框，只給還沒電話的；有電話的這排搬進詳細頁（畫面瘦身）
@@ -9653,6 +9669,8 @@ export default {
     if (window.Pcc && window.Pcc.ensureData) {
       window.Pcc.ensureData().then(() => { chattelVersion += 1; render(); }).catch(() => {});
     }
+    // 排除訊號（版本 481）：名單上的客戶是拒絕往來廠商、欠薪的，卡片標 ⚠
+    if (window.Exclusion) window.Exclusion.ensureData().then(() => { chattelVersion += 1; render(); }).catch(() => {});
     // 版本 461：產業名單（補助、新商辦）、出進口、104 池子也在背景載——名單上的老客戶之後有新動靜才標得出「📈 有新變化」。晚幾秒再載，不擋開場
     setTimeout(() => {
       const again = () => { chattelVersion += 1; render(); };
