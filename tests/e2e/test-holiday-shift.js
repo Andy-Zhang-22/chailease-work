@@ -36,14 +36,14 @@ const rec={id:'1',source:'A.csv',company:'甲公司',aliases:[],taxId:'11111111'
  await pg.click('.tab[data-tab="all"]'); await pg.waitForTimeout(300);
  await pg.locator('.card:has-text("甲公司") .card-name').click(); await pg.waitForSelector('#drawerBody h2');
  await pg.click('#drawerBody button:has-text("明天")'); await pg.waitForTimeout(400);
- const v1=await pg.inputValue('#drawerBody input[type="date"]');
+ const v1=await pg.inputValue('#drawerBody .logform input[type="date"]');
  chk(v1==='2026-09-29', `按「明天」（9/25 中秋）順延到 9/29：${v1}`);
  const toast=await pg.textContent('#toast');
  chk(/中秋節/.test(toast)&&/順延/.test(toast), `而且講明為什麼：${toast}`);
 
  // 「一個月後」「三個月後」是下個月、三個月後的同一天，不是 30／90 天（使用者：按三個月後不會顯示正確日期；9/30 按三個月後出來 12/30）
  await pg.click('#drawerBody button:has-text("一個月後")'); await pg.waitForTimeout(300);
- const vm1=await pg.inputValue('#drawerBody input[type="date"]');
+ const vm1=await pg.inputValue('#drawerBody .logform input[type="date"]');
  chk(vm1==='2026-10-27', `9/24 按「一個月後」→ 10/24 週六、10/26 光復節補假，順延到 10/27：${vm1}`);
  const m=await pg.evaluate(()=>[window.addMonths('2026-10-01',3), window.addMonths('2026-08-31',1), window.addMonths('2026-01-31',1), window.addMonths('2026-11-30',3)]);
  chk(JSON.stringify(m)==='["2027-01-01","2026-09-30","2026-02-28","2027-02-28"]', `幾個月後的同一天、沒有那一天就取月底：${JSON.stringify(m)}`);
@@ -52,12 +52,12 @@ const rec={id:'1',source:'A.csv',company:'甲公司',aliases:[],taxId:'11111111'
  const quick=await pg.$$eval('#drawerBody .card-actions .btn-tiny',a=>a.map(x=>x.textContent).filter(t=>/^(今天|明天|.*天後|.*週後|.*月後)$/.test(t)));
  chk(quick.join('|')==='明天|一週後|一個月後|三個月後', `快捷鍵四個：${quick.join('|')}`);
  await pg.click('#drawerBody button:has-text("明天")'); await pg.waitForTimeout(400);
- const v2=await pg.inputValue('#drawerBody input[type="date"]');
+ const v2=await pg.inputValue('#drawerBody .logform input[type="date"]');
  chk(v2==='2026-09-29', `9/24 按「明天」→ 中秋連假，順延到 9/29：${v2}`);
 
  // 自己用日期框挑到假日，一樣順延（使用者要求：反正那天打不到人）
  // 版本 390：一格一格打字時不能被半路改掉（要打 11/11，打到 11/01 週日時不能先挪成 11/02）
- const di='#drawerBody input[type="date"]';
+ const di='#drawerBody .logform input[type="date"]';
  await pg.focus(di);
  for (const v of ['2026-11-01','2026-11-11']) { await pg.evaluate(([sel,v])=>{const e=document.querySelector(sel); e.value=v; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change'));},[di,v]); await pg.waitForTimeout(300); }
  const typed=await pg.inputValue(di);
@@ -72,13 +72,13 @@ const rec={id:'1',source:'A.csv',company:'甲公司',aliases:[],taxId:'11111111'
  const hint=await pg.textContent('#drawerBody .date-hint');
  chk(!/放假/.test(hint), `順延後的提示就不會再說放假了：${hint}`);
  // 挑到上班日不會被亂動
- await pg.fill('#drawerBody input[type="date"]','2026-10-13');
- await pg.dispatchEvent('#drawerBody input[type="date"]','change'); await pg.locator('#drawerBody input[type="date"]').blur(); await pg.waitForTimeout(300);
- chk((await pg.inputValue('#drawerBody input[type="date"]'))==='2026-10-13', '挑到上班日照留，不會亂動');
+ await pg.fill('#drawerBody .logform input[type="date"]','2026-10-13');
+ await pg.dispatchEvent('#drawerBody .logform input[type="date"]','change'); await pg.locator('#drawerBody .logform input[type="date"]').blur(); await pg.waitForTimeout(300);
+ chk((await pg.inputValue('#drawerBody .logform input[type="date"]'))==='2026-10-13', '挑到上班日照留，不會亂動');
  // 挑到春節：整串連假跳過
- await pg.fill('#drawerBody input[type="date"]','2026-02-18');
- await pg.dispatchEvent('#drawerBody input[type="date"]','change'); await pg.locator('#drawerBody input[type="date"]').blur(); await pg.waitForTimeout(300);
- chk((await pg.inputValue('#drawerBody input[type="date"]'))==='2026-02-23', `挑到春節跳到收假後：${await pg.inputValue('#drawerBody input[type="date"]')}`);
+ await pg.fill('#drawerBody .logform input[type="date"]','2026-02-18');
+ await pg.dispatchEvent('#drawerBody .logform input[type="date"]','change'); await pg.locator('#drawerBody .logform input[type="date"]').blur(); await pg.waitForTimeout(300);
+ chk((await pg.inputValue('#drawerBody .logform input[type="date"]'))==='2026-02-23', `挑到春節跳到收假後：${await pg.inputValue('#drawerBody .logform input[type="date"]')}`);
 
  // 回撥提醒的自訂時間：撞到連假就順延，時間點留著
  await pg.click('#drawerBody .remind-section > summary'); await pg.fill('#drawerBody .remind-custom','2026-10-10T14:30');

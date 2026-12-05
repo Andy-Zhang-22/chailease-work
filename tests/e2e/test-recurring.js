@@ -1,0 +1,80 @@
+// 培養每年循環的客戶（版本 475）：分級帶入建議的下次聯絡日、成交日 3 個月後「🤝 成交回訪」
+const { chromium } = require('playwright');
+const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=require('path').resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
+const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index.html':decodeURIComponent(rq.url.split('?')[0]));
+ fs.readFile(f,(e,b)=>{if(e){rs.writeHead(404);return rs.end();}rs.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});rs.end(b);});}).listen(9701);
+const TODAY='2026-10-05';   // 週一
+const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],taxId:'7100000'+id,grade:'',founded:'2019',capital:'12,000',phoneRaw:'02-2222-3333',phones:[{digits:'0222223333',ext:'',note:''}],owner:'',keyman:'',industry:'',address:'新北市新莊區中正路100號',city:'新北市',district:'新莊區',notesRaw:'',timeline:[],outcome:'contacted',nextDate:'',lastDate:'2026-09-01',addedDate:'2026-01-01'},o);
+(async()=>{
+ let bad=0; const chk=(ok,m)=>{ if(!ok)bad++; console.log(`${ok?'PASS':'FAIL'} ${m}`); };
+ const br=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
+ const ctx=await br.newContext({viewport:{width:1300,height:1100}});
+ await ctx.addInitScript(`{ const real=Date; window.__now=new real('${TODAY}T09:00:00').getTime();
+   class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; }`);
+ await ctx.addInitScript(()=>{try{localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('leads-hunt','0');}catch(e){}});
+ await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
+ const pg=await ctx.newPage(); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
+ await pg.goto('http://localhost:9701/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
+ await pg.evaluate(async(recs)=>{ await window.Store.saveRecords(recs); const now=Date.now();
+   await window.Store.setState({recordId:'4',outcome:'contacted',lastDate:'2026-06-20',nextDate:null,dealWon:'2026-06-15',updatedAt:now});
+   await window.Store.setState({recordId:'5',outcome:'contacted',lastDate:'2026-09-20',nextDate:null,dealWon:'2026-06-15',updatedAt:now});
+   await window.Store.setState({recordId:'6',outcome:'contacted',lastDate:'2026-08-01',nextDate:null,dealWon:'2026-08-01',updatedAt:now});
+   await window.Store.setState({recordId:'7',outcome:'contacted',lastDate:'2026-01-10',nextDate:null,dealWon:'2026-01-05',updatedAt:now});
+ },[mk('1','甲級每月有限公司',{grade:'A'}),mk('2','丙級半年有限公司',{grade:'C'}),mk('3','沒分級有限公司'),
+     mk('4','成交滿三月有限公司'),mk('5','已回訪有限公司'),mk('6','剛成交有限公司'),mk('7','太久以前有限公司')]);
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(1200);
+ chk(await pg.evaluate(()=>[window.gradeMonths('S'),window.gradeMonths('a'),window.gradeMonths('B?'),window.gradeMonths('C'),window.gradeMonths('')].join(','))==='1,1,3,6,0', '分級節奏：S/A 一個月、B 三個月、C 半年、沒分級不建議');
+
+ const view=(name)=>pg.evaluate((n)=>{ const x=window.customerViews().find(v=>v.company===n); return {next:x.nextDate||'',opp:(x.opp||[]).join(',')}; },name);
+ const openLog=async(name,text,outcome)=>{ await pg.locator(`#cards .card:has-text("${name}") .card-name`).click(); await pg.waitForSelector('#drawerBody h2');
+   await pg.selectOption('#drawerBody select', outcome||'contacted'); await pg.fill('#drawerBody textarea',text); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(400); };
+ const closeDrawer=async()=>{ await pg.evaluate(()=>{ const b=document.querySelector('#drawer .drawer-close'); if(b) b.click(); }); await pg.waitForTimeout(200); };
+
+ // A 級、談過沒排日期 → 問要不要排一個月後（11/5 週四）；按「排」就存
+ await openLog('甲級每月','聊過，目前沒需求');
+ const ask=await pg.locator('.ask-box').textContent().catch(()=>'');
+ chk(/A 級（每月聯絡）/.test(ask) && /2026\/11\/05/.test(ask), `跳出依分級的建議：${ask}`);
+ await pg.click('.ask-box .btn-primary'); await pg.waitForTimeout(600); await closeDrawer();
+ let v=await view('甲級每月有限公司');
+ chk(v.next==='2026-11-05', `按了排，下次聯絡日一個月後：${v.next}`);
+ chk(/依分級 A/.test(await pg.textContent('#toast')), `提示講是依分級排的：${await pg.textContent('#toast')}`);
+ // C 級按「不排」→ 照舊空著
+ await openLog('丙級半年','聊過');
+ const askC=await pg.locator('.ask-box').textContent().catch(()=>'');
+ chk(/C 級（每半年聯絡）/.test(askC) && /2027\/04\/0\d/.test(askC), `C 級建議半年後（遇假日順延）：${askC}`);
+ await pg.click('.ask-box button:has-text("不排")'); await pg.waitForTimeout(600); await closeDrawer();
+ v=await view('丙級半年有限公司');
+ chk(v.next==='', `按不排就不排：${v.next}`);
+ // 內容寫了日期的照內容，不問
+ await openLog('甲級每月','約10/20再拜訪'); await pg.waitForTimeout(200);
+ chk(!(await pg.locator('.ask-box').count()), '內容裡寫了日期就不問');
+ await closeDrawer();
+ // 沒分級的、未接的不問
+ await openLog('沒分級','聊過'); chk(!(await pg.locator('.ask-box').count()), '沒分級不問'); await closeDrawer();
+
+ // 成交回訪：成交滿 3 個月、這段期間沒聯絡過的才列
+ v=await pg.evaluate(()=>window.customerViews().filter(v=>(v.opp||[]).includes('referral')).map(v=>v.company).sort().join('|'));
+ chk(v==='成交滿三月有限公司', `只挑成交滿 3 個月還沒回訪的：${v}`);
+ const bar=await pg.locator('#oppBar').textContent();
+ chk(/🤝 成交回訪 1 家/.test(bar), `名單上方有「成交回訪」：${bar}`);
+ await pg.locator('#oppBar [data-opp="referral"]').click(); await pg.waitForTimeout(300);
+ const names=await pg.$$eval('#cards .card .card-name',a=>a.map(x=>x.textContent.trim()).join('|'));
+ chk(names==='成交滿三月有限公司', `按下去只剩那一家：${names}`);
+ chk(/🤝 成交回訪/.test(await pg.locator('#cards .card .card-tags').first().textContent()), '卡片標 🤝');
+ await pg.locator('#oppBar [data-opp="referral"]').click(); await pg.waitForTimeout(300);
+
+ // 詳細頁填成交日：存進狀態；把 8/1 改成 7/1 成交、8/1 之後沒聯絡過 → 10/1 起就該回訪
+ await pg.locator('#cards .card:has-text("剛成交") .card-name').click(); await pg.waitForSelector('#drawerBody h2');
+ await pg.fill('#drawerBody .deal-won','2026-07-01'); await pg.locator('#drawerBody .deal-won').dispatchEvent('change'); await pg.waitForTimeout(500);
+ v=await pg.evaluate(()=>window.customerViews().find(v=>v.company==='剛成交有限公司').dealWon);
+ chk(v==='2026-07-01', `成交日存起來：${v}`);
+ chk(/2026\/10\/01 起提醒回訪/.test(await pg.textContent('#toast')), `提示講幾時提醒：${await pg.textContent('#toast')}`);
+ await closeDrawer();
+ v=await pg.evaluate(()=>(window.customerViews().find(v=>v.company==='剛成交有限公司').opp||[]).join(','));
+ chk(/referral/.test(v), `滿 3 個月沒回訪就跳成交回訪：${v}`);
+
+ chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
+ console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
+ await br.close(); srv.close(); process.exit(bad?1:0);
+})();
