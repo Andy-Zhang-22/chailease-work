@@ -1,0 +1,20 @@
+# 一次性探路（版本 479 之後；看完就刪）：排除訊號的公開資料（拒絕往來廠商、違反勞動法令、重大欠稅、裁判書）。只印標題、欄位、筆數。
+name: 探路：排除訊號的公開資料
+on:
+  push:
+    branches: [claude/probe-exclusion]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node tools/probe-exclusion.mjs
+        env:
+          IDS: '5988 32822 6810 6809 6576 29235 176868 121435 118430 52330 139702 166271 118760'
+          QS: '拒絕往來廠商,違反勞動基準法,重大欠稅,違反勞工退休金條例'
