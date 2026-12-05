@@ -71,6 +71,8 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  let bad=0; const chk=(ok,m)=>{ if(!ok)bad++; console.log(`${ok?'PASS':'FAIL'} ${m}`); };
  const br=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
  const ctx=await br.newContext(); await ctx.addInitScript(()=>{try{localStorage.setItem('leads-filters-open','1');}catch(e){}});
+ // 不連真的商工登記（假統編 22222222 在真實登記上是一家老公司，雲端連得到，查回來會把乙二的成立年蓋成 10 年以上，時好時壞；版本 487 查到）
+ for (const h of ['https://data.gcis.nat.gov.tw/**','https://company.g0v.ronny.tw/**']) await ctx.route(h,r=>r.abort());
  await ctx.addInitScript(`{ const real=Date; window.__now=new real('${TODAY}T09:00:00').getTime();
    class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } }
    Date=D; }`);
@@ -109,7 +111,8 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  const ec=await pg.evaluate(async()=>(await window.Einv.dailyCandidates()).map(r=>r.name+'|'+r._why));
  chk(ec.length===2 && /^新開發票有限公司\|符合：利率不敏感（剛開電子發票）、有電話、資本額 300～6,000 萬、我的分公司、成立 2～7 年、剛導入 3 個月內$/.test(ec[0]), `剛開電子發票的候選照優先順序、寫符合哪幾條：${ec.join(' / ')}`);
  chk(!fed.some(f=>/請人|名祿|晨光|發票/.test(f.company)), `不保底：只有請人、進出口、發票訊號的這輪沒輪到：${fed.map(f=>f.company).join('|')}`);
- chk(['乙二機械股份有限公司','丙三工程有限公司','丁四貿易有限公司'].every(n=>fed.some(f=>f.company===n)) && !fed.some(f=>/禾泰|泓宇|巨鎰|甲一/.test(f.company)), `本期增資的三家先；跟同業借的三家（版本 451 挪到 E 層）這輪沒輪到、本期擴張的甲一照舊剔除：${fed.map(f=>f.company).join('|')}`);
+ // 版本 487（使用者 12/05：成交的多半是小公司、銀行不好借）：跟同業借過的三家（禾泰、泓宇、巨鎰）拉回最前，本期增資的三家再補那輪才輪到；本期擴張的甲一照舊剔除
+ chk(['禾泰精密工業有限公司','泓宇塑膠射出有限公司','巨鎰金屬製品有限公司'].every(n=>fed.some(f=>f.company===n)) && !fed.some(f=>/乙二|丙三|丁四|甲一/.test(f.company)), `跟同業借的三家先（版本 487）；本期增資的三家這輪沒輪到、本期擴張的甲一照舊剔除：${fed.map(f=>f.company).join('|')}`);
  chk(!fed.some(f=>f.company==='昱昌汽車貨運股份有限公司'), `以前刪掉的昱昌不挑：${fed.map(f=>f.company).join('|')}`);
  const order=await pg.evaluate(async()=>{ const c=await window.Chattel.dailyCandidates(); const l=await window.Leads.dailyCandidates(); return {c:c.map(r=>r.cust.name+'|'+r._why), l:l.map(r=>r['公司名稱']+'|'+r._why)}; });
  // 都在名單裡了會是空的；順序要用「藏起來」之前的資料驗：改用 window 上的比較函式不好抓，改看訪談內容寫的符合條件
@@ -119,7 +122,9 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  // 名單頁最上面的「再補」列：打完了按一下再補 5 家
  const barText=(await pg.textContent('#feedBar')).replace(/\s+/g,' ');
  chk(/今天的新名單 5 家/.test(barText) && /再補 5 家/.test(barText), `再補那一條：${barText}`);
- await pg.click('#feedMore'); await pg.waitForTimeout(1500);
+ await pg.click('#feedMore');
+ // 等挑完再數（版本 487：雲端機器慢，固定等 1.5 秒會在第 5 家還沒存進去時就數、接著重新整理把它中斷）
+ { const cnt=()=>pg.evaluate(async()=>(await window.Store.allRecords()).filter(r=>/^每日新名單/.test(r.source)).length); let last=-1, same=0; for(let k=0;k<40 && same<4;k++){ await pg.waitForTimeout(500); const n=await cnt(); if(n===last) same++; else { same=0; last=n; } } }
  const fed2=await pg.evaluate(async()=>(await window.Store.allRecords()).filter(r=>/^每日新名單/.test(r.source)).map(r=>r.company));
  chk(fed2.length===10, `再補之後 10 家：${fed2.join('|')}`);
  chk(['禾泰精密工業有限公司','泓宇塑膠射出有限公司','巨鎰金屬製品有限公司'].every(n=>fed2.includes(n)) && !fed2.includes('昱昌汽車貨運股份有限公司') && !fed2.some(n=>/名祿|新開發票/.test(n)), `再補那輪：跟同業借的三家動保進來（昱昌刪過不挑）；只有請人、只有發票的沒有需求證據，不挑（版本 451）：${fed2.join('|')}`);
@@ -181,6 +186,7 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
 
  // 假日（10/10 國慶、週六）：自動不挑；按「再補」排到下一個上班日 10/12
  const ctx2=await br.newContext(); await ctx2.addInitScript(()=>{try{localStorage.setItem('leads-filters-open','1');}catch(e){}});
+ for (const h of ['https://data.gcis.nat.gov.tw/**','https://company.g0v.ronny.tw/**']) await ctx2.route(h,r=>r.abort());
  await ctx2.addInitScript(`{ const real=Date; window.__now=new real('2026-10-10T09:00:00').getTime();
    class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } }
    Date=D; }`);
