@@ -15,9 +15,10 @@ const NHI=csv('統編,名稱,地址,行業代號,行業,成立日期,投保年�
  ['24908600','宇駿貿易有限公司','新北市板橋區文化路1號','4552','服裝批發業','107/08/14','202609','','3000000'],
  ['11111111','老客戶股份有限公司','新北市新莊區中正路9號','2511','金屬結構製造業','107/01/01','202609','02-1111-1111','50000000'],
  ['44444444','老牌十五年有限公司','新北市新莊區中正路44號','2511','金屬結構製造業','100/01/01','202609','02-2222-3333','20000000']]);
-const FAC=csv('統編,名稱,地址,行業代號,行業,成立日期,登記年月,電話,資本額,主要產品,組織型態,工廠數',[
+const FAC=csv('統編,名稱,地址,行業代號,行業,成立日期,登記年月,電話,資本額,主要產品,組織型態,工廠數,買廠年月,買廠總價,買廠型態',[
  ['54867253','名祿實業有限公司','新北市新莊區中正路100號','25','金屬製品製造業','108/09/03','202609','02-2960-0000','12000000','金屬模具','有限公司','1'],
- ['33333333','丙三工業有限公司','新北市樹林區中山路3號','22','塑膠製品製造業','110/01/01','202605','','8000000','塑膠日用品','有限公司','1']]);
+ ['33333333','丙三工業有限公司','新北市樹林區中山路3號','22','塑膠製品製造業','110/01/01','202605','','8000000','塑膠日用品','有限公司','1','202603','46500000','華廈(10層含以下有電梯)'],
+ ['55555555','老廠買房有限公司','新北市新莊區中正路55號','25','金屬製品製造業','100/01/01','202605','','30000000','金屬零件','有限公司','1','202604','88000000','透天厝']]);   // 版本 484：成立 10 年以上但剛買廠房，照列
 const IDX=(f,extra)=>JSON.stringify({generatedAt:'2026-10-02T20:00:00.000Z',cities:['新北市'],months:12,total:3,withPhone:1,latestYm:'2026/09',files:[{path:f,rows:3}],...extra});
 const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:'',founded:'2011',capital:'50,000',phoneRaw:'02-1111-1111',phones:[{digits:'0211111111',ext:'',note:''}],owner:'',keyman:'',industry:'',address:'新北市新莊區中正路9號',city:'新北市',district:'新莊區',notesRaw:'',timeline:[],outcome:'contacted',nextDate:'2099-12-31',lastDate:'2026-09-01',addedDate:'2026-09-01'});
 (async()=>{
@@ -39,7 +40,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  await pg.click('.tab[data-tab="sources"]'); await pg.waitForSelector('#paneMix .mix-card',{timeout:20000}); await pg.waitForTimeout(800);
  const names=async()=>pg.$$eval('#mix-cards .mix-card .card-name',a=>a.map(x=>x.textContent.trim()));
  const n=await names();
- chk(n.length===4 && n.includes('老客戶股份有限公司'), `合併後四家，名單裡已經有的也列：${n.join('|')}`);
+ chk(n.length===5 && n.includes('老客戶股份有限公司') && n.includes('老廠買房有限公司'), `合併後五家（含成立 10 年以上但剛買廠房的），名單裡已經有的也列：${n.join('|')}`);
  chk(!n.includes('老牌十五年有限公司') && /成立 10 年以上的 1 家不列/.test((await pg.textContent('#mix-count')).replace(/\s+/g,' ')), `版本 452：成立 10 年以上的不列，底下寫藏了幾家：${n.join('|')}／${(await pg.textContent('#mix-count')).replace(/\s+/g,' ')}`);
  // 名單裡已經有的跟各頁一樣：標「已在名單　📝 記錄」、沒有加入鈕（使用者：「合併頁跟其他分頁不同，其他分頁我加入名單到重點名單後，在該分頁上還是留在上面」）
  const old=pg.locator('#mix-cards .mix-card:has-text("老客戶")');
@@ -56,20 +57,24 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  chk(/1 家出現在兩份以上的名單、2 家已在名單/.test(await pg.textContent('#mix-count')), `寫出幾家出現在兩份以上、幾家已在名單：${await pg.textContent('#mix-count')}`);
  // 篩選：來源只看新設工廠
  await pg.locator('#mix-fSrc .chip:has-text("新設工廠")').click(); await pg.waitForTimeout(300);
- chk(JSON.stringify((await names()).sort())===JSON.stringify(['丙三工業有限公司','名祿實業有限公司']), `來源篩新設工廠：${(await names()).join('|')}`);
+ chk(JSON.stringify((await names()).sort())===JSON.stringify(['丙三工業有限公司','名祿實業有限公司','老廠買房有限公司']), `來源篩新設工廠：${(await names()).join('|')}`);
  await pg.locator('#mix-fSrc .chip:has-text("新設工廠")').click(); await pg.locator('#mix-fPhone .chip:has-text("有電話")').click(); await pg.waitForTimeout(300);
  chk(JSON.stringify((await names()).sort())===JSON.stringify(['名祿實業有限公司','老客戶股份有限公司']), `電話篩有電話：${(await names()).join('|')}`);
  await pg.locator('#mix-fPhone .chip:has-text("有電話")').click(); await pg.locator('#mix-fPhone .chip:has-text("沒電話")').click(); await pg.waitForTimeout(300);
- chk(JSON.stringify((await names()).sort())===JSON.stringify(['丙三工業有限公司','宇駿貿易有限公司']), `電話篩沒電話：${(await names()).join('|')}`);
+ chk(JSON.stringify((await names()).sort())===JSON.stringify(['丙三工業有限公司','宇駿貿易有限公司','老廠買房有限公司']), `電話篩沒電話：${(await names()).join('|')}`);
  await pg.locator('#mix-fPhone .chip:has-text("沒電話")').click(); await pg.locator('#mix-fPhone .chip:has-text("有手機")').click(); await pg.waitForTimeout(300);
  chk((await names()).length===0, `電話篩有手機（這兩家都是市話）：${(await names()).join('|')}`);
  await pg.locator('#mix-fPhone .chip:has-text("有手機")').click(); await pg.waitForTimeout(200);
  // 記住上次的篩選（版本 315）：篩了來源，重新整理後還在；清除篩選就清掉
  await pg.locator('#mix-fSrc .chip:has-text("新設工廠")').click(); await pg.waitForTimeout(300);
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(600); await pg.evaluate(()=>window.switchTab('mix')); await pg.waitForSelector('#mix-cards .card'); await pg.waitForTimeout(500);
- chk((await pg.getAttribute('#mix-fSrc .chip:has-text("新設工廠")','aria-pressed'))==='true' && JSON.stringify((await names()).sort())===JSON.stringify(['丙三工業有限公司','名祿實業有限公司']), `重新整理後篩選還在：${(await names()).join('|')}`);
+ chk((await pg.getAttribute('#mix-fSrc .chip:has-text("新設工廠")','aria-pressed'))==='true' && JSON.stringify((await names()).sort())===JSON.stringify(['丙三工業有限公司','名祿實業有限公司','老廠買房有限公司']), `重新整理後篩選還在：${(await names()).join('|')}`);
  await pg.click('#mix-reset'); await pg.waitForTimeout(300);
- chk((await pg.getAttribute('#mix-fSrc .chip:has-text("新設工廠")','aria-pressed'))==='false' && (await names()).length===4, '清除篩選就清掉');
+ chk((await pg.getAttribute('#mix-fSrc .chip:has-text("新設工廠")','aria-pressed'))==='false' && (await names()).length===5, '清除篩選就清掉');
+ // 版本 484：剛買廠房（實價登錄）是訊號籤，按了剩丙三與老廠（照成交日期新到舊），卡片標出成交年月
+ await pg.locator('#mix-fSig .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
+ chk(JSON.stringify(await names())===JSON.stringify(['老廠買房有限公司','丙三工業有限公司']) && (await pg.locator('#mix-cards .mix-card:has-text("丙三") .badge:has-text("剛買廠房（2026/03）")').count())===1, `剛買廠房籤：${(await names()).join('|')}`);
+ await pg.locator('#mix-fSig .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
  // 版本 424：訊號是「且」——按「剛開始請人」剩 3 家，籤「剛登記工廠」旁寫 1（再加這個會剩 1 家）；再按「剛登記工廠」只剩名祿
  await pg.locator('#mix-fSig .chip:has-text("剛開始請人")').click(); await pg.waitForTimeout(300);
  const sigChip=(await pg.locator('#mix-fSig .chip:has-text("剛登記工廠")').textContent()).replace(/\s+/g,'');
@@ -77,7 +82,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  await pg.locator('#mix-fSig .chip:has-text("剛登記工廠")').click(); await pg.waitForTimeout(300);
  chk(JSON.stringify(await names())===JSON.stringify(['名祿實業有限公司']), `兩個訊號都要有（且）：${(await names()).join('|')}`);
  await pg.locator('#mix-fSig .chip:has-text("剛開始請人")').click(); await pg.locator('#mix-fSig .chip:has-text("剛登記工廠")').click(); await pg.waitForTimeout(300);
- chk((await names()).length===4, '訊號都取消就回到全部');
+ chk((await names()).length===5, '訊號都取消就回到全部');
  // 來源名稱只是文字（版本 327：那幾頁的按鈕收掉了，點了不跳頁）
  await c.locator('.mix-src:has-text("新設工廠")').click(); await pg.waitForTimeout(300);
  chk(await pg.locator('#paneMix').isVisible() && (await c.locator('button.mix-src').count())===0, '來源名稱是文字，點了留在合併頁');
@@ -101,7 +106,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  chk((await ml.locator('.mix-add-one').count())===1, '從名單拿掉又變回可以加入');
  // 跟我的名單比對：只看名單裡沒有的
  await pg.locator('#mix-fMine .chip:has-text("名單裡沒有")').click(); await pg.waitForTimeout(300);
- chk(JSON.stringify(await names())==='["名祿實業有限公司"]', `篩名單裡沒有：${(await names()).join('|')}`);
+ chk(JSON.stringify((await names()).sort())==='["名祿實業有限公司","老廠買房有限公司"]', `篩名單裡沒有：${(await names()).join('|')}`);
  await pg.locator('#mix-fMine .chip:has-text("名單裡沒有")').click(); await pg.waitForTimeout(200);
  // 點「已在名單　📝 記錄」打開名單上那一筆（使用者：「我沒辦法在這裡打開加入重點名單客戶的詳細頁」）
  await pg.locator('#mix-cards .mix-card:has-text("丙三") .badge-mine').click(); await pg.waitForTimeout(1500);
