@@ -195,7 +195,8 @@ async function main() {
   // 剛買廠房：實價登錄 × 全部工廠
   let bought = null;
   if (SEASONS > 0) {
-    const deals = await fetchDeals(CITIES);
+    // 季檔是「申報」的季別，成交日可能更早；只留最近 36 個月成交的（使用者：「找近三年的」）
+    const deals = (await fetchDeals(CITIES) || null)?.filter((d) => d.ym && monthsAgo(d.ym, now) <= 36) || null;
     if (deals) { bought = matchBought(deals, all, { maxGap: 36 }); console.log(`實價登錄廠房／廠辦 ${deals.length.toLocaleString()} 筆 × 工廠 ${all.length.toLocaleString()} 家 → 剛買廠房 ${bought.size} 家`); }
     else console.log('::warning::實價登錄一季都抓不到，沿用上一版的買廠資料');
   }
