@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261205-483';
+  const APP_VERSION = '20261205-484';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3721,7 +3721,8 @@
      * 原本是「排序不是門檻」、排在最後（版本 343）；每日新名單版本 428 起就不挑它們了，合併頁這裡也跟著不列。
      * 跟每日新名單同一條線（Rules.ageRank 4＝10 年以上）；查不到成立年的照列。已經在名單上的也不列（它們在重點名單看得到）。
      */
-    const merged = all.filter((c) => c.ageRank !== 4);
+    // 例外（版本 484；使用者 12/05 問要不要讓成立 10 年以上的剛買廠房公司也顯示：「顯示出來」）：有「剛買廠房」的照列（排在最後，按這顆籤就照日期排）
+    const merged = all.filter((c) => c.ageRank !== 4 || [...c.signals].some((x) => /^剛買廠房/.test(x)));
     window.mixOldHidden = all.length - merged.length;   // 合併頁底下寫「成立 10 年以上的 N 家不列」
     const mineOf = mixMineOf();
     return merged.map((c) => ({

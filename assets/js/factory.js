@@ -506,9 +506,11 @@
   /*
    * 每日新名單揉合用（使用者：「除了商行那頁外其他五頁揉在一起，照總分挑但每分頁至少保底」）：
    * 這一家在這一頁看得到的訊號與排序要素，格式五頁一樣，app.js 的 dailyFeed 依統編合併成一家再算總分。
+   * 剛買廠房（版本 484）：新設工廠分頁在版本 327 收進找名單合併頁、沒有自己的按鈕，所以要當訊號才看得到（卡片標籤＋訊號篩選籤）；
+   * 不在需求證據的層級裡（NEED_TIERS），每日新名單的順序不變。
    */
   function dailyFacts(r) {
-    return { key: String(r.taxId || '').replace(/\D/g, '') || String(r.name || '').replace(/\s/g, ''), name: r.name, signals: (r.regMonths != null && r.regMonths < 3) ? ['剛登記工廠'] : [],
+    return { key: String(r.taxId || '').replace(/\D/g, '') || String(r.name || '').replace(/\s/g, ''), name: r.name, signals: [...((r.regMonths != null && r.regMonths < 3) ? ['剛登記工廠'] : []), ...(r.bought ? [`剛買廠房（${ymLabel(r.bought.ym)}）`] : [])],
       ageRank: ageRankOf(r), capOk: capRank(r) === 0, phone: !!r.tel, branchRank: branchRank(r), industry: r.industry || r.products || '', mobile: phoneKinds(r).has('M') };
   }
   /*
