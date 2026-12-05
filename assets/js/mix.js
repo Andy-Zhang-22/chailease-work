@@ -166,7 +166,7 @@
     const isHidden = isHid(it);
     const top = el('div', { className: 'card-top' }, [
       el('span', { className: 'card-name' }, [findbiz(d.taxId, it.name), copyName(it.name)]),
-      ...it.signals.map((s) => el('span', { className: 'badge badge-up', textContent: s })),
+      ...it.signals.map((s) => el('span', { className: /^⚠ /.test(s) ? 'badge badge-risk' : 'badge badge-up', textContent: s })),
       it.topic ? el('span', { className: 'badge badge-up badge-topic', textContent: `時事（${it.topic}）` }) : '',
       d.branchKey ? el('span', { className: 'badge badge-branch', textContent: d.branchKey }) : '',
       !it.mine ? '' : it.mine.declined
