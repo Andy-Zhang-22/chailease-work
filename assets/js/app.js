@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261205-477';
+  const APP_VERSION = '20261205-478';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3537,6 +3537,7 @@
    * 也算需求證據（不會因為「沒有任何需求證據」被剔除）。其他剔除條件（規模、電話、本命區優先）照舊。
    */
   const RECURRING_RE = /^(循環借款|經常得標)/;
+  const PCC_REV_MIN = 40000000;   // 版本 478：半年得標 4,000 萬＝年營收約 8,000 萬起（中租額度約營業額 1/10 → 800 萬）
   const isRecurring = (c) => [...c.signals].some((x) => RECURRING_RE.test(x));
   window.isRecurringOf = isRecurring;   // 測試用
   const isHiring = (c) => [...c.signals].some((x) => /^104 徵才中/.test(x));
@@ -3615,6 +3616,17 @@
       if (rep) { const s = `循環借款（5 年 ${rep.n} 筆）`; c.signals.add(s); c.sigSrc[s] = 'ch'; }
       const pcc = tax && window.Pcc && window.Pcc.lookup ? window.Pcc.lookup(tax) : null;
       if (pcc && pcc.awards >= 3) { const s = `經常得標（半年 ${pcc.awards} 件）`; c.signals.add(s); c.sigSrc[s] = 'pc'; }
+      /*
+       * 營收推估達標（版本 478；使用者 12/05：「我要找的客戶是我給得起額度800-3000萬的客戶，中租評估額度標準很簡單以營業額的10分之1」→ 選「再加得標金額推估」）：
+       * 一般公司營業額不公開，只有標案金額看得到。最近三件（不同標）決標金額加起來 4,000 萬以上＝半年就有這麼多案子，年營收至少約 8,000 萬。
+       * 只能估下限、估不出上限；只標出來＋篩選，不改排序。
+       */
+      if (pcc) {
+        const seen = new Map();
+        (pcc.recent && pcc.recent.length ? pcc.recent : [pcc]).forEach((x) => { const k = `${x.agency}|${x.tender}`; if (!seen.has(k)) seen.set(k, Number(x.amount) || 0); });
+        const sum = [...seen.values()].reduce((a, b) => a + b, 0);
+        if (sum >= PCC_REV_MIN) { const s = `營收推估達標（半年得標 ${wanLabel(sum)}）`; c.signals.add(s); c.sigSrc[s] = 'pc'; }
+      }
     });
     /*
      * 排序（版本 437）：成立 10 年以上最後（每日新名單會剔除，合併頁還看得到）→ 需求證據 A～F → 同一層有手機的先 → 離新莊近 → 原本在各頁的名次。
