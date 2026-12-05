@@ -47,7 +47,8 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  chk((await old.locator('.badge-mine').count())===1 && /已在名單・9\/1 加入・上次 9\/1/.test(await old.locator('.badge-mine').textContent()) && (await old.locator('.mix-add-one').count())===0, `已在名單的標出來、沒有加入鈕：${await old.locator('.badge-mine').textContent().catch(()=>'')}`);
  // 名單上那筆名稱多一個空白、沒統編：一樣認得出是同一家（跟匯入比對重複同一套）
  chk((await pg.locator('#mix-cards .mix-card:has-text("丙三") .badge-mine').count())===1, '名稱寫法差一點的也認得是已在名單');
- chk(n[0]==='名祿實業有限公司', `兩個訊號（剛開始請人＋剛登記工廠）排第一：${n.join('|')}`);
+ // 版本 487：成立 2～7 年＋剛買廠房（年輕擴張）的丙三排最前，兩個訊號（剛開始請人＋剛登記工廠）的名祿接著
+ chk(n[0]==='丙三工業有限公司' && n[1]==='名祿實業有限公司', `年輕擴張的丙三第一、兩個訊號的名祿第二：${n.join('|')}`);
  const c=pg.locator('#mix-cards .mix-card:has-text("名祿")');
  const ct=(await c.textContent()).replace(/\s+/g,' ');
  chk(/剛開始請人/.test(ct) && /剛登記工廠/.test(ct), `卡片標出兩份名單的訊號：${ct.slice(0,120)}`);
