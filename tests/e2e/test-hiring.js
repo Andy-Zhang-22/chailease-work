@@ -71,7 +71,8 @@ const mk=(i)=>({id:`r${i}`,source:'A.csv',company:`主力${i}有限公司`,alias
  chk(pn('辰六精機有限公司').signals.includes('徵才擴編（2→6 件）') && pn('辰六精機有限公司').tier===3 && pv.findIndex(x=>x.name==='辰六精機有限公司')<pv.findIndex(x=>x.name==='子一電子有限公司'), `徵才擴編的訊號與分層：${pn('辰六精機有限公司').signals.join('、')}／tier ${pn('辰六精機有限公司').tier}`);
  // 版本 428：有手機的先（丁四從標案來、手機、剛得標）；徵財務主管是需求證據 D，在只有徵才的子一前面
  const ixp=(n)=>pv.findIndex(x=>x.name===n);
- chk(pv[0] && pv[0].name==='丁四營造有限公司' && pn('卯四科技有限公司').signals.includes('104 徵財務主管（財務經理）') && ixp('卯四科技有限公司')<ixp('子一電子有限公司'), `丁四（手機＋剛得標）最前、徵財務主管的卯四在子一前：${pv.map(x=>x.name).join('|')}／${pn('卯四科技有限公司').signals.join('、')}`);
+ // 版本 487：成立 2～7 年又在擴張的（徵才擴編的辰六、徵財務主管的卯四）排在丁四前面
+ chk(pv[0] && pv[0].name==='辰六精機有限公司' && pv[1] && pv[1].name==='卯四科技有限公司' && pv[2] && pv[2].name==='丁四營造有限公司' && pn('卯四科技有限公司').signals.includes('104 徵財務主管（財務經理）') && ixp('卯四科技有限公司')<ixp('子一電子有限公司'), `年輕擴張的辰六、卯四最前（版本 487），再來丁四（手機＋剛得標）、徵財務主管的卯四在子一前：${pv.map(x=>x.name).join('|')}／${pn('卯四科技有限公司').signals.join('、')}`);
  // 合併頁：來源籤「104 徵才中」、只看它、卡片那句
  await pg.evaluate(()=>window.switchTab('mix')); await pg.waitForSelector('#mix-fSrc .chip'); await pg.waitForTimeout(1000);
  const chip=(await pg.locator('#mix-fSrc .chip:has-text("104 徵才中")').textContent().catch(()=>'')).replace(/\s+/g,' ');
@@ -109,14 +110,14 @@ const mk=(i)=>({id:`r${i}`,source:'A.csv',company:`主力${i}有限公司`,alias
  // 版本 428：104 不再是門檻——額度 1 家時挑有手機又剛得標的丁四（不在池子，但有需求證據就打）；只有徵才的寅三、辰六排後面
  await pg.evaluate(()=>localStorage.setItem('new-quota','1'));
  const df=await pg.evaluate(()=>window.dailyFeed({more:true,awaitPhones:false})); await pg.waitForTimeout(1200);
- chk(df && df.picked===1 && df.hiringPicked===0 && df.excluded && df.excluded.hiring===1 && Object.keys(df.bySrc||{}).every(k=>k==='政府標案得標'), `額度 1：有需求證據的丁四先，不看在不在 104；只是在徵才、沒有其他證據的寅三剔除（版本 451，excluded.hiring 1）：${JSON.stringify({picked:df&&df.picked,hiringPicked:df&&df.hiringPicked,excluded:df&&df.excluded,bySrc:df&&df.bySrc})}`);
+ chk(df && df.picked===1 && df.hiringPicked===1 && df.excluded && df.excluded.hiring===1, `額度 1：年輕擴張的辰六先（版本 487；卯四、子一已在名單）；只是在徵才、沒有其他證據的寅三剔除（版本 451，excluded.hiring 1）：${JSON.stringify({picked:df&&df.picked,hiringPicked:df&&df.hiringPicked,excluded:df&&df.excluded,bySrc:df&&df.bySrc})}`);
  let names=await pg.evaluate(async()=>(await window.Store.allRecords()).map(r=>r.company));
- chk(names.includes('丁四營造有限公司') && !names.includes('寅三實業有限公司'), `丁四進了、寅三還沒：${names.join('|')}`);
+ chk(names.includes('辰六精機有限公司') && !names.includes('丁四營造有限公司') && !names.includes('寅三實業有限公司'), `辰六進了、丁四寅三還沒：${names.join('|')}`);
  // 額度放回 15（版本 451：只是在 104 徵才的不算需求證據，不挑）：有「徵才擴編」的辰六算證據、進來；只有徵才的寅三不進來
  await pg.evaluate(()=>localStorage.setItem('new-quota','15'));
  const df2=await pg.evaluate(()=>window.dailyFeed({more:true,awaitPhones:false})); await pg.waitForTimeout(1200);
  names=await pg.evaluate(async()=>(await window.Store.allRecords()).map(r=>r.company));
- chk(df2 && df2.picked===1 && df2.hiringPicked===1 && !names.includes('寅三實業有限公司') && names.includes('辰六精機有限公司'), `徵才擴編的辰六進來、只有徵才的寅三不挑：${JSON.stringify({picked:df2&&df2.picked,hiringPicked:df2&&df2.hiringPicked,bySrc:df2&&df2.bySrc})}`);
+ chk(df2 && df2.picked===1 && df2.hiringPicked===0 && !names.includes('寅三實業有限公司') && names.includes('丁四營造有限公司'), `剛得標的丁四進來、只有徵才的寅三不挑：${JSON.stringify({picked:df2&&df2.picked,hiringPicked:df2&&df2.hiringPicked,bySrc:df2&&df2.bySrc})}`);
  // 版本 442：沒電話的——後台拿去找電話（huntBatch 新北且資本額符合先）、找到的搬進池子帶電話與來源、沒找到的記查過、記這個月花費
  const ad=await pg.evaluate(async()=>{
    await window.Store.setSetting('hiring-pool-104-nophone', JSON.stringify({at:Date.now(),list:[

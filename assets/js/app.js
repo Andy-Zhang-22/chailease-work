@@ -3549,6 +3549,18 @@
   const PCC_REV_MIN = 40000000;   // 版本 478：半年得標 4,000 萬＝年營收約 8,000 萬起（中租額度約營業額 1/10 → 800 萬）
   const isRecurring = (c) => [...c.signals].some((x) => RECURRING_RE.test(x));
   window.isRecurringOf = isRecurring;   // 測試用
+  /*
+   * 銀行不好借的排前面（版本 487；使用者 12/05：「這半年實際成績的客戶多半都是小公司，跟銀行不好借錢」→「沒錯」→ 選「三點都改」）：
+   * 循環型照舊最前 → 跟同業借過的（不論有沒有成長訊號；版本 451 把只有跟同業借的放到 E 層，這版拉回來）→ 成立 2～7 年且在擴張的 → 其他照需求證據的層。
+   * 擴張＝增資、徵才擴編、徵財務主管、新廠／新商辦／新工地、一年內買設備、剛買廠房。找名單合併頁同一個排序。
+   */
+  const EXPAND_RE = /^(半年內增資|本期增資|徵才擴編|104 徵財務主管|剛有新|進駐新商辦|正在蓋|辦公室剛蓋好|廠房剛蓋好|新建物剛蓋好|最近買設備)|剛買廠房/;
+  const isYoungGrow = (c) => c.ageRank === 0 && [...c.signals].some((x) => EXPAND_RE.test(x));
+  const bankGapRank = (c) => (isRecurring(c) ? 0 : [...c.signals].some((x) => PEER_RE.test(x)) ? 1 : isYoungGrow(c) ? 2 : 3);
+  window.bankGapRankOf = bankGapRank;   // 測試用
+  // 只給北北桃（版本 487；使用者：名單只要臺北、新北、桃園的公司）：查不到地址的照列
+  const NBT_RE = /^(臺北|台北|新北|桃園)/;
+  const inNbt = (addr) => !String(addr || '').trim() || NBT_RE.test(String(addr).trim());
   const isHiring = (c) => [...c.signals].some((x) => /^104 徵才中/.test(x));
   // 每日新名單剔除的訊號（版本 428）：營造業（有工地）、本期擴張打過的 12 家 0 接通、一半禁止推廣
   const EXCLUDE_SIGNAL_RE = /^(營造業|本期擴張)/;
@@ -3564,7 +3576,8 @@
    * 例外（版本 438）：剛拿到研發／創業補助的，資本額 300 萬以上就算。
    * 只管每日自動挑的這份；各分頁、合併頁照舊全部列（排序不是門檻）。
    */
-  const FEED_CAP_MIN = 10000000; const FEED_CAP_MAX = 500000000; const FEED_LOAN_MIN = 8000000;
+  // 版本 487（使用者 12/05：「這半年實際成績的客戶多半都是小公司，跟銀行不好借錢」→ 選「三點都改」）：下限 1,000 萬降到 500 萬（一般組的門檻），商行一樣
+  const FEED_CAP_MIN = 5000000; const FEED_CAP_MAX = 500000000; const FEED_LOAN_MIN = 8000000;
   // 版本 438（使用者 11/18：「補助的門檻放寬到300萬以上吧」）：剛拿到研發／創業補助的公司多半小（256 家裡 117 家未達 1,000 萬），資本額門檻放寬到 300 萬；其他公司照舊 1,000 萬
   const FEED_GRANT_CAP_MIN = 3000000; const GRANT_SIGNAL_RE = /^剛拿到(研發|創業)補助/;
   const feedSizeOk = (c) => {
@@ -3647,7 +3660,7 @@
      * 合格的 2,170 家裡有證據（A～D 層）的約 300 家只有 46 家有手機，其餘幾個月都輪不到。使用者 11/18「這麼多訊號還找不出我要的客戶目標嗎？」→ 建議證據優先、手機其次 →「好」。
      */
     // 版本 451：同一層裡成立 2～7 年的先（ageRank 0），再來才是有手機的
-    out.sort((a, b) => Number(a.ageRank === 4) - Number(b.ageRank === 4) || Number(isRecurring(b)) - Number(isRecurring(a)) || Number(isCombo(b)) - Number(isCombo(a)) || needTier(a) - needTier(b) || Number(b.ageRank === 0) - Number(a.ageRank === 0) || Number(!!b.mobile) - Number(!!a.mobile) || a.branchRank - b.branchRank || a.order - b.order);
+    out.sort((a, b) => Number(a.ageRank === 4) - Number(b.ageRank === 4) || bankGapRank(a) - bankGapRank(b) || Number(isCombo(b)) - Number(isCombo(a)) || needTier(a) - needTier(b) || Number(b.ageRank === 0) - Number(a.ageRank === 0) || Number(!!b.mobile) - Number(!!a.mobile) || a.branchRank - b.branchRank || a.order - b.order);
     return out;
   }
   /** 照總排名挑滿 n 家；srcKeys 給空陣列就是純照排名（版本 428 起每日新名單不保底，只有上網查訊號那條還用「明確訊號的先」） */
@@ -3909,7 +3922,7 @@
     await refreshDeleted();
     await exclusionReady();
     return mergeFeed(keys.map((key, i) => ({ key, mod: mods[i], list: lists[i] })))
-      .map((c) => ({ key: c.key, name: c.name, signals: [...c.signals], srcs: Object.keys(c.recs), indRank: c.indRank, mobile: !!c.mobile, capOk: !!c.capOk, old: c.ageRank === 4, young: c.ageRank === 0, combo: isCombo(c), recurring: isRecurring(c), industry: c.industry || '', capital: c.capital || 0, loanMax: c.loanMax || 0, sizeOk: feedSizeOk(c), tier: needTier(c), hiring: isHiring(c) }));
+      .map((c) => ({ key: c.key, name: c.name, signals: [...c.signals], srcs: Object.keys(c.recs), indRank: c.indRank, mobile: !!c.mobile, capOk: !!c.capOk, old: c.ageRank === 4, young: c.ageRank === 0, combo: isCombo(c), recurring: isRecurring(c), industry: c.industry || '', capital: c.capital || 0, loanMax: c.loanMax || 0, sizeOk: feedSizeOk(c), tier: needTier(c), hiring: isHiring(c), gap: bankGapRank(c) }));
   };
   /**
    * opts.force：不管自動有沒有開、今天挑過沒，補滿今天的額度。
@@ -4083,7 +4096,8 @@
        * 剔除幾家記在 summary.excluded，後台印出來。
        */
       const poolReady = !!(window.Hire104 && window.Hire104.poolInfo && window.Hire104.poolInfo().n > 0);
-      const excluded = { old: 0, capital: 0, phone: 0, industry: 0, signal: 0, hiring: 0, cash: 0, risk: 0 };
+      const excluded = { old: 0, capital: 0, phone: 0, industry: 0, signal: 0, hiring: 0, cash: 0, risk: 0, area: 0 };
+      const feedAddrOf = (c) => { for (const x of SRC) { const rec = c.recs[x.key]; if (rec && x.mod.cardFacts) { const f = x.mod.cardFacts(rec); if (f && f.address) return f.address; } } return ''; };
       // 後台 research=yes 時上網查訊號會順便看到官網、徵才頁的電話（版本 322）：那時沒電話的先留著，查完再決定
       const researchOn = typeof window.backendResearch === 'function' && window.researchDaily !== false;
       let merged = mergeFeed(SRC).filter((c) => {
@@ -4095,8 +4109,9 @@
         if (c.indRank === 2) { excluded.industry += 1; return false; }
         if ([...c.signals].some((x) => EXCLUDE_SIGNAL_RE.test(x))) { excluded.signal += 1; return false; }
         if (isRisky(c)) { excluded.risk += 1; return false; }   // 版本 481：拒絕往來廠商、欠薪
+        if (!inNbt(feedAddrOf(c))) { excluded.area += 1; return false; }   // 版本 487：只給北北桃
         // 版本 451：沒有任何需求證據的不挑，不再因為「104 徵才中」放行（只靠徵才挑進來的打過 13 家 0 約訪）；徵財務主管、徵才擴編照舊算證據
-        if (needTier(c) >= NEED_TIERS.length && !c.topic && !isRecurring(c)) { excluded.hiring += 1; return false; }   // 版本 458：對得上時事的算有證據
+        if (needTier(c) >= NEED_TIERS.length && !c.topic && !isRecurring(c) && !isYoungGrow(c)) { excluded.hiring += 1; return false; }   // 版本 458：對得上時事的算有證據
         return true;
       });
       /*
@@ -4125,6 +4140,7 @@
       // 商行剔除收現金的（版本 429；使用者 11/17：「商行的挑選邏輯能避免掉收現金的行業嗎」→「好」）：
       // 不開統一發票的（免用＝每月 20 萬以下的小店；稅籍沒這欄的不算）、稅籍行業前兩碼是零售 47／48、餐飲 56、美容美髮洗衣 96、典當投資 64、住宿 55、娛樂 93、藝文表演 90、停車場 52。
       // 商行那一頁照舊全部列，只有每日自動挑的這份剔除
+      bz = bz.filter((r) => { if (inNbt(r.address)) return true; excluded.area += 1; return false; });   // 商行也只給北北桃（版本 487）
       // 商行也剔除拒絕往來廠商、欠薪的（版本 481）
       if (window.Exclusion) bz = bz.filter((r) => { if (!window.Exclusion.lookup(r.taxId)) return true; excluded.risk += 1; return false; });
       bz = bz.filter((r) => { if (r.invoice === false || CASH_CODE_RE.test(String(r.code || ''))) { excluded.cash += 1; return false; } return true; });
@@ -4411,7 +4427,7 @@
         const parts = [...delByOrigin.entries()].filter(([, d]) => d.target).map(([o, d]) => `${o} ${d.target} 家`);
         if (parts.length) host.append(el('p', { className: 'muted', textContent: `最近 90 天刪掉時選「不是目標」的：${parts.join('、')}。只是提醒，不影響排序（版本 356 拿掉排後面那條）。` }));
       }
-      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 1,000 萬或 5 億以上（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、「不是目標」刪過兩次的行業、營造業（有工地）／本期擴張、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：跟租賃同業借過而且有成長訊號的最前（版本 453：付得起高利息＋有成長性）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。商行／企業社一樣要資本額 1,000 萬以上、成立 10 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
+      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 500 萬或 5 億以上（版本 487 從 1,000 萬放寬）（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、「不是目標」刪過兩次的行業、營造業（有工地）／本期擴張、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過的（有成長訊號的先）→ 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。商行／企業社一樣要資本額 500 萬以上、成立 10 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
       const bi = boostRead(todayISO());
       if (bi.themes.length) {
         const offB = el('button', { className: 'btn btn-tiny boost-off', type: 'button', textContent: '不要了' });
