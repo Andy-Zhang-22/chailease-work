@@ -124,7 +124,7 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  // 等挑完再數（版本 487：雲端機器慢，固定等 1.5 秒會在第 5 家還沒存進去時就數、接著重新整理把它中斷）
  { const cnt=()=>pg.evaluate(async()=>(await window.Store.allRecords()).filter(r=>/^每日新名單/.test(r.source)).length); let last=-1, same=0; for(let k=0;k<40 && same<4;k++){ await pg.waitForTimeout(500); const n=await cnt(); if(n===last) same++; else { same=0; last=n; } } }
  const fed2=await pg.evaluate(async()=>(await window.Store.allRecords()).filter(r=>/^每日新名單/.test(r.source)).map(r=>r.company));
- const dbg2=fed2.length===10?'':await pg.evaluate(async()=>{ const r=await window.dailyFeed({more:true}); return JSON.stringify({picked:r&&r.picked,excluded:r&&r.excluded,lost:r&&r.lost,bySrc:r&&r.bySrc,biz:r&&r.biz}); });
+ const dbg2=fed2.length===10?'':await pg.evaluate(async()=>{ const r=await window.dailyFeed({more:true}); const lc=(await window.Leads.dailyCandidates()).filter(x=>/乙二/.test(x['公司名稱'])).map(x=>{ const f=window.Leads.dailyFacts(x); return {age:f&&f.ageRank,y:x.years,f:x['設立日期']||x.founded}; }); return JSON.stringify({now:new Date().toISOString(),lc,picked:r&&r.picked,excluded:r&&r.excluded,lost:r&&r.lost,bySrc:r&&r.bySrc,biz:r&&r.biz}); });
  chk(fed2.length===10, `再補之後 10 家：${fed2.join('|')}${dbg2?`／再挑一次：${dbg2}`:''}`);
  chk(['禾泰精密工業有限公司','泓宇塑膠射出有限公司','巨鎰金屬製品有限公司'].every(n=>fed2.includes(n)) && !fed2.includes('昱昌汽車貨運股份有限公司') && !fed2.some(n=>/名祿|新開發票/.test(n)), `再補那輪：跟同業借的三家動保進來（昱昌刪過不挑）；只有請人、只有發票的沒有需求證據，不挑（版本 451）：${fed2.join('|')}`);
  chk(/每日新名單，符合：跟同業借（新鑫）(\n|$)/.test(await pg.evaluate(async()=>(await window.Store.allRecords()).find(r=>r.company==='禾泰精密工業有限公司').notesRaw)), '禾泰（跟同業借）再補那輪進來，訪談內容寫符合哪一條');
