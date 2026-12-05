@@ -73,7 +73,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  chk((await pg.getAttribute('#mix-fSrc .chip:has-text("新設工廠")','aria-pressed'))==='false' && (await names()).length===5, '清除篩選就清掉');
  // 版本 484：剛買廠房（實價登錄）是訊號籤，按了剩丙三與老廠（照成交日期新到舊），卡片標出成交年月
  await pg.locator('#mix-fSig .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
- chk(JSON.stringify(await names())===JSON.stringify(['老廠買房有限公司','丙三工業有限公司']) && (await pg.locator('#mix-cards .mix-card:has-text("丙三") .badge:has-text("剛買廠房（2026/03）")').count())===1, `剛買廠房籤：${(await names()).join('|')}`);
+ chk(JSON.stringify(await names())===JSON.stringify(['老廠買房有限公司','丙三工業有限公司']) && (await pg.locator('#mix-cards .mix-card:has-text("丙三") .badge:has-text("剛買廠房（2026/03，4,650 萬）")').count())===1, `剛買廠房籤：${(await names()).join('|')}`);
  await pg.locator('#mix-fSig .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
  // 版本 424：訊號是「且」——按「剛開始請人」剩 3 家，籤「剛登記工廠」旁寫 1（再加這個會剩 1 家）；再按「剛登記工廠」只剩名祿
  await pg.locator('#mix-fSig .chip:has-text("剛開始請人")').click(); await pg.waitForTimeout(300);

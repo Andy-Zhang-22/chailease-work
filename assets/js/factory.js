@@ -510,7 +510,7 @@
    * 不在需求證據的層級裡（NEED_TIERS），每日新名單的順序不變。
    */
   function dailyFacts(r) {
-    return { key: String(r.taxId || '').replace(/\D/g, '') || String(r.name || '').replace(/\s/g, ''), name: r.name, signals: [...((r.regMonths != null && r.regMonths < 3) ? ['剛登記工廠'] : []), ...(r.bought ? [`剛買廠房（${ymLabel(r.bought.ym)}）`] : [])],
+    return { key: String(r.taxId || '').replace(/\D/g, '') || String(r.name || '').replace(/\s/g, ''), name: r.name, signals: [...((r.regMonths != null && r.regMonths < 3) ? ['剛登記工廠'] : []), ...(r.bought ? [`剛買廠房（${ymLabel(r.bought.ym)}${r.bought.price ? `，${wan(r.bought.price)}` : ''}）`] : [])],
       ageRank: ageRankOf(r), capOk: capRank(r) === 0, phone: !!r.tel, branchRank: branchRank(r), industry: r.industry || r.products || '', mobile: phoneKinds(r).has('M') };
   }
   /*
@@ -519,7 +519,7 @@
    */
   function cardFacts(r) {
     return { name: r.name, taxId: r.taxId, address: r.address, capital: r.capital || 0, years: r.years, tel: r.tel, branchKey: r.branch.key,
-      info: `${r.ym ? `${ymLabel(r.ym)} ` : ''}登記工廠${r.bought ? `，${ymLabel(r.bought.ym)} 剛買廠房` : ''}${r.products ? `，${r.products}` : ''}`, ym: ymIso(r.ym), add: () => addToList([r]) };
+      info: `${r.ym ? `${ymLabel(r.ym)} ` : ''}登記工廠${r.bought ? `，剛買廠房 ${boughtText(r)}` : ''}${r.products ? `，${r.products}` : ''}`, ym: ymIso(r.ym), add: () => addToList([r]) };
   }
   /** 統編 → 這一頁看到的那一句（別的分頁卡片上「🔗 也在」用；名單裡有沒有都算） */
   let factIdx = null; let factIdxN = -1;
