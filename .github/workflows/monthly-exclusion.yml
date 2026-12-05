@@ -6,6 +6,12 @@ on:
   schedule:
     - cron: '17 20 11 * *'   # 每月 12 日台灣 04:17
   workflow_dispatch:
+  # 抓取程式或這份排程改了、合進 main 就跑一次（第一次上線也靠這個把資料抓進來）
+  push:
+    branches: [main]
+    paths:
+      - 'tools/fetch-exclusion.mjs'
+      - '.github/workflows/monthly-exclusion.yml'
 
 defaults:
   run:
