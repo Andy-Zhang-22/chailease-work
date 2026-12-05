@@ -1,0 +1,16 @@
+# 試算用（分支 claude/lvr-trial，不合併）：實價登錄廠房買賣 × 工廠登記地址
+name: 試算實價登錄比對
+on:
+  push:
+    branches: [claude/lvr-trial]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node tools/trial-lvr.mjs --seasons 114S4,115S1,115S2,115S3
