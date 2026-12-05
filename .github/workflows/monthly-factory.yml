@@ -1,5 +1,6 @@
 # 每月抓經濟部「生產中工廠清冊」（data.gov.tw 6569），只留新北市、臺北市、最近 12 個月登記的工廠，
-# 寫成 leads/factory/factory.csv；網站的「新設工廠」分頁讀這裡。電話拿統編對貿易署的電話表（leads/trade/phones.csv），
+# 寫成 leads/factory/factory.csv；網站的「新設工廠」分頁讀這裡。同一步也抓實價登錄最近 13 季，標「剛買廠房」（tools/lvr.mjs，版本 482）；
+# 清冊下載被擋時改用 leads/factory/registry.csv（上次存的縣市內生產中工廠）。電話拿統編對貿易署的電話表（leads/trade/phones.csv），
 # 公司成立日、資本額查商工登記補（fill-founded.mjs --source factory）。清冊約每月 18 日更新，排在 20 日。
 name: 每月新設工廠
 
