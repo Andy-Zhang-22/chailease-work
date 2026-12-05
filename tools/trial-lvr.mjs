@@ -17,6 +17,10 @@ const out = [];
 const log = (...a) => { const s = a.join(' '); console.log(s); out.push(s); };
 
 async function get(url) {
+  for (let i = 0; i < 3; i++) { try { return await get1(url); } catch (e) { log(`  第 ${i + 1} 次失敗：${e.message}`); await new Promise((r) => setTimeout(r, 20000)); } }
+  throw new Error(`抓不到 ${url}`);
+}
+async function get1(url) {
   const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(600000), redirect: 'follow' });
   const b = Buffer.from(await r.arrayBuffer());
   log(`GET ${url} → HTTP ${r.status}, ${b.length.toLocaleString()} bytes, ${r.headers.get('content-type')}`);
@@ -49,9 +53,14 @@ export function addrKey(a) {
 
 async function main() {
   // 1. 工廠登記：新北、臺北全部生產中
-  const fz = await get(FACTORY_ZIP);
-  const fe = zipEntries(fz).find((e) => /\.csv$/i.test(e.name));
-  const ft = parseCsv(zipRead(fz, fe).toString('utf8')); const fh = ft[0].map((h) => h.trim());
+  let ft;
+  try { await get('https://www.ida.gov.tw/opendata/02/SDD6569.csv').catch(() => null); const fz = await get(FACTORY_ZIP); const fe = zipEntries(fz).find((e) => /\.csv$/i.test(e.name)); ft = parseCsv(zipRead(fz, fe).toString('utf8')); }
+  catch (e) { // 退而用系統現有的新設工廠名單（最近 12 個月登記）
+    log(`清冊抓不到，改用 leads/factory/factory.csv（只有最近 12 個月新登記的）`);
+    const c = parseCsv(await fs.readFile('leads/factory/factory.csv', 'utf8'));
+    ft = [['工廠地址', '統一編號', '工廠登記核准日期', '產業類別', '工廠登記狀態'], ...c.slice(1).filter((r) => r[0]).map((r) => [r[2], r[0], `${+r[6].slice(0, 4) - 1911}${r[6].slice(4)}01`, r[4], '生產中'])];
+  }
+  const fh = ft[0].map((h) => h.trim());
   const ix = (n) => fh.indexOf(n);
   const factories = [];
   for (const r of ft.slice(1)) {
