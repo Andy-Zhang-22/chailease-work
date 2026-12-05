@@ -13,12 +13,20 @@
  *
  * 沒有電話：拿統編對貿易署的出進口廠商電話表（leads/trade/phones.csv）填；資本額、公司成立日留給 fill-founded.mjs 查商工登記。
  * 同一家公司好幾個廠：只留最近登記的那一個，另外記「工廠數」。
- * 寫 factory.csv（統編,名稱,地址,行業代號,行業,成立日期,登記年月,電話,資本額,主要產品,組織型態,工廠數）與 index.json。
+ * 寫 factory.csv（統編,名稱,地址,行業代號,行業,成立日期,登記年月,電話,資本額,主要產品,組織型態,工廠數,買廠年月,買廠總價,買廠型態）與 index.json。
+ *
+ * 剛買廠房（tools/lvr.mjs）：實價登錄最近 13 季（約三年）的廠房／廠辦買賣，跟縣市內「全部」生產中工廠的地址比到同一戶，
+ * 工廠在成交後 0～36 個月內登記的，記上買廠年月、總價、建物型態；不在最近 12 個月名單裡的也加進來（卡片才看得到）。
+ * 實價登錄抓不到時沿用上一版的買廠資料。
+ * 清冊從 Actions 下載被擋（2026/12/05 起 403）：改用 registry.csv（上次抓到、或使用者下載給 Claude 的清冊裡縣市內生產中的那幾欄，
+ * 不含負責人），也可以 --zip 指定本機的清冊 zip。
  * 用法：node tools/fetch-factory.mjs [--out leads/factory] [--cities 新北市,臺北市] [--months 12] [--phones leads/trade/phones.csv]
+ *       [--zip 生產中工廠清冊.zip] [--seasons 13（0＝不抓實價登錄）] [--registry-only（只把 --zip 轉成 registry.csv）]
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { zipEntries, zipRead, inCity, districtOf, monthsAgo } from './fetch-nhi.mjs';
+import { recentSeasons, dealsOf, matchBought } from './lvr.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
@@ -29,7 +37,14 @@ const PHONES = opt('phones', 'leads/trade/phones.csv');
 const INDEX_CSV = 'https://www.ida.gov.tw/opendata/02/SDD6569.csv';
 const KNOWN_ZIP = 'https://serv.gcis.nat.gov.tw/RDownLoad/Data/statistical/%E7%94%9F%E7%94%A2%E4%B8%AD%E5%B7%A5%E5%BB%A0%E6%B8%85%E5%86%8A.zip';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36';
-const HEAD = ['統編', '名稱', '地址', '行業代號', '行業', '成立日期', '登記年月', '電話', '資本額', '主要產品', '組織型態', '工廠數'];
+const HEAD = ['統編', '名稱', '地址', '行業代號', '行業', '成立日期', '登記年月', '電話', '資本額', '主要產品', '組織型態', '工廠數', '買廠年月', '買廠總價', '買廠型態'];
+const ZIP = opt('zip', '');
+const SEASONS = Number(opt('seasons', '13'));
+const REGISTRY_ONLY = args.includes('--registry-only');
+// registry.csv 留的欄位（不含負責人、許可案號）
+const REG_HEAD = ['工廠名稱', '工廠地址', '統一編號', '工廠組織型態', '工廠登記核准日期', '工廠登記狀態', '產業類別', '主要產品'];
+const LVR = (season) => `https://plvr.land.moi.gov.tw/DownloadSeason?season=${season}&type=zip&fileName=lvr_landcsv.zip`;
+const LVR_CITY = { 臺北市: 'a', 新北市: 'f' };
 
 const csvCell = (v) => { const t = String(v == null ? '' : v); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
 /** 逐字元的 CSV（主要產品那欄常有逗號、被引號包起來） */
@@ -79,7 +94,29 @@ export function normalize(o, { cities = CITIES, phones = null, months = MONTHS, 
   return { taxId: tax, name: String(o['工廠名稱'] || '').trim(), address, indCode: ind.code, industry: ind.name, founded: '', ym: reg.ym,
     tel: p ? p.tel : '', capital: '', products: productsOf(o['主要產品']), org: String(o['工廠組織型態'] || '').trim(), factories: 1 };
 }
-export const toRow = (r) => [r.taxId, r.name, r.address, r.indCode, r.industry, r.founded, r.ym, r.tel, r.capital, r.products, r.org, r.factories];
+export const toRow = (r) => [r.taxId, r.name, r.address, r.indCode, r.industry, r.founded, r.ym, r.tel, r.capital, r.products, r.org, r.factories,
+  r.bought ? r.bought.ym : '', r.bought ? r.bought.price : '', r.bought ? r.bought.type : ''];
+
+/** 實價登錄最近幾季 → 雙北的廠房／廠辦買賣；一季都抓不到回 null */
+async function fetchDeals(cities) {
+  const deals = []; let got = 0;
+  for (const s of recentSeasons(SEASONS)) {
+    try {
+      const res = await fetch(LVR(s), { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(300000) });
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (!res.ok || buf.length < 1000) { console.log(`實價登錄 ${s}：HTTP ${res.status}（${buf.length} bytes），跳過`); continue; }
+      const ents = zipEntries(buf); let n = 0;
+      for (const city of cities) {
+        const L = LVR_CITY[city]; if (!L) continue;
+        const e = ents.find((x) => x.name.toLowerCase() === `${L}_lvr_land_a.csv`);
+        if (!e) { console.log(`實價登錄 ${s}：沒有 ${L}_lvr_land_a.csv`); continue; }
+        const part = dealsOf(parseCsv(zipRead(buf, e).toString('utf8')), city); n += part.length; deals.push(...part);
+      }
+      got += 1; console.log(`實價登錄 ${s}：廠房／廠辦買賣 ${n} 筆`);
+    } catch (e) { console.log(`實價登錄 ${s}：${e.message}，跳過`); }
+  }
+  return got ? deals : null;
+}
 
 async function main() {
   const now = new Date();
@@ -91,16 +128,39 @@ async function main() {
     if (found) zipUrl = found;
     console.log(`索引 ${INDEX_CSV} → ${zipUrl}`);
   } catch (e) { console.log(`拿不到索引（${e.message}），用備援網址`); }
-  const res = await fetch(zipUrl, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(300000), redirect: 'follow' });
-  if (!res.ok) throw new Error(`下載工廠清冊：HTTP ${res.status}`);
-  const buf = Buffer.from(await res.arrayBuffer());
-  const entry = zipEntries(buf).find((e) => /\.csv$/i.test(e.name));
-  if (!entry) throw new Error('zip 裡沒有 CSV');
-  const period = (entry.name.match(/(\d{5})/) || [])[1] || '';
-  const table = parseCsv(zipRead(buf, entry).toString('utf8'));
+  const REGISTRY = path.join(OUT, 'registry.csv');
+  let table = null; let period = ''; let fromRegistry = false;
+  try {
+    let buf;
+    if (ZIP) buf = await fs.readFile(ZIP);
+    else {
+      const res = await fetch(zipUrl, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(300000), redirect: 'follow' });
+      if (!res.ok) throw new Error(`下載工廠清冊：HTTP ${res.status}`);
+      buf = Buffer.from(await res.arrayBuffer());
+    }
+    const entry = zipEntries(buf).find((e) => /\.csv$/i.test(e.name));
+    if (!entry) throw new Error('zip 裡沒有 CSV');
+    period = (entry.name.match(/(\d{5})/) || [])[1] || '';
+    table = parseCsv(zipRead(buf, entry).toString('utf8'));
+    console.log(`${ZIP || zipUrl} → ${entry.name}：${(table.length - 1).toLocaleString()} 列；表頭：${(table[0] || []).join(',')}`);
+  } catch (e) {
+    if (ZIP) throw e;
+    console.log(`::warning::工廠清冊抓不到（${e.message}），改用上次存的 ${REGISTRY}`);
+    let text; try { text = await fs.readFile(REGISTRY, 'utf8'); } catch (e2) { throw new Error(`工廠清冊抓不到，也沒有 ${REGISTRY}：${e.message}`); }
+    table = parseCsv(text); fromRegistry = true;
+    try { period = JSON.parse(await fs.readFile(path.join(OUT, 'index.json'), 'utf8')).period || ''; } catch (e3) { /* 沒有就空著 */ }
+  }
   const head = (table[0] || []).map((h) => h.trim());
-  console.log(`${entry.name}：${(table.length - 1).toLocaleString()} 列；表頭：${head.join(',')}`);
   for (const need of ['工廠名稱', '工廠地址', '統一編號', '工廠登記核准日期', '產業類別', '主要產品']) if (!head.includes(need)) throw new Error(`表頭少了「${need}」，清冊格式變了`);
+  // 縣市內生產中的存成 registry.csv（下次抓不到時用；實價登錄要跟全部工廠比）
+  if (!fromRegistry) {
+    const keep = table.slice(1).map((cells) => { const o = {}; head.forEach((h, i) => { o[h] = cells[i] || ''; }); return o; })
+      .filter((o) => inCity(String(o['工廠地址'] || '').trim(), CITIES) && (!o['工廠登記狀態'] || /生產中/.test(o['工廠登記狀態'])));
+    await fs.mkdir(OUT, { recursive: true });
+    await fs.writeFile(REGISTRY, `﻿${[REG_HEAD, ...keep.map((o) => REG_HEAD.map((h) => o[h] || ''))].map((r) => r.map(csvCell).join(',')).join('\n')}\n`, 'utf8');
+    console.log(`${REGISTRY}：縣市內生產中 ${keep.length.toLocaleString()} 列`);
+    if (REGISTRY_ONLY) return;
+  }
 
   let phones = null;
   try {
@@ -115,19 +175,38 @@ async function main() {
   try {
     const old = parseCsv(await fs.readFile(path.join(OUT, 'factory.csv'), 'utf8'));
     const h = old[0] || []; const it = h.indexOf('統編'); const ic = h.indexOf('資本額'); const iF = h.indexOf('成立日期');
-    old.slice(1).forEach((r) => { if (r[it]) prev.set(r[it], { capital: ic >= 0 ? r[ic] : '', founded: iF >= 0 ? r[iF] : '' }); });
+    const iby = h.indexOf('買廠年月'); const ibp = h.indexOf('買廠總價'); const ibt = h.indexOf('買廠型態');
+    old.slice(1).forEach((r) => { if (r[it]) prev.set(r[it], { capital: ic >= 0 ? r[ic] : '', founded: iF >= 0 ? r[iF] : '', bought: iby >= 0 && r[iby] ? { ym: r[iby], price: Number(r[ibp]) || 0, type: r[ibt] || '' } : null }); });
   } catch (e) { /* 第一次 */ }
 
-  const byTax = new Map(); let inCityN = 0;
+  const byTax = new Map(); let inCityN = 0; const all = [];
   table.slice(1).forEach((cells) => {
     const o = {}; head.forEach((h, i) => { o[h] = cells[i] || ''; });
     if (inCity(String(o['工廠地址'] || '').trim(), CITIES)) inCityN += 1;
+    const any = normalize(o, { cities: CITIES, phones, months: 1e9, now });
+    if (any) all.push(any);
     const r = normalize(o, { cities: CITIES, phones, months: MONTHS, now });
     if (!r) return;
     const have = byTax.get(r.taxId);
     if (!have) { byTax.set(r.taxId, r); return; }
     have.factories += 1;
     if (r.ym > have.ym) { r.factories = have.factories; byTax.set(r.taxId, r); }
+  });
+  // 剛買廠房：實價登錄 × 全部工廠
+  let bought = null;
+  if (SEASONS > 0) {
+    const deals = await fetchDeals(CITIES);
+    if (deals) { bought = matchBought(deals, all, { maxGap: 36 }); console.log(`實價登錄廠房／廠辦 ${deals.length.toLocaleString()} 筆 × 工廠 ${all.length.toLocaleString()} 家 → 剛買廠房 ${bought.size} 家`); }
+    else console.log('::warning::實價登錄一季都抓不到，沿用上一版的買廠資料');
+  }
+  if (!bought) { bought = new Map(); prev.forEach((p, tax) => { if (p.bought) bought.set(tax, p.bought); }); }
+  bought.forEach((b, tax) => {
+    if (byTax.has(tax)) { byTax.get(tax).bought = { ym: b.ym, price: b.price, type: b.type }; return; }
+    // 不在最近 12 個月名單裡：用成交那一戶的工廠（同一家好幾個廠時找地址對得上的，找不到用最近登記的）
+    const mine = all.filter((x) => x.taxId === tax);
+    if (!mine.length) return;
+    const pick = mine.find((x) => x.address === b.facAddr) || mine.sort((a, c) => c.ym.localeCompare(a.ym))[0];
+    byTax.set(tax, { ...pick, factories: mine.length, bought: { ym: b.ym, price: b.price, type: b.type } });
   });
   const list = [...byTax.values()].map((r) => { const p = prev.get(r.taxId); if (p) { r.capital = p.capital || ''; r.founded = p.founded || ''; } return r; })
     .sort((a, b) => b.ym.localeCompare(a.ym) || a.name.localeCompare(b.name, 'zh-Hant'));
@@ -137,7 +216,8 @@ async function main() {
   await fs.writeFile(path.join(OUT, 'factory.csv'), `﻿${[HEAD, ...list.map(toRow)].map((r) => r.map(csvCell).join(',')).join('\n')}\n`, 'utf8');
   const index = {
     generatedAt: new Date().toISOString(), source: 'https://data.gov.tw/dataset/6569', file: zipUrl, period, cities: CITIES, months: MONTHS,
-    inCity: inCityN, total: list.length, withPhone: list.filter((r) => r.tel).length,
+    inCity: inCityN, total: list.length, withPhone: list.filter((r) => r.tel).length, bought: list.filter((r) => r.bought).length, boughtMonths: 36,
+    ...(fromRegistry ? { registryOnly: true } : {}),
     latestYm: list.length ? `${list[0].ym.slice(0, 4)}/${list[0].ym.slice(4)}` : '',
     byYm, byDist: Object.fromEntries(Object.entries(byDist).sort((a, b) => b[1] - a[1])), files: [{ path: 'factory.csv', rows: list.length }],
   };
