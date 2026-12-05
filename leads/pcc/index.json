@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-05T03:22:57.435Z",
+ "generatedAt": "2026-12-05T08:33:11.000Z",
  "source": "https://pcc-api.openfun.app（政府電子採購網決標公告）",
  "cities": [
   "新北市",
@@ -378,9 +378,9 @@
   "20261204": {
    "notices": 3889,
    "awards": 956,
-   "vendors": 1518,
-   "won": 1022,
-   "kept": 386,
+   "vendors": 1472,
+   "won": 993,
+   "kept": 376,
    "api_down": false
   }
  },
