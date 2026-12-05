@@ -1,0 +1,44 @@
+# 每月抓排除訊號（版本 481）：政府採購拒絕往來廠商（data.gov.tw 5988）、臺北市／新北市違反勞基法第 22、23 條（121435、123116），
+# 寫成 leads/exclusion/index.json（只有統編與日期）。每日新名單直接剔除，名單卡片標「⚠」。記錄只印筆數。
+name: 每月排除訊號
+
+on:
+  schedule:
+    - cron: '17 20 11 * *'   # 每月 12 日台灣 04:17
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-exclusion
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: 抓排除訊號
+        run: |
+          node tools/fetch-exclusion.mjs | tee fetch-exclusion.log
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-exclusion.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 存回 repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A leads/exclusion
+          if git diff --cached --quiet; then echo "沒有變動"; exit 0; fi
+          git commit -m "排除訊號：$(date -u +%Y-%m-%d)"
+          git pull --rebase -X theirs origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
