@@ -764,6 +764,21 @@
     casesOf(taxId).forEach((c) => { if (c.family !== 'chailease' && c.lender && c.lender.name) names.add(lenderShort(c.lender.name)); });
     return names.size;
   }
+  /*
+   * 循環借款（版本 476；使用者 2026/12/05：「我想要找每年度都可以固定來輸入我業績的客戶」→「可以，但不用輸出一個excel給我，直接在我系統出現就好」）：
+   * 5 年內新登記（變更、抄錄不算）3 筆以上、而且分在 2 個以上不同年份＝融資是這家的經營習慣，不是一次性的。
+   * 銀行、租賃、中租都算（看的是「會不會一再借」，不是跟誰借）。回 { n, years } 或 null。
+   */
+  const REPEAT_MIN = 3; const REPEAT_DAYS = 365 * 5;
+  function repeatBorrowOf(taxId) {
+    const seen = new Set(); const years = new Set(); let n = 0;
+    casesOf(taxId).forEach((c) => {
+      if (/變更|抄錄|註銷/.test(c.type) || c.sinceDays == null || c.sinceDays > REPEAT_DAYS || seen.has(c.key)) return;
+      seen.add(c.key); n += 1;
+      const y = String(c.startUse || '').slice(0, 4); if (/^\d{4}$/.test(y)) years.add(y);
+    });
+    return n >= REPEAT_MIN && years.size >= 2 ? { n, years: years.size } : null;
+  }
   function recentBuyOf(taxId) {
     let best = null;
     casesOf(taxId).forEach((c) => {
@@ -793,5 +808,5 @@
     const r = factIdx.get(String(taxId || '').replace(/\D/g, ''));
     return r ? cardFacts(r) : null;
   }
-  global.Chattel = { show, dailyFacts, cardFacts, factsOf, recentBuyOf, lenderCountOf, ensureData, casesOf, isPeerCase, peerLenderOf, lenderShort, dailyCandidates, DAILY_PRIORITY, toStandardCsv, wantedDate, parseYmd, daysLeft, dueOf, lenderFamily, lenderLabel, typeShort, noteFor, toRecord, toCsv, parseFounded, yearsSince, LENDER_RE };
+  global.Chattel = { show, dailyFacts, cardFacts, factsOf, recentBuyOf, lenderCountOf, repeatBorrowOf, ensureData, casesOf, isPeerCase, peerLenderOf, lenderShort, dailyCandidates, DAILY_PRIORITY, toStandardCsv, wantedDate, parseYmd, daysLeft, dueOf, lenderFamily, lenderLabel, typeShort, noteFor, toRecord, toCsv, parseFounded, yearsSince, LENDER_RE };
 })(window);
