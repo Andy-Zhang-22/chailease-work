@@ -27,7 +27,7 @@ const NEWS={generatedAt:'2026-10-05T22:40:00.000Z',days:45,newsAt:'2026-10-04',i
  {m:'上市',code:'1101',name:'台泥',d:'2026-09-30',t:'09:00',s:'公告本公司115年9月自結營收',c:'',f:''},
  {m:'上市',code:'1101',name:'台泥',d:'2026-09-29',t:'09:00',s:'公告本公司股東會決議事項',c:'',f:''},
  {m:'上櫃',code:'1240',name:'茂生農經',d:'2026-10-03',t:'10:00',s:'公告本公司董事長異動',c:'第6款',f:'2026-10-03'}]};
-const REV={generatedAt:'2026-10-05T22:40:00.000Z',ym:'2026-09',by:{'1101':{code:'1101',m:'上市',ym:'2026-09',cur:13515534,prev:13744103,ly:12214776,mom:-1.7,yoy:25.3,cum:98726969,cumLy:96131621,cumPct:2.7},'1240':{code:'1240',m:'上櫃',ym:'2026-09',cur:251724,prev:242511,ly:230525,mom:3.8,yoy:-30.2,cum:1,cumLy:1,cumPct:0}}};
+const REV={generatedAt:'2026-10-05T22:40:00.000Z',ym:'2026-09',by:{'1101':{code:'1101',m:'上市',ym:'2026-09',cur:13515534,prev:13744103,ly:12214776,mom:-1.7,yoy:25.3,cum:98726969,cumLy:96131621,cumPct:2.7},'1240':{code:'1240',m:'上櫃',ym:'2026-09',cur:251724,prev:242511,ly:230525,mom:3.8,yoy:-30.2,cum:180000,cumLy:1,cumPct:0}}};
 const PLEDGE={generatedAt:'2026-10-05T22:40:00.000Z',ym:'2026-09',by:{'1101':{ym:'2026-09',n:12,shares:5000000,pledged:1750000,pct:35,pledgers:2,people:[{t:'董事長本人',n:'張安平',s:1000000,p:400000,r:40},{t:'董事本人',n:'某董事',s:500000,p:300000,r:60}]},'1240':{ym:'2026-09',n:5,shares:100000,pledged:0,pct:0,pledgers:0,people:[{t:'董事長本人',n:'吳清德',s:80000,p:0,r:0}]}}};
 const CHANGES={generatedAt:'2026-10-05T22:30:00.000Z',items:[{d:'2026-10-03',code:'1240',name:'茂生農經股份有限公司',market:'上櫃',field:'董事長',from:'吳清德',to:'吳大德'}]};
 const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:'',founded:'2015',capital:'3,000',phoneRaw:'02-2222-3333',phones:[{digits:'0222223333',ext:'',note:''}],owner:'',keyman:'',industry:'',address:'桃園市中壢區中正路1號',city:'桃園市',district:'中壢區',notesRaw:'',timeline:[],outcome:'new',nextDate:'',lastDate:'2026-09-12',addedDate:'2026-09-01',importedAt:1});
@@ -97,6 +97,9 @@ const SEED=[mk('1','安達投資有限公司','12345679')];
  await clickChip('#listed-fPledge','董事長本人有設質'); n=await names(); chk(n.join('|')==='臺灣水泥股份有限公司', `篩董事長本人有設質：${n.join('|')}`); await clickChip('#listed-fPledge','董事長本人有設質');
  await clickChip('#listed-fDyn','營收年減 20% 以上'); n=await names(); chk(n.join('|')==='茂生農經股份有限公司', `篩營收年減：${n.join('|')}`);
  await clickChip('#listed-fDyn','近 90 天基本資料異動'); n=await names(); chk(n.join('|')==='茂生農經股份有限公司', `篩基本資料異動（任一符合）：${n.join('|')}`); await clickChip('#listed-fDyn','營收年減 20% 以上'); await clickChip('#listed-fDyn','近 90 天基本資料異動');
+ // 版本 478：推估年營收（今年累計 ÷ 月數 × 12）8,000 萬～3 億＝中租額度 800～3,000 萬
+ await clickChip('#listed-fDyn','營收 8,000 萬～3 億'); n=await names(); chk(n.join('|')==='茂生農經股份有限公司', `篩營收 8,000 萬～3 億：${n.join('|')}`);
+ chk(/推估年營收 2.4 億/.test(await pg.locator('#listed-cards .listed-card:has-text("茂生")').textContent()), '卡片寫推估年營收'); await clickChip('#listed-fDyn','營收 8,000 萬～3 億');
  await pg.selectOption('#listed-sort','active'); await pg.waitForTimeout(250); n=await names(); chk(n[0]==='臺灣水泥股份有限公司' && n[1]==='茂生農經股份有限公司' && n[2]==='富味鄉食品股份有限公司', `最新動態在前：${n.join('|')}`); await pg.selectOption('#listed-sort','invest'); await pg.waitForTimeout(250);
  await clickChip('#listed-fInvest','與上市公司同址'); n=await names();
  chk(n.length===2 && !n.includes('茂生農經股份有限公司'), `只看有同址投資公司的：${n.join('|')}`);
