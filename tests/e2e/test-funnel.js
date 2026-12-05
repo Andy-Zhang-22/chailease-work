@@ -35,15 +35,15 @@ const RECS=[
  },RECS);
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(1000);
  const f=await pg.evaluate(()=>window.funnelStats());
- chk(JSON.stringify(f.byOrigin['動產擔保'])===JSON.stringify({n:4,called:4,reached:2,chance:1,blocked:1,meetings:0}), `動產擔保：${JSON.stringify(f.byOrigin['動產擔保'])}`);
- chk(JSON.stringify(f.byOrigin['登記清冊'])===JSON.stringify({n:2,called:1,reached:1,chance:1,blocked:0,meetings:0}), `登記清冊：${JSON.stringify(f.byOrigin['登記清冊'])}`);
+ chk(JSON.stringify(f.byOrigin['動產擔保'])===JSON.stringify({n:4,called:4,reached:2,chance:1,blocked:1,meetings:0,won:0}), `動產擔保：${JSON.stringify(f.byOrigin['動產擔保'])}`);
+ chk(JSON.stringify(f.byOrigin['登記清冊'])===JSON.stringify({n:2,called:1,reached:1,chance:1,blocked:0,meetings:0,won:0}), `登記清冊：${JSON.stringify(f.byOrigin['登記清冊'])}`);
  chk(f.byOrigin['商行／企業社'].n===1 && f.byOrigin['商行／企業社'].called===0, `商行：${JSON.stringify(f.byOrigin['商行／企業社'])}`);
  chk(f.byRule['動產擔保｜成立 5 年內'].n===3 && f.byRule['動產擔保｜成立 5 年內'].called===3 && f.byRule['登記清冊｜增資'].chance===1, `依條件：${JSON.stringify(f.byRule)}`);
  // 訊號成效：不分來源、同時有幾個訊號（使用者：「都做」）
  chk(f.bySignal['成立 5 年內'].n===3 && f.bySignal['成立 5 年內'].called===3 && f.bySignal['增資'].chance===1 && f.bySignal['3 個月內到期'].n===1, `依訊號（不分來源）：${JSON.stringify(f.bySignal)}`);
  chk(f.bySigCount['2 個'].n===4 && f.bySigCount['1 個'].n===2 && f.bySigCount['2 個'].chance===2 && f.bySigCount['2 個'].meetings===1, `依訊號數：${JSON.stringify(f.bySigCount)}`);
  // 版本 420：104 徵才中也是一個來源（每日新名單從池子挑的、合併頁加入的都算），訊號裡的 104 徵才中、徵財務主管各自算接通與約訪
- chk(JSON.stringify(f.byOrigin['104 徵才中'])===JSON.stringify({n:2,called:1,reached:1,chance:0,blocked:0,meetings:1}), `104 徵才中：${JSON.stringify(f.byOrigin['104 徵才中'])}`);
+ chk(JSON.stringify(f.byOrigin['104 徵才中'])===JSON.stringify({n:2,called:1,reached:1,chance:0,blocked:0,meetings:1,won:0}), `104 徵才中：${JSON.stringify(f.byOrigin['104 徵才中'])}`);
  chk(f.bySignal['104 徵才中'] && f.bySignal['104 徵才中'].meetings===1 && f.bySignal['104 徵財務主管'] && f.bySignal['104 徵財務主管'].reached===1, `104 訊號：${JSON.stringify(f.bySignal['104 徵才中'])} ${JSON.stringify(f.bySignal['104 徵財務主管'])}`);
  chk(!Object.keys(f.byRule).some(k=>/主力客戶/.test(k)) && Object.values(f.byOrigin).reduce((a,t)=>a+t.n,0)===9, '主力名單不算');
  chk(await pg.evaluate(()=>!!window.buildSummary().funnel.byOrigin['動產擔保']), '摘要檔帶這份數字');

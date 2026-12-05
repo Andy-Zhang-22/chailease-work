@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261205-478';
+  const APP_VERSION = '20261205-480';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1227,6 +1227,8 @@
     out.remindNote = (mine && mine.remindNote) || '';
     // 成交日（版本 475）：詳細頁「往來情形」自己填；3 個月後提醒回訪、請客戶介紹（oppOf 的 referral）
     out.dealWon = (mine && mine.dealWon) || '';
+    // 營業額（萬，版本 479）：電話上問到的，詳細頁「往來情形」自己填；摘要檔拿來比對哪些公開線索最準
+    out.revenueWan = Number(mine && mine.revenueWan) || 0;
     // 董監事裡的外國／境外法人（g0v 董監事名單；見 Registry.corpHolders、refreshCorps）
     out.foreignCorps = (mine && mine.corps && mine.corps.foreign) || [];
     out.havenCorps = (mine && mine.corps && mine.corps.haven) || [];
@@ -5312,7 +5314,8 @@
   function funnelStats(views) {
     // 約到拜訪（版本 412；使用者：「新名單跟既有的主力名單約訪率有差嗎」）：這家有任何一則勾了約到拜訪的紀錄就算
     const met = new Set(state.logs.filter((l) => l.meeting).map((l) => l.recordId));
-    const blank = () => ({ n: 0, called: 0, reached: 0, chance: 0, blocked: 0, meetings: 0 });
+    // won（版本 479）：詳細頁填了成交日的；以前「成案系統裡沒有」只能拿「有機會」當代理指標
+    const blank = () => ({ n: 0, called: 0, reached: 0, chance: 0, blocked: 0, meetings: 0, won: 0 });
     const byOrigin = new Map(FUNNEL_ORIGINS.map((k) => [k, blank()]));
     const byRule = new Map();   // 「動產擔保｜成立 5 年內」→ 統計
     const bySignal = new Map();   // 「本期增資」→ 統計（不分來源）
@@ -5325,6 +5328,7 @@
       if (v.chance === 'yes') t.chance += 1;
       if (v.blocked) t.blocked += 1;
       if (met.has(v.id)) t.meetings += 1;
+      if (v.dealWon) t.won += 1;
     };
     views.forEach((v) => {
       const o = freshOrigin(v);
@@ -6699,8 +6703,21 @@
           toast(v ? `已記成交日 ${dateLabel(v)}，${dateLabel(addMonths(v, 3))} 起提醒回訪、請他介紹` : '已清掉成交日');
           render(); scheduleSync();
         };
+        // 營業額（版本 479）：電話上問到的年營業額，單位萬；額度約營業額 1/10，8,000 萬～3 億＝給得起 800～3,000 萬
+        const rev = el('input', { type: 'number', className: 'revenue-wan', min: '0', step: '100', placeholder: '萬', value: r.revenueWan ? String(r.revenueWan) : '', style: 'width:7em' });
+        const revHint = el('span', { className: 'muted revenue-hint' });
+        const syncHint = () => { const w = Number(rev.value) || 0; revHint.textContent = w ? `萬，可給額度約 ${Math.round(w / 10).toLocaleString()} 萬${w < 8000 ? '（小於目標）' : w > 30000 ? '（大於目標）' : '（在目標內）'}` : '萬（電話上問到就記）'; };
+        syncHint();
+        rev.oninput = syncHint;
+        rev.onchange = async () => {
+          const w = Math.max(0, Math.round(Number(rev.value) || 0));
+          if (w === (r.revenueWan || 0)) return;
+          try { await saveState(r.id, { revenueWan: w || 0 }); } catch (err) { console.error('營業額存不進去', err); toast(`營業額存不進去：${err && err.message ? err.message : err}`); return; }
+          r.revenueWan = w; toast(w ? `已記營業額 ${w.toLocaleString()} 萬` : '已清掉營業額'); scheduleSync();
+        };
         sec.append(el('p', { className: 'row deal-won-row' }, [el('span', { className: 'muted', textContent: '成交日' }), won,
-          el('span', { className: 'muted', textContent: '（填了，3 個月後提醒回訪、請他介紹）' })]));
+          el('span', { className: 'muted', textContent: '（填了，3 個月後提醒回訪、請他介紹）' })]),
+          el('p', { className: 'row revenue-row' }, [el('span', { className: 'muted', textContent: '營業額' }), rev, revHint]));
       }
       sec.append(el('p', { className: `dealing-verdict visit-${r.visitKind}` }, [
         el('strong', { textContent: r.visitKind === 'yes' ? '有拜訪' : '無拜訪' }),
@@ -9039,11 +9056,32 @@ export default {
       const t = meetByMonth[m] || (meetByMonth[m] = { fresh: 0, main: 0 });
       t[srcOf.get(l.recordId) || 'main'] += 1;
     });
+    views.forEach((v) => { if (v.dealWon) (isFresh(v) ? byList.fresh : byList.main).won = ((isFresh(v) ? byList.fresh : byList.main).won || 0) + 1; });
+    /*
+     * 成交從哪裡來（版本 479；使用者 12/05 給了 11 月成交的客戶，「你剛說的訊號都加進來」）：
+     * 填了成交日的，依名單來源與「符合：」的訊號計數；營業額（電話上問到的）有記的，算幾家在 8,000 萬～3 億。只有家數，沒有公司名。
+     * 累積幾十筆之後拿來看哪些公開線索真的帶來成交、刪掉沒用的。
+     */
+    const deals = { n: 0, byOrigin: {}, bySignal: {}, byMonth: {}, revenue: { n: 0, inRange: 0, below: 0, above: 0, wonInRange: 0 } };
+    views.forEach((v) => {
+      const wan = Number(v.revenueWan) || 0;
+      if (wan > 0) {
+        deals.revenue.n += 1;
+        if (wan < 8000) deals.revenue.below += 1; else if (wan > 30000) deals.revenue.above += 1; else { deals.revenue.inRange += 1; if (v.dealWon) deals.revenue.wonInRange += 1; }
+      }
+      if (!v.dealWon) return;
+      deals.n += 1;
+      const o = freshOrigin(v) || (isFresh(v) ? '每日新名單（其他）' : '主力名單／自己找的');
+      deals.byOrigin[o] = (deals.byOrigin[o] || 0) + 1;
+      const m = String(v.notesRaw || '').match(/符合：([^；\n]+)/);
+      if (m) [...new Set(m[1].split('、').map((x) => x.trim().replace(/（[\s\S]*）$/, '')).filter(Boolean))].forEach((sg) => { deals.bySignal[sg] = (deals.bySignal[sg] || 0) + 1; });
+      const mo = month(v.dealWon); if (mo) deals.byMonth[mo] = (deals.byMonth[mo] || 0) + 1;
+    });
     const recent = (o) => Object.fromEntries(Object.keys(o).sort().slice(-6).map((k) => [k, o[k]]));
     return {
       generatedAt: new Date().toISOString(), version: APP_VERSION, device: deviceLabel(),
       customers: views.length, settings: { mainCap: mainCap(), newQuota: newQuota() },
-      funnel: f, freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), byList, meetByMonth: recent(meetByMonth),
+      funnel: f, deals, freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), byList, meetByMonth: recent(meetByMonth),
       usage: Object.fromEntries(Object.entries(usageLoad()).map(([m, o]) => [m, Object.fromEntries(Object.entries(o).filter(([k]) => usageKeyOk(k)))])),
     };
   }
