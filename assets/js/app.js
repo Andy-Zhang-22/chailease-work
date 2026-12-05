@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261205-479';
+  const APP_VERSION = '20261205-480';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3533,6 +3533,15 @@
   const GROWTH_RE = /^(剛拿到(研發|創業)補助|剛得標|最近買設備|半年內增資|本期增資|剛有新|進駐新商辦|正在蓋|辦公室剛蓋好|廠房剛蓋好|新建物剛蓋好|104 徵財務主管|徵才擴編|剛做進出口)/;
   const isCombo = (c) => { const sigs = [...c.signals]; return sigs.some((x) => PEER_RE.test(x)) && sigs.some((x) => GROWTH_RE.test(x)); };
   window.isComboOf = isCombo;   // 測試用
+  /*
+   * 循環型客戶排最前（版本 477；使用者 2026/12/05 看了「循環借款」「經常得標」兩個標記後：「讓這兩種客戶排在前面」）：
+   * 每日新名單與找名單合併頁都一樣——成立 10 年以上的照舊最後，其餘有這兩個訊號之一的排在所有人前面（比「跟同業借＋成長訊號」還前），
+   * 也算需求證據（不會因為「沒有任何需求證據」被剔除）。其他剔除條件（規模、電話、本命區優先）照舊。
+   */
+  const RECURRING_RE = /^(循環借款|經常得標)/;
+  const PCC_REV_MIN = 40000000;   // 版本 478：半年得標 4,000 萬＝年營收約 8,000 萬起（中租額度約營業額 1/10 → 800 萬）
+  const isRecurring = (c) => [...c.signals].some((x) => RECURRING_RE.test(x));
+  window.isRecurringOf = isRecurring;   // 測試用
   const isHiring = (c) => [...c.signals].some((x) => /^104 徵才中/.test(x));
   // 每日新名單剔除的訊號（版本 428）：營造業（有工地）、本期擴張打過的 12 家 0 接通、一半禁止推廣
   const EXCLUDE_SIGNAL_RE = /^(營造業|本期擴張)/;
@@ -3601,7 +3610,7 @@
       if (lenders >= 2) c.signals.add(`動保 ${lenders} 家金主`);
       /*
        * 循環型客戶（版本 476；使用者 12/05 要「每年度都可以固定來輸入我業績的客戶」，「直接在我系統出現就好」）：
-       * 只是標出來＋合併頁多兩個篩選籤，不改每日新名單的順序與剔除（要不要排前面由使用者決定）。
+       * 標出來＋合併頁多兩個篩選籤；版本 477 起排最前（見 isRecurring）。
        *   循環借款：動保 5 年內 3 筆以上、分在 2 個以上年份（Chattel.repeatBorrowOf）
        *   經常得標：政府標案半年內得標 3 件以上（開口合約、年年投標的廠商）
        */
@@ -3609,6 +3618,17 @@
       if (rep) { const s = `循環借款（5 年 ${rep.n} 筆）`; c.signals.add(s); c.sigSrc[s] = 'ch'; }
       const pcc = tax && window.Pcc && window.Pcc.lookup ? window.Pcc.lookup(tax) : null;
       if (pcc && pcc.awards >= 3) { const s = `經常得標（半年 ${pcc.awards} 件）`; c.signals.add(s); c.sigSrc[s] = 'pc'; }
+      /*
+       * 營收推估達標（版本 478；使用者 12/05：「我要找的客戶是我給得起額度800-3000萬的客戶，中租評估額度標準很簡單以營業額的10分之1」→ 選「再加得標金額推估」）：
+       * 一般公司營業額不公開，只有標案金額看得到。最近三件（不同標）決標金額加起來 4,000 萬以上＝半年就有這麼多案子，年營收至少約 8,000 萬。
+       * 只能估下限、估不出上限；只標出來＋篩選，不改排序。
+       */
+      if (pcc) {
+        const seen = new Map();
+        (pcc.recent && pcc.recent.length ? pcc.recent : [pcc]).forEach((x) => { const k = `${x.agency}|${x.tender}`; if (!seen.has(k)) seen.set(k, Number(x.amount) || 0); });
+        const sum = [...seen.values()].reduce((a, b) => a + b, 0);
+        if (sum >= PCC_REV_MIN) { const s = `營收推估達標（半年得標 ${wanLabel(sum)}）`; c.signals.add(s); c.sigSrc[s] = 'pc'; }
+      }
     });
     /*
      * 排序（版本 437）：成立 10 年以上最後（每日新名單會剔除，合併頁還看得到）→ 需求證據 A～F → 同一層有手機的先 → 離新莊近 → 原本在各頁的名次。
@@ -3616,7 +3636,7 @@
      * 合格的 2,170 家裡有證據（A～D 層）的約 300 家只有 46 家有手機，其餘幾個月都輪不到。使用者 11/18「這麼多訊號還找不出我要的客戶目標嗎？」→ 建議證據優先、手機其次 →「好」。
      */
     // 版本 451：同一層裡成立 2～7 年的先（ageRank 0），再來才是有手機的
-    out.sort((a, b) => Number(a.ageRank === 4) - Number(b.ageRank === 4) || Number(isCombo(b)) - Number(isCombo(a)) || needTier(a) - needTier(b) || Number(b.ageRank === 0) - Number(a.ageRank === 0) || Number(!!b.mobile) - Number(!!a.mobile) || a.branchRank - b.branchRank || a.order - b.order);
+    out.sort((a, b) => Number(a.ageRank === 4) - Number(b.ageRank === 4) || Number(isRecurring(b)) - Number(isRecurring(a)) || Number(isCombo(b)) - Number(isCombo(a)) || needTier(a) - needTier(b) || Number(b.ageRank === 0) - Number(a.ageRank === 0) || Number(!!b.mobile) - Number(!!a.mobile) || a.branchRank - b.branchRank || a.order - b.order);
     return out;
   }
   /** 照總排名挑滿 n 家；srcKeys 給空陣列就是純照排名（版本 428 起每日新名單不保底，只有上網查訊號那條還用「明確訊號的先」） */
@@ -3874,7 +3894,7 @@
     const keys = ['ch', 'le', 'tr', 'nh', 'ei', 'fa', 'in', 'pc', 'hi'];
     await refreshDeleted();
     return mergeFeed(keys.map((key, i) => ({ key, mod: mods[i], list: lists[i] })))
-      .map((c) => ({ key: c.key, name: c.name, signals: [...c.signals], srcs: Object.keys(c.recs), indRank: c.indRank, mobile: !!c.mobile, capOk: !!c.capOk, old: c.ageRank === 4, young: c.ageRank === 0, combo: isCombo(c), industry: c.industry || '', capital: c.capital || 0, loanMax: c.loanMax || 0, sizeOk: feedSizeOk(c), tier: needTier(c), hiring: isHiring(c) }));
+      .map((c) => ({ key: c.key, name: c.name, signals: [...c.signals], srcs: Object.keys(c.recs), indRank: c.indRank, mobile: !!c.mobile, capOk: !!c.capOk, old: c.ageRank === 4, young: c.ageRank === 0, combo: isCombo(c), recurring: isRecurring(c), industry: c.industry || '', capital: c.capital || 0, loanMax: c.loanMax || 0, sizeOk: feedSizeOk(c), tier: needTier(c), hiring: isHiring(c) }));
   };
   /**
    * opts.force：不管自動有沒有開、今天挑過沒，補滿今天的額度。
@@ -4059,7 +4079,7 @@
         if (c.indRank === 2) { excluded.industry += 1; return false; }
         if ([...c.signals].some((x) => EXCLUDE_SIGNAL_RE.test(x))) { excluded.signal += 1; return false; }
         // 版本 451：沒有任何需求證據的不挑，不再因為「104 徵才中」放行（只靠徵才挑進來的打過 13 家 0 約訪）；徵財務主管、徵才擴編照舊算證據
-        if (needTier(c) >= NEED_TIERS.length && !c.topic) { excluded.hiring += 1; return false; }   // 版本 458：對得上時事的算有證據
+        if (needTier(c) >= NEED_TIERS.length && !c.topic && !isRecurring(c)) { excluded.hiring += 1; return false; }   // 版本 458：對得上時事的算有證據
         return true;
       });
       /*

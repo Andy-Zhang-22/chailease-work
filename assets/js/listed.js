@@ -121,6 +121,13 @@
   }
   const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const daysAgoIso = (today, n) => { const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - n); return isoOf(d); };
+  const REV_FIT_MIN = 80000000; const REV_FIT_MAX = 300000000;
+  function annualRevenue(rev) {
+    if (!rev) return 0;
+    const m = Number(String(rev.ym || '').slice(5, 7)) || 0;
+    if (rev.cum && m) return Math.round((rev.cum / m) * 12 * 1000);
+    return rev.cur ? rev.cur * 12 * 1000 : 0;
+  }
   /** 把重大訊息、營收、基本資料異動掛到一家公司上：r.news / r.rev / r.changes / r.dynKeys / r.active */
   function attachDyn(r, dyn, today) {
     const t = today || new Date();
@@ -138,6 +145,9 @@
     if (r.pledge && r.pledge.pct >= 30) keys.add('pledge-total');
     r.news.forEach((n) => { if (n.d >= newsFloor) { keys.add('news'); keys.add(n.kind); } });
     if (r.rev && r.rev.yoy != null) { if (r.rev.yoy >= 20) keys.add('rev-up'); if (r.rev.yoy <= -20) keys.add('rev-down'); }
+    // 推估年營收（版本 478）：今年累計（仟元）÷ 月數 × 12；中租額度約營業額 1/10，使用者要的 800～3,000 萬額度＝年營收 8,000 萬～3 億
+    r.revYear = annualRevenue(r.rev);
+    if (r.revYear >= REV_FIT_MIN && r.revYear <= REV_FIT_MAX) keys.add('rev-fit');
     if (r.changes.some((c) => c.d >= changeFloor)) keys.add('basic');
     r.dynKeys = keys;
     r.active = [r.news[0] && r.news[0].d, r.changes[0] && r.changes[0].d].filter(Boolean).sort().pop() || '';
@@ -315,6 +325,7 @@
         r.rev.yoy != null ? el('span', { className: `dyn-pct ${r.rev.yoy >= 0 ? 'is-up' : 'is-down'}`, textContent: `年增 ${pctLabel(r.rev.yoy)}` }) : '',
         r.rev.mom != null ? el('span', { className: 'muted', textContent: `月增 ${pctLabel(r.rev.mom)}` }) : '',
         r.rev.cumPct != null ? el('span', { className: 'muted', textContent: `累計 ${pctLabel(r.rev.cumPct)}` }) : '',
+        r.revYear ? el('span', { className: `muted${r.dynKeys && r.dynKeys.has('rev-fit') ? ' dyn-fit' : ''}`, textContent: `推估年營收 ${money(r.revYear)}`, title: '今年累計營收換算一整年；中租額度約營業額 1/10' }) : '',
       ]));
     }
     if (r.pledge && r.pledge.pledgers > 0) {
@@ -381,7 +392,7 @@
       .map(([k, label]) => [k, label, facet('invest', (r) => investKeys(r, c.cm).has(k))]), f.invest);
     chips($('#listed-fPledge'), [['pledge', '董監有設質'], ['pledge-chair', '董事長本人有設質'], ['pledge-50', '有人設質 50% 以上'], ['pledge-total', '董監合計設質 30% 以上']]
       .map(([k, label]) => [k, label, facet('pledge', (r) => r.dynKeys && r.dynKeys.has(k))]), f.pledge);
-    chips($('#listed-fDyn'), [['news', `近 ${NEWS_DAYS} 天有重大訊息`], ['asset', '資產設備'], ['fund', '籌資'], ['deal', '投資併購'], ['people', '人事異動'], ['rename', '更名'], ['rev-up', '營收年增 20% 以上'], ['rev-down', '營收年減 20% 以上'], ['basic', `近 ${CHANGE_DAYS} 天基本資料異動`]]
+    chips($('#listed-fDyn'), [['news', `近 ${NEWS_DAYS} 天有重大訊息`], ['asset', '資產設備'], ['fund', '籌資'], ['deal', '投資併購'], ['people', '人事異動'], ['rename', '更名'], ['rev-fit', '營收 8,000 萬～3 億（額度 800～3,000 萬）'], ['rev-up', '營收年增 20% 以上'], ['rev-down', '營收年減 20% 以上'], ['basic', `近 ${CHANGE_DAYS} 天基本資料異動`]]
       .map(([k, label]) => [k, label, facet('dyn', (r) => r.dynKeys && r.dynKeys.has(k))]), f.dyn);
     chips($('#listed-fMine'), [['out', '名單裡沒有'], ['in', '已在我的名單裡'], ['declined', '名單上禁止推廣']].map(([k, label]) => [k, label, facet('mine', (r) => mineKey(r, c.cm) === k)]), f.mine);
   }
