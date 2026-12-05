@@ -120,10 +120,11 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  // 名單頁最上面的「再補」列：打完了按一下再補 5 家
  const barText=(await pg.textContent('#feedBar')).replace(/\s+/g,' ');
  chk(/今天的新名單 5 家/.test(barText) && /再補 5 家/.test(barText), `再補那一條：${barText}`);
- await pg.click('#feedMore'); await pg.waitForTimeout(1500);
+ await pg.click('#feedMore');
+ // 等挑完再數（版本 487：雲端機器慢，固定等 1.5 秒會在第 5 家還沒存進去時就數、接著重新整理把它中斷）
+ { const cnt=()=>pg.evaluate(async()=>(await window.Store.allRecords()).filter(r=>/^每日新名單/.test(r.source)).length); let last=-1, same=0; for(let k=0;k<40 && same<4;k++){ await pg.waitForTimeout(500); const n=await cnt(); if(n===last) same++; else { same=0; last=n; } } }
  const fed2=await pg.evaluate(async()=>(await window.Store.allRecords()).filter(r=>/^每日新名單/.test(r.source)).map(r=>r.company));
- const dbg2=fed2.length===10?'':await pg.evaluate(async()=>{ const pv=(await window.mergedFeedPreview()).map(x=>`${x.name}:${x.tier}/${x.gap}/${x.sizeOk?'S':'-'}`); return JSON.stringify(pv).slice(0,1500); });
- chk(fed2.length===10, `再補之後 10 家：${fed2.join('|')}${dbg2?`／${dbg2}`:''}`);
+ chk(fed2.length===10, `再補之後 10 家：${fed2.join('|')}`);
  chk(['禾泰精密工業有限公司','泓宇塑膠射出有限公司','巨鎰金屬製品有限公司'].every(n=>fed2.includes(n)) && !fed2.includes('昱昌汽車貨運股份有限公司') && !fed2.some(n=>/名祿|新開發票/.test(n)), `再補那輪：跟同業借的三家動保進來（昱昌刪過不挑）；只有請人、只有發票的沒有需求證據，不挑（版本 451）：${fed2.join('|')}`);
  chk(/每日新名單，符合：跟同業借（新鑫）(\n|$)/.test(await pg.evaluate(async()=>(await window.Store.allRecords()).find(r=>r.company==='禾泰精密工業有限公司').notesRaw)), '禾泰（跟同業借）再補那輪進來，訪談內容寫符合哪一條');
  chk(fed2.includes('新莊好商行') && fed2.includes('只有稅籍商行') && !fed2.some(n=>/板橋企業社|新設小商行/.test(n)), `商行／企業社固定約 1/3（版本 451，第一輪就進來）：500 萬以上＋成立 5 年內的先（比資本額 6,000 萬但 8 年的只有稅籍商行前面；成立 10 年以上的不挑（版本 469，原本是沉到最後），所以它設 8 年）：${fed2.filter(n=>/商行|企業社/.test(n)).join('、')}`);
