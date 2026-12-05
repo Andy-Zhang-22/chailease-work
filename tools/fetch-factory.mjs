@@ -148,7 +148,8 @@ async function main() {
     console.log(`::warning::工廠清冊抓不到（${e.message}），改用上次存的 ${REGISTRY}`);
     let text; try { text = await fs.readFile(REGISTRY, 'utf8'); } catch (e2) { throw new Error(`工廠清冊抓不到，也沒有 ${REGISTRY}：${e.message}`); }
     table = parseCsv(text); fromRegistry = true;
-    try { period = JSON.parse(await fs.readFile(path.join(OUT, 'index.json'), 'utf8')).period || ''; } catch (e3) { /* 沒有就空著 */ }
+    try { period = JSON.parse(await fs.readFile(path.join(OUT, 'registry.json'), 'utf8')).period || ''; } catch (e3) {
+      try { period = JSON.parse(await fs.readFile(path.join(OUT, 'index.json'), 'utf8')).period || ''; } catch (e4) { /* 沒有就空著 */ } }
   }
   const head = (table[0] || []).map((h) => h.trim());
   for (const need of ['工廠名稱', '工廠地址', '統一編號', '工廠登記核准日期', '產業類別', '主要產品']) if (!head.includes(need)) throw new Error(`表頭少了「${need}」，清冊格式變了`);
@@ -159,6 +160,7 @@ async function main() {
     await fs.mkdir(OUT, { recursive: true });
     await fs.writeFile(REGISTRY, `﻿${[REG_HEAD, ...keep.map((o) => REG_HEAD.map((h) => o[h] || ''))].map((r) => r.map(csvCell).join(',')).join('\n')}\n`, 'utf8');
     console.log(`${REGISTRY}：縣市內生產中 ${keep.length.toLocaleString()} 列`);
+    await fs.writeFile(path.join(OUT, 'registry.json'), `${JSON.stringify({ period, rows: keep.length })}\n`, 'utf8');
     if (REGISTRY_ONLY) return;
   }
 

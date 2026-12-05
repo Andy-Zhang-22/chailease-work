@@ -13,6 +13,8 @@ $ErrorActionPreference = 'Stop'
 $env:PYTHONIOENCODING = 'utf-8'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
+# 版本 483：順便叫工廠清冊（每月 19 日起抓一次，出錯不影響這支）
+try { & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'factory-monthly.ps1') } catch { Write-Host "工廠清冊沒抓成：$($_.Exception.Message)" }
 $stamp = if ($env:CHAILEASE_STAMP_DIR) { Join-Path $env:CHAILEASE_STAMP_DIR 'chailease-pcc-last.txt' } else { Join-Path $env:LOCALAPPDATA 'chailease-pcc-last.txt' }
 $today = Get-Date -Format 'yyyy-MM-dd'
 if (-not $Force -and (Test-Path $stamp) -and ((Get-Content $stamp -Raw).Trim() -eq $today)) { Write-Host "今天抓過了（$today），不重跑；要重跑加 -Force"; exit 0 }

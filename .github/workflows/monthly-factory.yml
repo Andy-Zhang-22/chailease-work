@@ -7,6 +7,9 @@ name: 每月新設工廠
 on:
   schedule:
     - cron: '47 19 19 * *'   # 每月 20 日台灣 03:47
+  # 公司電腦推上新的工廠清冊（tools/factory-monthly.ps1，版本 483）就用它重算
+  push:
+    paths: ['leads/factory/registry.csv']
   workflow_dispatch:
     inputs:
       cities:
