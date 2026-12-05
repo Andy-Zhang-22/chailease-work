@@ -76,8 +76,8 @@
       foundedYear: year, years: year ? new Date().getFullYear() - year : null,
       count: Number(c.count) || (m ? Number(m[1]) : 0), checked: m ? m[2].trim() : '',
       fin: String(c.fin || (fm ? fm[1] : '')).trim(),   // 徵財務主管的職稱（版本 417）
-      ai: String(c.ai || (am ? am[1] : '')).trim(),
-      live: String(c.live || (lm ? lm[1] : '')).trim(),   // 在 104 徵直播相關職缺（版本 488；使用者 12/05 要耕耘做直播的公司：先試撈一批，「你直接匯找名單那就好」）。只掛訊號、不動排序   // 徵 AI 人才的職稱（版本 440；使用者：「想找這幾年有買 GPU 的客戶」→ 徵 AI 職缺當代理訊號，先只掛訊號不動排序）
+      ai: String(c.ai || (am ? am[1] : '')).trim(),   // 徵 AI 人才的職稱（版本 440；使用者：「想找這幾年有買 GPU 的客戶」→ 徵 AI 職缺當代理訊號，先只掛訊號不動排序）
+      live: String(c.live || (lm ? lm[1] : '')).trim(),   // 在 104 徵直播相關職缺（版本 488；使用者 12/05 要耕耘做直播的公司：先試撈一批，「你直接匯找名單那就好」）。只掛訊號、不動排序
       grow, growAt: weekMonday(upAt),
     };
     r.branch = branchOf(r.address);
