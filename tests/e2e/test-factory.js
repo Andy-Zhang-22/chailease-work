@@ -11,7 +11,7 @@ const ROWS=[
  ['54867253','名祿實業有限公司','新北市新莊區中正路100號','25','金屬製品製造業','108/09/03','202609','02-2960-0000','12000000','金屬模具、其他金屬製品','有限公司','2'],
  ['24908600','宇駿機械有限公司','新北市板橋區文化路1號','29','機械設備製造業','104/08/14','202608','','3000000','金屬切削工具機','有限公司','1','202606','46500000','華廈(10層含以下有電梯)'],
  ['02198779','蓮莊工業社','新北市新莊區新樹路497巷11號','22','塑膠製品製造業','105/01/12','202605','','','塑膠日用品','獨資','1'],
- ['11111111','老客戶股份有限公司','新北市新莊區中正路9號','25','金屬製品製造業','100/01/01','202609','02-1111-1111','50000000','金屬結構','股份有限公司','1'],
+ ['11111111','老客戶股份有限公司','新北市新莊區中正路9號','25','金屬製品製造業','100/01/01','202609','02-1111-1111','50000000','金屬結構','股份有限公司','1','202509','36720000','住宅大樓(11層含以上有電梯)'],
 ];
 const CSV='﻿'+[HEAD,...ROWS.map(r=>r.map(q).join(','))].join('\n')+'\n';
 const INDEX={generatedAt:'2026-10-02T20:00:00.000Z',cities:['新北市'],months:12,total:4,withPhone:2,latestYm:'2026/09',byYm:{'202609':2,'202608':1,'202605':1},files:[{path:'factory.csv',rows:4}]};
@@ -56,7 +56,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  await pg.locator('#factory-fBought .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
  names=await pg.$$eval('#factory-cards .card .card-name',a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
  const bt=(await pg.locator('#factory-cards .card:has-text("宇駿")').textContent()).replace(/\s+/g,' ');
- chk(names.length===1 && /宇駿/.test(names[0]) && /剛買廠房/.test(bt) && /🏢 2026\/06 成交，總價 4,650 萬（華廈）/.test(bt), `剛買廠房：${names.join(' | ')}／${bt.slice(0,200)}`);
+ chk(names.length===2 && names.some(x=>/宇駿/.test(x)) && names.some(x=>/老客戶/.test(x)) && /剛買廠房/.test(bt) && /🏢 2026\/06 成交，總價 4,650 萬（華廈）/.test(bt), `剛買廠房：${names.join(' | ')}／${bt.slice(0,200)}`);
  await pg.locator('#factory-fBought .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
  // 加入一家：帶電話、行業、成立年、資本額；單張加入直接打開
  await pg.evaluate(()=>{ const c=[...document.querySelectorAll('#factory-cards .card')].find(x=>x.textContent.includes('名祿')); c.querySelector('.factory-add-one').click(); });
@@ -72,6 +72,9 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  await pg.evaluate(()=>window.switchTab('all')); await pg.waitForTimeout(400);
  const fb=await pg.locator('#cards .card:has-text("老客戶") .badge:has-text("新登記工廠")').textContent().catch(()=>'');
  chk(/🏭 新登記工廠 2026\/09/.test(fb), `名單卡片標新登記工廠：${fb}`);
+ // 版本 486：名單上的客戶剛買廠房，卡片標成交年月與總價（買在上次聯絡之前也標）
+ const bb=await pg.locator('#cards .card:has-text("老客戶") .badge:has-text("剛買廠房")').textContent().catch(()=>'');
+ chk(/🏢 剛買廠房 2025\/09・3,672 萬/.test(bb), `名單卡片標剛買廠房：${bb}`);
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);
