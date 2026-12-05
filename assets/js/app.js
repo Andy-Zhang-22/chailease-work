@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261205-485';
+  const APP_VERSION = '20261205-486';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1206,6 +1206,9 @@
     {
       const fac = window.Factory && window.Factory.lookup ? window.Factory.lookup(out.taxId) : null;
       out.newFactory = fac && fac.regMonths != null && fac.regMonths < 6 ? fac : null;
+      // 剛買廠房（版本 486；使用者 12/05 看了主力名單裡有 4 家買過廠房：「請加進來」）：不管買在上次聯絡之前或之後都標，只提醒、不改狀態
+      const fb = fac || (window.Factory && window.Factory.lookupName ? window.Factory.lookupName(out.company) : null);
+      out.bought = fb && fb.bought ? fb.bought : null;
     }
     // 剛得標（政府電子採購網決標公告，最近 6 個月）：要付履約保證金、墊款（版本 378）
     {
@@ -5116,6 +5119,7 @@
       r.regChange && r.regKinds[0] !== 'none' && r.regKinds[0] !== 'unchecked'
         ? el('span', { className: 'badge badge-regchange', textContent: regBadgeText(r), title: regChangeBrief(r) }) : '',
       r.chattelNext ? el('span', { className: `badge badge-chattel${r.chattelNext.days <= 92 ? ' is-soon' : ''}`, textContent: `動保 ${window.Chattel.lenderShort(r.chattelNext.lender.name)} ${r.chattelNext.end.replace(/^\d{4}\/0?(\d+)\/0?(\d+)$/, '$1/$2')} 到期`, title: chattelBrief(r) }) : '',
+      r.bought ? el('span', { className: 'badge badge-opp', textContent: `🏢 剛買廠房 ${r.bought.ym.y}/${String(r.bought.ym.m).padStart(2, '0')}${r.bought.price ? `・${Math.round(r.bought.price / 1e4).toLocaleString()} 萬` : ''}`, title: `內政部實價登錄：工廠登記的這一戶${r.bought.ym.y}/${String(r.bought.ym.m).padStart(2, '0')} 成交${r.bought.price ? `，總價 ${Math.round(r.bought.price / 1e4).toLocaleString()} 萬` : ''}${r.bought.type ? `（${r.bought.type.replace(/\(.*\)/, '')}）` : ''}；買廠房多半有銀行房貸，可以問週轉` }) : '',
       r.newFactory ? el('span', { className: 'badge badge-opp', textContent: `🏭 新登記工廠 ${r.newFactory.ym.y}/${String(r.newFactory.ym.m).padStart(2, '0')}`, title: `經濟部生產中工廠清冊：${r.newFactory.name}${r.newFactory.products ? `，主要產品 ${r.newFactory.products}` : ''}` }) : '',
       r.newAward ? el('span', { className: 'badge badge-opp', textContent: `🏆 剛得標 ${awardDateLabel(r.newAward)}${r.newAward.amount ? `（${wanLabel(r.newAward.amount)}）` : ''}`, title: `政府電子採購網決標公告：${r.newAward.tender || ''}${r.newAward.agency ? `（${r.newAward.agency}）` : ''}` }) : '',
       (r.opp || []).includes('renew') ? el('span', { className: 'badge badge-opp', textContent: '🔁 換約時機', title: `跟同業的動保 ${oppText(r, 'renew')}，30 天內沒聯絡過` }) : '',

@@ -442,11 +442,16 @@
       rows = [];
       table.slice(1).forEach((cells) => { const o = {}; head.forEach((h, i) => { o[h] = cells[i] || ''; }); rows.push(toRecord(o)); });
       byTax = new Map(rows.filter((r) => r.taxId).map((r) => [r.taxId, r]));
+      byName = new Map(rows.filter((r) => r.name).map((r) => [nameKey(r.name), r]));
     })();
     loading.catch(() => { loading = null; });   // 失敗下次再試
     return loading;
   }
   let byTax = new Map();
+  let byName = new Map();
+  // 名單上沒統編的客戶用名稱對（去掉空白與「XX廠」，工廠名稱常是「某某有限公司三重廠」）
+  const nameKey = (n) => String(n || '').replace(/\s/g, '').replace(/(股份)?有限公司.*$/, '').replace(/[臺台]灣/g, '');
+  const lookupName = (name) => { const k = nameKey(name); return k.length >= 2 ? byName.get(k) || null : null; };
   /** 名單上的客戶：統編 → 這家最近登記的工廠（沒有回 null） */
   const lookup = (taxId) => byTax.get(String(taxId || '').replace(/\D/g, '')) || null;
 
@@ -532,5 +537,5 @@
     const r = factIdx.get(String(taxId || '').replace(/\D/g, ''));
     return r ? cardFacts(r) : null;
   }
-  global.Factory = { show, ensureData, lookup, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, orgOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY };
+  global.Factory = { show, ensureData, lookup, lookupName, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, orgOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY };
 })(window);
