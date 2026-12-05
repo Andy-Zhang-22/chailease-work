@@ -831,6 +831,7 @@ body.has-registry-bar .update-bar { bottom: 60px; }
 
 /* 禁止推廣：唯一絕對不能看漏的標記 */
 .badge-blocked { border-color: var(--danger); color: var(--danger); font-weight: 700; }
+.badge-risk { border-color: var(--danger); color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
 .blocked-warning {
   margin: 10px 0; padding: 10px 12px; border-radius: 8px;
   border: 1px solid var(--danger); border-right-width: 4px;
