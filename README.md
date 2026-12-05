@@ -6503,3 +6503,17 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 - **畫面**：新設工廠卡片標「剛買廠房」、多一行「🏢 2025/03 成交，總價 4,650 萬（華廈）」；篩選多一組「剛買廠房」；這一頁的「利率不敏感」也算剛買廠房。名單上的老客戶剛買廠房，標「📈 有新變化」（`pubEventsOf`）。**每日新名單的順序與剔除沒動**，要不要排前面等使用者用過再決定。
 
 測試：新 `tests/lvr.test.js`（門牌全形／國字／里鄰／工業區名稱、同一戶的樓層判斷、成交後 0～36 個月、留最近成交）；`tests/e2e/test-factory.js` 多一項（剛買廠房籤、卡片的成交年月與總價）；`npm test` 與 e2e 四組全過。版號 20261205-482。
+
+## 工廠清冊改由公司電腦每月自動抓（版本 483）
+
+使用者 2026/12/05：「我不想每季再上傳，你不能自發性去更新嗎」。
+
+經濟部的清冊下載網站（www.ida.gov.tw、serv.gcis.nat.gov.tw）2026/12/05 起擋 GitHub Actions（403，國外主機），版本 482 只能先用使用者手動下載的檔。公司電腦是台灣網路、上班日開機，照產業名單的備援做法（版本 402、404）：
+
+- 新 `tools/factory-monthly.ps1`：每月 19 日起（清冊約 18 日更新）抓一次。`curl.exe` 照 data.gov.tw 6569 的索引 CSV 找下載網址 → 下載 zip → `node tools/fetch-factory.mjs --zip <檔> --registry-only` 轉成 `leads/factory/registry.csv`（不含負責人）→ 推上分支。這個月成功過就不再抓；今天試過就明天再試；記錄在 `%LOCALAPPDATA%\chailease-factory.log`。
+- **不用另外排程**：`pcc-daily.ps1`、`industry-monthly.ps1` 開頭順便叫它（哪個有排都會跑到），出錯不影響原本那支。
+- `monthly-factory.yml` 多一個觸發：`leads/factory/registry.csv` 被推上來就跑，用新清冊重算新設工廠與剛買廠房。
+- `fetch-factory.mjs` 轉 registry 時另外寫 `registry.json`（清冊期別、列數），從 registry 重算時期別照它。
+- 沒有試著繞過經濟部的封鎖（換 IP、代理），只用使用者自己的電腦正常下載。
+
+測試：`npm test`、e2e 四組全過；PowerShell 這邊開發環境沒辦法跑，要在公司電腦上 `powershell -ExecutionPolicy Bypass -File tools\factory-monthly.ps1 -Force` 試一次。版號 20261205-483。
