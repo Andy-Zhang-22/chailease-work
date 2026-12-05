@@ -1,5 +1,5 @@
 // 找循環型客戶（版本 476）：動保 5 年內 3 筆以上、分在 2 個年份以上＝「循環借款」；標案半年得標 3 件以上＝「經常得標」。
-// 找名單合併頁標出來、多兩個篩選籤；不改排序
+// 找名單合併頁標出來、多兩個篩選籤；版本 477 起排最前
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=require('path').resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
@@ -53,6 +53,11 @@ const PCCIDX={generatedAt:'2026-10-02T20:00:00.000Z',cities:['新北市'],days:1
  await pg.locator('#mix-fSig .chip:has-text("循環借款")').click(); await pg.waitForTimeout(300);
  const n=await pg.$$eval('#mix-cards .mix-card .card-name',a=>a.map(x=>x.textContent.trim()).join('|'));
  chk(n==='常借甲有限公司', `按「循環借款」只剩那一家：${n}`);
+ // 版本 477（使用者：「讓這兩種客戶排在前面」）：清空篩選後，循環型的兩家排最前
+ await pg.locator('#mix-fSig .chip:has-text("循環借款")').click(); await pg.waitForTimeout(300);
+ const all=await pg.$$eval('#mix-cards .mix-card .card-name',a=>a.map(x=>x.textContent.trim()));
+ chk(all.length>=4 && all.slice(0,2).sort().join('|')==='常借甲有限公司|年年得標丁有限公司', `循環型排最前：${all.join('|')}`);
+ chk(await pg.evaluate(()=>window.isRecurringOf({signals:new Set(['經常得標（半年 4 件）'])}) && !window.isRecurringOf({signals:new Set(['剛得標（2026/09）'])})), '只有這兩個訊號算循環型');
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);
