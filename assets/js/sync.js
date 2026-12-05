@@ -439,6 +439,22 @@
     }
   }
 
+  /*
+   * 雲端檔現在的修改時間（版本 474）：用來確認「下載之後、上傳之前」有沒有別台裝置或後台寫過。
+   * 查不到（網路、權限、舊的測試替身）就回 null，呼叫端當作沒辦法確認、照以前的方式上傳，不擋同步。
+   */
+  async function remoteModifiedTime(fileId, token) {
+    try {
+      const res = await driveFetch(
+        `https://www.googleapis.com/drive/v3/files/${fileId}?fields=modifiedTime`, {}, token
+      );
+      const data = await res.json();
+      return (data && data.modifiedTime) || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   async function uploadFile(fileId, dump, token, name) {
     const body = JSON.stringify(dump);
     if (fileId) {
@@ -569,7 +585,7 @@
        * 這些變動還沒上雲端，回報 changedDuring 讓呼叫端接著再同步一次。
        */
       const latest = await global.Store.exportAll();
-      const final = fingerprint(latest) !== fingerprint(local) ? mergeDumps(latest, merged) : merged;
+      let final = fingerprint(latest) !== fingerprint(local) ? mergeDumps(latest, merged) : merged;
       /*
        * 先把合併結果寫進本機，再上傳（版本 361）。以前是上傳成功才寫本機：Google 儲存空間滿了那幾天，
        * Mac 每次上傳都失敗、本機就一直停在 10/15 的舊資料，使用者在它上面按「挪到下個上班日」，
@@ -577,7 +593,25 @@
        * 但本機至少拿到雲端最新的，不會拿舊資料繼續做事。
        */
       await global.Store.replaceAll(final);
-      const base = await global.Store.exportAll();   // 寫進本機後的樣子（通話紀錄的 logId 會重編，要拿這份比才準）
+      let base = await global.Store.exportAll();   // 寫進本機後的樣子（通話紀錄的 logId 會重編，要拿這份比才準）
+      /*
+       * 上傳前先確認雲端檔沒被別人改過（版本 474）。手機、電腦、後台（每日新名單、商工登記更新、名單匯入）都寫同一個檔，
+       * 以前是下載、合併、直接上傳：別台剛好在這中間上傳的話，這台會把它那份蓋掉，要等它下次同步才補回來。
+       * 現在上傳前看一下修改時間，跟下載時不一樣就重新下載、跟本機再合併一次才上傳；最多重來 3 次，
+       * 還是一直在變就照樣上傳（合併是聯集，被蓋到的那台下次同步會補回來，跟以前一樣）。查不到修改時間就照以前的方式上傳。
+       */
+      let seenAt = file ? (file.modifiedTime || null) : null;
+      let rebased = 0;
+      while (file && seenAt && rebased < 3) {
+        const nowAt = await remoteModifiedTime(file.id, token);
+        if (!nowAt || nowAt === seenAt) break;
+        const fresher = await downloadFile(file.id, token);
+        seenAt = nowAt;
+        rebased += 1;
+        final = mergeDumps(await global.Store.exportAll(), fresher);
+        await global.Store.replaceAll(final);
+        base = await global.Store.exportAll();
+      }
       const fileId = await uploadFile(file ? file.id : null, final, token);
       try { await weeklyBackup(final, token, false); } catch (e) { console.error('每週備份失敗', e); }   // 備份失敗不擋同步
       // 上傳途中本機又有變動（刪掉一家、記一通電話）：已經在本機了、但還沒上雲端，回報 changedDuring 讓呼叫端接著再同步一次
@@ -590,6 +624,7 @@
         gained: diffSummary(local, final),
         firstTime: !file,
         changedDuring,
+        rebased,
       };
     })().finally(() => { running = null; });
     return running;
