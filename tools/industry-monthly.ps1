@@ -13,6 +13,8 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
+# 版本 483：順便叫工廠清冊（每月 19 日起抓一次，出錯不影響這支）
+try { & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'factory-monthly.ps1') } catch { Write-Host "工廠清冊沒抓成：$($_.Exception.Message)" }
 $dir = if ($env:CHAILEASE_STAMP_DIR) { $env:CHAILEASE_STAMP_DIR } else { $env:LOCALAPPDATA }
 $stamp = Join-Path $dir 'chailease-industry-last.txt'
 $log = Join-Path $dir 'chailease-industry.log'
