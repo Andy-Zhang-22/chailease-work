@@ -26,7 +26,7 @@ const mk=(id,company)=>({id,source:'測試',company,aliases:[],taxId:'',grade:''
    await window.Store.addLog({recordId:'a',date:'2026-10-20',text:'約好 10/28 下午過去',outcome:'contacted',meeting:true,meetingDate:'2026-10-28',meetingDepart:'13:00',meetingArrive:'14:00',createdAt:now-1e6}); },
    [mk('a','拜訪甲有限公司'),mk('b','關企乙有限公司')]);
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(1200);
- const di='#drawerBody input[type="date"]';
+ const di='#drawerBody .logform input[type="date"]';
  const evs=async()=>{ await pg.evaluate(()=>window.openCalendar('2026-10-28')); await pg.waitForTimeout(500);
    return pg.evaluate(()=>[...document.querySelectorAll('#paneCal .cal-day.is-sel .cal-ev, #paneCal .cal-ev')].filter((e,i,a)=>a.indexOf(e)===i).filter(e=>/有限公司/.test(e.textContent)).map(e=>({t:e.textContent.trim(),done:e.classList.contains('is-done')}))); };
  const nd=()=>pg.evaluate(()=>Object.fromEntries(window.customerViews().map(v=>[v.id,v.nextDate])));
@@ -52,7 +52,7 @@ const mk=(id,company)=>({id,source:'測試',company,aliases:[],taxId:'',grade:''
  const hint=await pg.textContent('#drawerBody .meet-current').catch(()=>'');
  chk(/同老闆的「拜訪甲有限公司」約了 2026\/10\/28/.test(hint) && /14:00 抵達/.test(hint), `乙的記錄欄寫出甲約的拜訪：${hint}`);
  await pg.check('#drawerBody .meet-check'); await pg.waitForTimeout(300);
- const pre=await pg.evaluate(()=>({d:document.querySelector('#drawerBody input[type="date"]').value,dep:document.querySelector('#drawerBody .meet-depart').value,arr:document.querySelector('#drawerBody .meet-arrive').value}));
+ const pre=await pg.evaluate(()=>({d:document.querySelector('#drawerBody .logform input[type="date"]').value,dep:document.querySelector('#drawerBody .meet-depart').value,arr:document.querySelector('#drawerBody .meet-arrive').value}));
  chk(pre.d==='2026-10-28' && pre.dep==='13:00' && pre.arr==='14:00', `勾了先帶入原本約的日期與時間：${JSON.stringify(pre)}`);
  await pg.fill('#drawerBody textarea','老闆改下午四點到'); await pg.fill('#drawerBody .meet-arrive','16:00');
  await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(900);
