@@ -20,7 +20,7 @@ const SEED=Array.from({length:N},(_,i)=>mk(i+1));
  await pg.evaluate(async(r)=>{ await window.Store.saveRecords(r); localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('registry-proxy-url','https://x.workers.dev/'); },SEED);
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(600);
 
- await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('[data-act="registry"]'); await pg.waitForSelector('#autoRegistry');
+ await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('[data-act="registry"]'); await pg.evaluate(()=>{const d=document.querySelector('#registryManual'); if(d) d.open=true;}); await pg.waitForSelector('#autoRegistry');
  await pg.selectOption('#editorBody select', 'all');
  // 照實際流程：先試一筆通了，「全部更新」才會開啟
  await pg.click('#editorBody button:has-text("先試一筆")');
@@ -55,7 +55,7 @@ const SEED=Array.from({length:N},(_,i)=>mk(i+1));
  chk(calls<N, `沒有跑完全部 ${N} 筆就停了（送出 ${calls} 次）`);
 
  // 重新打開設定視窗會看到上次結果
- await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('[data-act="registry"]'); await pg.waitForSelector('#autoRegistry');
+ await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('[data-act="registry"]'); await pg.evaluate(()=>{const d=document.querySelector('#registryManual'); if(d) d.open=true;}); await pg.waitForSelector('#autoRegistry');
  chk(/上次更新（中途停止）/.test(await pg.textContent('#editorBody')), '設定視窗顯示上次更新結果');
  await pg.click('#editor .drawer-close');
 
@@ -65,7 +65,7 @@ const SEED=Array.from({length:N},(_,i)=>mk(i+1));
 
  // 再跑一次：接著查剩下的，查過的不重查（使用者：「執行到一半就被我跳掉，有辦法讓系統接續查詢，不要再重工了嗎」）
  const checkedBefore = await pg.evaluate(async()=>{ const s=await window.Store.allStates(); return s.filter(x=>x.regAt).length; });
- await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('[data-act="registry"]'); await pg.waitForSelector('#autoRegistry');
+ await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('[data-act="registry"]'); await pg.evaluate(()=>{const d=document.querySelector('#registryManual'); if(d) d.open=true;}); await pg.waitForSelector('#autoRegistry');
  await pg.selectOption('#editorBody select', 'all');
  const sum2 = await pg.textContent('#editorBody .registry-summary');
  chk(new RegExp(`上次查到一半：${checkedBefore} 筆已查過，按「全部更新」接著查剩下的 ${N-checkedBefore} 筆`).test(sum2) && await pg.locator('#registryFresh').isVisible(), `設定視窗說上次查到哪裡、可以勾從頭重查：${sum2.slice(-60)}`);
