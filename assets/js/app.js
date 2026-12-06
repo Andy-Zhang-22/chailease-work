@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261206-499';
+  const APP_VERSION = '20261206-501';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -9346,10 +9346,16 @@ export default {
     for (const r of rows || []) {
       const t = String((r && r.taxId) || '').replace(/\D/g, '');
       const d = String((r && r.dealWon) || '');
-      if (t.length !== 8 || !/^\d{4}-\d{2}-\d{2}$/.test(d)) { res.bad += 1; continue; }
+      // 怎麼來的（版本 501）：channel 給代號（resource、cosell…）或中文（公司資源戶、協銷…）都認得
+      const chRaw = String((r && r.channel) || '').trim();
+      const ch = CHANNEL_LABEL[chRaw] ? chRaw : (Object.keys(CHANNEL_LABEL).find((k) => CHANNEL_LABEL[k] === chRaw) || '');
+      const okDate = /^\d{4}-\d{2}-\d{2}$/.test(d);
+      if (t.length !== 8 || (!okDate && !ch)) { res.bad += 1; continue; }
       const vs = byTax.get(t);
       if (!vs) { res.missing += 1; continue; }
       for (const v of vs) {
+        if (ch && v.channelSet !== ch) { await saveState(v.id, { channel: ch }); res.channeled = (res.channeled || 0) + 1; }
+        if (!okDate) continue;
         if (v.dealWon === d) res.same += 1;
         else { await saveState(v.id, { dealWon: d }); res.set += 1; }
         /*
