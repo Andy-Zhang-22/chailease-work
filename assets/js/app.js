@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261206-490';
+  const APP_VERSION = '20261206-494';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -785,6 +785,10 @@
       tools.append(onlyToday);
     }
     // 「開通知」按鈕版本 325 拿掉（一週用 1 次）；以前已經允許通知的裝置照樣會跳
+    // 複製給助理（版本 494）：今天要打的只帶公開欄位，貼給 Grok 等 AI 助理上網查每家在做什麼
+    const toAi = el('button', { className: 'btn btn-tiny', id: 'remindCopyAi', type: 'button', textContent: '複製給助理', title: '複製今天要打的公司名、統編、行政區、行業、訊號（不含電話、聯絡人、訪談），貼給 AI 助理上網查' });
+    toAi.onclick = async () => { const text = assistantListText(items); const ok = await copyText(text); toast(ok ? `已複製 ${text.split('\n').length - 1} 家（只有公開資料），貼給助理就好` : '複製失敗，請再按一次'); };
+    tools.append(toAi);
     head.append(tools);
     bar.append(head);
 
@@ -839,6 +843,25 @@
     });
     bar.append(list);
   }
+  /*
+   * 「複製給助理」的文字（版本 494；使用者 2026/12/06「我想要他幫我把名單的行業別精準搜尋 google 後提供給我」「我明天打電話才能知道要怎麼聊」）。
+   * 只放公開資料：公司名、統編、登記地的市＋區、稅籍行業、名單上的訊號（「符合：」那段）。
+   * 電話、聯絡人、KEYMAN、訪談內容一律不放——這段文字會貼到外面的 AI。關係企業收在底下的也一起列。
+   */
+  function assistantListText(items) {
+    const rows = [];
+    items.forEach(({ r, mates = [] }) => [r, ...mates.map((m) => m.r)].forEach((x) => rows.push(x)));
+    const lines = rows.map((x, i) => {
+      const tax = String(x.taxId || '').replace(/\D/g, '');
+      const area = `${x.city || ''}${x.district || ''}`.replace(/台/g, '臺');
+      const sig = ((String(x.notesRaw || '').match(/符合：([^，；\n]+)/) || [])[1] || '').trim();
+      const kind = FRESH_SOURCE_RE.test(String(x.source || '')) ? '新名單' : '主力名單';
+      return `${i + 1}. ${x.company}｜統編 ${tax.length === 8 ? tax : '沒有'}｜${area || '地區不明'}｜行業：${String(x.industry || '').trim() || '沒寫'}｜訊號：${sig || '沒有'}｜${kind}`;
+    });
+    return [`今天要打的 ${rows.length} 家公司（只有公開資料），請照你的指示逐家上網查：`, ...lines].join('\n');
+  }
+  window.assistantListText = assistantListText;   // 測試用
+
   /**
    * 「最近核准變更」那一列後面的一句話摘要：查到哪幾種變更、哪些欄位前後值。
    * 完整清單還是在下面的「變更登記」，這裡只求一眼看完。
