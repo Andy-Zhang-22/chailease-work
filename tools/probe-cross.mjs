@@ -120,6 +120,9 @@ async function main() {
   const phones = new Set((await fs.readFile('leads/trade/phones.csv', 'utf8')).split(/\r?\n/).map((l) => l.split(',')[0].replace(/^﻿/, '')));
   console.log(`  電話（貿易署電話表）：合格 ${ok.filter((h) => phones.has(h.id)).length} / ${ok.length}；遷址那批 ${mvList.filter((h) => phones.has(h.id)).length} / ${mvList.length}`);
   const tot = ok.filter((h) => mdiff(h.ym, '202612') <= 12).length; console.log(`  合格的租約在最近 12 個月內 ${tot} 家`);
+  { const A = new Set(ok.filter((h) => yr(h) >= 2016).map((h) => h.id)); const B = new Set(ok.filter((h) => /^(4[1-3]|4[56]|26[1-9]|27[12]|2928|7112)/.test(h.code)).map((h) => h.id)); const C = new Set(ok.filter((h) => per.get(h.unit) < 3).map((h) => h.id));
+    const and = (x, y) => [...x].filter((i) => y.has(i)).length; const yrs = new Map(); ok.forEach((h) => cnt(yrs, String(yr(h)).slice(0, 3)));
+    console.log(`  核對：10年內 ${A.size}、優先行業 ${B.size}、非商務中心 ${C.size}；10年內∩優先 ${and(A, B)}、10年內∩非商務 ${and(A, C)}、優先∩非商務 ${and(B, C)}；成立年代 ${top(yrs)}`); }
   const ar = ok.map((h) => h.area).sort((a, b) => a - b); if (ar.length) console.log('  租的面積中位（平方公尺）', ar[ar.length >> 1]);
 
 }
