@@ -97,6 +97,11 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
    const v=window.customerViews().find(x=>x.company==='丙級半年有限公司'); return { r1, r2, notes: v.notesRaw, added, now: v.addedDate, won: v.dealWon }; });
  chk(nt.r1.noted===1 && !nt.r2.noted && nt.notes==='舊的重點\n成交 2026/02、10 月：公司資源戶，週轉金' && nt.won==='2026-02-28', `訪談內容換成來源與用途、再跑一次不重複：${JSON.stringify(nt)}`);
  chk(nt.now===nt.added, `名單新增日期不變：${nt.added} → ${nt.now}`);
+ // 怎麼來的（版本 501）：代號或中文都認得；只給 channel 沒給成交日也可以；再跑一次不重寫
+ const cr=await pg.evaluate(async()=>{ const r1=await window.markDeals([{taxId:'71000002',dealWon:'2026-02-28',channel:'公司資源戶'},{taxId:'71000003',channel:'referral'},{taxId:'71000001',channel:'亂寫'}]);
+   const r2=await window.markDeals([{taxId:'71000002',dealWon:'2026-02-28',channel:'resource'}]);
+   const ch=(n)=>window.customerViews().find(x=>x.company===n).channel; return { r1, r2, a: ch('丙級半年有限公司'), b: ch('沒分級有限公司'), c: window.customerViews().find(x=>x.company==='沒分級有限公司').dealWon }; });
+ chk(cr.r1.channeled===2 && cr.r1.bad===1 && !cr.r2.channeled && cr.a==='resource' && cr.b==='referral' && !cr.c, `整批補怎麼來的：${JSON.stringify(cr)}`);
  chk(await pg.evaluate(()=>[window.sigName('目標行業（工程）'),window.sigName('利率不敏感（跟和潤借）'),window.sigName('剛買廠房（2026/03，4,650 萬，現在該打）')].join('|'))==='目標行業（工程）|利率不敏感|剛買廠房', '統計名稱：目標行業留分類、其他去掉括號');
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`\n${bad} 項失敗`:'\n全部通過');

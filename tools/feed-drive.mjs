@@ -227,8 +227,8 @@ async function main() {
       const list = JSON.parse(fs.readFileSync(DEALS, 'utf8'));
       if (!Array.isArray(list)) throw new Error('--deals 的檔案要是陣列 [{ taxId, dealWon }]');
       const res = await page.evaluate((rows) => window.markDeals(rows), list);
-      out(`補記成交日：檔裡 ${list.length} 家，寫進 ${res.set} 家、本來就一樣 ${res.same}、名單上找不到 ${res.missing}${res.bad ? `、格式不對略過 ${res.bad}` : ''}；訪談內容寫上來源與用途 ${res.noted || 0} 家`);
-      if (MODE === 'write' && (res.set || res.noted)) {
+      out(`補記成交日：檔裡 ${list.length} 家，寫進 ${res.set} 家、本來就一樣 ${res.same}、名單上找不到 ${res.missing}${res.bad ? `、格式不對略過 ${res.bad}` : ''}；訪談內容寫上來源與用途 ${res.noted || 0} 家；記上怎麼來的 ${res.channeled || 0} 家`);
+      if (MODE === 'write' && (res.set || res.noted || res.channeled)) {
         const pinned = await pinCurrentRevision(token, file.id);
         const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
         if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
