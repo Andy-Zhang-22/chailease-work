@@ -775,19 +775,12 @@
     bar.textContent = '';
     if (bar.hidden) return;
     const dueCount = items.filter((x) => x.due).length;
-    const dateCount = items.filter((x) => x.kind === 'date').length;
     bar.classList.toggle('is-due', dueCount > 0);
     // 固定展開：以前可以收起來，使用次數顯示三天內展開／收合點了一百多次，等於每次都要先點開才看得到（版本 314 拿掉）
     const title = el('strong', { className: 'remind-title', textContent: dueCount ? `該回撥了（${dueCount}）` : `今天要打（${items.length}）` });
     const head = el('div', { className: 'remind-head' }, [title]);
-    const tools = el('div', { className: 'remind-tools' });
-    if (dateCount) {
-      const onlyToday = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '只看今天到期', title: '把名單篩成下次聯絡日是今天的' });
-      onlyToday.onclick = () => { applyDueQuick('today'); state.limit = PAGE_SIZE; render(); };
-      tools.append(onlyToday);
-    }
-    // 「開通知」按鈕版本 325 拿掉（一週用 1 次）；以前已經允許通知的裝置照樣會跳
-    head.append(tools);
+    // 「開通知」按鈕版本 325 拿掉（一週用 1 次）；以前已經允許通知的裝置照樣會跳。
+    // 「只看今天到期」版本 495 拿掉（10 月 7 次、11 月 0 次；這一條本來就只列今天的，存完會自動開下一家）
     bar.append(head);
 
     const list = el('div', { className: 'remind-list' });
@@ -7993,9 +7986,48 @@ export default {
   }
 
   function openRegistryUpdate() {
-    const host = $('#editorBody');
-    host.textContent = '';
-    host.append(el('h2', { textContent: '從商工登記更新公司資料' }));
+    /*
+     * 版本 495（使用者 2026/12/06 選「照建議做三項」）：商工登記改由後台每天 05:17 查（daily-registry-drive），
+     * 這個視窗 10 月開 37 次、11 月起 0 次。外面只留後台報告和「每天自動更新」開關；
+     * 鏡像、資料集網址、自架代理、先試一筆／全部更新收進底下摺起來的「後台沒跑時才用」，後台壞掉時還找得到。
+     */
+    const editor = $('#editorBody');
+    editor.textContent = '';
+    editor.append(el('h2', { textContent: '從商工登記更新公司資料' }));
+    editor.append(el('p', { className: 'muted',
+      textContent: '後台每天早上自動查一次名單上的商工登記，查到的差異直接更新到欄位（記成「已修改」，詳細頁可還原）。' }));
+
+    /*
+     * 每天自動更新。
+     *
+     * 網站沒有後端，瀏覽器關著的時候不可能自己跑；做法是網站開著就在 0:00 自己
+     * 開跑，沒開著就等下次打開時補跑，對使用者來說效果一樣：每天看到的都是當天
+     * 查過的登記資料。後台三天內跑過，網站就不自己跑（版本 330）。
+     * 查完直接套用（登記資料就是使用者要的正確資訊），套用的內容記成「已修改」，
+     * 詳細頁隨時可以還原。
+     */
+    const auto = el('input', { type: 'checkbox', id: 'autoRegistry' });
+    auto.checked = registryAutoOn();
+    auto.onchange = () => registryPref('registry-auto', auto.checked ? '1' : '0');
+    const autoInfo = el('p', { className: 'muted', textContent: autoRegistrySummary() });
+    editor.append(el('label', { className: 'rule-field' }, [
+      auto,
+      el('span', { textContent: ' 每天自動更新全部名單（後台沒跑時，網站跨過 0:00 就在背景查一次；網站沒開著就等下次打開時補跑）' }),
+    ]), autoInfo);
+    // 後台（GitHub Actions）跑的報告：寫在同步檔的設定裡，同步過來就看得到
+    const driveReport = registryPref('registry-drive-report');
+    if (driveReport) {
+      editor.append(el('details', { className: 'registry-drive-report' }, [
+        el('summary', { textContent: `後台更新的報告：${driveReport.split('\n')[0].slice(0, 80)}` }),
+        el('pre', { className: 'registry-report-text', textContent: driveReport }),
+      ]));
+    }
+
+    // 以下都是手動查的工具，收在摺起來的區塊裡
+    const host = el('details', { className: 'registry-manual', id: 'registryManual' }, [
+      el('summary', { textContent: '後台沒跑時才用：在這台手動查' }),
+    ]);
+    editor.append(host);
     host.append(el('p', { className: 'muted',
       textContent: '查詢的是「商工行政資料開放平臺」的公司登記基本資料，跟 findbiz 查詢畫面同一份來源。'
         + '查詢由你的瀏覽器直接發出，送出去的只有統一編號，客戶名單不會離開這台裝置。' }));
@@ -8009,32 +8041,6 @@ export default {
       mirror,
       el('span', { textContent: ' 允許使用 g0v 社群鏡像（官方被擋時的替代來源，只會送出統一編號）' }),
     ]));
-
-    /*
-     * 每天自動更新。
-     *
-     * 網站沒有後端，瀏覽器關著的時候不可能自己跑；做法是網站開著就在 0:00 自己
-     * 開跑，沒開著就等下次打開時補跑，對使用者來說效果一樣：每天看到的都是當天
-     * 查過的登記資料。
-     * 查完直接套用（登記資料就是使用者要的正確資訊），套用的內容記成「已修改」，
-     * 詳細頁隨時可以還原。
-     */
-    const auto = el('input', { type: 'checkbox', id: 'autoRegistry' });
-    auto.checked = registryAutoOn();
-    auto.onchange = () => registryPref('registry-auto', auto.checked ? '1' : '0');
-    const autoInfo = el('p', { className: 'muted', textContent: autoRegistrySummary() });
-    host.append(el('label', { className: 'rule-field' }, [
-      auto,
-      el('span', { textContent: ' 每天自動更新全部名單（跨過 0:00 就在背景查一次，查到的差異直接套用；網站沒開著就等下次打開時補跑）' }),
-    ]), autoInfo);
-    // 後台（GitHub Actions）跑的報告：寫在同步檔的設定裡，同步過來就看得到
-    const driveReport = registryPref('registry-drive-report');
-    if (driveReport) {
-      host.append(el('details', { className: 'registry-drive-report' }, [
-        el('summary', { textContent: `後台更新的報告：${driveReport.split('\n')[0].slice(0, 80)}` }),
-        el('pre', { className: 'registry-report-text', textContent: driveReport }),
-      ]));
-    }
 
     /*
      * 兩個資料集網址都可以自己填：萬一政府改了編號，不用等改版。
