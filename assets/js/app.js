@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261206-494';
+  const APP_VERSION = '20261206-496';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1110,6 +1110,7 @@
       chance: (mine && mine.chance) || '',
       chanceAt: (mine && mine.chanceAt) || 0,
       intel: (mine && mine.intel) || null,   // 後台用網路查到的擴張訊號（版本 322）
+      web: (mine && mine.web) || null,   // 新名單上網查到在做什麼（版本 496）
       hiring: (mine && mine.hiring) || hiringFromNotes(record),   // 104 徵才（版本 387：Mac 查的 { count, at }；版本 410：每週池揉進來的從備註讀）
       regStatus: (mine && mine.regStatus) || '',   // 商工登記的登記現況（版本 323）
       edited: !!edits,
@@ -1782,6 +1783,28 @@
   const foundPhoneOf = (tax) => { const f = foundPhones()[String(tax || '').replace(/\D/g, '')]; return f && f.tel ? f : null; };
   const foundPhoneLabel = (f) => (f && f.conf === '確定' ? '網路查到' : '網路查到（可能，打前核對）');
   window.foundPhoneOf = foundPhoneOf;
+  /*
+   * 新名單上網查實際在做什麼（版本 496）。使用者 2026/12/06：「你這邊能做到我要grok做的事嗎」→「主力名單不用查，我要你查的是新名單，
+   * 新名單如果查不到網站上的資訊，就不要給我重新挑」。Claude 每天晚上照網站的挑法試挑隔天的新名單，上網查每一家，結果存在會同步的設定 web-check
+   * （使用者的雲端硬碟，不放公開的 repo）：{ at, by: { 統編: { ok, what, opener, src: [網址], at } } }，後台用 feed-drive.mjs --web-check 寫。
+   * ok=false（網路上只有登記資料、看不出在做什麼）的每日新名單跳過、補下一家；ok=true 的挑進來時把查到的寫在詳細頁。只是資料，不會當成指令。
+   */
+  const WEB_CHECK_KEY = 'web-check';
+  let webCheckCache = { raw: null, by: {} };
+  const webChecks = () => {
+    let raw = '';
+    try { raw = localStorage.getItem(WEB_CHECK_KEY) || ''; } catch (e) { raw = ''; }
+    if (raw !== webCheckCache.raw) {
+      let by = {};
+      try { const j = JSON.parse(raw || 'null'); if (j && j.by && typeof j.by === 'object') by = j.by; } catch (e) { by = {}; }
+      webCheckCache = { raw, by };
+    }
+    return webCheckCache.by;
+  };
+  // 只收固定欄位、限長度、網址只收 https（內容是網路上查到的文字，只當資料顯示）
+  const webCheckClean = (wc) => ({ at: Number(wc.at) || Date.now(), what: String(wc.what || '').slice(0, 80), opener: String(wc.opener || '').slice(0, 120), src: (Array.isArray(wc.src) ? wc.src : []).map(String).filter((u) => /^https:\/\/[^\s"'<>]+$/.test(u)).slice(0, 3) });
+  const webCheckOf = (tax) => { const k = String(tax || '').replace(/\D/g, ''); return k.length === 8 ? (webChecks()[k] || null) : null; };
+  window.webCheckOf = webCheckOf;
   async function publicPhonesOf(tax, { noLoad = false } = {}) {
     const out = [];
     // noLoad（版本 414）：只對已經載在記憶體裡的名單，不去下載（詳細頁打開時用；貿易署電話表要另外載，跳過）
@@ -4171,7 +4194,7 @@
        * 剔除幾家記在 summary.excluded，後台印出來。
        */
       const poolReady = !!(window.Hire104 && window.Hire104.poolInfo && window.Hire104.poolInfo().n > 0);
-      const excluded = { old: 0, capital: 0, phone: 0, industry: 0, signal: 0, hiring: 0, cash: 0, risk: 0, area: 0 };
+      const excluded = { old: 0, capital: 0, phone: 0, industry: 0, signal: 0, hiring: 0, cash: 0, risk: 0, area: 0, web: 0 };
       const feedAddrOf = (c) => { for (const x of SRC) { const rec = c.recs[x.key]; if (rec && x.mod.cardFacts) { const f = x.mod.cardFacts(rec); if (f && f.address) return f.address; } } return ''; };
       // 後台 research=yes 時上網查訊號會順便看到官網、徵才頁的電話（版本 322）：那時沒電話的先留著，查完再決定
       const researchOn = typeof window.backendResearch === 'function' && window.researchDaily !== false;
@@ -4185,6 +4208,7 @@
         if ([...c.signals].some((x) => EXCLUDE_SIGNAL_RE.test(x))) { excluded.signal += 1; return false; }
         if (isRisky(c)) { excluded.risk += 1; return false; }   // 版本 481：拒絕往來廠商、欠薪
         if (!inNbt(feedAddrOf(c))) { excluded.area += 1; return false; }   // 版本 487：只給北北桃
+        { const wc = webCheckOf(c.key); if (wc && wc.ok === false) { excluded.web += 1; return false; } }   // 版本 496：網路上查不到在做什麼的不給
         // 版本 451：沒有任何需求證據的不挑，不再因為「104 徵才中」放行（只靠徵才挑進來的打過 13 家 0 約訪）；徵財務主管、徵才擴編照舊算證據
         if (needTier(c) >= NEED_TIERS.length && !c.topic && !isRecurring(c) && !isYoungGrow(c)) { excluded.hiring += 1; return false; }   // 版本 458：對得上時事的算有證據
         return true;
@@ -4218,6 +4242,7 @@
       bz = bz.filter((r) => { if (inNbt(r.address)) return true; excluded.area += 1; return false; });   // 商行也只給北北桃（版本 487）
       // 商行也剔除拒絕往來廠商、欠薪的（版本 481）
       if (window.Exclusion) bz = bz.filter((r) => { if (!window.Exclusion.lookup(r.taxId)) return true; excluded.risk += 1; return false; });
+      bz = bz.filter((r) => { const wc = webCheckOf(r.taxId); if (!(wc && wc.ok === false)) return true; excluded.web += 1; return false; });   // 版本 496
       bz = bz.filter((r) => { if (r.invoice === false || CASH_CODE_RE.test(String(r.code || ''))) { excluded.cash += 1; return false; } return true; });
       bz = bz.map((r, i) => [r, i]).sort((a, b) => areaB(a[0]) - areaB(b[0]) || fitB(b[0]) - fitB(a[0]) || Number(mobileB(b[0])) - Number(mobileB(a[0])) || a[1] - b[1]).map(([r]) => r);
       const googleHits = new Map();   // 版本 428 起挑名單前不查 Google 地圖了；只剩上網查訊號時順便看到的電話（kind 'web'）會放進來
@@ -4353,6 +4378,15 @@
           if (it) { try { await saveState(v.id, { intel: { at: Date.now(), expansion: !!it.expansion, score: it.score || 0, summary: it.summary || '', sources: (it.sources || []).slice(0, 5) } }); } catch (err) { console.error('存網路查到的訊號', err); } }
         }
         await reload(); render(); scheduleSync();
+      }
+      // 網路查到在做什麼的（版本 496）：寫在詳細頁
+      if (Object.keys(webChecks()).length) {
+        let wrote = 0;
+        for (const v of allViews().filter((x) => x.source === name)) {
+          const wc = webCheckOf(v.taxId);
+          if (wc && wc.ok) { try { await saveState(v.id, { web: webCheckClean(wc) }); wrote += 1; } catch (err) { console.error('存網路查到在做什麼', err); } }
+        }
+        if (wrote) { await reload(); render(); scheduleSync(); }
       }
       // 背景跑，不擋提示：先對貿易署的電話表，剩下的才去 Google 地圖（後台用 awaitPhones 等它跑完）
       const phonesDone = (async () => {
@@ -6221,6 +6255,15 @@
         document.createTextNode(`🌐 ${dateLabel(isoOfMs(r.intel.at))} 網路查到：${r.intel.expansion && r.intel.summary ? r.intel.summary : '沒有擴張訊號'}`),
         ...(r.intel.sources || []).map((u, i) => el('a', { href: u, target: '_blank', rel: 'noopener', textContent: `　來源 ${i + 1}` })),
       ]));
+    }
+    // 新名單上網查到在做什麼＋開場（版本 496）
+    if (r.web && (r.web.what || r.web.opener)) {
+      const w = webCheckClean(r.web);
+      body.append(el('p', { className: 'web-line' }, [
+        document.createTextNode(`🔎 在做：${w.what || '（沒寫）'}`),
+        ...w.src.map((u, i) => el('a', { href: u, target: '_blank', rel: 'noopener noreferrer', textContent: `　來源 ${i + 1}` })),
+      ]));
+      if (w.opener) body.append(el('p', { className: 'web-line' }, [document.createTextNode(`💬 開場：${w.opener}`)]));
     }
     if (r.phoneSource && r.phoneSource.kind === 'trade' && r.phones.length) {
       body.append(el('p', { className: 'muted phone-source', textContent: `電話來自貿易署出進口廠商登記${r.phoneSource.issued ? `（核發 ${r.phoneSource.issued}）` : ''}` }));
