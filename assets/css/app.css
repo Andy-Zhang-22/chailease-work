@@ -802,6 +802,9 @@ body.has-registry-bar .update-bar { bottom: 60px; }
 
 .badge-chance-yes { border-color: var(--ok); color: var(--ok); font-weight: 600; }
 .badge-chance-no { border-color: var(--muted); color: var(--muted); }
+.badge-long { border-color: var(--muted); color: var(--muted); }
+.ref-ask { flex-wrap: wrap; gap: 6px; }
+.ref-ask .btn.is-on { background: var(--primary); color: #fff; }
 /* 有機會／無機會：標起來的那顆填色，一眼看得出現在是哪一種 */
 .chance-btn.is-on.chance-yes { border-color: var(--ok); color: #fff; background: var(--ok); }
 .chance-btn.is-on.chance-no { border-color: var(--muted); color: #fff; background: var(--muted); }
