@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261206-490';
+  const APP_VERSION = '20261206-493';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -5352,6 +5352,12 @@
     if (/^104 徵才中/.test(n)) return '104 徵才中';   // 版本 420：每日新名單從 104 池子挑的，備註開頭「104 徵才中：N 件」
     return '';
   }
+  /*
+   * 訊號的統計名稱：「利率不敏感（跟和潤借）」這種括號裡是細節，統計歸在同一條；
+   * 例外（版本 493；使用者 12/06 要每月覆盤看得出「目標行業」三類各自有沒有效）：「目標行業（工程／貿易／AI 硬體）」括號是分類，留著分開算。
+   */
+  const sigName = (x) => { const t = String(x || '').trim(); return /^目標行業（[^（）]+）$/.test(t) ? t : t.replace(/（[\s\S]*）$/, ''); };
+  window.sigName = sigName;   // 測試用
   function funnelStats(views) {
     // 約到拜訪（版本 412；使用者：「新名單跟既有的主力名單約訪率有差嗎」）：這家有任何一則勾了約到拜訪的紀錄就算
     const met = new Set(state.logs.filter((l) => l.meeting).map((l) => l.recordId));
@@ -5377,7 +5383,7 @@
       add(byOrigin.get(o), v);
       const m = String(v.notesRaw || '').match(/每日新名單，符合：([^；\n]+)/);
       // 「利率不敏感（跟和潤借）」這種括號裡是細節，統計歸在同一條
-      if (m) m[1].split('、').map((x) => x.trim().replace(/（[\s\S]*）$/, '')).filter(Boolean).forEach((rule) => {
+      if (m) m[1].split('、').map(sigName).filter(Boolean).forEach((rule) => {
         const k = `${o}｜${rule}`;
         if (!byRule.has(k)) byRule.set(k, blank());
         add(byRule.get(k), v);
@@ -5387,7 +5393,7 @@
        * 再看「同時有幾個訊號」——兩個以上的是不是真的比較打得出東西，挑名單的加總算分才有根據。
        */
       if (/每日新名單，/.test(String(v.notesRaw || ''))) {
-        const sigs = m ? [...new Set(m[1].split('、').map((x) => x.trim().replace(/（[\s\S]*）$/, '')).filter(Boolean))] : [];
+        const sigs = m ? [...new Set(m[1].split('、').map(sigName).filter(Boolean))] : [];
         sigs.forEach((sg) => { if (!bySignal.has(sg)) bySignal.set(sg, blank()); add(bySignal.get(sg), v); });
         const c = sigs.length >= 3 ? '3 個以上' : sigs.length === 2 ? '2 個' : sigs.length === 1 ? '1 個' : '沒有（補位）';
         add(bySigCount.get(c), v);
@@ -9053,6 +9059,57 @@ export default {
     const app = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? 'App' : '瀏覽器';
     return `${kind}-${app}-${id}`;
   }
+  /*
+   * 成交客戶身上看得到的公開訊號（版本 493；使用者 12/06「全部都做」：成交要記進系統、覆盤算得到）。
+   * 11 月成交多半不是從名單打來的（12/05 比對 15 家只有 4 家在公開名單上），照「從哪份名單來」算不出什麼；
+   * 改成看成交的公司現在在公開資料上有哪些訊號，累積之後才知道哪種訊號跟業績有關。只回訊號名稱，不帶公司。
+   */
+  function publicTagsOf(v) {
+    const tax = String(v.taxId || '').replace(/\D/g, '');
+    const tags = new Set();
+    try {
+      if (tax.length === 8 && window.Chattel) {
+        if (window.Chattel.repeatBorrowOf && window.Chattel.repeatBorrowOf(tax)) tags.add('循環借款');
+        if (window.Chattel.peerLenderOf && window.Chattel.peerLenderOf(tax)) tags.add('跟同業借');
+        if (window.Chattel.lenderCountOf && window.Chattel.lenderCountOf(tax) >= 2) tags.add('動保 2 家以上金主');
+        if ((v.chattel || []).length) tags.add('有動保');
+      }
+      const pcc = tax.length === 8 && window.Pcc && window.Pcc.lookup ? window.Pcc.lookup(tax) : null;
+      if (pcc) tags.add(pcc.awards >= 3 ? '經常得標' : '得標過');
+      if (v.bought) tags.add('剛買廠房');
+      (v.pubEvents || []).forEach((e) => {
+        const l = String(e.label || '');
+        tags.add(/補助/.test(l) ? '拿到補助' : /^正在蓋|剛蓋好$/.test(l) ? '新廠／新建物' : /^多了/.test(l) ? '新據點' : /^徵才擴編/.test(l) ? '徵才擴編' : l);
+      });
+      if (window.TaxInd && window.TaxInd.codeOf && typeof window.targetIndOfTax === 'function') { const t = window.targetIndOfTax(tax); if (t) tags.add(`目標行業（${t}）`); }
+    } catch (e) { console.error('成交客戶的公開訊號', e); }
+    return [...tags].filter(Boolean);
+  }
+  window.publicTagsOf = publicTagsOf;   // 測試用
+
+  /*
+   * 補記成交日（版本 493）：使用者給的成交客戶（統編＋成交日）由後台「名單放進使用者的資料」kind=deals 寫進來。
+   * 只動使用者講明成交的那幾家的成交日，其他狀態不碰（別亂幫我標記）。名單上找不到的回報家數。
+   */
+  async function markDeals(rows) {
+    const byTax = new Map();
+    allViews().forEach((v) => { const t = String(v.taxId || '').replace(/\D/g, ''); if (t.length === 8) { if (!byTax.has(t)) byTax.set(t, []); byTax.get(t).push(v); } });
+    const res = { set: 0, same: 0, missing: 0, bad: 0 };
+    for (const r of rows || []) {
+      const t = String((r && r.taxId) || '').replace(/\D/g, '');
+      const d = String((r && r.dealWon) || '');
+      if (t.length !== 8 || !/^\d{4}-\d{2}-\d{2}$/.test(d)) { res.bad += 1; continue; }
+      const vs = byTax.get(t);
+      if (!vs) { res.missing += 1; continue; }
+      for (const v of vs) {
+        if (v.dealWon === d) { res.same += 1; continue; }
+        await saveState(v.id, { dealWon: d }); res.set += 1;
+      }
+    }
+    return res;
+  }
+  window.markDeals = markDeals;
+
   /** 摘要：只有家數、比例、次數，沒有公司名稱、電話 */
   function buildSummary() {
     const views = allViews();
@@ -9103,7 +9160,7 @@ export default {
      * 填了成交日的，依名單來源與「符合：」的訊號計數；營業額（電話上問到的）有記的，算幾家在 8,000 萬～3 億。只有家數，沒有公司名。
      * 累積幾十筆之後拿來看哪些公開線索真的帶來成交、刪掉沒用的。
      */
-    const deals = { n: 0, byOrigin: {}, bySignal: {}, byMonth: {}, revenue: { n: 0, inRange: 0, below: 0, above: 0, wonInRange: 0 } };
+    const deals = { n: 0, byOrigin: {}, bySignal: {}, byPublic: {}, noPublic: 0, byMonth: {}, revenue: { n: 0, inRange: 0, below: 0, above: 0, wonInRange: 0 } };
     views.forEach((v) => {
       const wan = Number(v.revenueWan) || 0;
       if (wan > 0) {
@@ -9115,8 +9172,10 @@ export default {
       const o = freshOrigin(v) || (isFresh(v) ? '每日新名單（其他）' : '主力名單／自己找的');
       deals.byOrigin[o] = (deals.byOrigin[o] || 0) + 1;
       const m = String(v.notesRaw || '').match(/符合：([^；\n]+)/);
-      if (m) [...new Set(m[1].split('、').map((x) => x.trim().replace(/（[\s\S]*）$/, '')).filter(Boolean))].forEach((sg) => { deals.bySignal[sg] = (deals.bySignal[sg] || 0) + 1; });
+      if (m) [...new Set(m[1].split('、').map(sigName).filter(Boolean))].forEach((sg) => { deals.bySignal[sg] = (deals.bySignal[sg] || 0) + 1; });
       const mo = month(v.dealWon); if (mo) deals.byMonth[mo] = (deals.byMonth[mo] || 0) + 1;
+      publicTagsOf(v).forEach((t) => { deals.byPublic[t] = (deals.byPublic[t] || 0) + 1; });
+      if (!publicTagsOf(v).length) deals.noPublic += 1;
     });
     const recent = (o) => Object.fromEntries(Object.keys(o).sort().slice(-6).map((k) => [k, o[k]]));
     return {
