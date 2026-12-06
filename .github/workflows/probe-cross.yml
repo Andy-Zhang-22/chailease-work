@@ -1,18 +1,29 @@
-# 探路（不合併）：租賃 × 地址、貿易署實績級距
+# 探路（不合併）：近三年租賃／買賣 × 公司地址；補抓舊的公司變更清冊
 name: 探路交叉比對
 on:
   push:
     branches: [claude/probe-cross]
-    paths: ['tools/probe-cross.mjs', '.github/workflows/probe-cross.yml']
+    paths: ['tools/probe-office.mjs', '.github/workflows/probe-cross.yml']
 permissions:
   contents: read
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - run: node tools/probe-cross.mjs
+      - run: which pdftotext >/dev/null 2>&1 || sudo apt-get install -y -q poppler-utils
+      - name: 補抓舊的公司變更清冊（北北桃、變更）
+        run: |
+          mkdir -p /tmp/hist
+          for y in 112 113 114 115; do for m in 01 02 03 04 05 06 07 08 09 10 11 12; do
+            p="$y$m"; [ "$p" -lt 11212 ] && continue; [ "$p" -gt 11504 ] && continue
+            s=$(date +%s)
+            node tools/fetch-leads.mjs --period "$p" --cities 新北市,臺北市,桃園市 --types change --out /tmp/hist 2>&1 | grep -E "：.*筆|失敗|不是 PDF|找不到" | sed 's/^/  /' || true
+            echo "$p 花 $(( $(date +%s) - s )) 秒"
+          done; done
+          ls /tmp/hist
+      - run: node tools/probe-office.mjs /tmp/hist
