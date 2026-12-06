@@ -67,6 +67,7 @@ const SET_QUOTA = /^\d{1,3}$/.test(SET_QUOTA_RAW) ? Math.min(100, Number(SET_QUO
 const FOUND_PHONES = opt('found-phones', '');
 // 版本 493：使用者給的成交客戶補記成交日。檔案是 [{ taxId, dealWon: 'YYYY-MM-DD' }]
 const DEALS = opt('deals', '');
+const WEB_CHECK = opt('web-check', '');   // 版本 496：新名單上網查到在做什麼 [{ taxId, ok, what, opener, src }]
 const POOL_INDUSTRIES = opt('pool-industries', 'no') === 'yes';
 const QUEUE_REPLACE = opt('queue-replace', 'no') === 'yes';   // 預設把新的排在前面、舊的還沒帶完的接在後面；yes＝整份換掉
 const QUEUE_LIMIT = Math.max(1, Math.min(1000, Number(opt('queue-limit', '1000')) || 1000));   // 這次最多放幾家（檔裡的順序，前面的先）
@@ -234,6 +235,43 @@ async function main() {
         await nap(6000);
         await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
         out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。下次網站同步後，摘要檔就算得到這些成交。`);
+      } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
+
+    // 2-0000. 新名單上網查到在做什麼（版本 496）：併進設定 web-check 就寫回，其他都不跑。只印家數，不印公司
+    if (WEB_CHECK) {
+      const list = JSON.parse(fs.readFileSync(WEB_CHECK, 'utf8'));
+      if (!Array.isArray(list)) throw new Error('--web-check 的檔案要是陣列 [{ taxId, ok, what, opener, src }]');
+      const res = await page.evaluate(async ({ rows }) => {
+        let by = {};
+        try { const j = JSON.parse(localStorage.getItem('web-check') || 'null'); if (j && j.by && typeof j.by === 'object') by = { ...j.by }; } catch (e) { by = {}; }
+        const before = Object.keys(by).length;
+        let set = 0; let bad = 0; let ok = 0; let no = 0;
+        const now = Date.now();
+        for (const r of rows) {
+          const tax = String((r && r.taxId) || '').replace(/\D/g, '');
+          if (tax.length !== 8 || typeof r.ok !== 'boolean') { bad += 1; continue; }
+          const src = (Array.isArray(r.src) ? r.src : [r.src]).map((u) => String(u || '').trim()).filter((u) => /^https:\/\/[^\s"'<>]+$/.test(u)).slice(0, 3);
+          by[tax] = { ok: r.ok, what: String(r.what || '').slice(0, 80), opener: r.ok ? String(r.opener || '').slice(0, 120) : '', src, at: now, ...(r.ok ? {} : { why: ['沒資料', '讀不到', '分不清'].includes(r.why) ? r.why : '沒資料' }) };   // why：查不到的原因（網路上沒資料／網站讀不進去／同名分不清），之後統計要不要接別的抓網頁工具
+          set += 1; if (r.ok) ok += 1; else no += 1;
+        }
+        // 半年前查的拿掉（公司會變，過一陣子可以再查）
+        for (const [k, v] of Object.entries(by)) if (!v || !(now - Number(v.at || 0) < 183 * 86400000)) delete by[k];
+        const n = Object.keys(by).length;
+        if (set) await window.Store.setSetting('web-check', n ? JSON.stringify({ at: now, by }) : '');
+        return { before, n, set, ok, no, bad };
+      }, { rows: list });
+      out(`新名單上網查：檔裡 ${list.length} 家，寫進 ${res.set} 家（查得到 ${res.ok}、查不到 ${res.no}）${res.bad ? `、格式不對略過 ${res.bad}` : ''}；設定裡 ${res.before} → ${res.n} 家`);
+      if (MODE === 'write' && res.set) {
+        const pinned = await pinCurrentRevision(token, file.id);
+        const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
+        if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+        await nap(6000);
+        await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+        out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。明天挑新名單時，查不到的會跳過。`);
       } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
       if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
       await writeSummary(summary);
@@ -412,7 +450,7 @@ async function main() {
       const src = Object.entries(res.bySrc || {}).map(([k, v]) => `${k} ${v}`).join('、');
       const ph = res.phones || {};
       line = `${today} 後台挑了 ${res.picked} 家（${src}${res.biz ? `；商行／企業社 ${res.biz}` : ''}${res.hiringPicked != null ? `；其中 104 徵才中 ${res.hiringPicked} 家` : ''}${res.area ? `；本命區 ${res.area[0]}、鄰近分公司 ${res.area[1]}、其他 ${res.area[2]}` : ''}${res.topic ? `；時事名單 ${res.topic.n} 家（${res.topic.name}，還剩 ${res.topic.left} 家）` : ''}${res.boost ? `；時事優先 ${res.boost.n} 家（${res.boost.names || '今天沒挑到'}；找名單裡對到 ${res.boost.matched} 家）` : ''}），排在 ${res.day}`
-        + `${res.excluded ? `；剔除：成立 10 年以上 ${res.excluded.old}、規模不合 ${res.excluded.capital}、沒電話 ${res.excluded.phone}、不是目標的行業 ${res.excluded.industry}、營造／擴張 ${res.excluded.signal}、沒有需求證據 ${res.excluded.hiring}、收現金的商行 ${res.excluded.cash || 0}、拒絕往來／欠薪 ${res.excluded.risk || 0}、北北桃以外 ${res.excluded.area || 0}` : ''}`
+        + `${res.excluded ? `；剔除：成立 10 年以上 ${res.excluded.old}、規模不合 ${res.excluded.capital}、沒電話 ${res.excluded.phone}、不是目標的行業 ${res.excluded.industry}、營造／擴張 ${res.excluded.signal}、沒有需求證據 ${res.excluded.hiring}、收現金的商行 ${res.excluded.cash || 0}、拒絕往來／欠薪 ${res.excluded.risk || 0}、北北桃以外 ${res.excluded.area || 0}、網路查不到在做什麼 ${res.excluded.web || 0}` : ''}`
         + `${res.lost > 0 ? `；${res.lost} 家匯入時比對到已在名單上，略過` : ''}`
         + `${ph.trade ? `；出進口電話表對到 ${ph.trade.found}/${ph.trade.tried}` : ''}${ph.google ? `，Google 地圖找到 ${ph.google.found}/${ph.google.tried}` : ''}`
         + `${res.gate ? `；挑的時候 Google 地圖查了 ${res.gate.tried} 家、查到 ${res.gate.found} 家${res.gate.error ? `（第一個錯：${res.gate.error}）` : ''}` : ''}`
