@@ -39,6 +39,24 @@
    */
   const CHANCE_ORDER = ['yes', 'no', 'none'];
   const CHANCE_LABEL = { yes: '有機會', no: '無機會', none: '未判斷' };
+  /*
+   * 名單怎麼來的（版本 496）：使用者 12/06 講今年成交的來源——公司資源戶、協銷、系統名單、陌生推廣、轉介紹、長期追蹤。
+   * 成交時帶得出來、每月覆盤可以分來源算哪條路有效。
+   */
+  const CHANNEL_LABEL = { resource: '公司資源戶', cosell: '協銷', system: '系統名單', cold: '陌生推廣', referral: '轉介紹', longterm: '長期追蹤' };
+  /*
+   * 沒成的原因（版本 496）：被拒絕、送件沒過不結案，選了原因就自動帶下次聯絡日（幾個月後），到期排回來。
+   * 安德那種送件沒過、隔一年多才成交的，就是要靠這個不被忘掉。
+   */
+  const LONG_REASONS = { limit: ['額度不夠', 6], bank: ['銀行還借得到', 6], timing: ['時機未到', 3], rejected: ['送件沒過', 6] };
+  const LONG_CAP = 3;   // 長期追蹤到期的，一天最多排幾家（不擠掉新名單與趁熱回撥）
+  /** 沒自己選來源時：有介紹人＝轉介紹、系統挑進來的名單＝系統名單，其他不猜 */
+  function channelOf(v) {
+    if (v.channelSet) return v.channelSet;
+    if (v.referredBy) return 'referral';
+    if (FRESH_SOURCE_RE.test(String(v.source || '')) || freshOrigin(v)) return 'system';
+    return '';
+  }
   const PAGE_SIZE = 60;
   const $ = (sel) => document.querySelector(sel);
   /*
@@ -473,7 +491,8 @@
     // 到期的排最前，再來有時間的照時間，最後是只有日期的
     const hiringOf = (x) => Number((x.r.hiring && x.r.hiring.count) || 0);   // 104 有徵才的排前面、職缺多的先（版本 387）
     // 版本 494：只有日期的裡面，14 天內談過的（趁熱回撥）先、例行回訪最後
-    const heat = (x) => (warmRecall(x.r) ? 0 : routineRecall(x.r) ? 2 : 1);
+    // 版本 496：轉介紹來、還沒打過的排最前；長期追蹤到期的排在一般之後、例行回訪之前
+    const heat = (x) => (x.r.referredBy && x.r.outcome === 'new' ? -1 : warmRecall(x.r) ? 0 : routineRecall(x.r) ? 3 : longRecall(x.r) ? 2 : 1);
     items.sort((x, y) => (Number(y.due) - Number(x.due)) || ((x.at || Infinity) - (y.at || Infinity)) || (heat(x) - heat(y)) || (hiringOf(y) - hiringOf(x)) || x.r.company.localeCompare(y.r.company, 'zh-Hant'));
     /*
      * 同老闆連結的關係企業只列一家（使用者：「同個連結的公司，撥打提醒都只顯示一間就好」）：
@@ -1231,6 +1250,16 @@
     out.dealWon = (mine && mine.dealWon) || '';
     // 營業額（萬，版本 479）：電話上問到的，詳細頁「往來情形」自己填；摘要檔拿來比對哪些公開線索最準
     out.revenueWan = Number(mine && mine.revenueWan) || 0;
+    /*
+     * 怎麼來的、誰介紹的、長期追蹤（版本 496；使用者 12/06 看了今年成交多半是轉介紹、追很久等到時機的：「做看看」）。
+     * channel：詳細頁自己選的來源；沒選的話，有介紹人算轉介紹、系統挑的名單算系統名單，其他留空（見 channelOf）。
+     * referredBy：轉介紹新增時記下介紹的那家 { id, company }。
+     * longTrack：沒成的原因 { reason, since }，到期照下次聯絡日排回來（一天最多 LONG_CAP 家）。
+     */
+    out.channelSet = (mine && CHANNEL_LABEL[mine.channel]) ? mine.channel : '';
+    out.referredBy = (mine && mine.referredBy && mine.referredBy.company) ? mine.referredBy : null;
+    out.longTrack = (mine && mine.longTrack && LONG_REASONS[mine.longTrack.reason]) ? mine.longTrack : null;
+    out.channel = channelOf(out);
     // 董監事裡的外國／境外法人（g0v 董監事名單；見 Registry.corpHolders、refreshCorps）
     out.foreignCorps = (mine && mine.corps && mine.corps.foreign) || [];
     out.havenCorps = (mine && mine.corps && mine.corps.haven) || [];
@@ -2948,10 +2977,11 @@
     const sinceLast = r.lastDate ? -dayDiff(r.lastDate) : Infinity;
     const peer = (r.chattel || []).find((c) => c.days != null && c.days >= 0 && c.days <= 92 && window.Chattel && window.Chattel.isPeerCase(c));
     if (peer && sinceLast >= 30) { out.push('renew'); r.oppRenew = peer; }
-    const chanceNo = r.chance === 'no';
+    // 長期追蹤中的（版本 496）跟標了無機會的一樣：等的就是情況變了，有增資、遷址、換負責人就提早提醒，不用等到排的那天
+    const chanceNo = r.chance === 'no' || !!r.longTrack;
     const stale = r.outcome !== 'new' && sinceLast >= 90;
     if (chanceNo || stale) {
-      const ref = [chanceNo && r.chanceAt ? isoOfMs(r.chanceAt) : '', r.lastDate || ''].filter(Boolean).sort().pop() || '';
+      const ref = [r.chance === 'no' && r.chanceAt ? isoOfMs(r.chanceAt) : '', r.longTrack ? r.longTrack.since || '' : '', r.lastDate || ''].filter(Boolean).sort().pop() || '';
       const ch = (r.regChanges || []).find((c) => c.date && (!ref || c.date > ref) && -dayDiff(c.date) <= 120
         && (c.kinds || []).some((k) => OPP_REG_KINDS.includes(k)));
       if (ch) { out.push('fresh'); r.oppFresh = ch; }
@@ -3406,11 +3436,16 @@
     return ago >= 0 && ago <= WARM_DAYS;
   }
   function routineRecall(v) {
-    if (!v || !v.lastDate || isFreshLead(v)) return false;
+    if (!v || !v.lastDate || isFreshLead(v) || longRecall(v)) return false;
     if (v.dealingKind === 'active' || v.chance === 'yes' || (v.opp && v.opp.length) || v.dealWon) return false;
     if (-dayDiff(v.lastDate) < ROUTINE_AFTER) return false;
     return !everMet(v.id);
   }
+  /** 長期追蹤到期排回來的（版本 496）：一天最多 LONG_CAP 家，排在一般回撥之後、例行回訪之前 */
+  function longRecall(v) {
+    return !!(v && v.longTrack && !v.dealWon && !isFreshLead(v));
+  }
+  window.longRecall = (id) => longRecall(allViews().find((v) => v.id === id));   // 測試用
   window.warmRecall = (id) => warmRecall(allViews().find((v) => v.id === id));   // 測試用
   window.routineRecall = (id) => routineRecall(allViews().find((v) => v.id === id));   // 測試用
 
@@ -3421,7 +3456,8 @@
     const rough = bucketByWorkday(first);
     // 天數要夠放，不然最後一天會擠成一坨，等於沒排
     const routineN = rough.movable.filter((m) => !m.fresh && routineRecall(m.v)).length;   // 例行回訪一天只放 ROUTINE_CAP 家，天數要夠（版本 494）
-    const need = Math.max(Math.ceil((rough.movable.length || 1) / Math.max(1, cm + cf)), Math.ceil(routineN / ROUTINE_CAP)) + 5;
+    const longN = rough.movable.filter((m) => !m.fresh && longRecall(m.v)).length;   // 長期追蹤一天只放 LONG_CAP 家（版本 496）
+    const need = Math.max(Math.ceil((rough.movable.length || 1) / Math.max(1, cm + cf)), Math.ceil(routineN / ROUTINE_CAP), Math.ceil(longN / LONG_CAP)) + 5;
     // 例行回訪限量後可能放不完：放不完就把天數加倍再排一次（最多一年）
     for (let len = Math.min(260, Math.max(30, need)); ; len = Math.min(260, len * 2)) {
       const days = workdaysFromToday(len);
@@ -3439,8 +3475,14 @@
         // 趁熱回撥的排最前（不管有沒有被擠過）；例行回訪一天最多 ROUTINE_CAP 家，其餘往後（版本 494）
         const sortedMain = carryMain.concat(here.filter((m) => !m.fresh)).sort((a, b) => (Number(warmRecall(b.v)) - Number(warmRecall(a.v))) || callPriority(a, b));
         let routineLeft = ROUTINE_CAP;
+        let longLeft = LONG_CAP;
         const routineOver = [];
-        const poolMain = sortedMain.filter((m) => { if (!routineRecall(m.v)) return true; if (routineLeft > 0) { routineLeft -= 1; return true; } routineOver.push(m); return false; });
+        const poolMain = sortedMain.filter((m) => {
+          if (longRecall(m.v)) { if (longLeft > 0) { longLeft -= 1; return true; } routineOver.push(m); return false; }
+          if (!routineRecall(m.v)) return true;
+          if (routineLeft > 0) { routineLeft -= 1; return true; }
+          routineOver.push(m); return false;
+        });
         const poolFresh = carryFresh.concat(here.filter((m) => m.fresh)).sort(callPriority);
         const fixedF = fixedFresh.get(d) || 0;
         const fixedM = (fixed.get(d) || 0) - fixedF;
@@ -5243,6 +5285,8 @@
       r.newAward ? el('span', { className: 'badge badge-opp', textContent: `🏆 剛得標 ${awardDateLabel(r.newAward)}${r.newAward.amount ? `（${wanLabel(r.newAward.amount)}）` : ''}`, title: `政府電子採購網決標公告：${r.newAward.tender || ''}${r.newAward.agency ? `（${r.newAward.agency}）` : ''}` }) : '',
       (r.opp || []).includes('renew') ? el('span', { className: 'badge badge-opp', textContent: '🔁 換約時機', title: `跟同業的動保 ${oppText(r, 'renew')}，30 天內沒聯絡過` }) : '',
       (r.opp || []).includes('fresh') ? el('span', { className: 'badge badge-opp', textContent: `📈 ${oppText(r, 'fresh')}`, title: r.oppFresh && r.oppFresh.pub ? '上次聯絡之後，公開名單上又有新動靜' : r.chance === 'no' ? '標了無機會之後，商工登記又有變更' : '很久沒聯絡，這段時間商工登記有變更' }) : '',
+      r.referredBy ? el('span', { className: 'badge badge-opp badge-referred', textContent: `🤝 ${r.referredBy.company}介紹`, title: '轉介紹來的：有人背書，先打' }) : '',
+      r.longTrack ? el('span', { className: 'badge badge-long', textContent: `⏳ ${LONG_REASONS[r.longTrack.reason][0]}`, title: `${r.longTrack.since ? `${dateLabel(r.longTrack.since)} ` : ''}記的沒成原因，長期追蹤中：照下次聯絡日排回來，有增資、遷址、得標等新動靜會提早提醒` }) : '',
       (r.opp || []).includes('referral') ? el('span', { className: 'badge badge-opp', textContent: '🤝 成交回訪', title: `${oppText(r, 'referral')}，滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游` }) : '',
       r.foreignCorps.length ? el('span', { className: 'badge badge-foreign', textContent: r.havenCorps.length ? '🌏 境外控股' : '🌏 外國法人股東', title: `董監事裡的法人：${r.foreignCorps.join('、')}（商工登記）` }) : '',
       r.remindAt ? el('span', { className: `badge badge-remind ${r.remindAt <= Date.now() ? 'is-due' : ''}`, textContent: `⏰ ${whenLabel(r.remindAt)} 回撥` }) : '',
@@ -5399,6 +5443,7 @@
       else if (cap > 0 && cap < 1000) add(-15, '資本額不到 100 萬', PICK_QUIET);
     }
     // 聯絡狀態：沒打過的、談過沒排下次的、到期逾期的、太久沒聯絡的
+    if (r.referredBy && r.outcome === 'new') add(40, `${r.referredBy.company}介紹的`);   // 版本 496：有人背書的先打
     if (r.outcome === 'new') add(8, '還沒打過');
     else if (r.outcome === 'contacted' && !r.nextDate) add(6, '談過但沒排下次');
     if (r.bucket === 'overdue') add(15, `逾期 ${-dayDiff(r.nextDate)} 天`);
@@ -6589,6 +6634,47 @@
     const pin = el('input', { type: 'checkbox', className: 'pin-check', checked: !!r.pinDate });
     const pinLabel = el('label', { className: 'meet-label', title: '這天一定要打：照上限重排、挪到下個上班日、移到下週都不會動到這家' }, [pin, document.createTextNode(' 📌 固定這天')]);
     /*
+     * 沒成的原因（版本 496）：被拒絕、送件沒過不結案。選了原因，日期欄沒自己改過就自動帶幾個月後（額度不夠、銀行還借得到、送件沒過 6 個月，時機未到 3 個月），
+     * 卡片標 ⏳，到期排回來（一天最多 LONG_CAP 家，不擠新名單）；這段期間有增資、遷址、得標等新動靜會提早提醒。
+     * 中租往來的不自動帶日期（它的下次聯絡日是合約結束時間，不動）。選「不用追了」就拿掉。
+     */
+    const longSel = el('select', { className: 'long-sel', title: '被拒絕或送件沒過：選原因，自動排幾個月後再聯絡' });
+    longSel.append(el('option', { value: '', textContent: r.longTrack ? '（照舊）' : '—' }));
+    Object.entries(LONG_REASONS).forEach(([k, [label, mo]]) => longSel.append(el('option', { value: k, textContent: `${label}（${mo} 個月後）` })));
+    if (r.longTrack) longSel.append(el('option', { value: 'off', textContent: '不用追了' }));
+    if (r.longTrack) longSel.value = r.longTrack.reason;
+    longSel.addEventListener('change', () => {
+      const k = longSel.value;
+      if (!LONG_REASONS[k] || r.dealingKind === 'active') return;
+      const untouched = !nextInput.value || nextInput.value === (r.nextDate || '') || nextInput.dataset.longAuto === nextInput.value;
+      if (!untouched) return;
+      const got = window.Holidays ? window.Holidays.nextWorkday(addMonths(todayISO(), LONG_REASONS[k][1])) : { iso: addMonths(todayISO(), LONG_REASONS[k][1]) };
+      nextInput.value = got.iso; nextInput.dataset.longAuto = got.iso;
+      nextInput.dispatchEvent(new Event('change'));
+    });
+    /*
+     * 拜訪完有沒有請對方介紹（版本 496）：約的那天到了、7 天內還沒記拜訪後的紀錄，記錄欄多一題。
+     * 選「介紹了公司」，存完直接開新增客戶，記下是哪家介紹的、排到最前。不選也能存；答了的會記在這則紀錄上（askRef），覆盤算開口率。
+     */
+    const justVisited = (() => {
+      const ids = [r.id, ...members.map((m) => m.id)];
+      const day0 = todayISO();
+      return ids.some((id) => {
+        const l = latestMeetLog(id);
+        if (!l || !l.meetingDate || l.meetingDate > day0 || -dayDiff(l.meetingDate) > 7) return false;
+        return !state.logs.some((o) => ids.includes(o.recordId) && o.logId !== l.logId && (o.date || '') >= l.meetingDate && (o.createdAt || 0) > (l.createdAt || 0));
+      });
+    })();
+    let askRef = '';
+    const refRow = el('div', { className: 'row ref-ask', hidden: !justVisited }, [el('span', { className: 'muted', textContent: '🤝 拜訪時有請對方介紹嗎？' })]);
+    const refBtns = [['no', '沒問'], ['asked', '問了，沒介紹'], ['gave', '介紹了公司']].map(([k, label]) => {
+      const b = el('button', { className: 'btn btn-tiny', type: 'button', textContent: label });
+      b.onclick = () => { askRef = askRef === k ? '' : k; refBtns.forEach((x) => x.classList.toggle('is-on', x.dataset.k === askRef)); };
+      b.dataset.k = k;
+      return b;
+    });
+    refRow.append(...refBtns);
+    /*
      * 打到一半的草稿保存在這台裝置（每家各一份）。
      *
      * 打字打到一半接到另一通、關掉視窗、按了提醒或連結讓詳細頁重畫，字就不見了。
@@ -6769,6 +6855,7 @@
         logTarget = meet.checked && groupVisit && groupVisit.owner !== r.id ? groupVisit.owner : r.id;
         await window.Store.addLog({
           recordId: logTarget, date: today, text, outcome: outcomeSel.value, createdAt,
+          ...(askRef ? { askRef } : {}),
           // 約到見面：記在這則紀錄上，本週節奏算「約到幾個」、週三列拜訪名單用
           ...(meet.checked ? { meeting: true, meetingDate: picked || '', meetingDepart: departInput.value || '', meetingArrive: arriveInput.value || '' } : {}),
         });
@@ -6792,6 +6879,8 @@
           lastDate: today,
           pinDate: !!(pin.checked && picked),
           ...(cooled === 'cold' ? { cold: today } : outcomeSel.value !== 'noanswer' ? { cold: '' } : {}),
+          ...(longSel.value === 'off' ? { longTrack: null }
+            : LONG_REASONS[longSel.value] && (!r.longTrack || r.longTrack.reason !== longSel.value) ? { longTrack: { reason: longSel.value, since: today } } : {}),
         });
       } catch (err) {
         fail(err, '紀錄已存好，但結果與下次聯絡日沒寫進去');
@@ -6811,7 +6900,8 @@
       // 版本 447：這一家是今天要打的 → 直接開下一家，不用回名單再點
       render();
       closeOverlays();
-      openNextDue(spot, r.id);
+      if (askRef === 'gave') openNewCustomer({ referrer: { id: r.id, company: r.company } });
+      else openNextDue(spot, r.id);
       scheduleSync();
     };
     // 「讓 AI 整理」「訊息草稿」拿掉了（使用者：「把詳細頁裡的訊息草稿跟讓ai整理刪掉，我用不到」）
@@ -6820,6 +6910,9 @@
       el('span', { className: 'muted', textContent: '下次聯絡' }), withDateHint(nextInput, true), meetLabel, meetTimes, pinLabel, save,
     ]));
     form.append(quick);
+    form.append(el('div', { className: 'row long-row' }, [el('span', { className: 'muted', textContent: '⏳ 沒成的原因' }), longSel,
+      el('span', { className: 'muted', textContent: r.longTrack ? `長期追蹤中（${dateLabel(r.longTrack.since)} 起）` : '被拒絕、送件沒過就選，到期自動排回來' })]));
+    form.append(refRow);
     if (groupVisit) {
       const t = [groupVisit.log.meetingDepart ? `${groupVisit.log.meetingDepart} 出發` : '', groupVisit.log.meetingArrive ? `${groupVisit.log.meetingArrive} 抵達` : ''].filter(Boolean).join('・');
       form.append(el('p', { className: 'muted meet-current', textContent: `🚗 ${groupVisit.owner === r.id ? '這家' : `同老闆的「${groupVisit.company}」`}約了 ${dateLabel(groupVisit.log.meetingDate)}${t ? ` ${t}` : ''} 拜訪；勾「約到拜訪」改的就是這次，拜訪完在這裡記一筆就算去過了。` }));
@@ -6874,6 +6967,29 @@
         sec.append(el('p', { className: 'row deal-won-row' }, [el('span', { className: 'muted', textContent: '成交日' }), won,
           el('span', { className: 'muted', textContent: '（填了，3 個月後提醒回訪、請他介紹）' })]),
           el('p', { className: 'row revenue-row' }, [el('span', { className: 'muted', textContent: '營業額' }), rev, revHint]));
+      }
+      /*
+       * 怎麼來的、誰介紹的、介紹過誰（版本 496）。來源沒選就照 channelOf 自動帶（寫明是自動的），選了以自己選的為準。
+       * 「＋ 他介紹的公司」：拜訪或回訪時對方介紹了別家，從這裡新增，那家記下介紹人、排今天最前面。
+       */
+      {
+        const chSel = el('select', { className: 'channel-sel' });
+        const autoCh = channelOf({ ...r, channelSet: '' });
+        chSel.append(el('option', { value: '', textContent: autoCh ? `自動：${CHANNEL_LABEL[autoCh]}` : '未填' }));
+        Object.entries(CHANNEL_LABEL).forEach(([k, label]) => chSel.append(el('option', { value: k, textContent: label })));
+        chSel.value = r.channelSet || '';
+        chSel.onchange = async () => {
+          try { await saveState(r.id, { channel: chSel.value }); } catch (err) { console.error('來源存不進去', err); toast(`來源存不進去：${err && err.message ? err.message : err}`); return; }
+          toast(chSel.value ? `已記：${CHANNEL_LABEL[chSel.value]}` : '來源改回自動'); render(); scheduleSync();
+        };
+        const kids = allViews().filter((v) => v.referredBy && v.referredBy.id === r.id);
+        const link = (id, name) => { const a = el('button', { className: 'btn btn-tiny', type: 'button', textContent: name }); a.onclick = () => { closeOverlays(); openDetail(id); }; return a; };
+        const addRef = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '＋ 他介紹的公司', title: '對方介紹了別家：新增那家，記下是這家介紹的、排今天最前面' });
+        addRef.onclick = () => { closeOverlays(); openNewCustomer({ referrer: { id: r.id, company: r.company } }); };
+        const refBits = [];
+        if (r.referredBy) refBits.push(el('span', { className: 'muted', textContent: '介紹人' }), allViews().some((v) => v.id === r.referredBy.id) ? link(r.referredBy.id, r.referredBy.company) : el('span', { textContent: r.referredBy.company }));
+        if (kids.length) refBits.push(el('span', { className: 'muted', textContent: `介紹過 ${kids.length} 家` }), ...kids.map((v) => link(v.id, `${v.company}${v.dealWon ? '（成交）' : ''}`)));
+        sec.append(el('p', { className: 'row channel-row' }, [el('span', { className: 'muted', textContent: '怎麼來的' }), chSel, ...refBits, addRef]));
       }
       sec.append(el('p', { className: `dealing-verdict visit-${r.visitKind}` }, [
         el('strong', { textContent: r.visitKind === 'yes' ? '有拜訪' : '無拜訪' }),
@@ -7300,11 +7416,15 @@
   /** 手動新增一筆客戶（例如客戶轉介或名片）。 */
   const CARD_PROMPT = ['我會附上一張名片的照片，請讀出來，照下面的格式回（我會整段貼回系統自動填表）。只回這幾行，看不到或沒有的欄位寫「無」，不要猜：',
     '公司名稱：', '統一編號：', '聯絡人：（姓名）', '職稱：', '電話：（公司電話，含分機）', '手機：', '地址：', '產業別：（看名片上的營業項目判斷，一個詞）'].join('\n');
-  function openNewCustomer() {
+  /** opts.referrer＝{ id, company }：轉介紹（版本 496），存好記下是哪家介紹的、排今天、排最前 */
+  function openNewCustomer(opts = {}) {
+    const referrer = opts && opts.referrer && opts.referrer.company ? opts.referrer : null;
     const host = $('#editorBody');
     host.textContent = '';
-    host.append(el('h2', { textContent: '手動新增客戶' }));
-    host.append(el('p', { className: 'muted', textContent: '來源會標記為「手動新增」，和匯入的名單分開管理。' }));
+    host.append(el('h2', { textContent: referrer ? `新增「${referrer.company}」介紹的公司` : '手動新增客戶' }));
+    host.append(el('p', { className: 'muted', textContent: referrer
+      ? '來源標「手動新增」、怎麼來的記「轉介紹」，卡片標 🤝 誰介紹的；下次聯絡日預設今天，排在今天要打的最前面。'
+      : '來源會標記為「手動新增」，和匯入的名單分開管理。' }));
     const form = editForm({ nextDate: todayISO() });
 
     /*
@@ -7353,7 +7473,7 @@
      */
     const cardBtn = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '📇 拍名片給分身讀', title: '複製讀名片的指示、打開 Claude；你在那邊附上名片照片送出，回覆貼回上面的框' });
     cardBtn.onclick = () => {
-      if (!isPhone() && !twinUrl()) { openTwinSetup(() => openNewCustomer()); return; }
+      if (!isPhone() && !twinUrl()) { openTwinSetup(() => openNewCustomer(opts)); return; }
       sendToTwin(CARD_PROMPT, '讀名片的指示');
       kvNote.textContent = '到 Claude 那邊貼上指示、附上名片照片送出；分身回覆後整段複製，貼到上面的框。';
     };
@@ -7381,7 +7501,10 @@
         const d = view(dup);
         const bits = [`來源：${dup.source}`, d.lastDate ? `最近聯絡 ${dateLabel(d.lastDate)}` : '',
           d.nextDate ? `下次 ${dateLabel(d.nextDate)}` : ''].filter(Boolean).join('　');
-        const open = await askConfirm(`「${dup.company}」已經在名單裡了。\n${bits}\n\n`
+        if (referrer && !d.referredBy && dup.id !== referrer.id) {
+          try { await saveState(dup.id, { referredBy: { id: referrer.id, company: referrer.company } }); scheduleSync(); } catch (err) { console.error('介紹人存不進去', err); }
+        }
+        const open = await askConfirm(`「${dup.company}」已經在名單裡了。\n${bits}${referrer ? `\n已記下是「${referrer.company}」介紹的。` : ''}\n\n`
           + '不會再新增一筆。要打開既有的那一筆嗎？\n'
           + '按「確定」打開；按「取消」留在這裡繼續改。');
         if (open) { closeOverlays(); render(); openDetail(dup.id); }
@@ -7418,11 +7541,14 @@
         await unDropCompanies([record]);
       }
       await window.Store.saveRecords([record]);
+      if (referrer) {
+        try { await saveState(id, { referredBy: { id: referrer.id, company: referrer.company } }); } catch (err) { console.error('介紹人存不進去', err); }
+      }
       await reload();
       closeOverlays();
       render();
       openDetail(id);
-      toast('已新增客戶');
+      toast(referrer ? `已新增「${referrer.company}」介紹的客戶` : '已新增客戶');
       scheduleSync();
       checkNewRecords([id]);
     };
@@ -9303,7 +9429,7 @@ export default {
      * 填了成交日的，依名單來源與「符合：」的訊號計數；營業額（電話上問到的）有記的，算幾家在 8,000 萬～3 億。只有家數，沒有公司名。
      * 累積幾十筆之後拿來看哪些公開線索真的帶來成交、刪掉沒用的。
      */
-    const deals = { n: 0, byOrigin: {}, bySignal: {}, byPublic: {}, noPublic: 0, byMonth: {}, revenue: { n: 0, inRange: 0, below: 0, above: 0, wonInRange: 0 } };
+    const deals = { n: 0, byOrigin: {}, byChannel: {}, bySignal: {}, byPublic: {}, noPublic: 0, byMonth: {}, revenue: { n: 0, inRange: 0, below: 0, above: 0, wonInRange: 0 } };
     views.forEach((v) => {
       const wan = Number(v.revenueWan) || 0;
       if (wan > 0) {
@@ -9314,17 +9440,37 @@ export default {
       deals.n += 1;
       const o = freshOrigin(v) || (isFresh(v) ? '每日新名單（其他）' : '主力名單／自己找的');
       deals.byOrigin[o] = (deals.byOrigin[o] || 0) + 1;
+      { const ch = CHANNEL_LABEL[v.channel] || '未填'; deals.byChannel[ch] = (deals.byChannel[ch] || 0) + 1; }
       const m = String(v.notesRaw || '').match(/符合：([^；\n]+)/);
       if (m) [...new Set(m[1].split('、').map(sigName).filter(Boolean))].forEach((sg) => { deals.bySignal[sg] = (deals.bySignal[sg] || 0) + 1; });
       const mo = month(v.dealWon); if (mo) deals.byMonth[mo] = (deals.byMonth[mo] || 0) + 1;
       publicTagsOf(v).forEach((t) => { deals.byPublic[t] = (deals.byPublic[t] || 0) + 1; });
       if (!publicTagsOf(v).length) deals.noPublic += 1;
     });
+    /*
+     * 版本 496：分來源算（家數、打過、約到、成交）、長期追蹤幾家（依原因）、拜訪後開口要介紹的結果（每月：沒問／問了沒介紹／介紹了）。
+     * 只有家數，沒有公司名。
+     */
+    const channels = {};
+    views.forEach((v) => {
+      const k = CHANNEL_LABEL[v.channel] || '未填';
+      const c = channels[k] || (channels[k] = { n: 0, called: 0, met: 0, won: 0 });
+      c.n += 1; if (v.lastDate) c.called += 1; if (everMet(v.id)) c.met += 1; if (v.dealWon) c.won += 1;
+    });
+    const longTrack = { n: 0, byReason: {} };
+    views.forEach((v) => { if (!v.longTrack) return; longTrack.n += 1; const k = LONG_REASONS[v.longTrack.reason][0]; longTrack.byReason[k] = (longTrack.byReason[k] || 0) + 1; });
+    const askRefByMonth = {};
+    state.logs.forEach((l) => {
+      if (!l.askRef) return;
+      const mo = month(l.date); if (!mo) return;
+      const o = askRefByMonth[mo] || (askRefByMonth[mo] = { no: 0, asked: 0, gave: 0 });
+      if (o[l.askRef] != null) o[l.askRef] += 1;
+    });
     const recent = (o) => Object.fromEntries(Object.keys(o).sort().slice(-6).map((k) => [k, o[k]]));
     return {
       generatedAt: new Date().toISOString(), version: APP_VERSION, device: deviceLabel(),
       customers: views.length, settings: { mainCap: mainCap(), newQuota: newQuota() },
-      funnel: f, deals, freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), byList, meetByMonth: recent(meetByMonth),
+      funnel: f, deals, channels, longTrack, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), byList, meetByMonth: recent(meetByMonth),
       usage: Object.fromEntries(Object.entries(usageLoad()).map(([m, o]) => [m, Object.fromEntries(Object.entries(o).filter(([k]) => usageKeyOk(k)))])),
     };
   }
