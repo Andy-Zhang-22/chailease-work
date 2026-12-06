@@ -15,6 +15,8 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 # 版本 483：順便叫工廠清冊（每月 19 日起抓一次，出錯不影響這支）
 try { & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'factory-monthly.ps1') } catch { Write-Host "工廠清冊沒抓成：$($_.Exception.Message)" }
+# 版本 503：順便叫公司／商業登記清冊（每月 6 日起抓一次，出錯不影響這支）
+try { & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'gcis-monthly.ps1') } catch { Write-Host "登記清冊沒抓成：$($_.Exception.Message)" }
 $dir = if ($env:CHAILEASE_STAMP_DIR) { $env:CHAILEASE_STAMP_DIR } else { $env:LOCALAPPDATA }
 $stamp = Join-Path $dir 'chailease-industry-last.txt'
 $log = Join-Path $dir 'chailease-industry.log'
