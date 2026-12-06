@@ -111,8 +111,8 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  const ec=await pg.evaluate(async()=>(await window.Einv.dailyCandidates()).map(r=>r.name+'|'+r._why));
  chk(ec.length===2 && /^新開發票有限公司\|符合：利率不敏感（剛開電子發票）、有電話、資本額 300～6,000 萬、我的分公司、成立 2～7 年、剛導入 3 個月內$/.test(ec[0]), `剛開電子發票的候選照優先順序、寫符合哪幾條：${ec.join(' / ')}`);
  chk(!fed.some(f=>/請人|名祿|晨光|發票/.test(f.company)), `不保底：只有請人、進出口、發票訊號的這輪沒輪到：${fed.map(f=>f.company).join('|')}`);
- // 版本 487（使用者 12/05：成交的多半是小公司、銀行不好借）：跟同業借過的三家（禾泰、泓宇、巨鎰）拉回最前，本期增資的三家再補那輪才輪到；本期擴張的甲一照舊剔除
- chk(['禾泰精密工業有限公司','泓宇塑膠射出有限公司','巨鎰金屬製品有限公司'].every(n=>fed.some(f=>f.company===n)) && !fed.some(f=>/乙二|丙三|丁四|甲一/.test(f.company)), `跟同業借的三家先（版本 487）；本期增資的三家這輪沒輪到、本期擴張的甲一照舊剔除：${fed.map(f=>f.company).join('|')}`);
+ // 版本 489（使用者 12/06 選「拿掉行業剔除＋同業借退回」）：只跟同業借、沒有成長訊號的三家（禾泰、泓宇、巨鎰）退回後面，本期增資的三家先；本期擴張的甲一照舊剔除
+ chk(['乙二機械股份有限公司','丙三工程有限公司','丁四貿易有限公司'].every(n=>fed.some(f=>f.company===n)) && !fed.some(f=>/禾泰|泓宇|巨鎰|甲一/.test(f.company)), `本期增資的三家先；只跟同業借的三家（版本 489 退回）這輪沒輪到、本期擴張的甲一照舊剔除：${fed.map(f=>f.company).join('|')}`);
  chk(!fed.some(f=>f.company==='昱昌汽車貨運股份有限公司'), `以前刪掉的昱昌不挑：${fed.map(f=>f.company).join('|')}`);
  const order=await pg.evaluate(async()=>{ const c=await window.Chattel.dailyCandidates(); const l=await window.Leads.dailyCandidates(); return {c:c.map(r=>r.cust.name+'|'+r._why), l:l.map(r=>r['公司名稱']+'|'+r._why)}; });
  // 都在名單裡了會是空的；順序要用「藏起來」之前的資料驗：改用 window 上的比較函式不好抓，改看訪談內容寫的符合條件

@@ -2,6 +2,7 @@
 //   1. 每日新名單只給北北桃（登記在其他縣市的剔除，記在 excluded.area）
 //   2. 資本額下限 1,000 萬 → 500 萬
 //   3. 排序：循環型 → 跟同業借過的 → 成立 2～7 年且在擴張的 → 其他
+// 版本 489（使用者 12/06 選「拿掉行業剔除＋同業借退回」）：只跟同業借、沒有成長訊號的退回「其他」；跟同業借＋成長訊號的照舊第二
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
@@ -32,7 +33,7 @@ const IDX=JSON.stringify({generatedAt:'2026-11-28T20:00:00.000Z',cities:['新北
  // 排序的分群
  const r=await pg.evaluate(()=>{ const f=(signals,ageRank)=>window.bankGapRankOf({signals:new Set(signals),ageRank}); return [
    f(['循環借款（5 年 3 筆）','跟同業借（某租賃）'],3), f(['跟同業借（某租賃）'],3), f(['徵才擴編（5→9 件）'],0), f(['徵才擴編（5→9 件）'],1), f(['剛得標（2026/11）'],0), f(['2023/05 剛買廠房'],0) ].join(','); });
- chk(r==='0,1,2,3,3,2', `循環型 0、跟同業借 1、成立 2～7 年＋擴張 2、其他 3：${r}`);
+ chk(r==='0,3,2,3,3,2', `循環型 0、只跟同業借退回 3（版本 489）、成立 2～7 年＋擴張 2、其他 3：${r}`);
  // 每日新名單
  await pg.evaluate(()=>{ localStorage.setItem('new-quota','5'); });
  const d=await pg.evaluate(()=>window.dailyFeed({more:true,awaitPhones:true})); await pg.waitForTimeout(800);
