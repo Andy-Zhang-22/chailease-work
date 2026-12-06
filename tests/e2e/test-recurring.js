@@ -83,6 +83,13 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
  chk(sum.rev===12000, `營業額存起來：${sum.rev}`);
  chk(sum.deals.n===4 && sum.deals.byOrigin['主力名單／自己找的']===4 && sum.deals.revenue.inRange===1 && sum.deals.revenue.wonInRange===1, `摘要的成交來源與營業額：${JSON.stringify(sum.deals)}`);
  chk(!/有限公司/.test(JSON.stringify(sum.deals)), '摘要沒有公司名');
+ // 版本 493：補記成交日（後台 kind=deals）只動名單上有的那幾家；摘要多「成交客戶的公開訊號」；目標行業三類分開算
+ const md=await pg.evaluate(async()=>{ const r=await window.markDeals([{taxId:'71000001',dealWon:'2026-09-30'},{taxId:'71000004',dealWon:'2026-06-15'},{taxId:'99999990',dealWon:'2026-09-30'},{taxId:'71000002',dealWon:'9/30'}]);
+   const s=window.buildSummary(); return { r, won: window.customerViews().find(v=>v.company==='甲級每月有限公司').dealWon, grade: window.customerViews().find(v=>v.company==='甲級每月有限公司').grade, n: s.deals.n, noPublic: s.deals.noPublic, byPublic: s.deals.byPublic }; });
+ chk(md.r.set===1 && md.r.same===1 && md.r.missing===1 && md.r.bad===1, `補記成交日的家數：${JSON.stringify(md.r)}`);
+ chk(md.won==='2026-09-30' && md.grade==='A' && md.n===5, `成交日寫進去、分級沒動、摘要成交 5 家：${md.won} ${md.grade} ${md.n}`);
+ chk(md.noPublic===5 && JSON.stringify(md.byPublic)==='{}', `沒有公開資料時成交都算「沒有公開訊號」：${md.noPublic}`);
+ chk(await pg.evaluate(()=>[window.sigName('目標行業（工程）'),window.sigName('利率不敏感（跟和潤借）'),window.sigName('剛買廠房（2026/03，4,650 萬，現在該打）')].join('|'))==='目標行業（工程）|利率不敏感|剛買廠房', '統計名稱：目標行業留分類、其他去掉括號');
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);
