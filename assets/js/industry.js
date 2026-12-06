@@ -108,7 +108,7 @@
     // SBIR 研發補助（版本 433）：核定年月、補助金額加總（元）、最新那個計畫名；補助來源（版本 435）：SBIR 或臺北市＋領域（臺北市創業補助…）
     const sym = parseYm(o['補助年月']);
     r.sbir = sym ? { ym: sym, amount: Number(String(o['補助金額'] || '').replace(/\D/g, '')) || 0, title: String(o['補助計畫'] || '').trim(), prog: String(o['補助來源'] || '').trim() || 'SBIR', months: monthsSinceYm(sym, today) } : null;
-    // 剛搬進新租辦公室（版本 500）：實價登錄租賃的辦公室／商業用那一戶，跟這家的稅籍地址同一戶，而且起租前後有遷址登記；rent＝月租（元）、area＝坪
+    // 剛搬進新租辦公室（版本 502）：實價登錄租賃的辦公室／商業用那一戶，跟這家的稅籍地址同一戶，而且起租前後有遷址登記；rent＝月租（元）、area＝坪
     const mym = parseYm(o['遷入年月']);
     r.moveIn = mym ? { ym: mym, rent: Number(String(o['遷入月租'] || '').replace(/\D/g, '')) || 0, area: Number(o['遷入坪數']) || 0, months: monthsSinceYm(mym, today) } : null;
     r.years = r.founded ? yearsSince(r.founded, today) : null;
@@ -538,7 +538,7 @@
    * 這一家在這一頁看得到的訊號與排序要素，格式五頁一樣，app.js 的 dailyFeed 依統編合併成一家再算總分。
    */
   /*
-   * 剛搬進新租辦公室（版本 500；使用者 12/06「我記得內政部的實價登錄網站有每月租賃及買賣的名單，可以去交叉比對公司的設立地址」→「你試試看」，「統一都是近三年」）：
+   * 剛搬進新租辦公室（版本 502；使用者 12/06「我記得內政部的實價登錄網站有每月租賃及買賣的名單，可以去交叉比對公司的設立地址」→「你試試看」，「統一都是近三年」）：
    * fetch-industry.mjs 拿實價登錄近三年的辦公室／商業用租約，門牌＋樓層跟稅籍地址同一戶、一戶不超過 2 家公司（3 家以上像商務中心），
    * 而且公司變更登記在起租前 3 個月～後 6 個月有遷址的，才算這家剛搬進去。搬家、租新辦公室多半在擴張，裝潢、押金也要錢。
    */
@@ -546,7 +546,7 @@
   const moveText = (m) => `${ymLabel(m.ym)} 起租${m.area ? `，約 ${Math.round(m.area).toLocaleString()} 坪` : ''}${m.rent ? `，月租 ${Math.round(m.rent / 1e4).toLocaleString()} 萬` : ''}`;
   function dailyFacts(r) {
     const signals = [...new Set(r.kinds.filter((k) => k !== '新建廠房' && k !== '正在蓋廠房' && k !== '進駐新商辦' && k !== '研發補助' && k !== '創業補助' && k !== MOVE_KIND).map(groupSignal))];
-    if (r.moveIn) signals.push(`${MOVE_KIND}（${moveText(r.moveIn)}）`);   // 版本 500：不在需求證據的層級裡，每日新名單的順序不變
+    if (r.moveIn) signals.push(`${MOVE_KIND}（${moveText(r.moveIn)}）`);   // 版本 502：不在需求證據的層級裡，每日新名單的順序不變
     if (r.permit) signals.push(r.permit.stage === '進駐' ? '進駐新商辦' : permitText(r));   // 「正在蓋廠房（造價 1,280 萬）」（版本 365）；進駐的訊號不帶地址（版本 426）
     if (r.sbir) signals.push(`剛拿到${grantWord(r)}補助${r.sbir.amount ? `（補助 ${money(r.sbir.amount)}）` : ''}`);   // 需求證據 D 層（版本 433；排在建照後面，版本 434；臺北市創業補助，版本 435）
     if (isFresh(r)) signals.push(r.kinds.some((k) => VEHICLE.test(k)) ? '剛做車輛業' : '剛出現在產業名單');

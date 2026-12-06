@@ -37,7 +37,7 @@ const OUT = opt('out', 'leads/industry');
 const CITIES = opt('cities', '新北市,臺北市').split(/[,，]/).map((s) => s.trim()).filter(Boolean);
 const PHONES = opt('phones', 'leads/trade/phones.csv');
 const MOVES = !process.argv.includes('--no-moves');
-const monthsAgoYm = (ym, now) => (now.getFullYear() - +String(ym).slice(0, 4)) * 12 + (now.getMonth() + 1 - +String(ym).slice(4, 6));   // 剛搬進新租辦公室（版本 500）
+const monthsAgoYm = (ym, now) => (now.getFullYear() - +String(ym).slice(0, 4)) * 12 + (now.getMonth() + 1 - +String(ym).slice(4, 6));   // 剛搬進新租辦公室（版本 502）
 const MOVES_HIST = opt('moves-hist', '');   // 另外抓到的舊變更清冊資料夾（fetch-leads --out 的那一個；清冊主機擋 Actions，平常不用）
 const RESET = args.includes('--reset-baseline');
 const TPE_NEWS_ONLY = args.includes('--tpe-news-only');   // 版本 445：只更新臺北市核定公告的快取（幾十秒），其他來源不動、industry.csv 不重寫
@@ -741,7 +741,7 @@ async function main() {
     console.log(`  核定 ${TPE_NEWS.months} 個月內 ${ap.rows.toLocaleString()} 列，開放資料沒有的 ${ap.added.toLocaleString()} 列；合計 ${tpeBy.size.toLocaleString()} 家（之後對稅籍檔的營業人名稱）`);
   }
   let tpeHit = 0;
-  // 2g. 剛搬進新租辦公室（版本 500，tools/office-move.mjs）：實價登錄近三年北北桃的辦公室租約；遷址紀錄 moves.csv 累積變更清冊
+  // 2g. 剛搬進新租辦公室（版本 502，tools/office-move.mjs）：實價登錄近三年北北桃的辦公室租約；遷址紀錄 moves.csv 累積變更清冊
   let moveM = null; let moves = new Map();
   if (MOVES) {
     try { moves = readMovesCsv(await fs.readFile(path.join(OUT, 'moves.csv'), 'utf8')); } catch (e) { moves = new Map(); }
