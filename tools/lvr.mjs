@@ -112,3 +112,25 @@ export function matchBought(deals, factories, { maxGap = 36 } = {}) {
   });
   return out;
 }
+
+/*
+ * 剛租廠房（版本 490；使用者 12/06 試算後選「做 4＋2＋1 的工廠段」）：實價登錄的「租賃」檔（x_lvr_land_c.csv）也有門牌到樓層，
+ * 廠房／廠辦的租約跟工廠登記比到同一戶、工廠在起租後 0～12 個月內才登記的，很可能就是這家租的（試算：雙北一季多約 20 家）。
+ * 租賃檔欄位：…,土地位置建物門牌,…,租賃年月日,…,建物型態,主要用途,…,總額元（月租）,…；沒有承租人名稱。
+ * 只有經仲介或包租代管的租約才要申報，自己找房東簽的不在裡面，所以會漏很多，對到的才算數。
+ */
+export function rentalsOf(table, city) {
+  const h = (table[0] || []).map((x) => String(x).trim());
+  const g = (r, n) => String(r[h.indexOf(n)] || '').trim();
+  for (const need of ['土地位置建物門牌', '租賃年月日', '建物型態', '主要用途', '總額元']) if (!h.includes(need)) throw new Error(`實價登錄租賃表頭少了「${need}」，格式變了`);
+  const out = [];
+  table.slice(1).forEach((r) => {
+    if (r.length < 10 || /^[A-Za-z]/.test(String(r[0] || ''))) return;   // 第二列是英文表頭
+    const d = { loc: g(r, '土地位置建物門牌'), date: g(r, '租賃年月日'), type: g(r, '建物型態'), use: g(r, '主要用途'), price: Number(g(r, '總額元')) || 0 };
+    if (!isFactoryDeal(d)) return;
+    d.addr = `${city}${d.loc.replace(/^(新北市|臺北市|台北市)/, '')}`;
+    d.ym = dealYm(d.date);
+    out.push(d);
+  });
+  return out;
+}
