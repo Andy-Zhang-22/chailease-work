@@ -89,6 +89,14 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
  chk(md.r.set===1 && md.r.same===1 && md.r.missing===1 && md.r.bad===1, `補記成交日的家數：${JSON.stringify(md.r)}`);
  chk(md.won==='2026-09-30' && md.grade==='A' && md.n===5, `成交日寫進去、分級沒動、摘要成交 5 家：${md.won} ${md.grade} ${md.n}`);
  chk(md.noPublic===5 && JSON.stringify(md.byPublic)==='{}', `沒有公開資料時成交都算「沒有公開訊號」：${md.noPublic}`);
+ // 版本 497：note＝來源與用途寫進訪談內容；12/05 匯入時那行「已成交（11 月業績）」換掉，名單新增日期不變
+ const nt=await pg.evaluate(async()=>{ const rec=window.customerViews().find(v=>v.company==='丙級半年有限公司'); const added=rec.addedDate;
+   const raw=(await window.Store.allRecords()).find(r=>r.id===rec.id); raw.notesRaw='舊的重點\n2026/11/30 已成交（11 月業績）'; await window.Store.saveRecords([raw]); await window.reloadRecords();
+   const r1=await window.markDeals([{taxId:'71000002',dealWon:'2026-02-28',note:'成交 2026/02、10 月：公司資源戶，週轉金'}]);
+   const r2=await window.markDeals([{taxId:'71000002',dealWon:'2026-02-28',note:'成交 2026/02、10 月：公司資源戶，週轉金'}]);
+   const v=window.customerViews().find(x=>x.company==='丙級半年有限公司'); return { r1, r2, notes: v.notesRaw, added, now: v.addedDate, won: v.dealWon }; });
+ chk(nt.r1.noted===1 && !nt.r2.noted && nt.notes==='舊的重點\n成交 2026/02、10 月：公司資源戶，週轉金' && nt.won==='2026-02-28', `訪談內容換成來源與用途、再跑一次不重複：${JSON.stringify(nt)}`);
+ chk(nt.now===nt.added, `名單新增日期不變：${nt.added} → ${nt.now}`);
  chk(await pg.evaluate(()=>[window.sigName('目標行業（工程）'),window.sigName('利率不敏感（跟和潤借）'),window.sigName('剛買廠房（2026/03，4,650 萬，現在該打）')].join('|'))==='目標行業（工程）|利率不敏感|剛買廠房', '統計名稱：目標行業留分類、其他去掉括號');
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`\n${bad} 項失敗`:'\n全部通過');

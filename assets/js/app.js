@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261206-496';
+  const APP_VERSION = '20261206-497';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -9210,7 +9210,7 @@ export default {
   window.publicTagsOf = publicTagsOf;   // 測試用
 
   /*
-   * 補記成交日（版本 493）：使用者給的成交客戶（統編＋成交日）由後台「名單放進使用者的資料」kind=deals 寫進來。
+   * 補記成交日（版本 493）：使用者給的成交客戶（統編＋成交日；版本 497 起可帶 note＝來源與用途）由後台「名單放進使用者的資料」kind=deals 寫進來。
    * 只動使用者講明成交的那幾家的成交日，其他狀態不碰（別亂幫我標記）。名單上找不到的回報家數。
    */
   async function markDeals(rows) {
@@ -9224,10 +9224,30 @@ export default {
       const vs = byTax.get(t);
       if (!vs) { res.missing += 1; continue; }
       for (const v of vs) {
-        if (v.dealWon === d) { res.same += 1; continue; }
-        await saveState(v.id, { dealWon: d }); res.set += 1;
+        if (v.dealWon === d) res.same += 1;
+        else { await saveState(v.id, { dealWon: d }); res.set += 1; }
+        /*
+         * 成交的來源與用途（版本 497；使用者 12/06 逐家講了「公司資源戶／自己開發／協銷」與資金用途）：寫進訪談內容。
+         * 12/05 匯入時寫的「2026/11/30 已成交（11 月業績）」是誤解（那 15 家是今年到現在的成交，不是 11 月單月），有那一行就換掉，沒有就加在最後。
+         * 訪談內容是名單本身的欄位，同步時看 importedAt 新的贏，所以要一起往前推；名單新增日期照原本的留著。
+         */
+        const note = String((r && r.note) || '').trim();
+        if (!note) continue;
+        const rec = state.records.find((x) => x.id === v.id);
+        if (!rec) continue;
+        const old = String(rec.notesRaw || '');
+        const lines = old.split('\n');
+        const at = lines.findIndex((l) => /已成交（\d+ 月業績）/.test(l));
+        if (at >= 0) lines[at] = note; else if (!old.includes(note)) lines.push(note);
+        const next = lines.filter((l, i) => l || i < lines.length - 1).join('\n').replace(/^\n+/, '');
+        if (next === old) continue;
+        const upd = { ...rec, notesRaw: next, addedDate: rec.addedDate || v.addedDate || null, importedAt: Date.now() };
+        await window.Store.saveRecords([upd]);
+        Object.assign(rec, upd);
+        res.noted = (res.noted || 0) + 1;
       }
     }
+    if (res.noted) touch();
     return res;
   }
   window.markDeals = markDeals;
