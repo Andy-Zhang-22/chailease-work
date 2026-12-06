@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261205-488';
+  const APP_VERSION = '20261206-489';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3556,7 +3556,8 @@
    */
   const EXPAND_RE = /^(半年內增資|本期增資|徵才擴編|104 徵財務主管|剛有新|進駐新商辦|正在蓋|辦公室剛蓋好|廠房剛蓋好|新建物剛蓋好|最近買設備)|剛買廠房/;
   const isYoungGrow = (c) => c.ageRank === 0 && [...c.signals].some((x) => EXPAND_RE.test(x));
-  const bankGapRank = (c) => (isRecurring(c) ? 0 : [...c.signals].some((x) => PEER_RE.test(x)) ? 1 : isYoungGrow(c) ? 2 : 3);
+  // 版本 489（使用者 12/06 看了 11 月覆盤：只跟同業借的 26 家約到 1 家）→ 選「拿掉行業剔除＋同業借退回」：只有跟同業借、沒有成長訊號的退回後面（照需求證據的層），跟同業借＋成長訊號的留在第二群
+  const bankGapRank = (c) => (isRecurring(c) ? 0 : isCombo(c) ? 1 : isYoungGrow(c) ? 2 : 3);
   window.bankGapRankOf = bankGapRank;   // 測試用
   // 只給北北桃（版本 487；使用者：名單只要臺北、新北、桃園的公司）：查不到地址的照列
   const NBT_RE = /^(臺北|台北|新北|桃園)/;
@@ -3611,7 +3612,8 @@
         c.branchRank = Math.min(c.branchRank, f.branchRank);
         c.order = Math.min(c.order, idx);
         // 行業：哪一頁有寫就用哪一頁的，幾頁都有就取最好的那級
-        if (f.industry) { const ir = Math.max(window.Rules && window.Rules.industryRank ? window.Rules.industryRank(f.industry) : 1, notTargetIndRank(f.industry)); if (!c.industry || ir < c.indRank) { c.industry = f.industry; c.indRank = ir; } }
+        // 版本 489：「不是目標」不再擋整個行業（使用者 12/06：「不是目標的部分是有其他原因我才會刪除，跟行業不一定有很大的關係」），只剩固定的行業分級
+        if (f.industry) { const ir = window.Rules && window.Rules.industryRank ? window.Rules.industryRank(f.industry) : 1; if (!c.industry || ir < c.indRank) { c.industry = f.industry; c.indRank = ir; } }
       });
     });
     const out = [...byKey.values()];
@@ -4423,11 +4425,11 @@
       ]));
       {
         const inds = window.notTargetIndustries();
-        if (inds.length) host.append(el('p', { className: 'muted', textContent: `「不是目標」兩次以上的行業，挑新名單時直接剔除（版本 428；364 起排後面）：${inds.map(([i, n]) => `${i}（${n}）`).join('、')}` }));
+        if (inds.length) host.append(el('p', { className: 'muted', textContent: `「不是目標」兩次以上的行業（只是提醒；版本 489 起不再整個行業剔除，被刪的那家本身照舊不會再出現）：${inds.map(([i, n]) => `${i}（${n}）`).join('、')}` }));
         const parts = [...delByOrigin.entries()].filter(([, d]) => d.target).map(([o, d]) => `${o} ${d.target} 家`);
         if (parts.length) host.append(el('p', { className: 'muted', textContent: `最近 90 天刪掉時選「不是目標」的：${parts.join('、')}。只是提醒，不影響排序（版本 356 拿掉排後面那條）。` }));
       }
-      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 500 萬或 5 億以上（版本 487 從 1,000 萬放寬）（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、「不是目標」刪過兩次的行業、營造業（有工地）／本期擴張、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過的（有成長訊號的先）→ 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。商行／企業社一樣要資本額 500 萬以上、成立 10 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
+      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 500 萬或 5 億以上（版本 487 從 1,000 萬放寬）（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除）、營造業（有工地）／本期擴張、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。商行／企業社一樣要資本額 500 萬以上、成立 10 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
       const bi = boostRead(todayISO());
       if (bi.themes.length) {
         const offB = el('button', { className: 'btn btn-tiny boost-off', type: 'button', textContent: '不要了' });
@@ -9231,7 +9233,6 @@ export default {
    * 排到跟顧問、投資業同一級（indRank 2）。是排序不是門檻；「每天打得完幾家」視窗會列出來。
    */
   let delByIndustry = new Map();   // 行業 → 最近 90 天「不是目標」的次數
-  const notTargetIndRank = (industry) => ((delByIndustry.get(String(industry || '').trim()) || 0) >= 2 ? 2 : 0);
   async function refreshDeleted() {
     try {
       const tombs = (await window.Store.getTombstones()).companies || {};
