@@ -201,7 +201,7 @@ test('fetch-industry 第五批（版本 433）：SBIR 核定名單只收有統�
   assert.equal(j.total, 1);
   assert.deepEqual(t.sbirCacheToMap(JSON.parse(JSON.stringify(j))).get('12345678'), { ym: '202603', amount: 1300000, title: 'B', n: 2 });
   assert.equal(t.sbirCacheToMap(null).size, 0);
-  assert.equal(t.SBIR.id, 26131); assert.equal(t.HEAD.slice(-7, -3).join(','), '補助年月,補助金額,補助計畫,補助來源'); assert.equal(t.HEAD.slice(-3).join(','), '遷入年月,遷入月租,遷入坪數');   // 版本 502 在後面加了遷入三欄
+  assert.equal(t.SBIR.id, 26131); assert.equal(t.HEAD.slice(-10, -6).join(','), '補助年月,補助金額,補助計畫,補助來源'); assert.equal(t.HEAD.slice(-6).join(','), '遷入年月,遷入月租,遷入坪數,買入年月,買入總價,買入坪數');   // 版本 502 在後面加了遷入三欄、504 加買入三欄
   // 分頁
   const r = I.toRecord({ 統編: '56789016', 名稱: '癸科技股份有限公司', 類別: '研發補助', 地址: '新北市新莊區', 資本額: '20000000', 首見年月: '202610', 補助年月: '202608', 補助金額: '1000000', 補助計畫: '手術器械 AI 視覺辨識' }, TODAY, '202610');
   assert.deepEqual(r.sbir, { ym: { y: 2026, m: 8 }, amount: 1000000, title: '手術器械 AI 視覺辨識', prog: 'SBIR', months: 4 }, '補助來源空白＝SBIR（版本 435 以前的檔）');
@@ -235,8 +235,9 @@ test('fetch-industry 第六批（版本 435）：臺北市產業發展獎勵補�
   assert.deepEqual({ ...by.get(a.name), keys: undefined }, { ...a, ym: '202609', amount: 3000000, title: 'B', prog: '臺北市創新研發', kind: '研發補助', n: 2, keys: undefined }, '同一筆只算一次；兩個計畫加總、留最新的領域與計畫名');
   assert.equal(t.TPE_GRANT.id, 121519); assert.equal(t.TPE_GRANT.city, '臺北市');
   const row = t.toRow({ taxId: '12345678', name: '甲', kinds: ['創業補助'], address: '臺北市內湖區', firstYm: '202611', sbir: { ym: '202603', amount: 1000000, title: '雲端報價平台', n: 1, prog: '臺北市創業補助' } });
-  assert.deepEqual(row.slice(20), ['202603', 1000000, '雲端報價平台', '臺北市創業補助', '', '', '']);
-  assert.deepEqual(t.toRow({ taxId: '12345678', name: '甲', kinds: ['剛搬進新租辦公室'], address: '臺北市', firstYm: '202611', moveIn: { ym: '202603', rent: 150000, area: 81.6 } }).slice(24), ['202603', 150000, 82]);
+  assert.deepEqual(row.slice(20), ['202603', 1000000, '雲端報價平台', '臺北市創業補助', '', '', '', '', '', '']);
+  assert.deepEqual(t.toRow({ taxId: '12345678', name: '甲', kinds: ['剛搬進新租辦公室'], address: '臺北市', firstYm: '202611', moveIn: { ym: '202603', rent: 150000, area: 81.6 } }).slice(24), ['202603', 150000, 82, '', '', '']);
+  assert.deepEqual(t.toRow({ taxId: '12345678', name: '甲', kinds: ['剛買辦公室／廠辦'], address: '臺北市', firstYm: '202611', buyIn: { ym: '202602', price: 52000000, area: 120.4 } }).slice(24), ['', '', '', '202602', 52000000, 120]);
   // 分頁
   const r = I.toRecord({ 統編: '56789018', 名稱: '丑科技有限公司', 類別: '創業補助', 地址: '臺北市內湖區', 資本額: '5000000', 首見年月: '202610', 補助年月: '202603', 補助金額: '1000000', 補助計畫: '雲端報價平台', 補助來源: '臺北市創業補助' }, TODAY, '202610');
   assert.deepEqual(r.sbir, { ym: { y: 2026, m: 3 }, amount: 1000000, title: '雲端報價平台', prog: '臺北市創業補助', months: 9 });
@@ -313,4 +314,13 @@ test('剛搬進新租辦公室（版本 502）：訊號帶起租年月、坪數�
   assert.ok(sig.includes('剛搬進新租辦公室（2026/03 起租，約 82 坪，月租 15 萬）'), sig.join('|'));
   assert.ok(!sig.includes('剛搬進新租辦公室'));
   assert.match(I.cardFacts(r).info, /剛搬進新租辦公室（2026\/03 起租，約 82 坪，月租 15 萬）/);
+});
+
+test('剛買辦公室／廠辦（版本 504）：訊號帶交易年月、坪數、總價；類別本身不再重複一個訊號', () => {
+  const r = I.toRecord({ 統編: '45678902', 名稱: '己科技有限公司', 類別: '剛買辦公室／廠辦', 地址: '新北市新莊區甲路100號5樓', 資本額: '20000000', 首見年月: '202612', 買入年月: '202602', 買入總價: '52000000', 買入坪數: '120' }, TODAY, '202610');
+  assert.deepEqual(r.buyIn.ym, { y: 2026, m: 2 });
+  const sig = I.dailyFacts(r).signals;
+  assert.ok(sig.includes('剛買辦公室／廠辦（2026/02 買，約 120 坪，總價 5,200 萬）'), sig.join('|'));
+  assert.ok(!sig.includes('剛買辦公室／廠辦'));
+  assert.match(I.cardFacts(r).info, /剛買辦公室／廠辦（2026\/02 買，約 120 坪，總價 5,200 萬）/);
 });

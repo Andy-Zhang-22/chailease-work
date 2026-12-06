@@ -11,8 +11,11 @@
  * 變更清冊網站只留 6 期（fetch-leads --prune 6），所以遷址紀錄另外累積在 leads/industry/moves.csv（統編,遷址年月…），每月把 leads/ 裡的那幾期併進去。
  *   試過清冊對不到的改查商工登記開放 API 的「最近核准變更日」：拿清冊涵蓋的月份對答案，對到的 103 家清冊上全都不是遷址
  *   （是改選董監、增資之類），等於一半以上是續租的舊房客，所以不用，只認清冊上的遷址。
- *   清冊的主機（serv.gcis.nat.gov.tw）2026/12 起擋 Actions（403）；清冊沒有新的期別，這一類就不會有新的。
+ *   清冊的主機（serv.gcis.nat.gov.tw）2026/12 起擋 Actions（403），改由公司電腦每月下載（版本 503，tools/gcis-monthly.ps1）。
  * 範圍：臺北市、新北市、桃園市（使用者只要北北桃），跟產業名單其他類別的縣市設定無關。
+ *
+ * 剛買辦公室／廠辦（版本 504，使用者 2026/12/06「做成籤」）：同一套，改用實價登錄的「買賣」（_a.csv），辦公室、店面、廠辦，
+ *   遷址在交易前 3 個月～交易後 12 個月（買了要交屋、裝修，搬得比租的晚）。試算 96 筆。工廠的買賣是新設工廠那邊的「剛買廠房」。
  *
  * 實價登錄季檔：https://plvr.land.moi.gov.tw/DownloadSeason?season=115S3&type=zip&fileName=lvr_landcsv.zip（Actions 探路確認）
  *   a_／f_／h_lvr_land_c.csv＝臺北／新北／桃園的租賃；欄位 土地位置建物門牌,租賃年月日,建物型態,主要用途,建物總面積平方公尺,總額元（月租）…
@@ -24,6 +27,7 @@ import { parseCsv } from './fetch-factory.mjs';
 import { addrKey, floorsOf, sameUnit, dealYm, recentSeasons, isFactoryDeal } from './lvr.mjs';
 
 export const MOVE_KIND = '剛搬進新租辦公室';
+export const BUY_KIND = '剛買辦公室／廠辦';
 export const MOVE_CITIES = { 臺北市: 'a', 新北市: 'f', 桃園市: 'h' };
 export const MOVE_MONTHS = 36;
 const LVR = (season) => `https://plvr.land.moi.gov.tw/DownloadSeason?season=${season}&type=zip&fileName=lvr_landcsv.zip`;
@@ -63,25 +67,55 @@ export function officeLeasesOf(table, city) {
   return out;
 }
 
+/** 辦公室／商業用、廠辦的買賣（純工廠不要：那是「剛買廠房」） */
+export const isOfficeBuy = (d) => /商業|辦公|事務所|店舖|店鋪|一般服務|研究發展|工商/.test(d.use || '') || /辦公商業|店面|廠辦/.test(d.type || '');
+
+/** 實價登錄買賣 CSV 的表格 → [{ addr, ym, price(總價元), area(坪), k }] */
+export function officeBuysOf(table, city) {
+  const h = (table[0] || []).map((x) => String(x).trim());
+  const g = (r, n) => String(r[h.indexOf(n)] || '').trim();
+  for (const need of ['土地位置建物門牌', '交易年月日', '建物型態', '主要用途', '總價元']) if (!h.includes(need)) throw new Error(`實價登錄買賣表頭少了「${need}」，格式變了`);
+  const out = [];
+  table.slice(1).forEach((r) => {
+    if (r.length < 10 || /^[A-Za-z]/.test(String(r[0] || ''))) return;
+    const d = { loc: g(r, '土地位置建物門牌'), type: g(r, '建物型態'), use: g(r, '主要用途') };
+    if (!isOfficeBuy(d)) return;
+    const addr = `${city}${d.loc.replace(/^(新北市|臺北市|台北市|桃園市)/, '')}`;
+    const k = unitKey(addr); const ym = dealYm(g(r, '交易年月日'));
+    if (!k || !ym) return;
+    out.push({ addr, ym, price: Number(g(r, '總價元')) || 0, area: (Number(g(r, '建物移轉總面積平方公尺')) || 0) / PING, k });
+  });
+  return out;
+}
+
 /** 實價登錄最近 seasons 季 → 北北桃的辦公室租約（起租 MOVE_MONTHS 個月內）；一季都抓不到回 null */
-export async function fetchOfficeLeases({ seasons = 13, now = new Date(), ua = 'Mozilla/5.0' } = {}) {
-  const out = []; let got = 0;
+export async function fetchOfficeLeases(opts = {}) { const r = await fetchOfficeDeals(opts); return r ? r.leases : null; }
+
+/** 同上，一次抓租賃與買賣 → { leases, buys }；一季都抓不到回 null */
+export async function fetchOfficeDeals({ seasons = 13, now = new Date(), ua = 'Mozilla/5.0' } = {}) {
+  const out = []; const buys = []; let got = 0;
   for (const s of recentSeasons(seasons, now)) {
     try {
       const res = await fetch(LVR(s), { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(300000) });
       const buf = Buffer.from(await res.arrayBuffer());
       if (!res.ok || buf.length < 1000) { console.log(`  實價登錄 ${s}：HTTP ${res.status}（${buf.length} bytes），跳過`); continue; }
-      const ents = zipEntries(buf); let n = 0;
+      const ents = zipEntries(buf); let n = 0; let b = 0;
       for (const [city, L] of Object.entries(MOVE_CITIES)) {
         const e = ents.find((x) => x.name.toLowerCase() === `${L}_lvr_land_c.csv`);
-        if (!e) continue;
-        const part = officeLeasesOf(parseCsv(zipRead(buf, e).toString('utf8')), city).filter((d) => monthsAgo(d.ym, now) <= MOVE_MONTHS);
-        n += part.length; out.push(...part);
+        if (e) {
+          const part = officeLeasesOf(parseCsv(zipRead(buf, e).toString('utf8')), city).filter((d) => monthsAgo(d.ym, now) <= MOVE_MONTHS);
+          n += part.length; out.push(...part);
+        }
+        const ea = ents.find((x) => x.name.toLowerCase() === `${L}_lvr_land_a.csv`);
+        if (ea) {
+          const part = officeBuysOf(parseCsv(zipRead(buf, ea).toString('utf8')), city).filter((d) => monthsAgo(d.ym, now) <= MOVE_MONTHS);
+          b += part.length; buys.push(...part);
+        }
       }
-      got += 1; console.log(`  實價登錄 ${s}：辦公室／商業用租約 ${n} 筆`);
+      got += 1; console.log(`  實價登錄 ${s}：辦公室／商業用租約 ${n} 筆、辦公室／廠辦買賣 ${b} 筆`);
     } catch (e) { console.log(`  實價登錄 ${s}：${e.message}，跳過`); }
   }
-  return got ? out : null;
+  return got ? { leases: out, buys } : null;
 }
 
 /* ---------------- 遷址紀錄 ---------------- */
@@ -156,7 +190,7 @@ export function moveMatcher(leases, moves, { crowd = 3, before = 3, after = 6 } 
         const mv = moves.get(id);
         if (!mv || ![...mv].some((ym) => { const x = mdiff(d.ym, ym); return x >= -before && x <= after; })) { noMove += 1; return; }
         const have = out.get(id);
-        if (!have || d.ym > have.ym) out.set(id, { ym: d.ym, rent: d.rent, area: d.area, name: half(cells[3]), address: half(cells[0]), cells });
+        if (!have || d.ym > have.ym) out.set(id, { ym: d.ym, rent: d.rent, price: d.price, area: d.area, name: half(cells[3]), address: half(cells[0]), cells });
       });
       return { by: out, crowded, noMove, cand: cand.length };
     },
