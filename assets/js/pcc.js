@@ -512,8 +512,28 @@
    * 每日新名單揉合用（使用者：「除了商行那頁外其他五頁揉在一起，照總分挑但每分頁至少保底」）：
    * 這一家在這一頁看得到的訊號與排序要素，格式五頁一樣，app.js 的 dailyFeed 依統編合併成一家再算總分。
    */
+  /*
+   * 得標金額超過資本額 2 倍（版本 490；使用者 12/06 試算後選「做 4＋2＋1 的工廠段」）：最近三件（同一標只算一次）加起來 ≥ 資本額 2 倍，
+   * 要先墊工料、押履約保證金，週轉壓力大，而且每次得標都要再動用。試算：雙北資本額 500 萬～5 億的 2,862 家裡 148 家。
+   * 開口契約、單價決標、年度契約的決標金額是上限、分年請款，不是一次要墊的錢：扣掉它們還超過的照寫；要算進它們才超過的寫「含開口契約」。
+   * 不在需求證據的層級裡，每日新名單的順序不變；資本額還沒查到的不算。
+   */
+  const OPEN_RE = /開口|單價|年度/;
+  function bigAward(r) {
+    if (!r.capital) return '';
+    const seen = new Map();
+    (r.recent && r.recent.length ? r.recent : [{ tender: r.tender, agency: r.agency, amount: r.amount }]).forEach((x) => seen.set(`${x.tender}|${x.agency}`, x));
+    let total = 0; let firm = 0;
+    seen.forEach((x) => { total += x.amount || 0; if (!OPEN_RE.test(x.tender || '')) firm += x.amount || 0; });
+    const times = (n) => `${(Math.floor((n / r.capital) * 10) / 10).toLocaleString()} 倍`;
+    if (firm >= 2 * r.capital) return `得標金額超過資本額 2 倍（${times(firm)}）`;
+    if (total >= 2 * r.capital) return `得標金額超過資本額 2 倍（${times(total)}，含開口契約）`;
+    return '';
+  }
   function dailyFacts(r) {
-    return { key: String(r.taxId || '').replace(/\D/g, '') || String(r.name || '').replace(/\s/g, ''), name: r.name, signals: (r.regMonths != null && r.regMonths < 3) ? [`剛得標${r.amount ? `（${money(r.amount)}）` : ''}`] : [],
+    const big = bigAward(r);
+    return { key: String(r.taxId || '').replace(/\D/g, '') || String(r.name || '').replace(/\s/g, ''), name: r.name,
+      signals: [...((r.regMonths != null && r.regMonths < 3) ? [`剛得標${r.amount ? `（${money(r.amount)}）` : ''}`] : []), ...(big ? [big] : [])],
       ageRank: ageRankOf(r), capOk: capRank(r) === 0, phone: !!r.tel, branchRank: branchRank(r), industry: '', mobile: phoneKinds(r).has('M') };
   }
   /*
@@ -535,5 +555,5 @@
     const r = factIdx.get(String(taxId || '').replace(/\D/g, ''));
     return r ? cardFacts(r) : null;
   }
-  global.Pcc = { show, ensureData, lookup, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, orgOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY };
+  global.Pcc = { bigAward, show, ensureData, lookup, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, orgOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY };
 })(window);
