@@ -59,12 +59,12 @@ async function main() {
   const caps = new Map();
   for await (const line of rl) { const c = parseLine(line); if (c.length < 10) continue; mR.see(c); mB.see(c); }
   const { Registry } = createRequire(import.meta.url)('../tests/load.js').loadModules(['registry'], { fetch: (url, init = {}) => fetch(url, { ...init, headers: { ...(init.headers || {}), 'User-Agent': UA }, signal: init.signal || AbortSignal.timeout(30000) }) });
-  let fails = 0;
+  let fails = 0; const chg = new Map();
   const lookup = async (id) => {
     const r = await Registry.lookupCompany({ taxId: id }, { useMirror: true });
     if (!r || !r.ok || !r.data) { fails += 1; return null; }
     const m = String(r.data.regChanged || '').match(/^(\d{4})\/(\d{1,2})/);
-    return { address: r.data.address || '', changeYm: m ? `${m[1]}${m[2].padStart(2, '0')}` : '' };
+    const out = { address: r.data.address || '', changeYm: m ? `${m[1]}${m[2].padStart(2, '0')}` : '' }; chg.set(id, out.changeYm); return out;
   };
   const lookupIf = (c) => (Number(String(c[4] || '').replace(/\D/g, '')) || 0) >= 3000000;
   const phones = new Set((await fs.readFile('leads/trade/phones.csv', 'utf8')).split(/\r?\n/).map((l) => l.split(',')[0].replace(/^﻿/, '')));
@@ -78,6 +78,10 @@ async function main() {
     console.log(`\n== ${name}（近 36 個月）：同一戶的公司 ${r.cand} 筆；商務中心 ${r.crowded}；遷址紀錄對到 ${r.viaReg}；查商工登記 ${r.asked} 家（查不到 ${fails}）對到 ${r.viaApi}；沒對到 ${r.noMove}；${Math.round((Date.now() - t0) / 1000)} 秒`);
     console.log(`   ⇒ ${H.length} 家；資本額 500 萬～5 億 ${ok.length}（成立 10 年內 ${ok.filter((h) => h.yr >= 2016).length}、優先行業 ${ok.filter((h) => PRI.test(h.code)).length}、雙北電話表有 ${ok.filter((h) => phones.has(h.id)).length}）`);
     console.log(`     縣市 ${top(city)}；${top(age)}`);
+    // 準度：最近核准變更日落在變更清冊涵蓋的月份（202605～202610）的，清冊上有沒有記遷址
+    const covered = H.filter((h) => chg.has(h.id) && chg.get(h.id) >= '202605' && chg.get(h.id) <= '202610' && !(moves.get(h.id)));
+    const coveredAll = H.filter((h) => chg.has(h.id) && chg.get(h.id) >= '202605' && chg.get(h.id) <= '202610');
+    console.log(`     準度核對：商工登記對到、最近變更在 202605～202610 的 ${coveredAll.length} 家，清冊上有遷址 ${coveredAll.length - covered.length} 家、沒有 ${covered.length} 家`);
     const ar = ok.map((h) => h.area).sort((a, b) => a - b); const pr = ok.map((h) => h.rent).sort((a, b) => a - b);
     if (ok.length) console.log(`     坪數中位 ${Math.round(ar[ar.length >> 1])}；${name === '租辦公室' ? '月租' : '總價'}中位 ${pr[pr.length >> 1]}`);
   }
