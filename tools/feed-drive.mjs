@@ -65,7 +65,7 @@ const SET_QUOTA_RAW = (process.env.NEW_QUOTA || opt('new-quota', '')).trim();
 const SET_QUOTA = /^\d{1,3}$/.test(SET_QUOTA_RAW) ? Math.min(100, Number(SET_QUOTA_RAW)) : null;
 // 版本 473：上網查到的電話放進設定 found-phones（找名單、每日新名單、補電話都會讀）。檔案是 [{ taxId, tel, conf, note, src }]
 const FOUND_PHONES = opt('found-phones', '');
-// 版本 493：使用者給的成交客戶補記成交日。檔案是 [{ taxId, dealWon: 'YYYY-MM-DD' }]
+// 版本 493：使用者給的成交客戶補記成交日。檔案是 [{ taxId, dealWon: 'YYYY-MM-DD', note?（版本 497：來源與用途，寫進訪談內容）}]
 const DEALS = opt('deals', '');
 const WEB_CHECK = opt('web-check', '');   // 版本 496：新名單上網查到在做什麼 [{ taxId, ok, what, opener, src }]
 const POOL_INDUSTRIES = opt('pool-industries', 'no') === 'yes';
@@ -227,8 +227,8 @@ async function main() {
       const list = JSON.parse(fs.readFileSync(DEALS, 'utf8'));
       if (!Array.isArray(list)) throw new Error('--deals 的檔案要是陣列 [{ taxId, dealWon }]');
       const res = await page.evaluate((rows) => window.markDeals(rows), list);
-      out(`補記成交日：檔裡 ${list.length} 家，寫進 ${res.set} 家、本來就一樣 ${res.same}、名單上找不到 ${res.missing}${res.bad ? `、格式不對略過 ${res.bad}` : ''}`);
-      if (MODE === 'write' && res.set) {
+      out(`補記成交日：檔裡 ${list.length} 家，寫進 ${res.set} 家、本來就一樣 ${res.same}、名單上找不到 ${res.missing}${res.bad ? `、格式不對略過 ${res.bad}` : ''}；訪談內容寫上來源與用途 ${res.noted || 0} 家`);
+      if (MODE === 'write' && (res.set || res.noted)) {
         const pinned = await pinCurrentRevision(token, file.id);
         const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
         if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
