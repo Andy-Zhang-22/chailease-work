@@ -185,6 +185,48 @@ async function main() {
     const n = await page.evaluate(async () => (await window.Store.allRecords()).length);
     out(`同步完成：名單 ${n} 筆`);
 
+    // 一次性探路（看完就刪，不合併）：北北桃、規模合格的候選，用統編對稅籍檔的主行業／副行業算各行業幾家。只印行業與家數
+    if (process.env.PROBE_TAXIND === '1') {
+      const cand = await page.evaluate(async () => {
+        const NBT = /^(臺北|台北|新北|桃園)/;
+        const nbt = (a) => !String(a || '').trim() || NBT.test(String(a).trim());
+        const mods = [window.Chattel, window.Leads, window.Trade, window.Nhi, window.Einv, window.Factory, window.Industry, window.Pcc, window.Hire104];
+        const addr = new Map();
+        for (const m of mods) {
+          const list = await m.dailyCandidates().catch(() => []);
+          list.forEach((r) => { const f = m.dailyFacts ? m.dailyFacts(r) : null; if (!f || !f.key || addr.has(f.key)) return; const c = m.cardFacts ? m.cardFacts(r) : null; if (c && c.address) addr.set(f.key, c.address); });
+        }
+        const pv = await window.mergedFeedPreview();
+        const co = pv.filter((x) => !x.old && x.sizeOk && /^\d{8}$/.test(x.key) && nbt(addr.get(x.key))).map((x) => ({ k: x.key, g: x.gap, b: 0 }));
+        const bz = (await window.Biz.dailyCandidates().catch(() => [])).filter((r) => { const t = String(r.taxId || '').replace(/\D/g, ''); return /^\d{8}$/.test(t) && Number(r.capital) >= 5000000 && Number(r.capital) < 500000000 && !(Number(r.years) >= 10) && nbt(r.address); })
+          .map((r) => ({ k: String(r.taxId).replace(/\D/g, ''), g: 3, b: 1 }));
+        return { co, bz, gap: [0, 1, 2, 3].map((g) => pv.filter((x) => !x.old && x.sizeOk && x.gap === g).length) };
+      });
+      const want = new Map(); [...cand.co, ...cand.bz].forEach((c) => { if (!want.has(c.k)) want.set(c.k, c); });
+      out(`候選：公司 ${cand.co.length}、商行 ${cand.bz.length}，共 ${want.size} 個統編；去稅籍檔對行業…`);
+      const readline = await import('node:readline'); const { Readable } = await import('node:stream');
+      const res = await fetch('https://eip.fia.gov.tw/data/BGMOPEN1.csv', { signal: AbortSignal.timeout(20 * 60000) });
+      if (!res.ok || !res.body) throw new Error(`稅籍檔 HTTP ${res.status}`);
+      const pl = (line) => { const o = []; let cur = ''; let q = false; for (let i = 0; i < line.length; i++) { const ch = line[i]; if (q) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { o.push(cur); cur = ''; } else cur += ch; } o.push(cur); return o; };
+      const rl = readline.createInterface({ input: Readable.fromWeb(res.body) });
+      const main = new Map(); const any = new Map(); let found = 0; const seen = new Set();
+      const bump = (m, code, name, c) => { const d = m.get(code) || { name, n: 0, co: 0, bz: 0, rec: 0, gap1: 0, gap2: 0 }; d.n += 1; if (c.b) d.bz += 1; else d.co += 1; if (c.g === 0) d.rec += 1; if (c.g === 1) d.gap1 += 1; if (c.g === 2) d.gap2 += 1; m.set(code, d); };
+      for await (const line of rl) {
+        const x = pl(line); const t = (x[1] || '').trim(); const c = want.get(t);
+        if (!c || seen.has(t)) continue; seen.add(t); found += 1;
+        const codes = [[x[8], x[9]], [x[10], x[11]], [x[12], x[13]], [x[14], x[15]]].map(([a, b]) => [String(a || '').trim(), String(b || '').trim()]).filter(([a]) => a);
+        if (codes[0]) bump(main, codes[0][0], codes[0][1], c);
+        const uniq = new Map(codes); uniq.forEach((nm, cd) => bump(any, cd, nm, c));
+      }
+      out(`稅籍檔對到 ${found} 個（對不到 ${want.size - found}）；主行業 ${main.size} 種`);
+      out('行業代號|行業|主行業家數|其中公司|其中商行|循環型|跟同業借＋成長|年輕擴張|含副行業家數');
+      [...main.entries()].sort((a, b) => b[1].n - a[1].n).forEach(([cd, d]) => out(`${cd}|${d.name}|${d.n}|${d.co}|${d.bz}|${d.rec}|${d.gap1}|${d.gap2}|${(any.get(cd) || d).n}`));
+      out('只出現在副行業的：');
+      [...any.entries()].filter(([cd]) => !main.has(cd)).sort((a, b) => b[1].n - a[1].n).forEach(([cd, d]) => out(`${cd}|${d.name}|0|0|0|0|0|0|${d.n}`));
+      await writeSummary(summary);
+      return;
+    }
+
     // 2-0. 時事優先（版本 458）：看找名單裡各行業幾家、或把主題寫進設定 topic-boost，後面每日新名單那一串都不跑
     if (POOL_INDUSTRIES || BOOST_TOPIC || BOOST_CLEAR) {
       const todayTw = taipeiDate().toISOString().slice(0, 10);

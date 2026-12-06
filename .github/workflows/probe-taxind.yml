@@ -1,0 +1,36 @@
+# 一次性探路（看完就刪）：北北桃、規模合格的候選各稅籍行業幾家，只印行業與家數
+name: 探路：候選的稅籍行業
+on:
+  push:
+    branches: [claude/probe-taxind]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm i --no-save playwright@1.63.0 @anthropic-ai/sdk && npx playwright install --with-deps chromium
+      - name: 換 Google 權杖
+        id: auth
+        if: vars.GCP_WIF_PROVIDER != ''
+        continue-on-error: true
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive
+          create_credentials_file: false
+      - name: 探路
+        env:
+          TZ: Asia/Taipei
+          PROBE_TAXIND: '1'
+          GDRIVE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          GDRIVE_SERVICE_ACCOUNT: ${{ secrets.GDRIVE_SERVICE_ACCOUNT }}
+        run: node tools/feed-drive.mjs --mode report --nophone no --recheck no
