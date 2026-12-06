@@ -14,7 +14,7 @@
  * 沒有電話：拿統編對貿易署的出進口廠商電話表（leads/trade/phones.csv）填；資本額、公司成立日留給 fill-founded.mjs 查商工登記。
  * 同一家公司好幾個廠：只留最近登記的那一個，另外記「工廠數」。
  * 寫 factory.csv（統編,名稱,地址,行業代號,行業,成立日期,登記年月,電話,資本額,主要產品,組織型態,工廠數,買廠年月,買廠總價,買廠型態,租廠年月,租廠月租,租廠型態）與 index.json。
- * 剛租廠房（版本 490）：同一批季檔裡的租賃檔（x_lvr_land_c.csv），起租 36 個月內（版本 500 從 18 個月拉長，使用者 12/06「統一都是近三年」）、工廠在起租後 12 個月內登記的，記上起租年月、月租、建物型態。
+ * 剛租廠房（版本 490）：同一批季檔裡的租賃檔（x_lvr_land_c.csv），起租 36 個月內（版本 502 從 18 個月拉長，使用者 12/06「統一都是近三年」）、工廠在起租後 12 個月內登記的，記上起租年月、月租、建物型態。
  *
  * 剛買廠房（tools/lvr.mjs）：實價登錄最近 13 季（約三年）的廠房／廠辦買賣，跟縣市內「全部」生產中工廠的地址比到同一戶，
  * 工廠在成交後 0～36 個月內登記的，記上買廠年月、總價、建物型態；不在最近 12 個月名單裡的也加進來（卡片才看得到）。
@@ -41,7 +41,7 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const HEAD = ['統編', '名稱', '地址', '行業代號', '行業', '成立日期', '登記年月', '電話', '資本額', '主要產品', '組織型態', '工廠數', '買廠年月', '買廠總價', '買廠型態', '租廠年月', '租廠月租', '租廠型態'];
 const ZIP = opt('zip', '');
 const SEASONS = Number(opt('seasons', '13'));
-const RENT_SEASONS = 13;   // 剛租廠房：租賃檔跟買賣一樣看最近 13 季（起租 36 個月內、工廠在起租後 12 個月內登記；版本 500 從 6 季拉長）
+const RENT_SEASONS = 13;   // 剛租廠房：租賃檔跟買賣一樣看最近 13 季（起租 36 個月內、工廠在起租後 12 個月內登記；版本 502 從 6 季拉長）
 const REGISTRY_ONLY = args.includes('--registry-only');
 // registry.csv 留的欄位（不含負責人、許可案號）
 const REG_HEAD = ['工廠名稱', '工廠地址', '統一編號', '工廠組織型態', '工廠登記核准日期', '工廠登記狀態', '產業類別', '主要產品'];
@@ -218,7 +218,7 @@ async function main() {
     const deals = got ? got.deals.filter((d) => d.ym && monthsAgo(d.ym, now) <= 36) : null;
     if (deals) { bought = matchBought(deals, all, { maxGap: 36 }); console.log(`實價登錄廠房／廠辦 ${deals.length.toLocaleString()} 筆 × 工廠 ${all.length.toLocaleString()} 家 → 剛買廠房 ${bought.size} 家`); }
     else console.log('::warning::實價登錄一季都抓不到，沿用上一版的買廠資料');
-    // 剛租廠房（版本 490）：起租 36 個月內（版本 500）、工廠在起租後 12 個月內登記；同一家也剛買的，只標剛買
+    // 剛租廠房（版本 490）：起租 36 個月內（版本 502）、工廠在起租後 12 個月內登記；同一家也剛買的，只標剛買
     const rents = got && got.rents ? got.rents.filter((d) => d.ym && monthsAgo(d.ym, now) <= 36) : null;
     if (rents) { rented = matchBought(rents, all, { maxGap: 12 }); console.log(`實價登錄廠房／廠辦租賃 ${rents.length.toLocaleString()} 筆 × 工廠 → 剛租廠房 ${rented.size} 家`); }
     else console.log('::warning::實價登錄租賃檔抓不到，沿用上一版的租廠資料');

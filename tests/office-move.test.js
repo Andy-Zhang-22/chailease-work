@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 剛搬進新租辦公室（tools/office-move.mjs，版本 500）：實價登錄租賃 × 稅籍地址 × 遷址紀錄。地址、公司都是假的。
+ * 剛搬進新租辦公室（tools/office-move.mjs，版本 502）：實價登錄租賃 × 稅籍地址 × 遷址紀錄。地址、公司都是假的。
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

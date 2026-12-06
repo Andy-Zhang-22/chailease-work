@@ -201,7 +201,7 @@ test('fetch-industry 第五批（版本 433）：SBIR 核定名單只收有統�
   assert.equal(j.total, 1);
   assert.deepEqual(t.sbirCacheToMap(JSON.parse(JSON.stringify(j))).get('12345678'), { ym: '202603', amount: 1300000, title: 'B', n: 2 });
   assert.equal(t.sbirCacheToMap(null).size, 0);
-  assert.equal(t.SBIR.id, 26131); assert.equal(t.HEAD.slice(-7, -3).join(','), '補助年月,補助金額,補助計畫,補助來源'); assert.equal(t.HEAD.slice(-3).join(','), '遷入年月,遷入月租,遷入坪數');   // 版本 500 在後面加了遷入三欄
+  assert.equal(t.SBIR.id, 26131); assert.equal(t.HEAD.slice(-7, -3).join(','), '補助年月,補助金額,補助計畫,補助來源'); assert.equal(t.HEAD.slice(-3).join(','), '遷入年月,遷入月租,遷入坪數');   // 版本 502 在後面加了遷入三欄
   // 分頁
   const r = I.toRecord({ 統編: '56789016', 名稱: '癸科技股份有限公司', 類別: '研發補助', 地址: '新北市新莊區', 資本額: '20000000', 首見年月: '202610', 補助年月: '202608', 補助金額: '1000000', 補助計畫: '手術器械 AI 視覺辨識' }, TODAY, '202610');
   assert.deepEqual(r.sbir, { ym: { y: 2026, m: 8 }, amount: 1000000, title: '手術器械 AI 視覺辨識', prog: 'SBIR', months: 4 }, '補助來源空白＝SBIR（版本 435 以前的檔）');
@@ -306,7 +306,7 @@ test('fetch-industry 第六批補充（版本 445）：臺北市網站每月的�
   assert.deepEqual(I.dailyFacts(r).signals, ['剛拿到創業補助']);
 });
 
-test('剛搬進新租辦公室（版本 500）：訊號帶起租年月、坪數、月租；類別本身不再重複一個訊號', () => {
+test('剛搬進新租辦公室（版本 502）：訊號帶起租年月、坪數、月租；類別本身不再重複一個訊號', () => {
   const r = I.toRecord({ 統編: '45678901', 名稱: '戊科技有限公司', 類別: '剛搬進新租辦公室', 地址: '臺北市中山區甲路1段100號8樓', 資本額: '10000000', 首見年月: '202612', 遷入年月: '202603', 遷入月租: '150000', 遷入坪數: '82' }, TODAY, '202610');
   assert.deepEqual(r.moveIn.ym, { y: 2026, m: 3 });
   const sig = I.dailyFacts(r).signals;

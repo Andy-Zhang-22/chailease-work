@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261206-500';
+  const APP_VERSION = '20261206-502';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -2953,7 +2953,7 @@
         if (ind.sbir) push(ymS(ind.sbir.ym), `拿到${(ind.kinds || []).includes('創業補助') && !(ind.kinds || []).includes('研發補助') ? '創業' : '研發'}補助`);
         if (ind.permit) push(ymS(ind.permit.ym), ind.permit.stage === '進駐' ? '進駐新商辦' : ind.permit.stage === '使照' ? `${ind.permit.use}剛蓋好` : `正在蓋${ind.permit.use}`);
         if (ind.newSite) push(ymS(ind.newSite.ym), `多了${ind.newSite.what}`);
-        if (ind.moveIn) push(ymS(ind.moveIn.ym), '剛搬進新租辦公室');   // 版本 500
+        if (ind.moveIn) push(ymS(ind.moveIn.ym), '剛搬進新租辦公室');   // 版本 502
       }
       const fac = window.Factory && window.Factory.lookup ? window.Factory.lookup(t) : null;
       if (fac) push(ymS(fac.ym), '登記工廠');
@@ -9347,10 +9347,16 @@ export default {
     for (const r of rows || []) {
       const t = String((r && r.taxId) || '').replace(/\D/g, '');
       const d = String((r && r.dealWon) || '');
-      if (t.length !== 8 || !/^\d{4}-\d{2}-\d{2}$/.test(d)) { res.bad += 1; continue; }
+      // 怎麼來的（版本 501）：channel 給代號（resource、cosell…）或中文（公司資源戶、協銷…）都認得
+      const chRaw = String((r && r.channel) || '').trim();
+      const ch = CHANNEL_LABEL[chRaw] ? chRaw : (Object.keys(CHANNEL_LABEL).find((k) => CHANNEL_LABEL[k] === chRaw) || '');
+      const okDate = /^\d{4}-\d{2}-\d{2}$/.test(d);
+      if (t.length !== 8 || (!okDate && !ch)) { res.bad += 1; continue; }
       const vs = byTax.get(t);
       if (!vs) { res.missing += 1; continue; }
       for (const v of vs) {
+        if (ch && v.channelSet !== ch) { await saveState(v.id, { channel: ch }); res.channeled = (res.channeled || 0) + 1; }
+        if (!okDate) continue;
         if (v.dealWon === d) res.same += 1;
         else { await saveState(v.id, { dealWon: d }); res.set += 1; }
         /*
