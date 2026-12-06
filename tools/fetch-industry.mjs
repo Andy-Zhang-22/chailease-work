@@ -29,7 +29,6 @@ import zlib from 'node:zlib';
 import { Readable } from 'node:stream';
 import { spawn } from 'node:child_process';
 import { parseLine, taxFields, halfWidth, inCity, districtOf, ymOf, updateSeen } from './fetch-einv.mjs';
-import { createRequire } from 'node:module';
 import { MOVE_KIND, fetchOfficeLeases, moveMatcher, readMovesCsv, movesCsvOf, mergeChangeDirs } from './office-move.mjs';
 
 const args = process.argv.slice(2);
@@ -742,7 +741,7 @@ async function main() {
     console.log(`  核定 ${TPE_NEWS.months} 個月內 ${ap.rows.toLocaleString()} 列，開放資料沒有的 ${ap.added.toLocaleString()} 列；合計 ${tpeBy.size.toLocaleString()} 家（之後對稅籍檔的營業人名稱）`);
   }
   let tpeHit = 0;
-  // 2g. 剛搬進新租辦公室（版本 500，tools/office-move.mjs）：實價登錄近三年北北桃的辦公室租約；遷址紀錄 moves.csv 累積變更清冊；對不到的查商工登記 API
+  // 2g. 剛搬進新租辦公室（版本 500，tools/office-move.mjs）：實價登錄近三年北北桃的辦公室租約；遷址紀錄 moves.csv 累積變更清冊
   let moveM = null; let moves = new Map();
   if (MOVES) {
     try { moves = readMovesCsv(await fs.readFile(path.join(OUT, 'moves.csv'), 'utf8')); } catch (e) { moves = new Map(); }
@@ -796,17 +795,8 @@ async function main() {
   if (MOVES) {
     let by; let crowded = 0; let noMove = 0; let cand = 0; let added = 0;
     if (moveM) {
-      // 遷址紀錄對不到的，資本額 300 萬以上再查商工登記（登記地址＋最近核准變更日）
-      const { Registry } = createRequire(import.meta.url)('../tests/load.js').loadModules(['registry'], { fetch: (url, init = {}) => fetch(url, { ...init, headers: { ...(init.headers || {}), 'User-Agent': UA }, signal: init.signal || AbortSignal.timeout(30000) }) });
-      const lookup = async (id) => {
-        const res = await Registry.lookupCompany({ taxId: id }, { useMirror: true });
-        if (!res || !res.ok || !res.data) return null;
-        const m = String(res.data.regChanged || '').match(/^(\d{4})\/(\d{1,2})/);
-        return { address: res.data.address || '', changeYm: m ? `${m[1]}${m[2].padStart(2, '0')}` : '' };
-      };
-      const r0 = await moveM.result({ lookup, lookupIf: (cells) => (Number(String(cells[4] || '').replace(/\D/g, '')) || 0) >= 3000000 });
+      const r0 = await moveM.result();
       ({ by, crowded, noMove, cand } = r0);
-      console.log(`  遷址紀錄對到 ${r0.viaReg.toLocaleString()} 筆；查商工登記 ${r0.asked.toLocaleString()} 家，最近核准變更在起租前後的 ${r0.viaApi.toLocaleString()} 筆`);
     }
     else {
       by = new Map();

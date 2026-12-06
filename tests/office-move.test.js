@@ -51,18 +51,3 @@ test('比對：同一戶、起租前 3～後 6 個月有遷址才算；一戶 3 
   assert.equal(crowded, 3); assert.equal(noMove, 1);
 });
 
-test('遷址紀錄對不到的，查商工登記：登記地址同一戶＋最近核准變更在起租前後才算；lookupIf 決定查不查', async () => {
-  const O = await tool();
-  const leases = [{ addr: '臺北市中山區甲路一段１００號八樓', ym: '202405', rent: 90000, area: 50, k: O.unitKey('臺北市中山區甲路一段１００號八樓') }];
-  const row = (id, cap = '10000000') => ['臺北市中山區甲路1段100號8樓', id, '', `${id}公司`, cap, '1100101', '有限公司', 'Y', '4641', '批發', '', '', '', '', '', ''];
-  const reg = { 11111111: { address: '臺北市中山區甲路1段100號8樓', changeYm: '202406' }, 22222223: { address: '臺北市中山區甲路1段100號8樓', changeYm: '202601' } };
-  const mm = O.moveMatcher(leases, new Map());
-  mm.see(row('11111111')); mm.see(row('22222223'));
-  const asked = [];
-  const r = await mm.result({ lookup: async (id) => { asked.push(id); return reg[id] || null; } });
-  assert.deepEqual([...r.by.keys()], ['11111111'], '最近一次變更在兩年後的對不到');
-  assert.equal(r.viaApi, 1); assert.equal(r.asked, 2);
-  const mm2 = O.moveMatcher(leases, new Map()); mm2.see(row('11111111', '1000000'));
-  const r2 = await mm2.result({ lookup: async () => reg[11111111], lookupIf: (c) => Number(c[4]) >= 3000000 });
-  assert.equal(r2.by.size, 0); assert.equal(r2.asked, 0, '資本額不到 300 萬不查');
-});

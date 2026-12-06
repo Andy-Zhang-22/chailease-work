@@ -9,9 +9,9 @@
  *   （稅籍不記搬家日期）。所以再加一條：公司變更登記清冊（leads/1YYMM/*-change.csv，案由有「公司所在地」「遷址」「遷入」）
  *   在起租前 3 個月～起租後 6 個月有遷址，才算這家剛搬進去。
  * 變更清冊網站只留 6 期（fetch-leads --prune 6），所以遷址紀錄另外累積在 leads/industry/moves.csv（統編,遷址年月…），每月把 leads/ 裡的那幾期併進去。
- *   清冊的主機（serv.gcis.nat.gov.tw）2026/12 起擋 Actions（403），舊的補不回來，所以清冊對不到的再查商工登記的開放 API
- *   （data.gcis.nat.gov.tw，Actions 連得到；fill-founded 同一套 Registry.lookupCompany）：登記地址也在這一戶、
- *   「最近核准變更日」落在起租前 3 個月～後 6 個月的也算（最近一次變更不一定是遷址，所以只當補充；之後又有別的變更就對不到，寧可漏）。
+ *   試過清冊對不到的改查商工登記開放 API 的「最近核准變更日」：拿清冊涵蓋的月份對答案，對到的 103 家清冊上全都不是遷址
+ *   （是改選董監、增資之類），等於一半以上是續租的舊房客，所以不用，只認清冊上的遷址。
+ *   清冊的主機（serv.gcis.nat.gov.tw）2026/12 起擋 Actions（403）；清冊沒有新的期別，這一類就不會有新的。
  * 範圍：臺北市、新北市、桃園市（使用者只要北北桃），跟產業名單其他類別的縣市設定無關。
  *
  * 實價登錄季檔：https://plvr.land.moi.gov.tw/DownloadSeason?season=115S3&type=zip&fileName=lvr_landcsv.zip（Actions 探路確認）
@@ -148,34 +148,17 @@ export function moveMatcher(leases, moves, { crowd = 3, before = 3, after = 6 } 
         cand.push({ id, d, u, cells });
       });
     },
-    /**
-     * lookup(統編) → { address, changeYm } 或 null（商工登記；沒給就只看遷址紀錄）；lookupIf(cells) 決定要不要查（省時間，例如只查資本額 300 萬以上的）
-     * 回 { by, crowded, noMove, cand, viaReg, viaApi, asked }
-     */
-    async result({ lookup = null, lookupIf = () => true, concurrency = 6 } = {}) {
-      const out = new Map(); let crowded = 0; let noMove = 0; let viaReg = 0; let viaApi = 0;
-      const inWin = (d, ym) => { const x = mdiff(d.ym, ym); return x >= -before && x <= after; };
-      const put = (id, d, cells) => { const have = out.get(id); if (!have || d.ym > have.ym) out.set(id, { ym: d.ym, rent: d.rent, area: d.area, name: half(cells[3]), address: half(cells[0]), cells }); };
-      const ask = new Map();   // 統編 → [{ d, cells }]
+    /** 回 { by: Map(統編 → …), crowded, noMove, cand } */
+    result() {
+      const out = new Map(); let crowded = 0; let noMove = 0;
       cand.forEach(({ id, d, u, cells }) => {
         if (unitCos.get(u).size >= crowd) { crowded += 1; return; }
         const mv = moves.get(id);
-        if (mv && [...mv].some((ym) => inWin(d, ym))) { viaReg += 1; put(id, d, cells); return; }
-        if (lookup && lookupIf(cells)) { if (!ask.has(id)) ask.set(id, []); ask.get(id).push({ d, cells }); return; }
-        noMove += 1;
+        if (!mv || ![...mv].some((ym) => { const x = mdiff(d.ym, ym); return x >= -before && x <= after; })) { noMove += 1; return; }
+        const have = out.get(id);
+        if (!have || d.ym > have.ym) out.set(id, { ym: d.ym, rent: d.rent, area: d.area, name: half(cells[3]), address: half(cells[0]), cells });
       });
-      const ids = [...ask.keys()].filter((id) => !out.has(id)); let next = 0;
-      const worker = async () => {
-        while (next < ids.length) {
-          const id = ids[next]; next += 1;
-          let reg = null; try { reg = await lookup(id); } catch (e) { reg = null; }
-          ask.get(id).forEach(({ d, cells }) => {
-            if (reg && reg.changeYm && inWin(d, reg.changeYm) && reg.address && sameUnit(d.addr, half(reg.address))) { viaApi += 1; put(id, d, cells); } else noMove += 1;
-          });
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(concurrency, ids.length) }, worker));
-      return { by: out, crowded, noMove, cand: cand.length, viaReg, viaApi, asked: ids.length };
+      return { by: out, crowded, noMove, cand: cand.length };
     },
   };
 }
