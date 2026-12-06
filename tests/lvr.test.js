@@ -58,3 +58,17 @@ test('比對：同一戶、工廠在成交後 0～36 個月內登記才算；一
   assert.equal(L.matchBought(deals, [{ taxId: '11111111', address: '新北市汐止區甲路1段235號8樓之2', ym: '202912' }], { maxGap: 36 }).size, 0, '超過 36 個月');
   assert.deepEqual(L.recentSeasons(3, new Date(2026, 0, 5)), ['115S1', '114S4', '114S3']);
 });
+
+test('剛租廠房（版本 490）：租賃檔只留廠房／廠辦，月租放 price，跟工廠比同一戶、起租後 12 個月內登記', async () => {
+  const L = await tool();
+  const head = ['鄉鎮市區', '交易標的', '土地位置建物門牌', '租賃年月日', '建物型態', '主要用途', '總額元', '備註', 'x', 'y'];
+  const t = [head, ['The villages', 'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'],
+    ['新莊區', '房地(土地+建物)', '新北市新莊區甲路１００號三樓', '1150301', '廠辦', '工業用', '120000', '', '', ''],
+    ['新莊區', '建物', '新北市新莊區甲路１００號五樓', '1150301', '住宅大樓(11層含以上有電梯)', '住家用', '30000', '', '', '']];
+  const r = L.rentalsOf(t, '新北市');
+  assert.equal(r.length, 1); assert.equal(r[0].price, 120000); assert.equal(r[0].ym, '202603');
+  assert.throws(() => L.rentalsOf([['土地位置建物門牌']], '新北市'), /表頭少了/);
+  const fac = [{ taxId: '11111111', address: '新北市新莊區乙里甲路100號3樓', ym: '202606' }, { taxId: '22222223', address: '新北市新莊區甲路100號3樓', ym: '202511' }];
+  const m = L.matchBought(r, fac, { maxGap: 12 });
+  assert.deepEqual([...m.keys()], ['11111111'], '起租前就登記的不算');
+});
