@@ -198,11 +198,8 @@
       <div id="phoneBackBar" class="opp-bar phone-back-bar" hidden></div>
       <!-- 登記現況不是營業中（版本 323；app.js renderClosedBar） -->
       <div id="closedBar" class="opp-bar closed-bar" hidden></div>
-      <!-- 常用篩選一排（版本 383；有機會籤版本 408 拿掉）：聯絡時程、重新聯絡的時機；其餘按「更多篩選」 -->
+      <!-- 常用篩選一排（版本 383；有機會籤版本 408 拿掉）。版本 495 再拿掉聯絡時程、重新聯絡的時機兩組籤（10/24 加上去後 0 次），篩選都從「更多篩選」打開 -->
       <div id="quickBar" class="quick-bar">
-        <div class="chips" id="quickDue"></div>
-        <span class="quick-sep" aria-hidden="true"></span>
-        <div class="chips" id="quickOpp"></div>
         <button id="btnFilters" class="btn btn-filters" aria-expanded="false">更多篩選 <span class="pill" id="filtersCount" hidden></span></button>
       </div>
       <div class="list-head">

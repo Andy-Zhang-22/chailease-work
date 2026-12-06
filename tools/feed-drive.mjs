@@ -255,7 +255,7 @@ async function main() {
           const tax = String((r && r.taxId) || '').replace(/\D/g, '');
           if (tax.length !== 8 || typeof r.ok !== 'boolean') { bad += 1; continue; }
           const src = (Array.isArray(r.src) ? r.src : [r.src]).map((u) => String(u || '').trim()).filter((u) => /^https:\/\/[^\s"'<>]+$/.test(u)).slice(0, 3);
-          by[tax] = { ok: r.ok, what: String(r.what || '').slice(0, 80), opener: r.ok ? String(r.opener || '').slice(0, 120) : '', src, at: now };
+          by[tax] = { ok: r.ok, what: String(r.what || '').slice(0, 80), opener: r.ok ? String(r.opener || '').slice(0, 120) : '', src, at: now, ...(r.ok ? {} : { why: ['沒資料', '讀不到', '分不清'].includes(r.why) ? r.why : '沒資料' }) };   // why：查不到的原因（網路上沒資料／網站讀不進去／同名分不清），之後統計要不要接別的抓網頁工具
           set += 1; if (r.ok) ok += 1; else no += 1;
         }
         // 半年前查的拿掉（公司會變，過一陣子可以再查）
