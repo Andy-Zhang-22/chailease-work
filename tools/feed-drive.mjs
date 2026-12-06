@@ -20,6 +20,7 @@
  *   --research yes：每日新名單候選上網查擴張訊號（版本 349 起預設不查）。--model：查訊號用哪個模型（版本 335，預設 sonnet）。--recheck-max：主力客戶一次查幾家（預設 120；版本 348 使用者要把到期的點數用掉）。--compare yes：比較模式，不管今天挑過沒都再挑一批（跟網站「再補」一樣），
  *   只能配 report（不寫回），拿來看另一個模型在同一批候選上查到幾家訊號。
  *   recheck（版本 328）：主力客戶每月 1 日上網查一次擴張訊號（customerIntel，一個月最多 120 家，約 NT$80）
+ *   --deals <檔>（版本 493）：使用者給的成交客戶 [{ taxId, dealWon }] 補記成交日（只動名單上已經有的那幾家的成交日）就寫回，只印家數
  *   --found-phones <檔>（版本 473）：把上網查到的電話併進設定 found-phones（依統編，同一家新的蓋舊的；tel 空白＝拿掉那一家）就寫回，只印家數
  *   --new-quota <N>（或環境變數 NEW_QUOTA；版本 471）：只把「每天的新名單幾家」改成 N 就寫回，不挑名單
  *   --import-json <檔> --import-name <來源名稱.csv>（版本 454；使用者 11/29 看了整理好的名單：「請直接匯入給我」）：
@@ -64,6 +65,8 @@ const SET_QUOTA_RAW = (process.env.NEW_QUOTA || opt('new-quota', '')).trim();
 const SET_QUOTA = /^\d{1,3}$/.test(SET_QUOTA_RAW) ? Math.min(100, Number(SET_QUOTA_RAW)) : null;
 // 版本 473：上網查到的電話放進設定 found-phones（找名單、每日新名單、補電話都會讀）。檔案是 [{ taxId, tel, conf, note, src }]
 const FOUND_PHONES = opt('found-phones', '');
+// 版本 493：使用者給的成交客戶補記成交日。檔案是 [{ taxId, dealWon: 'YYYY-MM-DD' }]
+const DEALS = opt('deals', '');
 const POOL_INDUSTRIES = opt('pool-industries', 'no') === 'yes';
 const QUEUE_REPLACE = opt('queue-replace', 'no') === 'yes';   // 預設把新的排在前面、舊的還沒帶完的接在後面；yes＝整份換掉
 const QUEUE_LIMIT = Math.max(1, Math.min(1000, Number(opt('queue-limit', '1000')) || 1000));   // 這次最多放幾家（檔裡的順序，前面的先）
@@ -213,6 +216,25 @@ async function main() {
           out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。明天挑新名單就照這個先挑。`);
         } else out('（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
       }
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
+
+    // 2-000. 補記成交日（版本 493）：只動檔裡那幾家的成交日就寫回，其他都不跑。只印家數
+    if (DEALS) {
+      const list = JSON.parse(fs.readFileSync(DEALS, 'utf8'));
+      if (!Array.isArray(list)) throw new Error('--deals 的檔案要是陣列 [{ taxId, dealWon }]');
+      const res = await page.evaluate((rows) => window.markDeals(rows), list);
+      out(`補記成交日：檔裡 ${list.length} 家，寫進 ${res.set} 家、本來就一樣 ${res.same}、名單上找不到 ${res.missing}${res.bad ? `、格式不對略過 ${res.bad}` : ''}`);
+      if (MODE === 'write' && res.set) {
+        const pinned = await pinCurrentRevision(token, file.id);
+        const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
+        if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+        await nap(6000);
+        await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+        out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。下次網站同步後，摘要檔就算得到這些成交。`);
+      } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
       if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
       await writeSummary(summary);
       return;

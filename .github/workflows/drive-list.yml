@@ -10,6 +10,7 @@
 #   import＝直接匯進主力名單，放「未排定」（name＝來源名稱；補匯要換一個名稱，同名會把上一次匯的換掉）
 #   queue ＝放進每天的新名單佇列，每天帶 per_day 家排最前面（topic、until 必填）
 #   phones＝上網查到的電話併進設定 found-phones（找名單、每日新名單、補電話都會讀）；檔案是 [{ taxId, tel, conf, note, src }]
+#   deals ＝使用者給的成交客戶補記成交日（版本 493）；檔案是 [{ taxId, dealWon: 'YYYY-MM-DD' }]，只動名單上已經有的那幾家的成交日
 # 先 mode=report 空跑看家數，再 write。使用者開口才用。
 name: 名單放進使用者的資料（經雲端硬碟暫存檔）
 
@@ -23,10 +24,10 @@ on:
         type: choice
         options: [report, write]
       kind:
-        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話'
+        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話；deals＝補記成交日'
         required: true
         type: choice
-        options: [import, queue, phones]
+        options: [import, queue, phones, deals]
       file_id:
         description: '雲端硬碟暫存檔的 id'
         required: true
@@ -113,5 +114,7 @@ jobs:
               node tools/feed-drive.mjs --mode "$MODE" --import-json list.json --queue-topic "$TOPIC" --queue-per-day "$PER_DAY" --queue-until "$UNTIL" --queue-limit 60 --queue-replace no ;;
             phones)
               node tools/feed-drive.mjs --mode "$MODE" --found-phones list.json ;;
+            deals)
+              node tools/feed-drive.mjs --mode "$MODE" --deals list.json ;;
             *) echo "不認得的 kind：$KIND"; exit 1 ;;
           esac
