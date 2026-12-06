@@ -2910,6 +2910,7 @@
       const fac = window.Factory && window.Factory.lookup ? window.Factory.lookup(t) : null;
       if (fac) push(ymS(fac.ym), '登記工廠');
       if (fac && fac.bought) push(ymS(fac.bought.ym), '剛買廠房');
+      if (fac && fac.rented) push(ymS(fac.rented.ym), '剛租廠房');   // 版本 490
       const tr = window.Trade && window.Trade.factsOf ? window.Trade.factsOf(t) : null;
       if (tr && /^\d{4}-\d{2}$/.test(String(tr.ym || ''))) push(tr.ym, '登記進出口');
       const hi = window.Hire104 && window.Hire104.lookup ? window.Hire104.lookup(t) : null;

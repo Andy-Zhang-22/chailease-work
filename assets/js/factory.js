@@ -93,13 +93,16 @@
       products: String(o['主要產品'] || '').trim(), orgType: String(o['組織型態'] || '').trim(),
       factories: Number(o['工廠數']) || 1,
       bought: parseYm(o['買廠年月']) ? { ym: parseYm(o['買廠年月']), price: Number(String(o['買廠總價'] || '').replace(/\D/g, '')) || 0, type: String(o['買廠型態'] || '').trim() } : null,
+      // 剛租廠房（版本 490）：實價登錄租賃檔，工廠在起租後 12 個月內登記的那一戶；price＝月租
+      rented: parseYm(o['租廠年月']) ? { ym: parseYm(o['租廠年月']), price: Number(String(o['租廠月租'] || '').replace(/\D/g, '')) || 0, type: String(o['租廠型態'] || '').trim() } : null,
     };
+    if (r.bought) r.bought.months = monthsSinceYm(r.bought.ym, today);
     r.years = r.founded ? yearsSince(r.founded, today) : null;
     r.regMonths = r.ym ? monthsSinceYm(r.ym, today) : null;
     r.branch = branchOf(r.address);
     r.district = r.branch.district || '';
     r.key = r.taxId || r.name;
-    r.blob = [r.name, r.taxId, r.address, r.industry, r.products, r.tel, r.bought ? '剛買廠房' : ''].join(' ').toLowerCase();
+    r.blob = [r.name, r.taxId, r.address, r.industry, r.products, r.tel, r.bought ? '剛買廠房' : '', r.rented ? '剛租廠房' : ''].join(' ').toLowerCase();
     return r;
   }
 
@@ -514,8 +517,21 @@
    * 剛買廠房（版本 484）：新設工廠分頁在版本 327 收進找名單合併頁、沒有自己的按鈕，所以要當訊號才看得到（卡片標籤＋訊號篩選籤）；
    * 不在需求證據的層級裡（NEED_TIERS），每日新名單的順序不變。
    */
+  /*
+   * 該打的時間（版本 490；使用者 12/06 選「做 4＋2＋1 的工廠段」）：買廠房時銀行額度多半用在房貸，
+   * 過半年到一年半要買設備、備料，最缺週轉金。買後 6～18 個月寫「現在該打」，還沒滿 6 個月寫幾月起該打；超過的不寫。
+   */
+  const callHint = (b) => {
+    if (b.months == null) return '';
+    if (b.months >= 6 && b.months <= 18) return '，現在該打';
+    if (b.months < 6) { const t = new Date(b.ym.y, b.ym.m - 1 + 6, 1); return `，${t.getFullYear()}/${String(t.getMonth() + 1).padStart(2, '0')} 起該打`; }
+    return '';
+  };
+  const rentText = (x) => `${ymLabel(x.ym)} 起租${x.price ? `，月租 ${wan(x.price)}` : ''}${x.type ? `（${x.type.replace(/\(.*\)/, '')}）` : ''}`;
   function dailyFacts(r) {
-    return { key: String(r.taxId || '').replace(/\D/g, '') || String(r.name || '').replace(/\s/g, ''), name: r.name, signals: [...((r.regMonths != null && r.regMonths < 3) ? ['剛登記工廠'] : []), ...(r.bought ? [`剛買廠房（${ymLabel(r.bought.ym)}${r.bought.price ? `，${wan(r.bought.price)}` : ''}）`] : [])],
+    return { key: String(r.taxId || '').replace(/\D/g, '') || String(r.name || '').replace(/\s/g, ''), name: r.name, signals: [...((r.regMonths != null && r.regMonths < 3) ? ['剛登記工廠'] : []),
+      ...(r.bought ? [`剛買廠房（${ymLabel(r.bought.ym)}${r.bought.price ? `，${wan(r.bought.price)}` : ''}${callHint(r.bought)}）`] : []),
+      ...(r.rented ? [`剛租廠房（${ymLabel(r.rented.ym)}${r.rented.price ? `，月租 ${wan(r.rented.price)}` : ''}）`] : [])],
       ageRank: ageRankOf(r), capOk: capRank(r) === 0, phone: !!r.tel, branchRank: branchRank(r), industry: r.industry || r.products || '', mobile: phoneKinds(r).has('M') };
   }
   /*
@@ -524,7 +540,7 @@
    */
   function cardFacts(r) {
     return { name: r.name, taxId: r.taxId, address: r.address, capital: r.capital || 0, years: r.years, tel: r.tel, branchKey: r.branch.key,
-      info: `${r.ym ? `${ymLabel(r.ym)} ` : ''}登記工廠${r.bought ? `，剛買廠房 ${boughtText(r)}` : ''}${r.products ? `，${r.products}` : ''}`, ym: ymIso(r.ym), add: () => addToList([r]) };
+      info: `${r.ym ? `${ymLabel(r.ym)} ` : ''}登記工廠${r.bought ? `，剛買廠房 ${boughtText(r)}` : ''}${r.rented ? `，剛租廠房 ${rentText(r.rented)}` : ''}${r.products ? `，${r.products}` : ''}`, ym: ymIso(r.ym), add: () => addToList([r]) };
   }
   /** 統編 → 這一頁看到的那一句（別的分頁卡片上「🔗 也在」用；名單裡有沒有都算） */
   let factIdx = null; let factIdxN = -1;
