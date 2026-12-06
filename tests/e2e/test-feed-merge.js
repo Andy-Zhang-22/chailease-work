@@ -111,7 +111,7 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  await pg.evaluate(async(r)=>{ await window.Store.saveRecords(r); localStorage.setItem('registry-auto','0'); localStorage.setItem('feed-need-phone','0'); localStorage.setItem('leads-hunt','0'); localStorage.setItem('new-quota','10'); localStorage.setItem('daily-feed-auto','0');
    // 昱昌以前刪掉過（公司墓碑）：挑的時候就要跳過，不然挑了 4 家只進來 3 家
    await window.Store.addCompanyTombstones([{key:'tax:53217846',company:'昱昌汽車貨運股份有限公司',taxId:'53217846'}]);
-   // 版本 364：刪掉時選「不是目標」兩次以上的行業，挑的時候排後面（名祿的行業「運動用品、器材批發業」）
+   // 版本 364 起「不是目標」兩次以上的行業排後面；版本 489 拿掉了（名祿的行業「運動用品、器材批發業」刪過兩次也不再被擋）
    const tombs=(await window.Store.getTombstones());
    tombs.companies=tombs.companies||{};
    tombs.companies['tax:90000001']={at:Date.now(),company:'假一運動用品有限公司',taxId:'90000001',reason:'target',src:'剛開始請人',industry:'運動用品、器材批發業'};
@@ -124,7 +124,7 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  chk(top && ['本期增資','半年內增資 2 次','剛做進出口','剛開電子發票','最近買設備（2026/08）','跟同業借（和潤）'].every(x=>top.signals.includes(x)) && ['ch','le','tr','ei'].every(k=>top.srcs.includes(k)), `訊號加總：${top&&top.signals.join('、')}／來源 ${top&&top.srcs.join(',')}`);
  chk(pv.filter(x=>x.name==='乙二機械股份有限公司').length===1, '同一家只算一次');
  const ml=pv.find(x=>x.name==='名祿實業有限公司'); const jy=pv.find(x=>x.name==='甲一精密有限公司');
- chk(ml && ml.indRank===2 && jy && jy.indRank<2, `「不是目標」兩次以上的行業排到最後一級：名祿 indRank ${ml&&ml.indRank}、甲一 ${jy&&jy.indRank}`);
+ chk(ml && ml.indRank<2 && jy && jy.indRank<2, `版本 489：「不是目標」刪過兩次的行業不再排到最後一級：名祿 indRank ${ml&&ml.indRank}、甲一 ${jy&&jy.indRank}`);
  // 版本 437（使用者 11/18「好」：證據優先、手機其次）：排序＝成立 10 年以上最後 → 需求證據（跟同業借 → 剛得標 → 買設備 → 增資／新廠 → 進出口 → 其他）→ 同一層有手機的先 → 近；版本 428 是有手機的先
  const live=pv.filter(x=>!x.old);
  // 版本 451：同一層裡成立 2～7 年的先（young），再來才是有手機的
