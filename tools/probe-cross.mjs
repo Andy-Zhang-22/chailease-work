@@ -87,7 +87,7 @@ async function main() {
     for (const d of bk.get(k)) {
       if (!sameUnit(d.addr, half(addr))) continue;
       const cap = Number(capRaw) || 0; const sy = dealYm(setup);
-      const h = hits.get(id) || { cap, sy, code, ym: d.ym, area: d.area, rent: d.rent, n: 0 };
+      const h = hits.get(id) || { id, cap, sy, code, ym: d.ym, area: d.area, rent: d.rent, n: 0, unit: `${d.k}|${[...floorsOf(d.addr)].join('/')}` };
       h.n += 1; if (d.ym > h.ym) h.ym = d.ym; hits.set(id, h);
     }
   }
@@ -95,21 +95,32 @@ async function main() {
   const ok = H.filter((h) => h.cap >= 5e6 && h.cap < 5e8);
   const yr = (h) => +String(h.sy).slice(0, 4);
   console.log(`== 租賃 × 稅籍公司：同門牌號的公司 ${seen} 家，同一戶 ${H.length} 家；資本額 500 萬～5 億 ${ok.length} 家；其中成立 10 年內 ${ok.filter((h) => yr(h) >= 2016).length}`);
-  const setupGap = new Map(); ok.forEach((h) => cnt(setupGap, !h.sy ? '?' : mdiff(h.sy, h.ym) < 0 ? '租約前公司就成立（搬過去）' : '租約後才成立（新公司）'));
+  const setupGap = new Map(); ok.forEach((h) => cnt(setupGap, !h.sy ? '?' : mdiff(h.sy, h.ym) >= 0 ? '租約前公司就成立（搬過去或續租）' : '租約後才成立（新公司）'));
   console.log('  資本額合格的：', top(setupGap));
   const ind = new Map(); ok.forEach((h) => cnt(ind, String(h.code).slice(0, 2))); console.log('  稅籍行業前兩碼:', top(ind, 20));
   const pri = ok.filter((h) => /^(4[1-3]|4[56]|26[1-9]|27[12]|2928|7112)/.test(h.code)); console.log(`  優先行業（工程 41-43／批發 45-46／AI 硬體）${pri.length} 家`);
+
+  // 驗證：同一戶擠幾家（商務中心）、跟變更清冊「公司所在地／遷址／遷入」對得上幾家、電話
+  const per = new Map(); H.forEach((h) => cnt(per, h.unit));
+  const crowd = ok.filter((h) => per.get(h.unit) >= 3).length;
+  console.log(`  驗證：同一戶有 3 家以上公司（像商務中心）${crowd} 家；扣掉後 ${ok.length - crowd} 家`);
+  const moved = new Map();
+  for (const dir of (await fs.readdir('leads')).filter((d) => /^1\d{4}$/.test(d))) {
+    for (const f of (await fs.readdir(`leads/${dir}`)).filter((f) => /(臺北市|新北市|桃園市)-change\.csv$/.test(f))) {
+      const t = parseCsv(await fs.readFile(`leads/${dir}/${f}`, 'utf8')); const hh = t[0].map((x) => x.replace(/^﻿/, ''));
+      const iId = hh.indexOf('統一編號'); const iWhy = hh.indexOf('案由或變更事項'); const iDate = hh.indexOf('核准變更日期');
+      t.slice(1).forEach((r) => { if (/所在地|遷址|遷入/.test(r[iWhy] || '')) { const ym = dealYm(r[iDate]); if (!moved.has(r[iId]) || ym > moved.get(r[iId])) moved.set(r[iId], ym); } });
+    }
+  }
+  console.log(`  變更清冊（11505～11510 北北桃）有遷址的公司 ${moved.size} 家`);
+  const gaps = new Map(); let mv = 0; const mvList = [];
+  ok.forEach((h) => { if (!moved.has(h.id)) return; mv += 1; const g = mdiff(h.ym, moved.get(h.id)); cnt(gaps, g < -3 ? '遷址早於租約3月以上' : g <= 6 ? '租約前後3月內～租後6月內遷址' : '租後6月以上才遷址'); if (g >= -3 && g <= 6 && per.get(h.unit) < 3) mvList.push(h); });
+  console.log(`  資本額合格的 ${ok.length} 家中，變更清冊有遷址 ${mv} 家：`, top(gaps));
+  console.log(`  ⇒ 租約前後遷址、非商務中心：${mvList.length} 家；10 年內 ${mvList.filter((h) => yr(h) >= 2016).length}；面積 ≥50 坪 ${mvList.filter((h) => h.area >= 165).length}；優先行業 ${mvList.filter((h) => /^(4[1-3]|4[56]|26[1-9]|27[12]|2928|7112)/.test(h.code)).length}`);
+  const phones = new Set((await fs.readFile('leads/trade/phones.csv', 'utf8')).split(/\r?\n/).map((l) => l.split(',')[0].replace(/^﻿/, '')));
+  console.log(`  電話（貿易署電話表）：合格 ${ok.filter((h) => phones.has(h.id)).length} / ${ok.length}；遷址那批 ${mvList.filter((h) => phones.has(h.id)).length} / ${mvList.length}`);
+  const tot = ok.filter((h) => mdiff(h.ym, '202612') <= 12).length; console.log(`  合格的租約在最近 12 個月內 ${tot} 家`);
   const ar = ok.map((h) => h.area).sort((a, b) => a - b); if (ar.length) console.log('  租的面積中位（平方公尺）', ar[ar.length >> 1]);
 
-  // ===== 3. 貿易署實績級距 =====
-  for (const u of ['https://fbfh.trade.gov.tw/fb/web/queryBasicf.do', 'https://fbfh.trade.gov.tw/eai/query?year=114&lang=zh&mode=Ranking']) {
-    try {
-      const r = await fetch(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) });
-      const t = await r.text();
-      console.log(`\n== ${u} HTTP ${r.status} ${t.length} 字`);
-      console.log('  驗證碼:', /captcha|驗證碼|kaptcha/i.test(t), ' 表單欄位:', [...t.matchAll(/<(?:input|select)[^>]*name="([^"]+)"/g)].map((m) => m[1]).join(','));
-      console.log('  文字片段:', t.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 1200));
-    } catch (e) { console.log(u, e.message); }
-  }
 }
 main().catch((e) => { console.error(e); process.exit(1); });
