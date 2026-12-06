@@ -185,6 +185,39 @@ async function main() {
     const n = await page.evaluate(async () => (await window.Store.allRecords()).length);
     out(`同步完成：名單 ${n} 筆`);
 
+    // 一次性探路（版本 489，看完就刪）：行業跟「不是目標」、循環借款的關係。只印行業名稱與家數，不印公司
+    if (process.env.PROBE_IND === '1') {
+      const r = await page.evaluate(async () => {
+        await Promise.all([window.Chattel, window.Pcc].map((m) => (m && m.ensureData ? m.ensureData().catch(() => {}) : null)));
+        const nt = window.notTargetIndustries ? window.notTargetIndustries() : [];
+        const ntSet = new Set(nt.map(([k]) => k));
+        const pv = await window.mergedFeedPreview();
+        const live = pv.filter((x) => !x.old && x.sizeOk);
+        const blocked = {}; live.forEach((x) => { if (ntSet.has(String(x.industry || '').trim())) blocked[x.industry] = (blocked[x.industry] || 0) + 1; });
+        const staticBad = live.filter((x) => x.indRank === 2 && !ntSet.has(String(x.industry || '').trim())).length;
+        const byInd = new Map();
+        pv.filter((x) => x.srcs.includes('ch')).forEach((x) => { const k = x.industry || '（沒寫行業）'; const d = byInd.get(k) || { n: 0, rec: 0 }; d.n += 1; if (x.signals.some((s) => /^循環借款/.test(s))) d.rec += 1; byInd.set(k, d); });
+        const recTop = [...byInd.entries()].filter(([, d]) => d.n >= 15).map(([k, d]) => [k, d.n, d.rec, Math.round((d.rec / d.n) * 100)]).sort((a, b) => b[3] - a[3] || b[2] - a[2]).slice(0, 25);
+        const recAll = [...byInd.values()].reduce((s, d) => ({ n: s.n + d.n, rec: s.rec + d.rec }), { n: 0, rec: 0 });
+        const recs = await window.Store.allRecords(); const st = new Map((await window.Store.allStates()).map((s) => [s.recordId, s]));
+        const won = {}; const mineRec = {}; let mineRecN = 0; let mineChN = 0;
+        recs.forEach((rc) => {
+          const s = st.get(rc.id) || {}; const ind = String(((s.edits || {}).industry) || rc.industry || '（沒寫）').slice(0, 20);
+          if (s.dealWon || /已成交/.test(rc.notesRaw || '')) won[ind] = (won[ind] || 0) + 1;
+          const tax = String(rc.taxId || '').replace(/\D/g, '');
+          if (/^\d{8}$/.test(tax) && window.Chattel.casesOf(tax).length) { mineChN += 1; if (window.Chattel.repeatBorrowOf(tax)) { mineRecN += 1; mineRec[ind] = (mineRec[ind] || 0) + 1; } }
+        });
+        const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v}`).join('、');
+        return { nt, blocked: top(blocked, 30), blockedN: Object.values(blocked).reduce((a, b) => a + b, 0), staticBad, live: live.length, recTop, recAll, won: top(won, 25), mineRec: top(mineRec, 25), mineRecN, mineChN, recs: recs.length };
+      });
+      out(`「不是目標」90 天內刪過 2 次以上的行業（${r.nt.length} 個）：${r.nt.map(([k, v]) => `${k} ${v}`).join('、') || '沒有'}`);
+      out(`找名單裡成立 10 年內、規模合的 ${r.live} 家，被這條擋掉 ${r.blockedN} 家：${r.blocked || '沒有'}；另外固定的「沒東西可擔保」行業擋 ${r.staticBad} 家`);
+      out(`動保清冊裡的公司 ${r.recAll.n} 家，循環借款 ${r.recAll.rec} 家（${Math.round((r.recAll.rec / Math.max(1, r.recAll.n)) * 100)}%）；各行業（15 家以上，比例高到低前 25）：${r.recTop.map(([k, n, c, p]) => `${k} ${c}/${n}（${p}%）`).join('、')}`);
+      out(`你的名單 ${r.recs} 筆：有動保的 ${r.mineChN} 家，其中循環借款 ${r.mineRecN} 家，行業：${r.mineRec || '沒有'}`);
+      out(`你的名單裡已成交（有成交日或內容寫已成交）的行業：${r.won || '沒有'}`);
+      await writeSummary(summary);
+      return;
+    }
     // 2-0. 時事優先（版本 458）：看找名單裡各行業幾家、或把主題寫進設定 topic-boost，後面每日新名單那一串都不跑
     if (POOL_INDUSTRIES || BOOST_TOPIC || BOOST_CLEAR) {
       const todayTw = taipeiDate().toISOString().slice(0, 10);
