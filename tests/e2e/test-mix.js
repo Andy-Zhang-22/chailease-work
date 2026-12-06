@@ -18,7 +18,7 @@ const NHI=csv('統編,名稱,地址,行業代號,行業,成立日期,投保年�
 const FAC=csv('統編,名稱,地址,行業代號,行業,成立日期,登記年月,電話,資本額,主要產品,組織型態,工廠數,買廠年月,買廠總價,買廠型態',[
  ['54867253','名祿實業有限公司','新北市新莊區中正路100號','25','金屬製品製造業','108/09/03','202609','02-2960-0000','12000000','金屬模具','有限公司','1'],
  ['33333333','丙三工業有限公司','新北市樹林區中山路3號','22','塑膠製品製造業','110/01/01','202605','','8000000','塑膠日用品','有限公司','1','202603','46500000','華廈(10層含以下有電梯)'],
- ['55555555','老廠買房有限公司','新北市新莊區中正路55號','25','金屬製品製造業','100/01/01','202605','','30000000','金屬零件','有限公司','1','202604','88000000','透天厝']]);   // 版本 484：成立 10 年以上但剛買廠房，照列
+ ['55555555','老廠買房有限公司','新北市新莊區中正路55號','25','金屬製品製造業','100/01/01','202605','','30000000','金屬零件','有限公司','1','202606','88000000','透天厝']]);   // 版本 484：成立 10 年以上但剛買廠房，照列
 const IDX=(f,extra)=>JSON.stringify({generatedAt:'2026-10-02T20:00:00.000Z',cities:['新北市'],months:12,total:3,withPhone:1,latestYm:'2026/09',files:[{path:f,rows:3}],...extra});
 const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:'',founded:'2011',capital:'50,000',phoneRaw:'02-1111-1111',phones:[{digits:'0211111111',ext:'',note:''}],owner:'',keyman:'',industry:'',address:'新北市新莊區中正路9號',city:'新北市',district:'新莊區',notesRaw:'',timeline:[],outcome:'contacted',nextDate:'2099-12-31',lastDate:'2026-09-01',addedDate:'2026-09-01'});
 (async()=>{
@@ -74,7 +74,9 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  chk((await pg.getAttribute('#mix-fSrc .chip:has-text("新設工廠")','aria-pressed'))==='false' && (await names()).length===5, '清除篩選就清掉');
  // 版本 484：剛買廠房（實價登錄）是訊號籤，按了剩丙三與老廠（照成交日期新到舊），卡片標出成交年月
  await pg.locator('#mix-fSig .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
- chk(JSON.stringify(await names())===JSON.stringify(['老廠買房有限公司','丙三工業有限公司']) && (await pg.locator('#mix-cards .mix-card:has-text("丙三") .badge:has-text("剛買廠房（2026/03，4,650 萬）")').count())===1, `剛買廠房籤：${(await names()).join('|')}`);
+ // 版本 490：照該打的時間排——丙三買後 7 個月（現在該打）排在老廠（買後 4 個月，2026/12 起該打）前面，雖然老廠買得比較晚
+ chk(JSON.stringify(await names())===JSON.stringify(['丙三工業有限公司','老廠買房有限公司']) && (await pg.locator('#mix-cards .mix-card:has-text("丙三") .badge:has-text("剛買廠房（2026/03，4,650 萬，現在該打）")').count())===1
+   && (await pg.locator('#mix-cards .mix-card:has-text("老廠") .badge:has-text("2026/12 起該打")').count())===1, `剛買廠房籤：${(await names()).join('|')}`);
  await pg.locator('#mix-fSig .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
  // 版本 424：訊號是「且」——按「剛開始請人」剩 3 家，籤「剛登記工廠」旁寫 1（再加這個會剩 1 家）；再按「剛登記工廠」只剩名祿
  await pg.locator('#mix-fSig .chip:has-text("剛開始請人")').click(); await pg.waitForTimeout(300);

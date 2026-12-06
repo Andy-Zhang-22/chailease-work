@@ -29,6 +29,18 @@ test('分頁：卡片資料、組織型態、剛得標是利率不敏感的訊�
   assert.deepEqual(P.parseYm('202610'), { y: 2026, m: 10 });
 });
 
+test('得標金額超過資本額 2 倍（版本 490）：同一標只算一次、開口契約另外標、資本額沒查到不算', () => {
+  const three = (lst) => JSON.stringify(lst);
+  const big = P.toRecord({ ...row, 資本額: '10000000', 近三件: three([['2026-10-23', '甲工程', '某機關', '15000000'], ['2026-09-01', '乙工程', '某機關', '8000000'], ['2026-09-01', '乙工程', '某機關', '8000000']]) }, TODAY);
+  assert.deepEqual(P.dailyFacts(big).signals, ['剛得標（1,250 萬）', '得標金額超過資本額 2 倍（2.3 倍）']);
+  const open = P.toRecord({ ...row, 資本額: '10000000', 近三件: three([['2026-10-23', '某區道路維護開口契約', '某機關', '15000000'], ['2026-09-01', '乙工程', '某機關', '8000000']]) }, TODAY);
+  assert.equal(P.bigAward(open), '得標金額超過資本額 2 倍（2.3 倍，含開口契約）');
+  const small = P.toRecord({ ...row, 資本額: '30000000' }, TODAY);
+  assert.equal(P.bigAward(small), '', '1,250 萬沒超過 3,000 萬的 2 倍');
+  assert.equal(P.bigAward(P.toRecord({ ...row, 資本額: '' }, TODAY)), '', '資本額沒查到不算');
+  assert.equal(P.bigAward(P.toRecord({ ...row, 資本額: '5000000' }, TODAY)), '得標金額超過資本額 2 倍（2.5 倍）', '舊檔沒有近三件就用最近這一標');
+});
+
 test('加入名單：15 欄只填對得上的，備註放標案名稱、招標機關、決標金額、決標日期', () => {
   const r = P.toRecord(row, TODAY);
   const csv = P.toStandardCsv([r], ['2026-10-27']);
