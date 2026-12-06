@@ -39,7 +39,7 @@ const SEED=[mk('1','今天甲',today),mk('2','今天乙',today),mk('3','明天�
  chk((await pg.locator('#remindBar .remind-tel[href^="tel:"]').count())===3, '每列的電話可直接撥');
  // 固定展開，沒有收合鈕（版本 314：三天點了一百多次，等於每次都要先點開）
  chk((await pg.locator('#remindBar .remind-toggle').count())===0 && (await pg.locator('#remindBar .remind-row').count())===3, '沒有收合鈕，清單直接展開');
- // 複製給助理（版本 494）：只帶公開欄位，電話、KEYMAN、訪談不放
+ // 複製給助理（版本 495）：只帶公開欄位，電話、KEYMAN、訪談不放
  chk(await pg.isVisible('#remindCopyAi'), '提醒列有「複製給助理」');
  const ai=await pg.evaluate(()=>window.assistantListText([{r:{company:'假的甲公司',taxId:'12345678',city:'新北市',district:'新莊區',industry:'機械設備批發',notesRaw:'2026/12/07 每日新名單，符合：剛得標、成立 2～7 年；電話中',source:'每日新名單-2026-12-07.csv',keyman:'陳經理',phoneRaw:'02-1111-1111'},mates:[{r:{company:'假的乙公司',taxId:'',city:'台北市',district:'內湖區',industry:'',notesRaw:'聊過了',source:'A.csv'}}]}]));
  chk(/^今天要打的 2 家/.test(ai)&&/1\. 假的甲公司｜統編 12345678｜新北市新莊區｜行業：機械設備批發｜訊號：剛得標、成立 2～7 年｜新名單/.test(ai)&&/2\. 假的乙公司｜統編 沒有｜臺北市內湖區｜行業：沒寫｜訊號：沒有｜主力名單/.test(ai), `助理文字欄位正確：${ai}`);
