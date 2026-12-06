@@ -22,8 +22,7 @@ const SEED=[mk('1','今天甲',today),mk('2','今天乙',today),mk('3','明天�
  chk(await pg.evaluate(()=>localStorage.getItem('due-notified'))===today, '記下今天已提醒');
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(1200);
  chk(!/今天要聯絡：/.test(await pg.textContent('#toast')), '同一天再開不重複提示');
- await pg.click('#remindBar button:has-text("只看今天到期")'); await pg.waitForTimeout(400);
- chk(/顯示 2 \/ 2 筆/.test(await pg.textContent('#listSummary')), `「只看今天到期」套用聯絡時程篩選：${await pg.textContent('#listSummary')}`);
+ chk((await pg.locator('#remindBar button:has-text("只看今天到期")').count())===0, '「只看今天到期」拿掉了（版本 495）');
  await pg.click('#remindBar .remind-row.is-today .remind-open'); await pg.waitForSelector('#drawerBody h2');
  chk(/今天(甲|乙)/.test(await pg.textContent('#drawerBody h2')), '點列上的公司打開詳細頁');
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
