@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261206-503';
+  const APP_VERSION = '20261206-504';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -2954,6 +2954,7 @@
         if (ind.permit) push(ymS(ind.permit.ym), ind.permit.stage === '進駐' ? '進駐新商辦' : ind.permit.stage === '使照' ? `${ind.permit.use}剛蓋好` : `正在蓋${ind.permit.use}`);
         if (ind.newSite) push(ymS(ind.newSite.ym), `多了${ind.newSite.what}`);
         if (ind.moveIn) push(ymS(ind.moveIn.ym), '剛搬進新租辦公室');   // 版本 502
+        if (ind.buyIn) push(ymS(ind.buyIn.ym), '剛買辦公室／廠辦');   // 版本 504
       }
       const fac = window.Factory && window.Factory.lookup ? window.Factory.lookup(t) : null;
       if (fac) push(ymS(fac.ym), '登記工廠');
