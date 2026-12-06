@@ -11,6 +11,8 @@
 #   queue ＝放進每天的新名單佇列，每天帶 per_day 家排最前面（topic、until 必填）
 #   phones＝上網查到的電話併進設定 found-phones（找名單、每日新名單、補電話都會讀）；檔案是 [{ taxId, tel, conf, note, src }]
 #   deals ＝使用者給的成交客戶補記成交日（版本 493）；檔案是 [{ taxId, dealWon: 'YYYY-MM-DD' }]，只動名單上已經有的那幾家的成交日
+#   web   ＝新名單上網查到在做什麼（版本 496）併進設定 web-check；檔案是 [{ taxId, ok, what, opener, src: [https 網址], why: 沒資料｜讀不到｜分不清 }]，查不到的每日新名單跳過
+#           Claude 每天晚上的排程任務自己跑（使用者 2026/12/06 要每天查新名單），不用等使用者開口
 # 先 mode=report 空跑看家數，再 write。使用者開口才用。
 name: 名單放進使用者的資料（經雲端硬碟暫存檔）
 
@@ -24,10 +26,10 @@ on:
         type: choice
         options: [report, write]
       kind:
-        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話；deals＝補記成交日'
+        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話；deals＝補記成交日；web＝新名單上網查到在做什麼'
         required: true
         type: choice
-        options: [import, queue, phones, deals]
+        options: [import, queue, phones, deals, web]
       file_id:
         description: '雲端硬碟暫存檔的 id'
         required: true
@@ -116,5 +118,7 @@ jobs:
               node tools/feed-drive.mjs --mode "$MODE" --found-phones list.json ;;
             deals)
               node tools/feed-drive.mjs --mode "$MODE" --deals list.json ;;
+            web)
+              node tools/feed-drive.mjs --mode "$MODE" --web-check list.json ;;
             *) echo "不認得的 kind：$KIND"; exit 1 ;;
           esac
