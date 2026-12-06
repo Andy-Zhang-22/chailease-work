@@ -29,12 +29,16 @@ import zlib from 'node:zlib';
 import { Readable } from 'node:stream';
 import { spawn } from 'node:child_process';
 import { parseLine, taxFields, halfWidth, inCity, districtOf, ymOf, updateSeen } from './fetch-einv.mjs';
+import { MOVE_KIND, fetchOfficeLeases, moveMatcher, readMovesCsv, movesCsvOf, mergeChangeDirs } from './office-move.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
 const OUT = opt('out', 'leads/industry');
 const CITIES = opt('cities', '新北市,臺北市').split(/[,，]/).map((s) => s.trim()).filter(Boolean);
 const PHONES = opt('phones', 'leads/trade/phones.csv');
+const MOVES = !process.argv.includes('--no-moves');
+const monthsAgoYm = (ym, now) => (now.getFullYear() - +String(ym).slice(0, 4)) * 12 + (now.getMonth() + 1 - +String(ym).slice(4, 6));   // 剛搬進新租辦公室（版本 502）
+const MOVES_HIST = opt('moves-hist', '');   // 另外抓到的舊變更清冊資料夾（fetch-leads --out 的那一個；清冊主機擋 Actions，平常不用）
 const RESET = args.includes('--reset-baseline');
 const TPE_NEWS_ONLY = args.includes('--tpe-news-only');   // 版本 445：只更新臺北市核定公告的快取（幾十秒），其他來源不動、industry.csv 不重寫
 const TAX_SOURCE = 'https://eip.fia.gov.tw/data/BGMOPEN1.csv';
@@ -106,7 +110,7 @@ export const SBIR = { id: 26131, kind: '研發補助', months: 24 };
 export const TPE_GRANT = { id: 121519, url: 'https://data.taipei/api/dataset/3e78bffa-3fa3-46d5-a632-df99447de695/resource/014c6c34-efdb-4aab-9715-50711f14562e/download', city: '臺北市', months: 24, kinds: { rd: '研發補助', startup: '創業補助' } };
 /** 對名稱用：全半形、去空白、台→臺 */
 export const nameKey = (s) => halfWidth(s).replace(/\s+/g, '').replace(/台/g, '臺');
-export const HEAD = ['統編', '名稱', '類別', '地址', '資本額', '實收資本額', '首見年月', '設立日期', '組織別', '行業代號', '行業', '電話', '場所', '新場所年月', '新場所', '建照年月', '建照用途', '建照造價', '建照種類', '建照地址', '補助年月', '補助金額', '補助計畫', '補助來源'];
+export const HEAD = ['統編', '名稱', '類別', '地址', '資本額', '實收資本額', '首見年月', '設立日期', '組織別', '行業代號', '行業', '電話', '場所', '新場所年月', '新場所', '建照年月', '建照用途', '建照造價', '建照種類', '建照地址', '補助年月', '補助金額', '補助計畫', '補助來源', '遷入年月', '遷入月租', '遷入坪數'];
 const BRANCH_NAME = /分公司$/;
 const csvCell = (v) => { const t = String(v == null ? '' : v); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
 const num = (s) => Number(String(s || '').replace(/[^\d.]/g, '')) || 0;
@@ -526,7 +530,8 @@ async function fetchPermits() {
   console.log(`  ${n.toLocaleString()} 列，最近 ${PERMIT.months} 個月、起造人像公司、不是純住宅的 ${kept.toLocaleString()} 張，起造人 ${by.size.toLocaleString()} 個名字（之後對稅籍檔留縣市內的）；近 ${OFFICE.months} 個月純商辦的使照 ${offices.toLocaleString()} 張、${officeBy.size.toLocaleString()} 個門牌`);
   return { by, officeBy };
 }
-export const toRow = (r) => [r.taxId, r.name, r.kinds.join('、'), r.address, r.capital || '', r.paid || '', r.firstYm, r.founded || '', r.org || '', r.indCode || '', r.industry || '', r.tel || '', r.sites && r.sites.length ? sitesText(r) : '', r.newSite ? r.newSite.ym : '', r.newSite ? r.newSite.what : '', r.permit ? r.permit.ym : '', r.permit ? r.permit.use : '', r.permit ? r.permit.cost || '' : '', r.permit ? r.permit.stage || '建照' : '', r.permit ? r.permit.address || '' : '', r.sbir ? r.sbir.ym : '', r.sbir ? r.sbir.amount || '' : '', r.sbir ? r.sbir.title || '' : '', r.sbir ? r.sbir.prog || 'SBIR' : ''];
+export const toRow = (r) => [r.taxId, r.name, r.kinds.join('、'), r.address, r.capital || '', r.paid || '', r.firstYm, r.founded || '', r.org || '', r.indCode || '', r.industry || '', r.tel || '', r.sites && r.sites.length ? sitesText(r) : '', r.newSite ? r.newSite.ym : '', r.newSite ? r.newSite.what : '', r.permit ? r.permit.ym : '', r.permit ? r.permit.use : '', r.permit ? r.permit.cost || '' : '', r.permit ? r.permit.stage || '建照' : '', r.permit ? r.permit.address || '' : '', r.sbir ? r.sbir.ym : '', r.sbir ? r.sbir.amount || '' : '', r.sbir ? r.sbir.title || '' : '', r.sbir ? r.sbir.prog || 'SBIR' : '',
+  r.moveIn ? r.moveIn.ym : '', r.moveIn ? r.moveIn.rent || '' : '', r.moveIn ? Math.round(r.moveIn.area) || '' : ''];
 
 async function readSeen(file, keyOk = (k) => /^\d{8}$/.test(k)) {
   const m = new Map();
@@ -736,6 +741,17 @@ async function main() {
     console.log(`  核定 ${TPE_NEWS.months} 個月內 ${ap.rows.toLocaleString()} 列，開放資料沒有的 ${ap.added.toLocaleString()} 列；合計 ${tpeBy.size.toLocaleString()} 家（之後對稅籍檔的營業人名稱）`);
   }
   let tpeHit = 0;
+  // 2g. 剛搬進新租辦公室（版本 502，tools/office-move.mjs）：實價登錄近三年北北桃的辦公室租約；遷址紀錄 moves.csv 累積變更清冊
+  let moveM = null; let moves = new Map();
+  if (MOVES) {
+    try { moves = readMovesCsv(await fs.readFile(path.join(OUT, 'moves.csv'), 'utf8')); } catch (e) { moves = new Map(); }
+    const before = moves.size;
+    const periods = await mergeChangeDirs(moves, ['leads', ...(MOVES_HIST ? [MOVES_HIST] : [])]);
+    console.log(`剛搬進新租辦公室：遷址紀錄 ${before.toLocaleString()} → ${moves.size.toLocaleString()} 家（這次併進 ${periods.join('、') || '無'}）`);
+    const leases = await fetchOfficeLeases({ now, ua: UA });
+    if (leases) { moveM = moveMatcher(leases, moves); console.log(`  辦公室租約 ${leases.length.toLocaleString()} 筆、${moveM.size.toLocaleString()} 棟`); }
+    else console.log('  實價登錄一季都抓不到（公司電腦跑的時候會這樣），沿用上次的 moves-hit.json');
+  }
 
   // 3. 稅籍：成立日期、組織別、行業
   console.log(`對稅籍檔 ${TAX_SOURCE}（串流）`);
@@ -748,6 +764,7 @@ async function main() {
     if (tn === 1) continue;
     const cells = parseLine(line);
     if (tn === 2 && cells[0] && !cells[1]) { fileDate = cells[0]; continue; }
+    if (moveM) moveM.see(cells);
     const tax = String(cells[1] || '').replace(/\D/g, '');
     let r = byTax.get(tax);
     const x = extra.get(tax);
@@ -774,6 +791,34 @@ async function main() {
     hit++;
     r.founded = t.founded; r.org = t.org; r.indCode = t.indCode; r.industry = t.industry;
   }
+  // 3b. 剛搬進新租辦公室：一戶 3 家以上（商務中心）、起租前後沒有遷址的不算；北北桃都收（不受 --cities 限制），分公司本來就沒進來
+  if (MOVES) {
+    let by; let crowded = 0; let noMove = 0; let cand = 0; let added = 0;
+    if (moveM) {
+      const r0 = await moveM.result();
+      ({ by, crowded, noMove, cand } = r0);
+    }
+    else {
+      by = new Map();
+      try { Object.entries(JSON.parse(await fs.readFile(path.join(OUT, 'moves-hit.json'), 'utf8')).by || {}).forEach(([k, v]) => by.set(k, v)); } catch (e) { /* 沒有快取 */ }
+      by.forEach((m, k) => { if (monthsAgoYm(m.ym, now) > 36) by.delete(k); });
+    }
+    by.forEach((m, tax) => {
+      let r = byTax.get(tax);
+      if (!r) {
+        const t = m.cells ? taxFields(m.cells) : null; if (!t || t.branch || BRANCH_NAME.test(m.name)) return;
+        r = { taxId: tax, name: m.name, address: m.address, capital: t.capital, paid: 0, kinds: [], founded: t.founded, org: t.org, indCode: t.indCode, industry: t.industry };
+        byTax.set(tax, r); added += 1;
+      }
+      if (!r.kinds.includes(MOVE_KIND)) r.kinds.push(MOVE_KIND);
+      r.moveIn = { ym: m.ym, rent: m.rent, area: m.area };
+    });
+    // 快取比對結果（統編→起租年月、月租、坪數、稅籍的那一列），實價登錄抓不到時沿用；裡面都是公開資料
+    if (moveM) await fs.writeFile(path.join(OUT, 'moves-hit.json'), `${JSON.stringify({ generatedAt: new Date().toISOString(), by: Object.fromEntries([...by].map(([k, m]) => [k, { ym: m.ym, rent: m.rent, area: Math.round(m.area), name: m.name, address: m.address, cells: m.cells }])) })}\n`, 'utf8');
+    console.log(`  同一戶的公司 ${cand.toLocaleString()} 筆：商務中心 ${crowded.toLocaleString()}、起租前後沒遷址 ${noMove.toLocaleString()}；剛搬進新租辦公室 ${by.size.toLocaleString()} 家（新加進產業名單 ${added}）`);
+    await fs.writeFile(path.join(OUT, 'moves.csv'), movesCsvOf(moves), 'utf8');
+  }
+
   // 4. 首見年月（公司）、場所首見（新廠／新工地）
   const { seen, baseline, newIds } = updateSeen(prevSeen, [...byTax.keys()], ym, prevIndex.baseline);
   byTax.forEach((r, id) => { r.firstYm = seen.get(id); r.isNew = r.firstYm > baseline; });
@@ -803,7 +848,7 @@ async function main() {
   await fs.writeFile(path.join(OUT, 'seen-sites.csv'), `場所,首見年月\n${[...sitesSeen.seen.entries()].sort().map(([k, v]) => `${csvCell(k)},${v}`).join('\n')}\n`, 'utf8');
   const index = {
     generatedAt: new Date().toISOString(), source: [...[...KINDS.map((k) => k.id), FOOD.id, ENV.id, PERMIT.id, SBIR.id, TPE_GRANT.id].map((id) => `https://data.gov.tw/dataset/${id}`), OFFICE.tpePage],
-    kinds: [...KINDS.map((k) => k.kind), FOOD.kind, ENV.factory, ENV.site, PERMIT.kind, OFFICE.kind, SBIR.kind, TPE_GRANT.kinds.startup], cities: CITIES, permitTotal: list.filter((r) => r.permit && r.permit.stage !== '進駐').length, officeTotal: list.filter((r) => r.permit && r.permit.stage === '進駐').length, sbirTotal: list.filter((r) => r.sbir && r.sbir.prog === 'SBIR').length, tpeGrantTotal: list.filter((r) => r.sbir && r.sbir.prog !== 'SBIR').length,
+    kinds: [...KINDS.map((k) => k.kind), FOOD.kind, ENV.factory, ENV.site, PERMIT.kind, OFFICE.kind, SBIR.kind, TPE_GRANT.kinds.startup, MOVE_KIND], cities: CITIES, permitTotal: list.filter((r) => r.permit && r.permit.stage !== '進駐').length, officeTotal: list.filter((r) => r.permit && r.permit.stage === '進駐').length, moveInTotal: list.filter((r) => r.moveIn).length, sbirTotal: list.filter((r) => r.sbir && r.sbir.prog === 'SBIR').length, tpeGrantTotal: list.filter((r) => r.sbir && r.sbir.prog !== 'SBIR').length,
     baseline, siteBaseline: sitesSeen.baseline, newSiteTotal: list.filter((r) => r.newSite).length, dataYm: ym, taxFileDate: fileDate, total: list.length, newTotal: list.filter((r) => r.isNew).length, newThisMonth: list.filter((r) => r.isNew && r.firstYm === ym).length,
     withPhone: list.filter((r) => r.tel).length, byKind, byDist: Object.fromEntries(Object.entries(byDist).sort((a, b) => b[1] - a[1])),
     files: [{ path: 'industry.csv', rows: list.length }],
