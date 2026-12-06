@@ -197,7 +197,7 @@ async function main() {
           list.forEach((r) => { const f = m.dailyFacts ? m.dailyFacts(r) : null; if (!f || !f.key || addr.has(f.key)) return; const c = m.cardFacts ? m.cardFacts(r) : null; if (c && c.address) addr.set(f.key, c.address); });
         }
         const pv = await window.mergedFeedPreview();
-        const co = pv.filter((x) => !x.old && x.sizeOk && /^\d{8}$/.test(x.key) && nbt(addr.get(x.key))).map((x) => ({ k: x.key, g: x.gap, b: 0 }));
+        const co = pv.filter((x) => !x.old && x.sizeOk && /^\d{8}$/.test(x.key) && nbt(addr.get(x.key))).map((x) => ({ k: x.key, g: x.gap, b: 0, tr: x.srcs.includes('tr') ? 1 : 0, ph: x.mobile || 0, sig: x.tier }));
         const bz = (await window.Biz.dailyCandidates().catch(() => [])).filter((r) => { const t = String(r.taxId || '').replace(/\D/g, ''); return /^\d{8}$/.test(t) && Number(r.capital) >= 5000000 && Number(r.capital) < 500000000 && !(Number(r.years) >= 10) && nbt(r.address); })
           .map((r) => ({ k: String(r.taxId).replace(/\D/g, ''), g: 3, b: 1 }));
         return { co, bz, gap: [0, 1, 2, 3].map((g) => pv.filter((x) => !x.old && x.sizeOk && x.gap === g).length) };
@@ -210,6 +210,8 @@ async function main() {
       const pl = (line) => { const o = []; let cur = ''; let q = false; for (let i = 0; i < line.length; i++) { const ch = line[i]; if (q) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { o.push(cur); cur = ''; } else cur += ch; } o.push(cur); return o; };
       const rl = readline.createInterface({ input: Readable.fromWeb(res.body) });
       const main = new Map(); const any = new Map(); let found = 0; const seen = new Set();
+      const CATS = { 工程營建: (c) => /^4[123]/.test(c), 工程顧問: (c) => ['711211', '711212', '711299'].includes(c), 批發貿易: (c) => /^4[56]/.test(c), AI硬體核心: (c) => /^(26[1239]|27[12])/.test(c) || c.startsWith('2928'), AI硬體延伸: (c) => /^(264|281|283|289)/.test(c), AI相關批發: (c) => ['464211', '464111', '464299'].includes(c) };
+      const cat = {}; Object.keys(CATS).forEach((k) => { cat[k] = { main: 0, any: 0, tr: 0, trAny: 0, rec: 0 }; });
       const bump = (m, code, name, c) => { const d = m.get(code) || { name, n: 0, co: 0, bz: 0, rec: 0, gap1: 0, gap2: 0 }; d.n += 1; if (c.b) d.bz += 1; else d.co += 1; if (c.g === 0) d.rec += 1; if (c.g === 1) d.gap1 += 1; if (c.g === 2) d.gap2 += 1; m.set(code, d); };
       for await (const line of rl) {
         const x = pl(line); const t = (x[1] || '').trim(); const c = want.get(t);
@@ -217,8 +219,11 @@ async function main() {
         const codes = [[x[8], x[9]], [x[10], x[11]], [x[12], x[13]], [x[14], x[15]]].map(([a, b]) => [String(a || '').trim(), String(b || '').trim()]).filter(([a]) => a);
         if (codes[0]) bump(main, codes[0][0], codes[0][1], c);
         const uniq = new Map(codes); uniq.forEach((nm, cd) => bump(any, cd, nm, c));
+        Object.entries(CATS).forEach(([k, f]) => { const d = cat[k]; const isMain = codes[0] && f(codes[0][0]); const isAny = [...uniq.keys()].some(f); if (isMain) { d.main += 1; if (c.tr) d.tr += 1; if (c.g === 0) d.rec += 1; } if (isAny) { d.any += 1; if (c.tr) d.trAny += 1; } });
       }
       out(`稅籍檔對到 ${found} 個（對不到 ${want.size - found}）；主行業 ${main.size} 種`);
+      out(`候選裡在出進口名冊的 ${[...want.values()].filter((c) => c.tr).length} 家`);
+      Object.entries(cat).forEach(([k, d]) => out(`類別|${k}|主行業 ${d.main}（其中出進口名冊 ${d.tr}、循環型 ${d.rec}）|含副行業 ${d.any}（其中出進口名冊 ${d.trAny}）`));
       out('行業代號|行業|主行業家數|其中公司|其中商行|循環型|跟同業借＋成長|年輕擴張|含副行業家數');
       [...main.entries()].sort((a, b) => b[1].n - a[1].n).forEach(([cd, d]) => out(`${cd}|${d.name}|${d.n}|${d.co}|${d.bz}|${d.rec}|${d.gap1}|${d.gap2}|${(any.get(cd) || d).n}`));
       out('只出現在副行業的：');
