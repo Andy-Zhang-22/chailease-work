@@ -215,7 +215,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .filter-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .filter-head h2 { font-size: 16px; }
 .filter-head-tools { display: flex; gap: 6px; }
-/* 名單上方只剩「更多篩選」（版本 494 拿掉聯絡時程、重新聯絡的時機兩組籤） */
+/* 名單上方只剩「更多篩選」（版本 495 拿掉聯絡時程、重新聯絡的時機兩組籤） */
 .quick-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 12px; }
 .btn-filters { margin-left: auto; padding: 6px 13px; font-size: 13.5px; border-radius: 999px; }
 .btn-filters .pill { margin: 0 0 0 4px; background: var(--primary); color: var(--primary-ink); }

@@ -34,7 +34,7 @@ const REG={ '11111111':{Business_Accounting_NO:'11111111',Company_Name:'甲公�
  chk(calls===c1, `同一天再開不會重跑（查詢次數 ${calls} 不變）`);
  // 設定視窗顯示上次結果，且「全部更新」也用同一套（登記一致 → 沒有要更新）
  await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('[data-act="registry"]'); await pg.waitForSelector('#autoRegistry');
- // 版本 494：外面只留「每天自動更新」與後台報告，手動查的工具收在摺起來的區塊
+ // 版本 495：外面只留「每天自動更新」與後台報告，手動查的工具收在摺起來的區塊
  chk(await pg.isVisible('#autoRegistry') && !(await pg.evaluate(()=>document.querySelector('#registryManual').open)) && !(await pg.isVisible('#editorBody button:has-text("先試一筆")')), '手動查的工具預設收著，自動更新開關在外面');
  await pg.evaluate(()=>{const d=document.querySelector('#registryManual'); if(d) d.open=true;});
  chk(await pg.isChecked('#autoRegistry'), '設定視窗的「每天自動更新」勾著');
