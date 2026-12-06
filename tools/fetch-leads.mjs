@@ -18,6 +18,8 @@
  *   --kind bms 抓商業（商行、企業社）的清冊，預設只抓新北市、放 leads/biz/monthly/（商行／企業社分頁的「本月設立／變更」）。
  *   --probe 只印解析結果的樣本與統計，不寫檔。
  *   --prune N 只留最近 N 期（給排程用），其餘都不做。
+ *   --download-only DIR 只下載 PDF 到 DIR（加 manifest.json），不解析——公司電腦用（版本 503：政府網站 2026/12 起擋 Actions）。
+ *   --pdf-dir DIR 不連政府網站，解析 DIR 裡下載好的 PDF（Actions 收公司電腦推上來的檔用）。
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -53,7 +55,16 @@ const OUT = opt('out', KIND === 'bms' ? 'leads/biz/monthly' : 'leads');
 const TYPES = opt('types', 'change,setup').split(',');
 const CITIES = opt('cities', KIND === 'bms' ? '新北市' : DEFAULT_CITIES.join(',')).split(',').map((c) => c.replace(/^台/, '臺'));
 
+// 公司電腦（版本 503）：公司網路攔 HTTPS、Node 驗不過公司的憑證，跟 industry-monthly.ps1 一樣設 CHAILEASE_FETCH_VIA=curl 改用 Windows 內建的 curl.exe
+const VIA_CURL = process.env.CHAILEASE_FETCH_VIA === 'curl';
+const DL_DIR = opt('download-only', '');   // 只下載 PDF 到這個資料夾（公司電腦用），不解析
+const PDF_DIR = opt('pdf-dir', '');        // 不連政府網站，解析這個資料夾裡公司電腦下載好的 PDF（manifest.json 記期別與縣市）
+
 async function fetchBuf(url) {
+  if (VIA_CURL) {
+    const exe = process.platform === 'win32' ? 'curl.exe' : 'curl';
+    return execFileSync(exe, ['-sS', '-L', '--fail', '-A', UA, '-e', REPORT_PAGE, '--max-time', '300', '--', url], { maxBuffer: 512 * 1024 * 1024, windowsHide: true });
+  }
   const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: '*/*', Referer: REPORT_PAGE }, redirect: 'follow', signal: AbortSignal.timeout(180000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
@@ -280,23 +291,49 @@ if (args.includes('--reindex')) {
 
 /* ---------------- 主流程 ---------------- */
 
-const { periods, cities } = await discover();
-const period = opt('period', periods[0]);
-if (!period) throw new Error('查詢頁上找不到期別');
-console.log(`${KIND === 'bms' ? '商業' : '公司'}清冊，期別 ${period}（查詢頁最新 ${periods[0]}）；縣市代碼 ${Object.keys(cities).length} 個`);
+// 要處理的檔：平常從查詢頁找最新一期去下載；--pdf-dir 讀公司電腦下載好的
+const jobs = [];
+let period;
+if (PDF_DIR) {
+  const man = JSON.parse(await fs.readFile(path.join(PDF_DIR, 'manifest.json'), 'utf8'));
+  if ((man.kind || 'cmpy') !== KIND) throw new Error(`${PDF_DIR} 是 ${man.kind} 的清冊，不是 ${KIND}`);
+  period = String(man.period || '');
+  if (!/^\d{5}$/.test(period)) throw new Error(`manifest.json 的期別不對：${man.period}`);
+  console.log(`${KIND === 'bms' ? '商業' : '公司'}清冊，期別 ${period}（公司電腦下載的 ${man.files.length} 個檔）`);
+  man.files.forEach((f) => jobs.push({ city: f.city, type: f.type, name: path.basename(f.file), get: () => fs.readFile(path.join(PDF_DIR, path.basename(f.file))) }));
+} else {
+  const { periods, cities } = await discover();
+  period = opt('period', periods[0]);
+  if (!period) throw new Error('查詢頁上找不到期別');
+  console.log(`${KIND === 'bms' ? '商業' : '公司'}清冊，期別 ${period}（查詢頁最新 ${periods[0]}）；縣市代碼 ${Object.keys(cities).length} 個`);
+  for (const city of CITIES) {
+    const code = cities[city];
+    if (!code) { console.log(`跳過 ${city}：查詢頁上沒有這個縣市`); continue; }
+    for (const type of TYPES) {
+      const name = `${code}${type}${period}.pdf`;
+      jobs.push({ city, type, name, get: () => fetchBuf(`${BASE}&reportClass=${REPORT_CLASS}&subPath=${period}&fileName=${name}`) });
+    }
+  }
+}
 
 const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'leads-'));
 const index = { generatedAt: new Date().toISOString(), period, files: [] };
-for (const city of CITIES) {
-  const code = cities[city];
-  if (!code) { console.log(`跳過 ${city}：查詢頁上沒有這個縣市`); continue; }
-  for (const type of TYPES) {
-    const name = `${code}${type}${period}.pdf`;
-    const url = `${BASE}&reportClass=${REPORT_CLASS}&subPath=${period}&fileName=${name}`;
+const manifest = { kind: KIND, period, files: [] };
+if (DL_DIR) await fs.mkdir(DL_DIR, { recursive: true });
+for (const { city, type, name, get } of jobs) {
+  {
     const started = Date.now();
     let buf;
-    try { buf = await fetchBuf(url); } catch (err) { console.log(`\n${city} ${type}：下載失敗 ${err.message}`); continue; }
+    try { buf = await get(); } catch (err) { console.log(`\n${city} ${type}：下載失敗 ${err.message}`); continue; }
     if (buf.slice(0, 4).toString('latin1') !== '%PDF') { console.log(`\n${city} ${type}：不是 PDF（${buf.length} bytes）`); continue; }
+    if (DL_DIR) {
+      // 檔名只用英數（縣市名寫在 manifest.json），推上 git 時不會碰到中文路徑的問題
+      const file = `${KIND}-${manifest.files.length + 1}-${type}.pdf`;
+      await fs.writeFile(path.join(DL_DIR, file), buf);
+      manifest.files.push({ city, type, file, bytes: buf.length });
+      console.log(`${city} ${type}：${(buf.length / 1024).toFixed(0)} KB`);
+      continue;
+    }
     const file = path.join(tmp, name);
     await fs.writeFile(file, buf);
     const ls = lines(words(file));
@@ -326,7 +363,11 @@ for (const city of CITIES) {
     index.files.push({ city, type, path: rel, rows: records.length, capitalUp: records.filter((r) => /增資|發行新股/.test(r.reason)).length });
   }
 }
-if (!PROBE) {
+if (DL_DIR) {
+  await fs.writeFile(path.join(DL_DIR, 'manifest.json'), `${JSON.stringify(manifest, null, 1)}\n`, 'utf8');
+  console.log(`\n下載好 ${manifest.files.length} 個檔，期別 ${period}，放在 ${DL_DIR}`);
+  if (!manifest.files.length) process.exit(1);
+} else if (!PROBE) {
   // index.json 累積各期：網站只讀這一個檔就知道有哪些可以抓
   let all = { periods: {} };
   try { all = JSON.parse(await fs.readFile(path.join(OUT, 'index.json'), 'utf8')); } catch (e) { /* 第一次 */ }

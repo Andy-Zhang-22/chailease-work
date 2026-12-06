@@ -1,0 +1,83 @@
+# 收公司電腦下載的公司／商業登記清冊（版本 503）。
+#
+# 經濟部的清冊網站（serv.gcis.nat.gov.tw）2026/12 起擋 Actions（403），每月新公司清冊（monthly-leads.yml）、
+# 商行的本月設立／變更（monthly-biz.yml）抓不到。使用者 2026/12/06 選「改由公司電腦每月自動抓」：
+# 公司電腦（tools/gcis-monthly.ps1）每月 6 日起下載 PDF，推到 inbox/gcis-<期別> 分支；這裡被那次推送叫起來，
+# 用同一支 fetch-leads.mjs（--pdf-dir）解析成 CSV 寫進預設分支的 leads/、只留 6 期，刪掉 inbox 分支，再叫每月新公司清冊補成立年。
+# PDF 只在 inbox 分支待幾分鐘，不會進主分支的歷史。
+name: 收公司電腦下載的清冊
+
+on:
+  push:
+    branches: ['inbox/gcis-*']
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: write
+  actions: write   # 收完叫 monthly-leads 補成立年
+
+concurrency:
+  group: inbox-gcis
+  cancel-in-progress: false
+
+jobs:
+  parse:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取預設分支
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: 取公司電腦推上來的 PDF
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+          path: inbox-src
+          sparse-checkout: inbox
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: 安裝 pdftotext
+        run: which pdftotext >/dev/null 2>&1 || sudo apt-get install -y -q poppler-utils
+
+      - name: 解析成 CSV
+        run: |
+          : > parse.log
+          if [ -f inbox-src/inbox/cmpy/manifest.json ]; then
+            node tools/fetch-leads.mjs --kind cmpy --pdf-dir inbox-src/inbox/cmpy | tee -a parse.log
+            node tools/fetch-leads.mjs --prune 6
+          fi
+          if [ -f inbox-src/inbox/bms/manifest.json ]; then
+            node tools/fetch-leads.mjs --kind bms --pdf-dir inbox-src/inbox/bms | tee -a parse.log
+            node tools/fetch-leads.mjs --kind bms --prune 6
+          fi
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat parse.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 存回預設分支
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          rm -rf inbox-src
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A leads
+          if git diff --cached --quiet; then echo "清冊沒有變動"; exit 0; fi
+          git commit -m "登記清冊（公司電腦下載）：${GITHUB_REF_NAME#inbox/gcis-}"
+          git pull --rebase origin "$BRANCH"
+          git push origin "HEAD:$BRANCH"
+
+      - name: 刪掉 inbox 分支
+        run: git push origin --delete "$GITHUB_REF_NAME"
+
+      # 變更清冊只有核准日、沒有設立日，成立年在每月新公司清冊那支補（skip_fetch＝不再連政府網站）
+      - name: 叫每月新公司清冊補成立年
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run monthly-leads.yml --ref "$BRANCH" -f skip_fetch=true
