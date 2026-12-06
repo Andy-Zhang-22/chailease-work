@@ -141,6 +141,8 @@
     }
     // 剛租廠房（版本 490）照起租年月排，不是工廠登記的年月
     if (f.sig.has('剛租廠房') && !f.sig.has('剛買廠房')) { const m = it.signals.map((x) => String(x).match(/^剛租廠房（(\d{4})\/(\d{2})/)).find(Boolean); if (m) best = `${m[1]}-${m[2]}-00`; }
+    // 剛搬進新租辦公室（版本 500）照起租年月排
+    if (f.sig.has('剛搬進新租辦公室') && !f.sig.has('剛買廠房') && !f.sig.has('剛租廠房')) { const m = it.signals.map((x) => String(x).match(/^剛搬進新租辦公室（(\d{4})\/(\d{2})/)).find(Boolean); if (m) best = `${m[1]}-${m[2]}-00`; }
     return best;
   }
 
