@@ -3558,17 +3558,41 @@
   const EXPAND_RE = /^(半年內增資|本期增資|徵才擴編|104 徵財務主管|剛有新|進駐新商辦|正在蓋|辦公室剛蓋好|廠房剛蓋好|新建物剛蓋好|最近買設備)|剛買廠房/;
   const isYoungGrow = (c) => c.ageRank === 0 && [...c.signals].some((x) => EXPAND_RE.test(x));
   // 版本 489（使用者 12/06 看了 11 月覆盤：只跟同業借的 26 家約到 1 家）→ 選「拿掉行業剔除＋同業借退回」：只有跟同業借、沒有成長訊號的退回後面（照需求證據的層），跟同業借＋成長訊號的留在第二群
-  const bankGapRank = (c) => (isRecurring(c) ? 0 : isCombo(c) ? 1 : isYoungGrow(c) ? 2 : 3);
+  /*
+   * 目標行業（版本 491；使用者 12/06「行業還是以有機會循環性動用的行業別為主」→「給我工程業、貿易業、ai有相關的硬體製造業」→
+   * 看了試算「好，營造廠放回來，其他都照你説的做」）：用稅籍主行業（TaxInd，統編對財政部稅籍檔）判斷——
+   *   工程：營建工程大類 41～43（含室內裝潢、裝修）＋工程顧問 711211／711212／711299
+   *   貿易：批發 45～46，而且在出進口廠商名冊上（真的有做進出口的）
+   *   AI 硬體：電子零組件 261／262／263／269、電腦週邊 271、通訊設備 272、半導體設備 2928，加上資料中心用的電力設備 264／281／283／289
+   * 有需求證據的排第三群（循環型、跟同業借＋成長之後）；沒證據的照舊不挑。不受固定的「沒東西可擔保」行業剔除。
+   */
+  const isTrader = (c) => !!(c.recs && c.recs.tr) || !!(window.Trade && window.Trade.factsOf && /^\d{8}$/.test(c.key) && window.Trade.factsOf(c.key));
+  const targetIndOf = (c) => {
+    const code = String(c.indCode || '');
+    if (!code) return '';
+    if (/^4[123]/.test(code) || ['711211', '711212', '711299'].includes(code)) return '工程';
+    if (/^4[56]/.test(code) && isTrader(c)) return '貿易';
+    if (/^(26[1239]|27[12]|264|281|283|289)/.test(code) || code.startsWith('2928')) return 'AI 硬體';
+    return '';
+  };
+  window.targetIndOf = targetIndOf;   // 測試用
+  // 版本 491：循環型 → 跟同業借＋成長 → 目標行業（有需求證據）→ 成立 2～7 年且擴張 → 其他
+  const bankGapRank = (c) => (isRecurring(c) ? 0 : isCombo(c) ? 1 : (c.target && needTier(c) < NEED_TIERS.length) ? 2 : isYoungGrow(c) ? 3 : 4);
   window.bankGapRankOf = bankGapRank;   // 測試用
   // 只給北北桃（版本 487；使用者：名單只要臺北、新北、桃園的公司）：查不到地址的照列
   const NBT_RE = /^(臺北|台北|新北|桃園)/;
   const inNbt = (addr) => !String(addr || '').trim() || NBT_RE.test(String(addr).trim());
   const isHiring = (c) => [...c.signals].some((x) => /^104 徵才中/.test(x));
   // 每日新名單剔除的訊號（版本 428）：營造業（有工地）、本期擴張打過的 12 家 0 接通、一半禁止推廣
-  const EXCLUDE_SIGNAL_RE = /^(營造業|本期擴張)/;
+  // 版本 491（使用者 12/06「營造廠放回來」）：營造業（有工地）不再剔除，一樣要有需求證據才挑
+  const EXCLUDE_SIGNAL_RE = /^本期擴張/;
   // 排除訊號（版本 481）：拒絕往來廠商、欠薪（exclusion.js），訊號字都以「⚠ 」開頭；每日新名單剔除，合併頁、卡片只標出來
   const isRisky = (c) => [...c.signals].some((x) => /^⚠ /.test(x));
-  const exclusionReady = () => (window.Exclusion ? window.Exclusion.ensureData().catch(() => null) : Promise.resolve(null));
+  // 版本 491：稅籍行業（TaxInd）也一起載好（目標行業要用）；抓不到都當沒有
+  const exclusionReady = () => Promise.all([
+    window.Exclusion ? window.Exclusion.ensureData().catch(() => null) : null,
+    window.TaxInd ? window.TaxInd.ensureData().catch(() => null) : null,
+  ]);
   /*
    * 每日新名單的規模門檻（版本 436；使用者 11/18：「你自動挑選的名單都是小企業居多」「我基本上要找可以貸放的額度是800-3000萬的客戶」「請以這樣的基準給我相對應的客戶名單」）：
    * 公開資料沒有「可貸額度」，用兩個看得到的代替——
@@ -3635,6 +3659,11 @@
       const lenders = tax && window.Chattel.lenderCountOf ? window.Chattel.lenderCountOf(tax) : 0;
       if (lenders >= 2) c.signals.add(`動保 ${lenders} 家金主`);
       if (tax && window.Exclusion) window.Exclusion.labelsOf(tax).forEach((s) => c.signals.add(s));   // 版本 481：⚠ 拒絕往來廠商、⚠ 欠薪
+      // 版本 491：稅籍主行業補上（動保、標案、進出口、登記清冊本來沒有或只有大類），對得上目標行業的標「目標行業（工程／貿易／AI 硬體）」
+      c.indCode = tax && window.TaxInd ? window.TaxInd.codeOf(tax) : '';
+      if (c.indCode && !c.industry) { c.industry = window.TaxInd.nameOf(c.indCode); c.indRank = window.Rules && window.Rules.industryRank ? window.Rules.industryRank(c.industry) : 1; }
+      c.target = targetIndOf(c);
+      if (c.target) { const s = `目標行業（${c.target}）`; c.signals.add(s); }
       /*
        * 循環型客戶（版本 476；使用者 12/05 要「每年度都可以固定來輸入我業績的客戶」，「直接在我系統出現就好」）：
        * 標出來＋合併頁多兩個篩選籤；版本 477 起排最前（見 isRecurring）。
@@ -3925,7 +3954,7 @@
     await refreshDeleted();
     await exclusionReady();
     return mergeFeed(keys.map((key, i) => ({ key, mod: mods[i], list: lists[i] })))
-      .map((c) => ({ key: c.key, name: c.name, signals: [...c.signals], srcs: Object.keys(c.recs), indRank: c.indRank, mobile: !!c.mobile, capOk: !!c.capOk, old: c.ageRank === 4, young: c.ageRank === 0, combo: isCombo(c), recurring: isRecurring(c), industry: c.industry || '', capital: c.capital || 0, loanMax: c.loanMax || 0, sizeOk: feedSizeOk(c), tier: needTier(c), hiring: isHiring(c), gap: bankGapRank(c) }));
+      .map((c) => ({ key: c.key, name: c.name, signals: [...c.signals], srcs: Object.keys(c.recs), indRank: c.indRank, mobile: !!c.mobile, capOk: !!c.capOk, old: c.ageRank === 4, young: c.ageRank === 0, combo: isCombo(c), recurring: isRecurring(c), industry: c.industry || '', capital: c.capital || 0, loanMax: c.loanMax || 0, sizeOk: feedSizeOk(c), tier: needTier(c), hiring: isHiring(c), gap: bankGapRank(c), target: c.target || "" }));
   };
   /**
    * opts.force：不管自動有沒有開、今天挑過沒，補滿今天的額度。
@@ -4109,7 +4138,7 @@
         if (c.ageRank === 4) { excluded.old += 1; return false; }
         if (!feedSizeOk(c)) { excluded.capital += 1; return false; }
         if (feedNeedPhone() && !c.phone && !researchOn) { excluded.phone += 1; return false; }
-        if (c.indRank === 2) { excluded.industry += 1; return false; }
+        if (c.indRank === 2 && !c.target) { excluded.industry += 1; return false; }   // 版本 491：目標行業不受這條影響
         if ([...c.signals].some((x) => EXCLUDE_SIGNAL_RE.test(x))) { excluded.signal += 1; return false; }
         if (isRisky(c)) { excluded.risk += 1; return false; }   // 版本 481：拒絕往來廠商、欠薪
         if (!inNbt(feedAddrOf(c))) { excluded.area += 1; return false; }   // 版本 487：只給北北桃
@@ -4430,7 +4459,7 @@
         const parts = [...delByOrigin.entries()].filter(([, d]) => d.target).map(([o, d]) => `${o} ${d.target} 家`);
         if (parts.length) host.append(el('p', { className: 'muted', textContent: `最近 90 天刪掉時選「不是目標」的：${parts.join('、')}。只是提醒，不影響排序（版本 356 拿掉排後面那條）。` }));
       }
-      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 500 萬或 5 億以上（版本 487 從 1,000 萬放寬）（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除）、營造業（有工地）／本期擴張、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。商行／企業社一樣要資本額 500 萬以上、成立 10 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
+      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 500 萬或 5 億以上（版本 487 從 1,000 萬放寬）（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。商行／企業社一樣要資本額 500 萬以上、成立 10 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
       const bi = boostRead(todayISO());
       if (bi.themes.length) {
         const offB = el('button', { className: 'btn btn-tiny boost-off', type: 'button', textContent: '不要了' });
@@ -9081,7 +9110,8 @@ export default {
         const l = String(e.label || '');
         tags.add(/補助/.test(l) ? '拿到補助' : /^正在蓋|剛蓋好$/.test(l) ? '新廠／新建物' : /^多了/.test(l) ? '新據點' : /^徵才擴編/.test(l) ? '徵才擴編' : l);
       });
-      if (window.TaxInd && window.TaxInd.codeOf && typeof window.targetIndOfTax === 'function') { const t = window.targetIndOfTax(tax); if (t) tags.add(`目標行業（${t}）`); }
+      // 目標行業（版本 491 的 targetIndOf；稅籍檔要先載好，網站開著時找名單會載，沒載就不標）
+      if (tax.length === 8 && window.TaxInd && window.TaxInd.codeOf) { const t = targetIndOf({ key: tax, indCode: window.TaxInd.codeOf(tax) }); if (t) tags.add(`目標行業（${t}）`); }
     } catch (e) { console.error('成交客戶的公開訊號', e); }
     return [...tags].filter(Boolean);
   }
@@ -9191,6 +9221,8 @@ export default {
     if (BACKEND_RUN) return;   // 後台沒有「使用」可記，服務帳號也不能新建檔
     if (!window.DriveSync.writeSummary || Date.now() - summaryAt < 30 * 60000) return;
     summaryAt = Date.now();
+    // 版本 493：有成交的客戶才先載稅籍行業（4 MB 多，載過一次就留在記憶體），摘要的成交才標得出目標行業
+    if (window.TaxInd && allViews().some((v) => v.dealWon)) await window.TaxInd.ensureData().catch(() => null);
     try { await window.DriveSync.writeSummary(`${window.DriveSync.SUMMARY_PREFIX}${deviceLabel()}.json`, buildSummary()); } catch (err) { console.warn('摘要檔寫不上去', err); }
   }
 
