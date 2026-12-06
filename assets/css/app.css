@@ -215,15 +215,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .filter-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .filter-head h2 { font-size: 16px; }
 .filter-head-tools { display: flex; gap: 6px; }
-/* 常用篩選一排：聯絡時程 ｜ 有機會、重新聯絡的時機 ｜ 更多篩選 */
+/* 名單上方只剩「更多篩選」（版本 494 拿掉聯絡時程、重新聯絡的時機兩組籤） */
 .quick-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 12px; }
-.quick-bar .chips { gap: 8px; }
-.quick-bar .chip { padding: 6px 13px; font-size: 13.5px; border-color: var(--border-strong); }
-.quick-sep { width: 1px; height: 22px; background: var(--border-strong); margin: 0 2px; }
 .btn-filters { margin-left: auto; padding: 6px 13px; font-size: 13.5px; border-radius: 999px; }
 .btn-filters .pill { margin: 0 0 0 4px; background: var(--primary); color: var(--primary-ink); }
 .btn-filters[hidden] { display: none !important; }
-@media (max-width: 700px) { .quick-sep { display: none; } .btn-filters { margin-left: 0; } }
+@media (max-width: 700px) { .btn-filters { margin-left: 0; } }
 .filter-group { margin-bottom: 14px; }
 /* 每一組可收合：標題列點一下展開／收起，收起時只留標題與已選數量，篩選區才不會一長串 */
 .filter-group > label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; letter-spacing: .04em; }
@@ -604,7 +601,6 @@ details.remind-fold[open] > summary::before { content: '▾ '; }
 .remind-head .remind-title { font-weight: 600; font-size: 24px; letter-spacing: .01em; line-height: 1.3; }
 .remind-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .remind-title { padding: 0 0 8px; }
-.remind-tools { display: flex; gap: 6px; flex-shrink: 0; }
 .remind-list { margin-top: 2px; }
 .remind-row { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; padding: 11px 0; border-top: 1px solid var(--border); font-size: 14.5px; }
 .remind-time { font-variant-numeric: tabular-nums; white-space: pre-line; line-height: 1.25; font-size: 13px; color: var(--muted); }
@@ -1079,6 +1075,8 @@ body.has-registry-bar .update-bar { bottom: 60px; }
 /* 後台商工登記更新的報告（設定視窗裡） */
 .registry-drive-report { margin: 6px 0 10px; font-size: 13px; }
 .registry-drive-report summary { cursor: pointer; color: var(--primary); }
+.registry-manual { margin: 14px 0 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.registry-manual > summary { cursor: pointer; font-weight: 600; color: var(--muted); }
 .registry-report-text { white-space: pre-wrap; font: inherit; font-size: 12.5px; line-height: 1.6; max-height: 320px; overflow: auto; background: var(--surface-2); padding: 8px 10px; border-radius: 8px; margin: 6px 0 0; }
 
 /* 上市櫃公司：董監事設質 */

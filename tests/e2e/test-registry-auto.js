@@ -34,13 +34,16 @@ const REG={ '11111111':{Business_Accounting_NO:'11111111',Company_Name:'甲公�
  chk(calls===c1, `同一天再開不會重跑（查詢次數 ${calls} 不變）`);
  // 設定視窗顯示上次結果，且「全部更新」也用同一套（登記一致 → 沒有要更新）
  await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('[data-act="registry"]'); await pg.waitForSelector('#autoRegistry');
+ // 版本 494：外面只留「每天自動更新」與後台報告，手動查的工具收在摺起來的區塊
+ chk(await pg.isVisible('#autoRegistry') && !(await pg.evaluate(()=>document.querySelector('#registryManual').open)) && !(await pg.isVisible('#editorBody button:has-text("先試一筆")')), '手動查的工具預設收著，自動更新開關在外面');
+ await pg.evaluate(()=>{const d=document.querySelector('#registryManual'); if(d) d.open=true;});
  chk(await pg.isChecked('#autoRegistry'), '設定視窗的「每天自動更新」勾著');
  chk(/上次自動更新：\d{4}\/\d{2}\/\d{2}，查 3 筆，更新 2 筆/.test(await pg.textContent('#editorBody')), '設定視窗顯示上次自動更新摘要');
  // 後台三天內查過（registry-backend-last，只有後台會寫、會同步）：這台就算記號不是今天也不自己跑；超過三天才接手（版本 330）
  await pg.evaluate(()=>{ localStorage.setItem('registry-auto-last','2000-01-01'); const d=new Date(Date.now()-2*86400000); localStorage.setItem('registry-backend-last',d.toISOString().slice(0,10)); });
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(2500);
  chk(calls===c1 && (await pg.evaluate(()=>localStorage.getItem('registry-auto-last')))==='2000-01-01', `後台兩天前查過：這台不跑（查詢次數 ${calls} 不變）`);
- await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('[data-act="registry"]'); await pg.waitForSelector('#autoRegistry');
+ await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('[data-act="registry"]'); await pg.evaluate(()=>{const d=document.querySelector('#registryManual'); if(d) d.open=true;}); await pg.waitForSelector('#autoRegistry');
  chk(/後台每天清晨 05:30 查全部.*這台不會自己跑/.test(await pg.textContent('#editorBody')), '設定視窗講白：後台在查，這台不跑');
  await pg.evaluate(()=>document.querySelectorAll('.drawer-close').forEach(b=>{ if(b.offsetParent) b.click(); })); await pg.waitForTimeout(200);
  await pg.evaluate(()=>{ localStorage.setItem('registry-backend-last','2000-01-01'); });
