@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261206-494';
+  const APP_VERSION = '20261206-495';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -472,7 +472,9 @@
     dueToday().forEach((r) => { if (!seen.has(r.id)) items.push({ r, kind: 'date', at: 0, due: false }); });
     // 到期的排最前，再來有時間的照時間，最後是只有日期的
     const hiringOf = (x) => Number((x.r.hiring && x.r.hiring.count) || 0);   // 104 有徵才的排前面、職缺多的先（版本 387）
-    items.sort((x, y) => (Number(y.due) - Number(x.due)) || ((x.at || Infinity) - (y.at || Infinity)) || (hiringOf(y) - hiringOf(x)) || x.r.company.localeCompare(y.r.company, 'zh-Hant'));
+    // 版本 494：只有日期的裡面，14 天內談過的（趁熱回撥）先、例行回訪最後
+    const heat = (x) => (warmRecall(x.r) ? 0 : routineRecall(x.r) ? 2 : 1);
+    items.sort((x, y) => (Number(y.due) - Number(x.due)) || ((x.at || Infinity) - (y.at || Infinity)) || (heat(x) - heat(y)) || (hiringOf(y) - hiringOf(x)) || x.r.company.localeCompare(y.r.company, 'zh-Hant'));
     /*
      * 同老闆連結的關係企業只列一家（使用者：「同個連結的公司，撥打提醒都只顯示一間就好」）：
      * 一通電話談的是整組。排最前的那家代表整組，其他家收在它底下寫「＋N 家關係企業」，
@@ -785,7 +787,7 @@
       tools.append(onlyToday);
     }
     // 「開通知」按鈕版本 325 拿掉（一週用 1 次）；以前已經允許通知的裝置照樣會跳
-    // 複製給助理（版本 494）：今天要打的只帶公開欄位，貼給 Grok 等 AI 助理上網查每家在做什麼
+    // 複製給助理（版本 495）：今天要打的只帶公開欄位，貼給 Grok 等 AI 助理上網查每家在做什麼
     const toAi = el('button', { className: 'btn btn-tiny', id: 'remindCopyAi', type: 'button', textContent: '複製給助理', title: '複製今天要打的公司名、統編、行政區、行業、訊號（不含電話、聯絡人、訪談），貼給 AI 助理上網查' });
     toAi.onclick = async () => { const text = assistantListText(items); const ok = await copyText(text); toast(ok ? `已複製 ${text.split('\n').length - 1} 家（只有公開資料），貼給助理就好` : '複製失敗，請再按一次'); };
     tools.append(toAi);
@@ -844,7 +846,7 @@
     bar.append(list);
   }
   /*
-   * 「複製給助理」的文字（版本 494；使用者 2026/12/06「我想要他幫我把名單的行業別精準搜尋 google 後提供給我」「我明天打電話才能知道要怎麼聊」）。
+   * 「複製給助理」的文字（版本 495；使用者 2026/12/06「我想要他幫我把名單的行業別精準搜尋 google 後提供給我」「我明天打電話才能知道要怎麼聊」）。
    * 只放公開資料：公司名、統編、登記地的市＋區、稅籍行業、名單上的訊號（「符合：」那段）。
    * 電話、聯絡人、KEYMAN、訪談內容一律不放——這段文字會貼到外面的 AI。關係企業收在底下的也一起列。
    */
@@ -3386,37 +3388,78 @@
    * 主力與新名單各自一條線，一天一天往後走：那天的池子（前一天擠下來的 ＋ 原本排那天的）照優先順序
    * 留下額度那麼多家，其餘整批推到下一個上班日。只會往後、不會往前。約好回撥的、固定的佔額度但不動。
    */
+  /*
+   * 趁熱回撥／例行回訪（版本 494；使用者 2026/12/06 看了主力名單分析選「只改主力名單排序」）。
+   * 10～11 月的紀錄：約到的幾乎都是第一次打（197 通約到 11 家）或上次談完 14 天內回撥（109 家約到 10 家）；
+   * 隔 45～119 天再打 93 通約到 1 家、120 天以上 54 通 0 家。所以：
+   *   - 趁熱回撥：14 天內談過（接通）的，同一天裡排最前面。
+   *   - 例行回訪：45 天以上沒聯絡、沒標有機會、從沒約到拜訪、沒有「有新變化／換約時機／成交回訪」、不是中租往來的，
+   *     每天最多 ROUTINE_CAP 家，多的照上限重排時往後挪（不改狀態、分級，只是日期往後）。
+   * 中租往來的（下次聯絡日＝合約到期日）、固定日期、約好回撥、約了拜訪的都不受影響。
+   */
+  const WARM_DAYS = 14;
+  const ROUTINE_AFTER = 45;
+  const ROUTINE_CAP = 5;
+  let metKey = ''; let metIds = new Set();
+  function everMet(id) {
+    const key = String(dataVersion);
+    if (metKey !== key) { metKey = key; metIds = new Set(state.logs.filter((l) => l.meeting).map((l) => l.recordId)); }
+    return metIds.has(id);
+  }
+  function warmRecall(v) {
+    if (!v || !v.lastDate || v.outcome !== 'contacted') return false;
+    const ago = -dayDiff(v.lastDate);
+    return ago >= 0 && ago <= WARM_DAYS;
+  }
+  function routineRecall(v) {
+    if (!v || !v.lastDate || isFreshLead(v)) return false;
+    if (v.dealingKind === 'active' || v.chance === 'yes' || (v.opp && v.opp.length) || v.dealWon) return false;
+    if (-dayDiff(v.lastDate) < ROUTINE_AFTER) return false;
+    return !everMet(v.id);
+  }
+  window.warmRecall = (id) => warmRecall(allViews().find((v) => v.id === id));   // 測試用
+  window.routineRecall = (id) => routineRecall(allViews().find((v) => v.id === id));   // 測試用
+
   function planDailyCap(capMain, capFresh) {
     const cm = Math.max(0, capMain == null ? mainCap() : capMain);
     const cf = Math.max(0, capFresh == null ? newQuota() : capFresh);
     const first = workdaysFromToday(30);
     const rough = bucketByWorkday(first);
     // 天數要夠放，不然最後一天會擠成一坨，等於沒排
-    const need = Math.ceil((rough.movable.length || 1) / Math.max(1, cm + cf)) + 5;
-    const days = workdaysFromToday(Math.min(260, Math.max(30, need)));
-    const { movable, fixed, fixedFresh, overdue } = bucketByWorkday(days);
-    const byDay = new Map();
-    movable.forEach((m) => {
-      if (!byDay.has(m.day)) byDay.set(m.day, []);
-      byDay.get(m.day).push(m);
-    });
-    const counts = new Map();
-    const moves = [];
-    let carryMain = []; let carryFresh = [];
-    days.forEach((d) => {
-      const here = byDay.get(d) || [];
-      const poolMain = carryMain.concat(here.filter((m) => !m.fresh)).sort(callPriority);
-      const poolFresh = carryFresh.concat(here.filter((m) => m.fresh)).sort(callPriority);
-      const fixedF = fixedFresh.get(d) || 0;
-      const fixedM = (fixed.get(d) || 0) - fixedF;
-      const keepMain = poolMain.slice(0, Math.max(0, cm - fixedM));
-      const keepFresh = poolFresh.slice(0, Math.max(0, cf - fixedF));
-      carryMain = poolMain.slice(keepMain.length);
-      carryFresh = poolFresh.slice(keepFresh.length);
-      counts.set(d, keepMain.length + keepFresh.length + (fixed.get(d) || 0));
-      keepMain.concat(keepFresh).forEach((m) => { if (m.v.nextDate !== d) moves.push({ id: m.v.id, from: m.v.nextDate, to: d }); });
-    });
-    return { moves, days, counts, leftover: carryMain.length + carryFresh.length, total: movable.length, overdue };
+    const routineN = rough.movable.filter((m) => !m.fresh && routineRecall(m.v)).length;   // 例行回訪一天只放 ROUTINE_CAP 家，天數要夠（版本 494）
+    const need = Math.max(Math.ceil((rough.movable.length || 1) / Math.max(1, cm + cf)), Math.ceil(routineN / ROUTINE_CAP)) + 5;
+    // 例行回訪限量後可能放不完：放不完就把天數加倍再排一次（最多一年）
+    for (let len = Math.min(260, Math.max(30, need)); ; len = Math.min(260, len * 2)) {
+      const days = workdaysFromToday(len);
+      const { movable, fixed, fixedFresh, overdue } = bucketByWorkday(days);
+      const byDay = new Map();
+      movable.forEach((m) => {
+        if (!byDay.has(m.day)) byDay.set(m.day, []);
+        byDay.get(m.day).push(m);
+      });
+      const counts = new Map();
+      const moves = [];
+      let carryMain = []; let carryFresh = [];
+      days.forEach((d) => {
+        const here = byDay.get(d) || [];
+        // 趁熱回撥的排最前（不管有沒有被擠過）；例行回訪一天最多 ROUTINE_CAP 家，其餘往後（版本 494）
+        const sortedMain = carryMain.concat(here.filter((m) => !m.fresh)).sort((a, b) => (Number(warmRecall(b.v)) - Number(warmRecall(a.v))) || callPriority(a, b));
+        let routineLeft = ROUTINE_CAP;
+        const routineOver = [];
+        const poolMain = sortedMain.filter((m) => { if (!routineRecall(m.v)) return true; if (routineLeft > 0) { routineLeft -= 1; return true; } routineOver.push(m); return false; });
+        const poolFresh = carryFresh.concat(here.filter((m) => m.fresh)).sort(callPriority);
+        const fixedF = fixedFresh.get(d) || 0;
+        const fixedM = (fixed.get(d) || 0) - fixedF;
+        const keepMain = poolMain.slice(0, Math.max(0, cm - fixedM));
+        const keepFresh = poolFresh.slice(0, Math.max(0, cf - fixedF));
+        carryMain = poolMain.slice(keepMain.length).concat(routineOver);
+        carryFresh = poolFresh.slice(keepFresh.length);
+        counts.set(d, keepMain.length + keepFresh.length + (fixed.get(d) || 0));
+        keepMain.concat(keepFresh).forEach((m) => { if (m.v.nextDate !== d) moves.push({ id: m.v.id, from: m.v.nextDate, to: d }); });
+      });
+      const leftover = carryMain.length + carryFresh.length;
+      if (!leftover || len >= 260) return { moves, days, counts, leftover, total: movable.length, overdue };
+    }
   }
 
   /*
@@ -4460,7 +4503,7 @@
       ]));
       const autoReb = el('input', { type: 'checkbox', className: 'auto-rebalance', checked: autoRebalanceOn() });
       autoReb.onchange = () => { registryPref('auto-rebalance', autoReb.checked ? '' : '0'); };
-      host.append(el('label', { className: 'cap-auto' }, [autoReb, ' 每天第一次開網站時自動照上限重排：哪天超過，就把最不急的往後推（📌 固定的、約好回撥的、🚗 約到拜訪的不動；只往後不往前；選單「復原剛才的重排」可以還原）']));
+      host.append(el('label', { className: 'cap-auto' }, [autoReb, ' 每天第一次開網站時自動照上限重排：哪天超過，就把最不急的往後推（📌 固定的、約好回撥的、🚗 約到拜訪的不動；只往後不往前；選單「復原剛才的重排」可以還原）。14 天內談過的排最前；45 天以上沒進展的例行回訪（沒標有機會、沒約到過、不是中租往來）一天最多 ' + ROUTINE_CAP + ' 家']));
       const quotaInput = el('input', { type: 'number', min: '0', max: '500', value: String(quota), className: 'cap-input' });
       quotaInput.onchange = () => {
         const n = Math.max(0, Math.min(500, Math.round(Number(quotaInput.value) || 0)));
