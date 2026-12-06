@@ -6758,3 +6758,16 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 
 測試：`tests/office-move.test.js`（租約只留辦公室、坪數、北北桃鑰匙；遷址紀錄讀寫；同一戶＋遷址才算、商務中心不算、分公司不看；）、
 `tests/industry.test.js`（訊號、卡片那一句、industry.csv 多三欄）；`npm test` 與 e2e 四組。版號 20261206-502（合併 main 時從 500 改成 502）。
+
+## 公司電腦每月抓公司／商業登記清冊（版本 503）
+
+使用者 2026/12/06：經濟部清冊網站（serv.gcis.nat.gov.tw）擋 Actions（403），選「改由公司電腦每月自動抓」。
+
+- `tools/gcis-monthly.ps1`（公司電腦，`pcc-daily.ps1`、`industry-monthly.ps1` 開頭順便叫）：每月 6 日起，`fetch-leads.mjs --download-only` 用 curl.exe 下載公司清冊（新竹以北加宜蘭）與商業清冊（新北、臺北）的 PDF；
+  `leads/index.json`、`leads/biz/monthly/index.json` 已有那一期就不推。沒有的用暫存 git index 做成一個 commit，推到 `inbox/gcis-<期別>` 分支（工作目錄、目前分支都不動）。一天只試一次，記錄在 `%LOCALAPPDATA%\chailease-gcis.log`。
+- `.github/workflows/inbox-gcis.yml`：被 inbox 分支的推送叫起來，`fetch-leads.mjs --pdf-dir` 解析成 CSV 寫進預設分支的 `leads/`（只留 6 期），刪掉 inbox 分支，再叫「每月新公司清冊」`skip_fetch=true` 補成立年。PDF 不進主分支的歷史。
+- `fetch-leads.mjs`：`CHAILEASE_FETCH_VIA=curl` 改用 curl（公司網路攔 HTTPS）；`--download-only DIR` 只下載＋`manifest.json`（檔名只用英數，縣市寫在 manifest）；`--pdf-dir DIR` 不連政府網站。
+- 「每月新公司清冊」抓不到時不再讓整個工作失敗（成立年照補）。
+- 這一類資料接上後，「剛搬進新租辦公室」的遷址紀錄、增資等也會有新期別。
+
+測試：`--pdf-dir` 的 manifest 讀取、種類不符會停（本機）；下載那段要在公司電腦實跑（開發環境、Actions 都連不到清冊網站）。`npm test` 與 e2e 四組。

@@ -52,8 +52,12 @@ jobs:
       - name: 安裝 pdftotext
         run: which pdftotext >/dev/null 2>&1 || sudo apt-get install -y -q poppler-utils
 
+      # 版本 503：清冊網站 2026/12 起擋 Actions（403），抓不到時不讓整個工作失敗（成立年照補）；
+      # 實際改由公司電腦每月下載、推到 inbox 分支，inbox-gcis.yml 收進來。
       - name: 抓清冊並轉成 CSV
+        id: fetch
         if: inputs.skip_fetch != true
+        continue-on-error: true
         env:
           PERIOD: ${{ inputs.period }}
           CITIES: ${{ inputs.cities }}
@@ -66,7 +70,7 @@ jobs:
 
       # 只留最近 6 期：一期七個縣市約 3MB，留一年 repo 就多 36MB，網站也用不到那麼舊的
       - name: 清掉六期以前的
-        if: inputs.skip_fetch != true
+        if: inputs.skip_fetch != true && steps.fetch.outcome == 'success'
         run: node tools/fetch-leads.mjs --prune 6
 
       # 變更清冊上只有核准變更日期，沒有設立日期。這一步在這裡一次查好填進 CSV，
