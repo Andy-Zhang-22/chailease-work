@@ -1,6 +1,6 @@
 #!/bin/bash
 # Mac 的「登入／喚醒就抓標案」排程（版本 390）：用 launchd 的 LaunchAgent 叫 tools/pcc-daily.sh。
-#   版本 516 起 pcc-daily.sh 開頭也順便抓每月公司／商業登記清冊（tools/gcis-monthly.sh）。
+#   版本 516 起 pcc-daily.sh 開頭也順便抓每月公司／商業登記清冊（tools/gcis-monthly.sh），版本 517 起再加工廠清冊（tools/factory-monthly.sh）。
 #   登入就跑（RunAtLoad）、之後每 30 分鐘再叫一次（StartInterval；Mac 睡著時錯過的，醒來會補一次），
 #   pcc-daily.sh 自己記「今天跑過」就不重跑，所以實際一天只抓一次，醒來後最多半小時內。
 # 用法：bash tools/mac-schedule.sh install   （裝好或更新；repo 搬家就再跑一次）
