@@ -407,7 +407,7 @@
     // 使用者：「找名單的預設篩選畫面都先收起來，我每次點進來都要自己關」；leads-filters-open＝'1' 是預設打開（測試用）
     filters.open = (() => { try { return localStorage.getItem('leads-filters-open') === '1'; } catch (e) { return false; } })();
     root.append(
-      el('p', { className: 'muted leads-sub', id: 'pcc-sub', textContent: '政府電子採購網決標公告（新北市、臺北市）：最近得標的廠商' }),
+      el('p', { className: 'muted leads-sub', id: 'pcc-sub', textContent: '政府電子採購網決標公告（臺北市、新北市、桃園市）：最近得標的廠商' }),
       filters,
       el('div', { className: 'leads-head' }, [
         el('div', { className: 'leads-count', id: 'pcc-count', textContent: '—' }),
@@ -425,7 +425,7 @@
       el('div', { className: 'empty', id: 'pcc-empty', hidden: true }),
       el('div', { className: 'leads-row leads-more' }, [el('button', { className: 'btn', id: 'pcc-more', type: 'button', textContent: '載入更多', hidden: true })]),
       el('div', { className: 'chattel-legend' }, [el('span', {}, [el('i', { className: 'swatch is-up' }), ' 在我的分公司轄區'])]),
-      el('p', { className: 'muted leads-foot', textContent: '資料來源：政府電子採購網的決標公告（經 g0v 標案 API，pcc-api.openfun.app），GitHub Actions 每天抓前一天的，只留得標廠商地址在新北市、臺北市、組織型態是公司登記或商業登記的；一家一列，同一家得好幾標只列最近那一標。電話、地址是公告裡廠商自己填的。公司成立日、資本額是查商工登記補的。「已在名單」是在這台瀏覽器裡比對的，名單不會上傳。' }),
+      el('p', { className: 'muted leads-foot', textContent: '資料來源：政府電子採購網的決標公告（經 g0v 標案 API，pcc-api.openfun.app），GitHub Actions 每天抓前一天的，只留得標廠商地址在臺北市、新北市、桃園市（桃園版本 508 起）、組織型態是公司登記或商業登記的；一家一列，同一家得好幾標只列最近那一標。電話、地址是公告裡廠商自己填的。公司成立日、資本額是查商工登記補的。「已在名單」是在這台瀏覽器裡比對的，名單不會上傳。' }),
     );
   }
 
@@ -555,5 +555,51 @@
     const r = factIdx.get(String(taxId || '').replace(/\D/g, ''));
     return r ? cardFacts(r) : null;
   }
-  global.Pcc = { bigAward, show, ensureData, lookup, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, orgOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY };
+  /*
+   * 近年每年得標金額（版本 508；使用者 2026/12/07「好，你試試」）：規則在 pcc-yearly.js。
+   * 後台算好的在 leads/pcc/yearly.json；還沒輪到的（剛得標），詳細頁打開時瀏覽器自己算一次，存在這台裝置 30 天。
+   */
+  const YEARLY_LIVE_KEY = 'pcc-yearly-live-v1';
+  let yearly = null; let yearlyLoading = null;
+  function ensureYearly() {
+    if (yearly) return Promise.resolve(yearly);
+    if (yearlyLoading) return yearlyLoading;
+    yearlyLoading = fetch(`${DATA_BASE}yearly.json?t=${Math.floor(Date.now() / 3600000)}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : { by: {} })).catch(() => ({ by: {} }))
+      .then((j) => { yearly = (j && j.by) || {}; return yearly; });
+    yearlyLoading.finally(() => { yearlyLoading = null; });
+    return yearlyLoading;
+  }
+  const liveCache = () => { try { return JSON.parse(global.localStorage.getItem(YEARLY_LIVE_KEY) || '{}') || {}; } catch (e) { return {}; } };
+  /** 統編 → 已算好的（後台或這台裝置算過的，取比較新的那份）；沒有回 null */
+  function yearlyOf(taxId) {
+    const t = String(taxId || '').replace(/\D/g, '');
+    const a = yearly && yearly[t]; const b = liveCache()[t];
+    const fresh = b && (Date.now() - Date.parse(b.at)) / 86400000 <= 30 ? b : null;
+    if (a && fresh) return String(fresh.at) > String(a.at) ? fresh : a;
+    return a || fresh || null;
+  }
+  const liveRuns = new Map();
+  /** 現算一家（同一家同時只算一次）；成功存進這台裝置，回 { at, y }；失敗回 null */
+  function yearlyLive(taxId) {
+    const t = String(taxId || '').replace(/\D/g, '');
+    if (t.length !== 8 || !global.PccYearly) return Promise.resolve(null);
+    if (liveRuns.has(t)) return liveRuns.get(t);
+    const run = global.PccYearly.compute(t, (url) => fetch(url, { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null), { gapMs: 600, today: todayIso() })
+      .then((res) => {
+        if (!res) return null;
+        const keep = { at: res.at, y: res.y };
+        try {
+          const c = liveCache(); c[t] = keep;
+          const keys = Object.keys(c).sort((x, y) => (String(c[x].at) < String(c[y].at) ? 1 : -1));
+          keys.slice(200).forEach((k) => delete c[k]);   // 最多留 200 家
+          global.localStorage.setItem(YEARLY_LIVE_KEY, JSON.stringify(c));
+        } catch (e) { /* 存不了就只顯示這次 */ }
+        return keep;
+      });
+    liveRuns.set(t, run);
+    run.finally(() => liveRuns.delete(t));
+    return run;
+  }
+  global.Pcc = { ensureYearly, yearlyOf, yearlyLive, bigAward, show, ensureData, lookup, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, orgOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY };
 })(window);
