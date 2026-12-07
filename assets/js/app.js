@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261207-508';
+  const APP_VERSION = '20261207-509';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -690,6 +690,133 @@
       ]));
     });
   }
+  /*
+   * 本週拜訪進度（版本 509；使用者 12/07 貼了老闆的 11 月評分表「我想成為優質」：電推量、送件都夠，缺的是拜訪場數，
+   * 11 月 10 場、最高分的都在 18 場以上 → 每週 5 場、每月 18 場當目標，數字可以自己改）。
+   * 算法跟行事曆同一個認法，只認通話紀錄勾了「🚗 約到拜訪」的那則，看「約的那天」落在哪一週／哪個月：
+   *   - 那天過了＝去過；今天或之後＝已排（還沒去，跟行事曆一樣：要是這家最近一則約的、而且下次聯絡日還是那天，改期沒再勾的不算）。
+   *   - 那天還沒到就又約了別天（改期）的舊約不算，免得一次拜訪算兩場；那天記過紀錄（去過回來記的）照算。
+   *   - 同老闆連結的一組同一天算一場（一次拜訪談的是整個老闆）。
+   *   - 標了禁止推廣的照算（拜訪是真的去了）。內容寫什麼都不算，沒接、待辦、查本餘那些紀錄不會被算進來。
+   */
+  const VISIT_GOAL_WEEK = 5;
+  const VISIT_GOAL_MONTH = 18;
+  // 一個設定存兩個數字（{"week":5,"month":18}）：兩個設定同時寫會互相蓋掉（Store.setSetting 是讀整包、改、寫回）
+  const visitGoal = (key, def) => {
+    let o = {};
+    try { o = JSON.parse(registryPref('visit-goal') || '{}') || {}; } catch (e) { o = {}; }
+    const n = Math.round(Number(o[key]));
+    return n > 0 ? n : def;
+  };
+  let visitTallyCache = { key: '', list: null };
+  /** 每一場拜訪：[{ date, done }]，同一組同一天只留一場 */
+  function visitTally() {
+    const key = `${dataVersion}|${todayISO()}`;
+    if (visitTallyCache.key === key && visitTallyCache.list) return visitTallyCache.list;
+    const today = todayISO();
+    const byId = new Map();
+    allViews().forEach((v) => byId.set(v.id, v));
+    const groupIds = new Map();
+    byId.forEach((v) => { if (!v.group) return; if (!groupIds.has(v.group)) groupIds.set(v.group, []); groupIds.get(v.group).push(v.id); });
+    const idsOf = (v) => (v.group ? (groupIds.get(v.group) || [v.id]) : [v.id]);
+    const meets = state.logs.filter((l) => l.meeting && l.meetingDate && byId.has(l.recordId));
+    const lastMeet = new Map();
+    meets.forEach((l) => { const cur = lastMeet.get(l.recordId); if (!cur || (l.createdAt || 0) > (cur.createdAt || 0)) lastMeet.set(l.recordId, l); });
+    const seen = new Map();   // 組（或那家）|日期 → { date, done }
+    [...meets].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).forEach((l) => {
+      const v = byId.get(l.recordId);
+      const ids = idsOf(v);
+      const k = `${v.group || v.id}|${l.meetingDate}`;
+      if (seen.has(k) && seen.get(k).done) return;
+      const went = visitWent(l, ids) || (l.meetingDate === today && v.dueDoneOn === today);
+      let done;
+      if (went) done = true;
+      else if (l.meetingDate >= today) {
+        if (lastMeet.get(l.recordId) !== l || v.nextDate !== l.meetingDate) return;   // 改期沒再勾、取消的
+        done = false;
+      } else {
+        // 那天還沒到就改約別天：這次沒去成
+        const moved = meets.some((o) => o !== l && ids.includes(o.recordId) && (o.createdAt || 0) > (l.createdAt || 0)
+          && o.meetingDate !== l.meetingDate && (o.date || '') <= l.meetingDate);
+        if (moved) return;
+        done = true;
+      }
+      if (!seen.has(k) || done) seen.set(k, { date: l.meetingDate, done });
+    });
+    visitTallyCache = { key, list: [...seen.values()] };
+    return visitTallyCache.list;
+  }
+  /** 這週（週一到週日）、這個月的拜訪場數 */
+  function visitProgress() {
+    const today = todayISO();
+    const dow = (new Date(`${today}T00:00:00`).getDay() + 6) % 7;   // 週一＝0
+    const wFrom = addDays(today, -dow);
+    const wTo = addDays(wFrom, 6);
+    const ym = today.slice(0, 7);
+    const list = visitTally();
+    const inWeek = list.filter((x) => x.date >= wFrom && x.date <= wTo);
+    const inMonth = list.filter((x) => x.date.slice(0, 7) === ym);
+    const H = window.Holidays;
+    let workLeft = 0;
+    for (let d = today; d <= wTo; d = addDays(d, 1)) {
+      const wd = new Date(`${d}T00:00:00`).getDay();
+      if (wd !== 0 && wd !== 6 && (!H || H.isWorkday(d))) workLeft += 1;
+    }
+    return {
+      wFrom, wTo, workLeft,
+      week: inWeek.length, weekDone: inWeek.filter((x) => x.done).length,
+      month: inMonth.length,
+      goalWeek: visitGoal('week', VISIT_GOAL_WEEK), goalMonth: visitGoal('month', VISIT_GOAL_MONTH),
+    };
+  }
+  window.visitProgress = visitProgress;   // 測試用
+  let visitGoalEditing = false;
+  function renderVisitGoal() {
+    const bar = $('#visitGoalBar');
+    if (!bar) return;
+    bar.textContent = '';
+    const p = visitProgress();
+    const left = Math.max(0, p.goalWeek - p.week);
+    bar.classList.toggle('is-met', !left);
+    const md = (iso) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
+    const pct = (n, g) => `${Math.min(100, Math.round((n / g) * 100))}%`;
+    const head = el('button', { className: 'vg-head', type: 'button', title: '打開行事曆看這週排了誰', onclick: () => openCalendar(todayISO()) }, [
+      el('span', { className: 'vg-label', textContent: '🚗 本週拜訪' }),
+      el('span', { className: 'vg-count' }, [el('b', { textContent: String(p.week) }), document.createTextNode(` / ${p.goalWeek} 場`)]),
+      el('span', { className: 'vg-left', textContent: left ? `還差 ${left} 場` : '達標 🎉' }),
+    ]);
+    const track = el('div', { className: 'vg-track', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(p.goalWeek), 'aria-valuenow': String(p.week) }, [
+      el('span', { className: 'vg-fill vg-done', style: `width:${pct(p.weekDone, p.goalWeek)}` }),
+      el('span', { className: 'vg-fill vg-booked', style: `width:${pct(Math.min(p.week, p.goalWeek) - Math.min(p.weekDone, p.goalWeek), p.goalWeek)}` }),
+    ]);
+    const hint = left
+      ? (p.workLeft ? `這週還有 ${p.workLeft} 個工作天，每天約到 ${Math.ceil(left / p.workLeft)} 場就趕得上` : '這週工作天過完了，下週補回來')
+      : '';
+    const editBtn = el('button', { className: 'link-btn vg-edit', type: 'button', textContent: '改目標', onclick: () => { visitGoalEditing = !visitGoalEditing; renderVisitGoal(); } });
+    const meta = el('div', { className: 'vg-meta' }, [
+      el('span', { textContent: `${md(p.wFrom)}–${md(p.wTo)}　去過 ${p.weekDone}・已排 ${p.week - p.weekDone}` }),
+      el('span', { className: 'vg-month', textContent: `本月 ${p.month} / ${p.goalMonth} 場` }),
+      editBtn,
+    ]);
+    bar.append(head, track, meta);
+    if (hint) bar.append(el('div', { className: 'vg-hint', textContent: hint }));
+    if (visitGoalEditing) {
+      const wk = el('input', { type: 'number', min: '1', max: '50', value: String(p.goalWeek), className: 'cap-input vg-in-week' });
+      const mo = el('input', { type: 'number', min: '1', max: '200', value: String(p.goalMonth), className: 'cap-input vg-in-month' });
+      const save = el('button', { className: 'btn btn-tiny btn-primary', type: 'button', textContent: '存', onclick: () => {
+        const w = Math.max(1, Math.min(50, Math.round(Number(wk.value) || VISIT_GOAL_WEEK)));
+        const m = Math.max(1, Math.min(200, Math.round(Number(mo.value) || VISIT_GOAL_MONTH)));
+        registryPref('visit-goal', JSON.stringify({ week: w, month: m }));
+        visitGoalEditing = false;
+        renderVisitGoal();
+        toast(`拜訪目標改成每週 ${w} 場、每月 ${m} 場`);
+      } });
+      bar.append(el('div', { className: 'vg-editor' }, [
+        el('span', { className: 'muted', textContent: '每週' }), wk, el('span', { className: 'muted', textContent: '場、每月' }), mo, el('span', { className: 'muted', textContent: '場' }), save,
+      ]));
+    }
+  }
+
   /** 出發前 15 分鐘：提示＋通知，一個拜訪只提醒一次 */
   function checkDepart() {
     const now = Date.now();
@@ -797,6 +924,7 @@
   window.fillTodayIntel = fillTodayIntel;   // 後台、測試用
 
   function renderRemindBar() {
+    renderVisitGoal();
     renderFeedBar();
     renderDepartBar();
     renderOppBar();
@@ -7800,6 +7928,8 @@ export default {
     'google-month',
     // 每天自動照上限重排：開關、今天跑過了沒
     'auto-rebalance', 'auto-rebalance-on',
+    // 拜訪目標（版本 509）：每週、每月幾場
+    'visit-goal',
     // Claude 分身專案的網址：電腦設好，手機也能直接開
     'claude-twin-url']);
   /** 每天自動對商工登記：預設開，使用者關掉才存 '0'。 */
