@@ -1,25 +1,5 @@
 {
  "periods": {
-  "11505": {
-   "generatedAt": "2026-09-29T15:45:31.833Z",
-   "period": "11505",
-   "files": [
-    {
-     "city": "新北市",
-     "type": "change",
-     "path": "11505/新北市-change.csv",
-     "rows": 554,
-     "capitalUp": 21
-    },
-    {
-     "city": "新北市",
-     "type": "setup",
-     "path": "11505/新北市-setup.csv",
-     "rows": 727,
-     "capitalUp": 0
-    }
-   ]
-  },
   "11506": {
    "generatedAt": "2026-09-29T15:45:34.105Z",
    "period": "11506",
@@ -161,9 +141,43 @@
      "capitalUp": 0
     }
    ]
+  },
+  "11511": {
+   "generatedAt": "2026-12-07T16:12:39.254Z",
+   "period": "11511",
+   "files": [
+    {
+     "city": "新北市",
+     "type": "change",
+     "path": "11511/新北市-change.csv",
+     "rows": 521,
+     "capitalUp": 23
+    },
+    {
+     "city": "新北市",
+     "type": "setup",
+     "path": "11511/新北市-setup.csv",
+     "rows": 603,
+     "capitalUp": 0
+    },
+    {
+     "city": "臺北市",
+     "type": "change",
+     "path": "11511/臺北市-change.csv",
+     "rows": 306,
+     "capitalUp": 10
+    },
+    {
+     "city": "臺北市",
+     "type": "setup",
+     "path": "11511/臺北市-setup.csv",
+     "rows": 274,
+     "capitalUp": 0
+    }
+   ]
   }
  },
- "latest": "11510",
- "generatedAt": "2026-11-07T23:16:05.888Z",
+ "latest": "11511",
+ "generatedAt": "2026-12-07T16:12:39.254Z",
  "kind": "bms"
 }
