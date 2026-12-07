@@ -19,7 +19,14 @@
  *   GDRIVE_ACCESS_TOKEN     由 workflow 的 google-github-actions/auth 用 Workload Identity 聯盟換來的存取權杖
  *                           （使用者的 Google Cloud 組織政策禁止建立服務帳號金鑰，走這條不用金鑰）
  *   GDRIVE_SERVICE_ACCOUNT  服務帳號的 JSON 金鑰（放 repo Secrets）；組織允許建金鑰的話比較簡單
- * 用法：node tools/registry-drive.mjs [--mode report|write] [--limit N] [--mirror]
+ * 用法：node tools/registry-drive.mjs [--mode report|write] [--limit N] [--mirror] [--only-new]
+ *
+ * --only-new（版本 506）：只查「從來沒查過商工登記」的（regAt 是空的）——每日新名單剛挑進來的、後台剛匯入的。
+ *   使用者 2026/12/07：「為甚麼每天挑進來的名單沒有一起確認?」「變成我都要自己去看他負責人是誰」。
+ *   全名單那支排在清晨 05:17，但 GitHub 的排程常晚好幾個小時（12/06 上午 10:24 才跑、12/07 到上午 10 點還沒跑），
+ *   當天挑進來的公司早上打電話時還沒有負責人。所以挑完名單、匯完名單的同一個工作裡接著跑這個，十幾家一兩分鐘查完。
+ *   這個模式不動 registry-auto-last／registry-backend-last／摘要（那是全名單那支的「今天跑過了」記號，
+ *   這裡寫了會把全名單那支沒跑的事蓋掉），報告接在上一份全名單報告的前面，不取代它。
  */
 import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
@@ -33,6 +40,7 @@ const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 && args[
 const MODE = opt('mode', 'report') === 'write' ? 'write' : 'report';
 const LIMIT = Number(opt('limit', '0')) || 0;
 const FORCE_MIRROR = args.includes('--mirror');
+const ONLY_NEW = args.includes('--only-new');
 const DELAY = Number(opt('delay', '300')) || 300;
 // 時間預算（版本 427）：Google 的存取權杖一小時過期，11/10、11/11 查了 110、71 分鐘才寫回，雲端硬碟回 401。
 // 預設 45 分鐘內查得完多少算多少，最久沒查的先；剩下的明天接著查
@@ -107,7 +115,7 @@ function classify(changes, r) {
  * 有差異 → edits 蓋上去、editsAt＝現在；regAt＝現在；有變更登記 → regChanges 往上加一筆。
  * 查不到 → regAt＋regError。settings 的 registry-auto-last 設成今天。
  */
-function applyResults(dump, results, { now, today, mergeRegChanges, regHistoryOf }) {
+function applyResults(dump, results, { now, today, mergeRegChanges, regHistoryOf, onlyNew = false }) {
   const states = new Map((dump.states || []).map((s) => [s.recordId, s]));
   let edited = 0;
   results.forEach((res) => {
@@ -137,6 +145,7 @@ function applyResults(dump, results, { now, today, mergeRegChanges, regHistoryOf
     states.set(res.recordId, st);
   });
   const settings = { ...(dump.settings || {}) };
+  if (onlyNew) return { ...dump, states: [...states.values()], settings, edited };   // 只查新進的：「今天跑過了」的記號留給全名單那支
   settings['registry-auto-last'] = { v: today, at: now };
   settings['registry-backend-last'] = { v: today, at: now };   // 只有後台會寫：網站三天內看到就不自己跑（版本 330）
   const okCount = results.filter((r) => r.ok).length;
@@ -151,9 +160,10 @@ function applyResults(dump, results, { now, today, mergeRegChanges, regHistoryOf
 const SETUP = `還沒設定 Google 的存取（Actions 變數 GCP_WIF_PROVIDER＋GCP_SERVICE_ACCOUNT，或 Secrets 的 GDRIVE_SERVICE_ACCOUNT 都沒有），這次沒有查。設定步驟見 README「重點推廣名單：商工登記更新改在後台跑」。`;
 
 /** 要查的名單：有統編或名稱的，最久沒查過商工登記的排前面（沒查過＝0 最前）；時間預算到了停，明天從沒輪到的接著查 */
-function orderTargets(records, states) {
+function orderTargets(records, states, { onlyNew = false } = {}) {
   const regAtOf = (r) => Number(((states && states.get(r.id)) || {}).regAt || 0);
-  return records.filter((r) => r && r.id && (r.taxId || r.company)).sort((a, b) => regAtOf(a) - regAtOf(b));
+  const list = records.filter((r) => r && r.id && (r.taxId || r.company)).sort((a, b) => regAtOf(a) - regAtOf(b));
+  return onlyNew ? list.filter((r) => !regAtOf(r)) : list;
 }
 
 async function main() {
@@ -173,9 +183,10 @@ async function main() {
   const setting = (k) => ((dump.settings || {})[k] || {}).v || '';
   const useMirror = FORCE_MIRROR || setting('registry-mirror') === '1';
   if (setting('registry-auto') === '0') out('※ 網站設定裡「每天自動更新」是關的；後台照查，但只在 write 模式才會寫回。');
-  out(`同步檔：${records.length} 筆客戶（雲端最後修改 ${file.modifiedTime}），模式 ${MODE}${useMirror ? '，允許 g0v 鏡像' : ''}`);
+  out(`同步檔：${records.length} 筆客戶（雲端最後修改 ${file.modifiedTime}），模式 ${MODE}${useMirror ? '，允許 g0v 鏡像' : ''}${ONLY_NEW ? '，只查從沒查過的' : ''}`);
 
-  const targets = orderTargets(records, states);
+  const targets = orderTargets(records, states, { onlyNew: ONLY_NEW });
+  if (ONLY_NEW && !targets.length) { out('沒有從沒查過商工登記的，這次不用查。'); await writeSummary(summary); return; }
   const list = LIMIT ? targets.slice(0, LIMIT) : targets;
   const results = [];
   let fails = 0;
@@ -202,7 +213,7 @@ async function main() {
 
   const now = Date.now();
   const today = new Date(now + 8 * 3600000).toISOString().slice(0, 10);   // 台灣日期
-  const report = buildReport({ mode: MODE, today, results, diffs, failed, missing, seconds: Math.round((now - started) / 1000) });
+  const report = buildReport({ mode: MODE, today, results, diffs, failed, missing, seconds: Math.round((now - started) / 1000), onlyNew: ONLY_NEW });
 
   // 寫回：釘住目前版本 → 重新下載最新版（使用者可能剛同步過）→ 套上結果 → 合併 → 上傳
   // report 模式只把報告寫進設定，客戶資料一個字都不動
@@ -210,11 +221,11 @@ async function main() {
   const latestTime = await modifiedTimeOf(token, file.id);
   const base = latestTime !== file.modifiedTime ? await download(token, file.id) : dump;
   const patched = MODE === 'write'
-    ? applyResults(base, results, { now, today, mergeRegChanges: DriveSync.mergeRegChanges, regHistoryOf: DriveSync.regHistoryOf })
+    ? applyResults(base, results, { now, today, mergeRegChanges: DriveSync.mergeRegChanges, regHistoryOf: DriveSync.regHistoryOf, onlyNew: ONLY_NEW })
     : { ...base, settings: { ...(base.settings || {}) }, edited: 0 };
-  patched.settings['registry-drive-report'] = { v: report, at: now };
+  patched.settings['registry-drive-report'] = { v: ONLY_NEW ? stackReport(report, ((base.settings || {})['registry-drive-report'] || {}).v) : report, at: now };
   const merged = DriveSync.mergeDumps(base, { ...patched, records: [], logs: [] });
-  const keep = MODE === 'write' ? ['registry-auto-last', 'registry-auto-summary', 'registry-backend-last', 'registry-drive-report'] : ['registry-drive-report'];
+  const keep = MODE === 'write' && !ONLY_NEW ? ['registry-auto-last', 'registry-auto-summary', 'registry-backend-last', 'registry-drive-report'] : ['registry-drive-report'];
   merged.settings = { ...(merged.settings || {}), ...Object.fromEntries(keep.map((k) => [k, patched.settings[k]])) };
   await upload(token, file.id, merged);
   out(MODE === 'write'
@@ -224,9 +235,9 @@ async function main() {
 }
 
 /** 給網站看的報告（純文字，最多一萬多字；同步檔的設定會進 localStorage，不能太大） */
-function buildReport({ mode, today, results, diffs, failed, missing, seconds }) {
+function buildReport({ mode, today, results, diffs, failed, missing, seconds, onlyNew = false }) {
   const KIND = { capitalUp: '增資', capitalDown: '減資', address: '變更地址', owner: '變更負責人', other: '其他' };
-  const lines = [`${today} 後台商工登記更新（${mode === 'write' ? '已套用' : '只列差異、沒套用'}）：查 ${results.length} 筆，${seconds} 秒；${diffs.length} 筆跟登記不一致，${failed.length} 筆查不到（${missing.length} 筆登記上真的沒有）。`];
+  const lines = [`${today} 後台商工登記${onlyNew ? '（剛挑進／剛匯入、從沒查過的）' : '更新'}（${mode === 'write' ? '已套用' : '只列差異、沒套用'}）：查 ${results.length} 筆，${seconds} 秒；${diffs.length} 筆跟登記不一致，${failed.length} 筆查不到（${missing.length} 筆登記上真的沒有）。`];
   // 登記現況不是營業中的（使用者點頭的「登記現況提醒」）：只列出來，不自動標禁止推廣
   const closed = results.filter((r) => r.ok && CLOSED_RE.test(String(r.status || '')));
   if (closed.length) lines.push('', `※ ${closed.length} 筆登記現況不是營業中（網站名單上方會提醒，禁不禁止推廣你決定）：`, ...closed.slice(0, 60).map((r) => `  ・${r.company}：${r.status}`));
@@ -245,11 +256,17 @@ function buildReport({ mode, today, results, diffs, failed, missing, seconds }) 
   return text.length > 12000 ? `${text.slice(0, 12000)}\n…（太長，後面略）` : text;
 }
 
+/** 只查新進的那份報告疊在上一份前面（不取代全名單那份）；太長就切掉舊的尾巴 */
+function stackReport(fresh, prev) {
+  const text = prev ? `${fresh}\n\n────────\n${prev}` : fresh;
+  return text.length > 12000 ? `${text.slice(0, 12000)}\n…（太長，後面略）` : text;
+}
+
 async function writeSummary(lines) {
   if (process.env.GITHUB_STEP_SUMMARY) await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
 }
 
-export { diffFields, classify, applyResults, viewOf, buildReport, staleRegistry, regDateMs, orderTargets, REGISTRY_FIELDS, CLOSED_RE };
+export { diffFields, classify, applyResults, viewOf, buildReport, stackReport, staleRegistry, regDateMs, orderTargets, REGISTRY_FIELDS, CLOSED_RE };
 
 if (process.argv[1] && /registry-drive\.mjs$/.test(process.argv[1])) {
   main().catch((err) => { console.error(`✗ ${err.message}`); process.exit(1); });
