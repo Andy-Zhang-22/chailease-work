@@ -1219,3 +1219,28 @@ body.has-registry-bar .update-bar { bottom: 60px; }
 .ask-own { display: flex; gap: 8px; margin-top: 8px; }
 .ask-own-input { flex: 1; min-width: 0; padding: 9px 12px; font-size: 15px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); }
 .ask-own-go { flex: none; }
+
+/* 本週拜訪進度（版本 509）：名單頁最上面，一眼看到這週約了幾場、還差幾場 */
+.visit-goal { border: 1px solid var(--border); border-left: 3px solid var(--primary); background: var(--surface); border-radius: var(--radius); padding: 12px 16px 10px; margin: 6px 0 10px; box-shadow: var(--shadow-sm); }
+.visit-goal.is-met { border-left-color: var(--ok); }
+.vg-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; width: 100%; background: none; border: 0; padding: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.vg-label { font-weight: 600; font-size: 15px; }
+.vg-count { font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vg-count b { font-size: 26px; line-height: 1; color: var(--primary); font-weight: 700; }
+.visit-goal.is-met .vg-count b { color: var(--ok); }
+.vg-left { margin-left: auto; font-weight: 700; font-size: 15px; color: var(--accent); }
+.visit-goal.is-met .vg-left { color: var(--ok); }
+.vg-track { display: flex; height: 8px; margin: 8px 0 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.vg-fill { display: block; height: 100%; }
+.vg-done { background: var(--sunset); }
+.vg-booked { background: repeating-linear-gradient(45deg, var(--primary-soft) 0 4px, var(--border-strong) 4px 8px); }
+.vg-meta { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.vg-month { font-weight: 600; color: var(--text); }
+.vg-edit { margin-left: auto; background: none; border: 0; padding: 0; color: var(--primary); cursor: pointer; font-size: 13px; }
+.vg-hint { margin-top: 4px; font-size: 13px; color: var(--accent); }
+.vg-editor { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 13px; }
+.vg-editor .cap-input { width: 4.5em; }
+@media (max-width: 520px) {
+  .visit-goal { padding: 10px 12px 8px; }
+  .vg-count b { font-size: 24px; }
+}
