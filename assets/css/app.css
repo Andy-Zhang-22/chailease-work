@@ -1215,3 +1215,7 @@ body.has-registry-bar .update-bar { bottom: 60px; }
 .group-phones { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
 .group-phones-cap { font-size: 12px; letter-spacing: .06em; }
 .group-phone { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+/* 自己寫刪除原因（版本 505） */
+.ask-own { display: flex; gap: 8px; margin-top: 8px; }
+.ask-own-input { flex: 1; min-width: 0; padding: 9px 12px; font-size: 15px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); }
+.ask-own-go { flex: none; }
