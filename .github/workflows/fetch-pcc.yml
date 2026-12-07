@@ -88,7 +88,7 @@ jobs:
         env:
           OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
         run: |
-          python3 tools/fetch-pcc.py --backfill-ty --minutes "${{ inputs.backfill_minutes || '40' }}" | tee backfill.log
+          python3 -u tools/fetch-pcc.py --backfill-ty --minutes "${{ inputs.backfill_minutes || '40' }}" | tee backfill.log
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat backfill.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: 名單有沒有變

@@ -265,8 +265,9 @@ def back_dates(date, days, offwork=None):
         d -= datetime.timedelta(days=1)
     return [x.strftime("%Y%m%d") for x in out]
 
-def fetch_day(date, cfg=CONFIG, log=print):
-    """一天：決標公告 → 每案的明細 → 得標廠商（每家一列，含留不留）。回 (rows, stats)"""
+def fetch_day(date, cfg=CONFIG, log=print, deadline=None):
+    """一天：決標公告 → 每案的明細 → 得標廠商（每家一列，含留不留）。回 (rows, stats)
+    deadline（版本 509，桃園回頭補用）：time.time() 超過就停、stats["timeout"]＝True，呼叫端整天不算、下次重抓。"""
     base = cfg["base"]
     lst = get_json(f"{base}/api/listbydate?date={date}", cfg, log)
     stats = {"date": date, "notices": 0, "awards": 0, "detail_ok": 0, "detail_fail": 0, "vendors": 0, "won": 0, "kept": 0, "reasons": {}, "api_down": lst is None}
@@ -282,6 +283,8 @@ def fetch_day(date, cfg=CONFIG, log=print):
     log(f"{date}：公告 {len(recs)} 筆，決標公告 {len(awards)} 案，開始逐案抓明細（每案等 {cfg['request_gap_sec']:g} 秒，約 {int(len(awards) * (cfg['request_gap_sec'] + 0.5) / 60) + 1} 分鐘）…")
     for i, (key, a) in enumerate(awards.items(), 1):
         if i % 20 == 0: log(f"  …{i}/{len(awards)} 案")
+        if deadline and time.time() > deadline:
+            stats["timeout"] = True; log(f"  時間到，{date} 只抓到 {i - 1}/{len(awards)} 案，這天下次重抓"); break
         time.sleep(cfg["request_gap_sec"])
         t = get_json(f"{base}/api/tender?unit_id={urllib.parse.quote(str(a.get('unit_id', '')))}&job_number={urllib.parse.quote(str(a.get('job_number', '')))}", cfg, log)
         if t is None: stats["detail_fail"] += 1; continue
@@ -333,14 +336,16 @@ def backfill_ty(out, minutes):
             index["tyBackfill"] = []
             with open(os.path.join(out, "index.json"), "w", encoding="utf-8") as f: f.write(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
         print("桃園都補完了"); return 0
-    cfg = dict(CONFIG, cities=CONFIG["backfill_cities"])
+    # 版本 509：有金鑰不受匿名流量限制，間隔縮成 0.3 秒（12/07 第一輪 1 秒間隔一天份要 25 分鐘以上，35 天要補一個多月）
+    cfg = dict(CONFIG, cities=CONFIG["backfill_cities"], request_gap_sec=0.3 if TOKEN else CONFIG["request_gap_sec"])
     deadline = time.time() + minutes * 60
     print(f"桃園回頭補：還有 {len(todo)} 天（{todo[-1]}～{todo[0]}），這次最多 {minutes:g} 分鐘")
     done = 0; kept = 0
     for d in list(todo):
         if time.time() > deadline: break
-        rows, st = fetch_day(d, cfg, print)
+        rows, st = fetch_day(d, cfg, print, deadline)
         if st["api_down"]: print(f"{d}：API 連不上，明天再補"); break
+        if st.get("timeout"): break
         wins = [r for r in rows if r["keep"]]
         prev_head, prev_rows = read_csv(os.path.join(out, "pcc.csv"))
         _, case_rows = read_csv(os.path.join(out, "cases.csv"))

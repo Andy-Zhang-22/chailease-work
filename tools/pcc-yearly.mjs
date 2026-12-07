@@ -18,6 +18,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
@@ -104,17 +106,19 @@ async function main() {
   console.log(`近年得標金額：名單 ${rows.length} 家，已算 ${Object.keys(by).length} 家；這次要算 ${todo.length} 家（像新名單會挑的 ${tiers[0]}、其他沒算過 ${tiers[1]}、又得標 ${tiers[2]}、過期重算 ${tiers[3]}）`);
   console.log(token ? '帶歐噴資料庫金鑰' : `沒有金鑰，匿名查（每次請求間隔 ${gap} 毫秒）`);
 
-  const headers = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36', Accept: 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  // 連線交給 tools/pcc-get.py（版本 509：Node 的 fetch 在 Actions 上連這個主機每次都失敗，Python 正常）。一行網址進、一行 JSON 出。
+  const helper = spawn('python3', ['-u', path.join(ROOT, 'tools/pcc-get.py')], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const lines = readline.createInterface({ input: helper.stdout });
+  const waiting = [];
+  lines.on('line', (l) => { const w = waiting.shift(); if (w) { try { w(JSON.parse(l)); } catch { w(null); } } });
+  helper.on('exit', () => { while (waiting.length) waiting.shift()(null); });
+  const once = (url) => new Promise((res) => { waiting.push(res); helper.stdin.write(`${url}\n`); });
   let calls = 0;
   const getJson = async (url) => {
     for (let i = 0; i < 3; i++) {
-      try {
-        const res = await fetch(url, { headers, signal: AbortSignal.timeout(60000) });
-        if (res.status === 429 || res.status >= 500) { await new Promise((r) => setTimeout(r, gap * (i + 2) * 3)); continue; }
-        if (!res.ok) return null;
-        return await res.json();
-      } catch { await new Promise((r) => setTimeout(r, gap * (i + 2))); }
+      const j = await once(url);
+      if (j) return j;
+      await new Promise((r) => setTimeout(r, gap * (i + 2) * 3));
     }
     return null;
   };
@@ -141,6 +145,7 @@ async function main() {
     await new Promise((res) => setTimeout(res, gap));
   }
   await save();
+  helper.stdin.end();
   const left = todo.length - done;
   console.log(`→ 算好 ${done} 家、失敗 ${failed} 家、請求 ${calls} 次；拿掉過期 ${dropped} 家；還剩 ${Math.max(0, left)} 家${stopWhy ? `（${stopWhy}）` : ''}。yearly.json 共 ${Object.keys(by).length} 家`);
 }
