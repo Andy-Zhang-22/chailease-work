@@ -553,5 +553,22 @@
     const r = factIdx.get(String(taxId || '').replace(/\D/g, ''));
     return r ? cardFacts(r) : null;
   }
-  global.Factory = { show, ensureData, lookup, lookupName, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, orgOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY };
+  /*
+   * 順路上門（版本 513；使用者 12/07「剛買或租的廠房、辦公室、工廠名單很多沒電話」→ 選「好，做」）：
+   * 剛買／剛租廠房、公開資料沒電話的，給 app.js 的行事曆挑「拜訪地點附近」的幾家，讓使用者順路進去遞名片、抄招牌電話。
+   * 藏起來、刪過的、名單上有沒有電話、成立年、資本額由 app.js 那邊看（每次打開行事曆都重對一次）。
+   */
+  async function walkIns() {
+    if (!root) root = document.getElementById('paneFactory');
+    if (!root) return [];
+    await start();
+    if (!ready) return [];
+    return rows.filter((r) => (r.bought || r.rented) && !r.tel && !isHid(r) && !deletedOf(r.name, r.taxId)).map((r) => ({
+      taxId: r.taxId, name: r.name, address: r.address, city: r.branch.city || '', district: r.district, capital: r.capital || 0, years: r.years,
+      kind: r.bought ? '剛買廠房' : '剛租廠房', ym: ymIso(r.bought ? r.bought.ym : r.rented.ym),
+      due: !!(r.bought && r.bought.months != null && r.bought.months >= 6 && r.bought.months <= 18),   // 買後 6～18 個月＝現在該打
+      what: r.bought ? boughtText(r) : rentText(r.rented), add: () => addToList([r]),
+    }));
+  }
+  global.Factory = { show, walkIns, ensureData, lookup, lookupName, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, orgOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY };
 })(window);
