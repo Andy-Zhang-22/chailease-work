@@ -15,17 +15,24 @@ DETAIL = {
 }
 
 class T(unittest.TestCase):
+    def test_backfill_todo(self):
+        idx = {"dates": {"20261204": {"awards": 600}, "20261203": {"awards": 0}, "20261202": {"awards": 500, "api_down": True}, "20260101": {"awards": 400}, "20261201": {"awards": 650}}}
+        self.assertEqual(fp.backfill_todo(idx, 180, "2026-12-07"), ["20261204", "20261201"])   # 沒抓到的、沒決標的、超過保留天數的不補
+        self.assertEqual(fp.backfill_todo({"tyBackfill": ["20261201", "20261130"], "dates": idx["dates"]}, 180, "2026-12-07"), ["20261201", "20261130"])
+        self.assertEqual(fp.backfill_todo({"tyBackfill": []}, 180, "2026-12-07"), [])
     def test_parse(self):
         self.assertEqual(fp.parse_amount("新臺幣1,234,567元"), 1234567); self.assertEqual(fp.parse_amount(None), 0)
         self.assertEqual(fp.parse_date("115/10/23"), "2026-10-23"); self.assertEqual(fp.parse_date("2026-10-23"), "2026-10-23")
         self.assertEqual(fp.parse_date("20261023"), "2026-10-23"); self.assertEqual(fp.parse_date("1151023"), "2026-10-23"); self.assertEqual(fp.parse_date("x"), "")
-        self.assertTrue(fp.in_city("台北市信義區", fp.CONFIG["cities"])); self.assertFalse(fp.in_city("桃園市", fp.CONFIG["cities"]))
-        self.assertTrue(fp.in_city("114 臺北市內湖區", fp.CONFIG["cities"])); self.assertTrue(fp.in_city("23553新北市中和區", fp.CONFIG["cities"])); self.assertFalse(fp.in_city("330 桃園市", fp.CONFIG["cities"]))
+        self.assertTrue(fp.in_city("台北市信義區", fp.CONFIG["cities"])); self.assertTrue(fp.in_city("桃園市", fp.CONFIG["cities"])); self.assertFalse(fp.in_city("新竹縣竹北市", fp.CONFIG["cities"]))
+        self.assertTrue(fp.in_city("114 臺北市內湖區", fp.CONFIG["cities"])); self.assertTrue(fp.in_city("23553新北市中和區", fp.CONFIG["cities"])); self.assertTrue(fp.in_city("330 桃園市", fp.CONFIG["cities"]))  # 版本 508 起北北桃
     def test_vendors_and_judge(self):
         vs = fp.vendors_of(DETAIL)
         self.assertEqual(len(vs), 5)
-        self.assertEqual([fp.judge(v)[0] for v in vs], [True, False, False, False, False])
-        self.assertEqual([fp.judge(v)[1] for v in vs], ["", "沒得標", "組織型態 其他", "不在縣市內", "沒統編"])
+        self.assertEqual([fp.judge(v)[0] for v in vs], [True, False, False, True, False])
+        self.assertEqual([fp.judge(v)[1] for v in vs], ["", "沒得標", "組織型態 其他", "", "沒統編"])
+        ty = dict(fp.CONFIG, cities=fp.CONFIG["backfill_cities"])   # 回頭補桃園：雙北的刷掉、只留桃園
+        self.assertEqual([fp.judge(v, ty)[0] for v in vs], [False, False, False, True, False])
         a = fp.award_of({"detail": DETAIL, "unit_id": "3.79", "job_number": "1150923-1"})
         self.assertEqual(a["date"], "2026-10-23"); self.assertEqual(a["total"], 12500000); self.assertEqual(a["agency"], "新北市政府教育局"); self.assertEqual(a["key"], "3.79|1150923-1")
     def test_merge(self):
