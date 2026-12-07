@@ -131,6 +131,8 @@
   這類名單先上網查實際業務再給使用者看（關鍵字初篩 75 家只有 25 家是真的）；WebSearch 要用加引號的公司簡稱＋extended 才查得到台灣的小公司。
 - 重挑今天的新名單：「每日新名單」workflow 的 `redo=yes`（只換當天挑的、還沒打的）或 `redo=old`（版本 467，連以前挑的、排在今天以前還沒打的也換；使用者 2026/12/01 選「舊的拿掉」）。使用者開口才用；先 `mode=report` 空跑看家數，再 `write`，最後再 `report` 驗一次。打過的不會動。
 - GitHub 的排程（cron）常被延後好幾小時（2026/11/10 每日新名單到 09:20 還沒跑）。使用者 2026/11/10「Ok」：Claude 這邊有一個每個上班日 06:35 的排程任務，查 Actions 今天跑了沒，沒跑就用 workflow_dispatch 手動跑（mode=write），跟排程做的一樣。
+- **資料來源看門狗（版本 518，使用者 2026/12/07「不要再遺漏」「我不想要下次還需要我提醒才更新名單」）**：`.github/workflows/watchdog.yml`（台灣 10:23、13:23、19:23）跑 `tools/watchdog.mjs`——各排程到該完成的時間還沒成功就自己補跑（一天最多 2 次）、收清冊失敗重跑、後台程式語法檢查、標案／登記清冊／工廠清冊的資料期別。
+  新增抓資料的排程時，記得加進 `watchdog.mjs` 的 `JOBS`。Claude 每天 08:07 讀最近一次結果（流程在專案檔案 `data-freshness/每日流程.md`），要 Mac／公司電腦開機的才通知使用者。
 - 開發環境連不到政府網站；要抓政府資料，到 Actions 上跑。
   - 政府標案（pcc-api.openfun.app）：版本 465 起在 Actions 上每天抓（`.github/workflows/fetch-pcc.yml`，台灣 05:37；2026/12/01 探過，Actions 匿名連回 200，以前被 Cloudflare 擋的狀況沒有了）。匿名按 IP 限流，一次補很多天會 429；金鑰放 repo secret `OPENFUN_TOKEN`（有就帶）。Mac／公司電腦的 `pcc-daily` 是備援，從 `index.json` 接著抓不會重複。Claude 的雲端環境連不到這個主機，不要在這裡抓。
   - 外交部（駐外館處）、經濟部網站連 Actions 也擋，要請使用者下載檔案給你。
