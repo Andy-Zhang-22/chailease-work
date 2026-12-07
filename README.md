@@ -6945,3 +6945,14 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 - `tests/tools-syntax.test.js` 加 `tools/*.sh` 的 `bash -n` 檢查。
 
 測試：本機用假的 fetch-leads 與本機 bare repo 跑過——推 inbox 分支、分支還在不重推、收進來後記「這個月有了」不再連線。實際下載要在 Mac 實跑（開發環境、Actions 連不到清冊網站）。`npm test`。版號 20261207-516。
+
+## Mac 也自動抓每月工廠清冊（版本 517）
+
+使用者 2026/12/07：「工廠登記也改用mac抓」「六日都會用到mac」。工廠清冊原本只有公司電腦抓（版本 483，要登入／解鎖才跑）。
+
+- 新增 `tools/factory-monthly.sh`：`factory-monthly.ps1` 的 Mac 版。每月 19 日起，curl 下載生產中工廠清冊 zip → `fetch-factory.mjs --registry-only` → 推上分支，Actions「每月新設工廠」接著重算。
+  - 先 `git pull`：`leads/factory/registry.json` 已經是這個月該有的期別（上個月）就不下載，公司電腦先推了也一樣；抓成功或跟上次一樣，當月就不再抓。
+  - 沒成功一天最多試 3 次、間隔 2 小時。記錄在 `~/Library/Logs/chailease-work/factory.log`。
+- `tools/pcc-daily.sh` 開頭順便叫它（跟登記清冊一樣，launchd 每半小時）。Mac 週六、週日一定開，19 日是平日的話最晚當週末會抓到。
+
+測試：本機用假的 curl、fetch-factory 與本機 bare repo 跑過——有新的會推、一樣的不推。實際下載要在 Mac 實跑。`npm test`。版號 20261207-517。
