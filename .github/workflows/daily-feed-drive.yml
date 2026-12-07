@@ -151,6 +151,17 @@ jobs:
           NEW_QUOTA: ${{ inputs.quota || '' }}
         run: node tools/feed-drive.mjs --mode "$MODE" --nophone "$NOPHONE" --recheck "$RECHECK" --model "$INTEL_MODEL" --compare "$COMPARE"
 
+      # 版本 506（使用者 12/07：「為甚麼每天挑進來的名單沒有一起確認?」「變成我都要自己去看他負責人是誰」）：
+      # 剛挑進來的公司接著查商工登記（負責人、資本額、地址、成立年、核准變更日期、登記現況），不等清晨那支全名單的
+      # ——GitHub 常把它延後好幾個小時。只查從沒查過的，十幾家一兩分鐘。查不到不算這次挑名單失敗，全名單那支明天會再查。
+      - name: 剛挑進來的接著查商工登記
+        continue-on-error: true
+        env:
+          GDRIVE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          MODE: ${{ inputs.mode || 'write' }}
+        run: node tools/registry-drive.mjs --mode "$MODE" --only-new --budget 20
+
       - name: 颱風假有新的就存回 repo
         if: always()
         run: |
