@@ -267,7 +267,7 @@ def back_dates(date, days, offwork=None):
 
 def fetch_day(date, cfg=CONFIG, log=print, deadline=None):
     """一天：決標公告 → 每案的明細 → 得標廠商（每家一列，含留不留）。回 (rows, stats)
-    deadline（版本 509，桃園回頭補用）：time.time() 超過就停、stats["timeout"]＝True，呼叫端整天不算、下次重抓。"""
+    deadline（版本 510，桃園回頭補用）：time.time() 超過就停、stats["timeout"]＝True，呼叫端整天不算、下次重抓。"""
     base = cfg["base"]
     lst = get_json(f"{base}/api/listbydate?date={date}", cfg, log)
     stats = {"date": date, "notices": 0, "awards": 0, "detail_ok": 0, "detail_fail": 0, "vendors": 0, "won": 0, "kept": 0, "reasons": {}, "api_down": lst is None}
@@ -336,8 +336,8 @@ def backfill_ty(out, minutes):
             index["tyBackfill"] = []
             with open(os.path.join(out, "index.json"), "w", encoding="utf-8") as f: f.write(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
         print("桃園都補完了"); return 0
-    # 版本 509：有金鑰不受匿名流量限制，間隔縮成 0.3 秒（12/07 第一輪 1 秒間隔一天份要 25 分鐘以上，35 天要補一個多月）
-    cfg = dict(CONFIG, cities=CONFIG["backfill_cities"], request_gap_sec=0.3 if TOKEN else CONFIG["request_gap_sec"])
+    # 版本 510：有金鑰不受匿名流量限制，間隔縮成 0.5 秒（12/07 第一輪 1 秒間隔一天份要 25 分鐘以上，35 天要補一個多月）
+    cfg = dict(CONFIG, cities=CONFIG["backfill_cities"], request_gap_sec=0.5 if TOKEN else CONFIG["request_gap_sec"])
     deadline = time.time() + minutes * 60
     print(f"桃園回頭補：還有 {len(todo)} 天（{todo[-1]}～{todo[0]}），這次最多 {minutes:g} 分鐘")
     done = 0; kept = 0
