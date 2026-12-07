@@ -6933,3 +6933,15 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 - 新增 `tests/tools-syntax.test.js`：對 `tools/*.mjs` 每一支跑 `node --check`，之後同樣的錯 `npm test` 就會紅。
 
 測試：`npm test`。版號 20261207-515。
+
+## Mac 也自動抓每月公司／商業登記清冊（版本 516）
+
+使用者 2026/12/07：「登記清冊請改自動抓」「或是改用mac抓」。經濟部清冊網站 2026/12 起擋 Actions，版本 503 改由公司電腦抓，但公司電腦要登入才跑，12/07 晚上 11 月那期（11511）還沒進來。
+
+- 新增 `tools/gcis-monthly.sh`：`gcis-monthly.ps1` 的 Mac 版，做法一樣（每月 6 日起、`fetch-leads.mjs --download-only` 用 curl 下載 PDF、暫存 git index 做 commit、推到 `inbox/gcis-<期別>`，由 `inbox-gcis.yml` 收進 `leads/`）。
+  - 先 `git pull` 再比對；`leads/` 已經有「這個月該有的期別」（上個月，例如 12 月要 11511）就整個月不再連政府網站；查詢頁還是舊的那期時不算有了，之後再試。
+  - 一天最多試 3 次、間隔 2 小時；inbox 分支還在（自己或公司電腦推的還沒收完）就不重推。記錄在 `~/Library/Logs/chailease-work/gcis.log`。
+- `tools/pcc-daily.sh` 開頭順便叫它（launchd 每半小時叫 pcc-daily.sh，見 `tools/mac-schedule.sh`），所以 Mac 開著就會自己抓；公司電腦那條照舊，誰先抓到都可以。
+- `tests/tools-syntax.test.js` 加 `tools/*.sh` 的 `bash -n` 檢查。
+
+測試：本機用假的 fetch-leads 與本機 bare repo 跑過——推 inbox 分支、分支還在不重推、收進來後記「這個月有了」不再連線。實際下載要在 Mac 實跑（開發環境、Actions 連不到清冊網站）。`npm test`。版號 20261207-516。
