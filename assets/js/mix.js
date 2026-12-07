@@ -145,7 +145,7 @@
     if (f.sig.has('剛搬進新租辦公室') && !f.sig.has('剛買廠房') && !f.sig.has('剛租廠房')) { const m = it.signals.map((x) => String(x).match(/^剛搬進新租辦公室（(\d{4})\/(\d{2})/)).find(Boolean); if (m) best = `${m[1]}-${m[2]}-00`; }
     // 剛買辦公室／廠辦（版本 504）照交易年月排
     if (f.sig.has('剛買辦公室／廠辦') && !f.sig.has('剛買廠房') && !f.sig.has('剛租廠房') && !f.sig.has('剛搬進新租辦公室')) { const m = it.signals.map((x) => String(x).match(/^剛買辦公室／廠辦（(\d{4})\/(\d{2})/)).find(Boolean); if (m) best = `${m[1]}-${m[2]}-00`; }
-    // 版本 512（使用者 12/07：「剛買或租的廠房、辦公室、工廠名單很多沒電話」→ 查不到電話的排到籤的最後面）：
+    // 版本 514（使用者 12/07：「剛買或租的廠房、辦公室、工廠名單很多沒電話」→ 查不到電話的排到籤的最後面）：
     // 按了這四顆籤，有電話的照上面的日期排在前面，沒電話的（公開資料、網路查到的都沒有）一樣照日期排在最後
     if (best && MOVE_TAGS.some((t) => f.sig.has(t))) best = `${it.d.tel ? '1' : '0'}${best}`;
     return best;
