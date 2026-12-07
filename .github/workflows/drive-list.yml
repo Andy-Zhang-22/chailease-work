@@ -122,3 +122,13 @@ jobs:
               node tools/feed-drive.mjs --mode "$MODE" --web-check list.json ;;
             *) echo "不認得的 kind：$KIND"; exit 1 ;;
           esac
+
+      # 版本 506：匯進來的公司接著查商工登記（只查從沒查過的），不用等清晨那支全名單的
+      - name: 匯進來的接著查商工登記
+        if: inputs.kind == 'import'
+        continue-on-error: true
+        env:
+          GDRIVE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          MODE: ${{ inputs.mode }}
+        run: node tools/registry-drive.mjs --mode "$MODE" --only-new --budget 20
