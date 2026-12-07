@@ -145,8 +145,13 @@
     if (f.sig.has('剛搬進新租辦公室') && !f.sig.has('剛買廠房') && !f.sig.has('剛租廠房')) { const m = it.signals.map((x) => String(x).match(/^剛搬進新租辦公室（(\d{4})\/(\d{2})/)).find(Boolean); if (m) best = `${m[1]}-${m[2]}-00`; }
     // 剛買辦公室／廠辦（版本 504）照交易年月排
     if (f.sig.has('剛買辦公室／廠辦') && !f.sig.has('剛買廠房') && !f.sig.has('剛租廠房') && !f.sig.has('剛搬進新租辦公室')) { const m = it.signals.map((x) => String(x).match(/^剛買辦公室／廠辦（(\d{4})\/(\d{2})/)).find(Boolean); if (m) best = `${m[1]}-${m[2]}-00`; }
+    // 版本 514（使用者 12/07：「剛買或租的廠房、辦公室、工廠名單很多沒電話」→ 查不到電話的排到籤的最後面）：
+    // 按了這四顆籤，有電話的照上面的日期排在前面，沒電話的（公開資料、網路查到的都沒有）一樣照日期排在最後
+    if (best && MOVE_TAGS.some((t) => f.sig.has(t))) best = `${it.d.tel ? '1' : '0'}${best}`;
     return best;
   }
+  const MOVE_TAGS = ['剛買廠房', '剛租廠房', '剛搬進新租辦公室', '剛買辦公室／廠辦'];
+  const noPhoneLast = () => MOVE_TAGS.some((t) => f.sig.has(t));
 
   function chips(host, options, set) {
     host.textContent = '';
@@ -236,7 +241,7 @@
     const mineN = current.filter((it) => it.mine).length;
     const oldN = Number(global.mixOldHidden) || 0;   // 版本 452：成立 10 年以上的不列，寫出藏了幾家
     const notes = [multi ? `${multi} 家出現在兩份以上的名單` : '', mineN ? `${mineN} 家已在名單` : ''].filter(Boolean);
-    $('#mix-count').innerHTML = `符合 <b>${current.length.toLocaleString()}</b> 家<span class="muted">${notes.length ? `　／ 其中 ${notes.join('、')}` : ''}${oldN ? `　／ 成立 10 年以上的 ${oldN.toLocaleString()} 家不列` : ''}${byDate ? '　／ 照日期從新到舊排' : ''}</span>`;
+    $('#mix-count').innerHTML = `符合 <b>${current.length.toLocaleString()}</b> 家<span class="muted">${notes.length ? `　／ 其中 ${notes.join('、')}` : ''}${oldN ? `　／ 成立 10 年以上的 ${oldN.toLocaleString()} 家不列` : ''}${byDate ? `　／ 照日期從新到舊排${noPhoneLast() ? '，沒電話的排最後' : ''}` : ''}</span>`;
     $('#mix-more').hidden = current.length <= limit;
     $('#mix-empty').hidden = !!current.length;
     $('#mix-empty').textContent = items.length ? '沒有符合條件的，把篩選放寬試試。' : '各份名單都還沒載好。';
