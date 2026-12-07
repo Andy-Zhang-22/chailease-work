@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261207-506';
+  const APP_VERSION = '20261207-507';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3739,6 +3739,53 @@
     return cap >= (grant ? FEED_GRANT_CAP_MIN : FEED_CAP_MIN) || (c.loanMax || 0) >= FEED_LOAN_MIN;
   };
   window.feedSizeOk = feedSizeOk;   // 測試用
+  /*
+   * 非必要不給（版本 507；使用者 12/07 看了每天的刪除原因檢視：「3跟4類型的減少挑給我，非必要不給」）：
+   *   3 運輸、倉儲、貨運物流——他刪除時自己寫的原因「倉儲貨運的除了車貸鮮少會使用周轉金」。
+   *     稅籍主行業 49～53（運輸及倉儲業）；查不到稅籍的看行業字，公司名有物流、貨運、倉儲、快遞、通運、報關也算。
+   *   4 母公司是大企業——他寫的「母公司實力堅強，機會低」。公開資料看得到的四種：
+   *     外國公司在台（名稱開頭「香港商」「美商」「英屬維京群島商」這種）、上市櫃公司本身、
+   *     董事長同時是上市櫃公司董事長的關係企業（leads/listed/owners.json）、動保金主是上市櫃的非金融公司（集團自己出錢買設備）。
+   * 不剔除：排到同一份（公司那份、商行那份）的最後面，其他合格的都挑完了才輪到；挑到的話訪談內容寫「（非必要：…）」。
+   */
+  const FOREIGN_CO_RE = /^(香港|澳門|美|日|韓|英|英屬[^商]{0,6}|德|法|荷蘭|新加坡|馬來西亞|薩摩亞|開曼群島|塞席爾|貝里斯|模里西斯|百慕達|瑞士|瑞典|義大利|加拿大|澳大利亞|澳洲|紐西蘭|泰|泰國|越南|菲律賓|印尼|印度|以色列|盧森堡|比利時|丹麥|芬蘭|挪威|奧地利|西班牙|愛爾蘭|安圭拉|巴拿馬|汶萊)商/;
+  const LOGI_CODE_RE = /^(49|50|51|52|53)/;
+  const LOGI_IND_RE = /物流|貨運|倉儲|快遞|貨櫃|報關|船務|航運|海運|空運|^運輸/;
+  const LOGI_NAME_RE = /物流|貨運|倉儲|快遞|通運|報關/;
+  const FIN_NAME_RE = /銀行|租賃|融資|資融|金控|保險|信託|證券|信用合作社|農會|漁會/;
+  let bigGroup = null;   // { listed: Set(上市櫃統編), group: Set(董事長是上市櫃董事長的公司統編) }
+  async function bigGroupReady() {
+    if (bigGroup) return bigGroup;
+    const listed = new Set(); const group = new Set();
+    try {
+      const idx = await fetch(`leads/listed/index.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const v = encodeURIComponent((idx && idx.generatedAt) || '');
+      const [own, text] = await Promise.all([
+        fetch(`leads/listed/owners.json?t=${v}`, { cache: 'force-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+        fetch(`leads/listed/companies.csv?t=${v}`, { cache: 'force-cache' }).then((r) => (r.ok ? r.text() : '')).catch(() => ''),
+      ]);
+      Object.values(own || {}).forEach((l) => (Array.isArray(l) ? l : []).forEach((x) => { if (x && /^\d{8}$/.test(String(x.taxId))) group.add(String(x.taxId)); }));
+      if (text && window.Leads && window.Leads.parseCsv) {
+        const t = window.Leads.parseCsv(text); const i = (t[0] || []).findIndex((h) => String(h).replace(/^\uFEFF/, '') === '統一編號');
+        if (i >= 0) t.slice(1).forEach((row) => { const id = String(row[i] || '').trim(); if (/^\d{8}$/.test(id)) listed.add(id); });
+      }
+    } catch (e) { /* 抓不到就當沒有，照原本的順序 */ }
+    bigGroup = { listed, group };
+    return bigGroup;
+  }
+  // 回「運輸倉儲」「母公司是大企業」或空字串；c 是 { key（統編）, name, indCode, industry }
+  const laterWhyOf = (c) => {
+    const tax = /^\d{8}$/.test(String(c.key || '')) ? String(c.key) : '';
+    const code = String(c.indCode || '');
+    if (code ? LOGI_CODE_RE.test(code) : LOGI_IND_RE.test(String(c.industry || ''))) return '運輸倉儲';
+    if (LOGI_NAME_RE.test(String(c.name || ''))) return '運輸倉儲';
+    if (FOREIGN_CO_RE.test(String(c.name || '').trim())) return '母公司是大企業';
+    if (tax && bigGroup && (bigGroup.listed.has(tax) || bigGroup.group.has(tax))) return '母公司是大企業';
+    if (tax && bigGroup && window.Chattel && window.Chattel.casesOf
+      && window.Chattel.casesOf(tax).some((x) => x.lender && bigGroup.listed.has(String(x.lender.id || '')) && !FIN_NAME_RE.test(String(x.lender.name || '')))) return '母公司是大企業';
+    return '';
+  };
+  window.laterWhyOf = laterWhyOf;   // 測試用
   // 商行收現金的行業（版本 429）：稅籍行業代號前兩碼
   const CASH_CODE_RE = /^(47|48|56|96|64|55|93|90|52)/;
   // 動保擔保金額太低的不算（版本 346；使用者刪動保名單的原因之一：「設備設定的金額太低」）：300 萬以下當沒動保
@@ -4207,6 +4254,7 @@
       const need = more ? Math.max(1, newQuota()) : newQuota() - have;
       if (need <= 0) { registryPref('daily-feed-on', today); if (force) toast(`今天的 ${newQuota()} 家新名單已經排滿`); return { picked: 0, full: true, have, quota: newQuota(), day }; }
       await exclusionReady();   // 版本 481：排除訊號載好才挑（抓不到就當沒有）
+      await bigGroupReady();   // 版本 507：上市櫃與關係企業名單（非必要不給）
       const [chAll, leAll, bzAll, trAll, nhAll, eiAll, faAll, inAll, pcAll, hiAll] = await Promise.all([
         window.Chattel.dailyCandidates().catch((e) => { console.error(e); return []; }),
         window.Leads.dailyCandidates().catch((e) => { console.error(e); return []; }),
@@ -4370,6 +4418,12 @@
       // 額度（版本 428）：公司 2/3、商行 1/3（15 家＝10＋5；商行約訪率 13.9% 是公司名單的兩倍），哪邊不夠另一邊補；不再按來源配額、不保底
       // 版本 437：有需求證據（A～D 層）的公司先拿——還夠整份額度時商行不佔名額，不夠的部分才照舊分給商行（最多 1/3）與其他公司
       // 版本 451：商行固定約 1/3，不再等有證據的公司不夠才給（商行打過 25 家約到 5 家，是各來源最高的）
+      // 版本 507：運輸倉儲、母公司是大企業的排到最後（非必要不給）——其他合格的都挑完了才輪到
+      merged.forEach((c) => { c.later = laterWhyOf(c); });
+      const laterB = new Map(bz.map((r) => [r, laterWhyOf({ key: String(r.taxId || '').replace(/\D/g, ''), name: r.name, indCode: String(r.code || ''), industry: (r.inds && r.inds[0]) || '' })]));
+      merged = merged.map((c, i) => [c, i]).sort((a, b) => Number(!!a[0].later) - Number(!!b[0].later) || a[1] - b[1]).map(([c]) => c);
+      bz = bz.map((r, i) => [r, i]).sort((a, b) => Number(!!laterB.get(a[0])) - Number(!!laterB.get(b[0])) || a[1] - b[1]).map(([r]) => r);
+      const later = { logistics: merged.filter((c) => c.later === '運輸倉儲').length + [...laterB.values()].filter((x) => x === '運輸倉儲').length, group: merged.filter((c) => c.later === '母公司是大企業').length + [...laterB.values()].filter((x) => x === '母公司是大企業').length };
       // 時事優先（版本 458）：對得上時事的最多 perDay 家排到最前面；超過的、又沒有其他需求證據的今天不挑
       const boostMatched = merged.filter((c) => c.topic).length;
       const topicFirst = merged.filter((c) => c.topic).slice(0, boost.perDay);
@@ -4405,11 +4459,13 @@
         // 訪談紀錄只留重點（使用者：「在訪談紀錄那的文字有點太多，能盡量給我重點就好嘛」）：其他條件、也在哪幾份、保底不寫
         void extra; void also; void via;
         r._why = sig.length ? `符合：${sig.join('、')}` : '沒有擴張或同業訊號，補位';
+        if (c.later) r._why += `（非必要：${c.later}）`;   // 版本 507
         // 用「，」接：登記清冊那頁寫訪談內容只留「；」前面那段，網路查到的要留下來
         const it = intel.get(c.key);
         if (it && it.expansion && it.summary) r._why += `，網路：${it.summary}`;
         bySrc.get(k).push(r);
       });
+      pickB.forEach((r) => { const lw = laterB.get(r); if (lw) r._why = `${r._why || ''}（非必要：${lw}）`; });   // 版本 507
       pickB.forEach((r) => { const it = intel.get(bizKey(r)); if (it && it.expansion && it.summary) r._why = `${r._why ? `${r._why}，` : ''}網路：${it.summary}`; });
       const parts = [];
       SRC.forEach((x) => { const list = bySrc.get(x.key); if (list.length) parts.push(x.mod.toStandardCsv(list, list.map(() => day))); });
@@ -4462,7 +4518,7 @@
       const multi = picks.filter(({ c }) => c.signals.size >= 2).length;
       const bySrcText = SRC.map((x) => (bySrc.get(x.key).length ? `${x.label} ${bySrc.get(x.key).length}` : '')).filter(Boolean).join('、');
       toast(`${more ? '再補了' : '今天挑了'} ${picked} 家（五頁揉合 ${picks.length} 家${multi ? `，其中 ${multi} 家同時有兩個以上訊號` : ''}${bySrcText ? `：${bySrcText}` : ''}${pickB.length ? `；商行／企業社 ${pickB.length} 家` : ''}${topic.rows.length ? `；時事名單 ${topic.rows.length} 家` : ''}），都排在${day === today ? '今天' : `下一個上班日 ${dateLabel(day)}`}${lost > 0 ? `；其中 ${lost} 家匯入時比對到已在名單上（同名），略過` : ''}${have > 0 && !more ? `；今天已有 ${have} 家排好，補到 ${newQuota()} 家` : ''}${skippedNoPhone ? `；沒電話的跳過 ${skippedNoPhone} 家` : ''}`);
-      const summary = { picked, got, lost, skippedNoPhone, excluded, hiringPicked: poolReady ? picks.filter((p) => isHiring(p.c)).length : null, tiers: picks.map((p) => needTier(p.c)), area: [0, 1, 2].map((g) => picks.filter((p) => areaM(p.c) === g).length + pickB.filter((r) => areaB(r) === g).length), day, have, quota: newQuota(), name, biz: pickB.length, topic: topic.rows.length ? { n: topic.rows.length, name: String(topic.q.topic || '時事'), left: topic.keep.length } : null,
+      const summary = { picked, got, lost, skippedNoPhone, excluded, later, hiringPicked: poolReady ? picks.filter((p) => isHiring(p.c)).length : null, tiers: picks.map((p) => needTier(p.c)), area: [0, 1, 2].map((g) => picks.filter((p) => areaM(p.c) === g).length + pickB.filter((r) => areaB(r) === g).length), day, have, quota: newQuota(), name, biz: pickB.length, topic: topic.rows.length ? { n: topic.rows.length, name: String(topic.q.topic || '時事'), left: topic.keep.length } : null,
         boost: boost.themes.length ? { n: picks.filter((p) => p.c.topic).length, matched: boostMatched, names: [...new Set(picks.filter((p) => p.c.topic).map((p) => p.c.topic))].join('、') } : null, research, gate, hunt,
         bySrc: Object.fromEntries(SRC.map((x) => [x.label, bySrc.get(x.key).length]).filter(([, n]) => n)) };
       if (awaitPhones) summary.phones = await phonesDone;
@@ -4596,7 +4652,7 @@
         const parts = [...delByOrigin.entries()].filter(([, d]) => d.target).map(([o, d]) => `${o} ${d.target} 家`);
         if (parts.length) host.append(el('p', { className: 'muted', textContent: `最近 90 天刪掉時選「不是目標」的：${parts.join('、')}。只是提醒，不影響排序（版本 356 拿掉排後面那條）。` }));
       }
-      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 500 萬或 5 億以上（版本 487 從 1,000 萬放寬）（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。商行／企業社一樣要資本額 500 萬以上、成立 10 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
+      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 500 萬或 5 億以上（版本 487 從 1,000 萬放寬）（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。運輸倉儲、母公司是大企業（外商、上市櫃與它的關係企業）的排最後，其他合格的挑完了才輪到（版本 507）。商行／企業社一樣要資本額 500 萬以上、成立 10 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
       const bi = boostRead(todayISO());
       if (bi.themes.length) {
         const offB = el('button', { className: 'btn btn-tiny boost-off', type: 'button', textContent: '不要了' });
