@@ -580,5 +580,17 @@
     const r = factIdx.get(String(taxId || '').replace(/\D/g, ''));
     return r ? cardFacts(r) : null;
   }
-  global.Industry = { show, ensureData, lookup, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY, kindLabel, isNewSite };
+  /* 順路上門（版本 512，跟 factory.js 的 walkIns 同一套）：剛搬進新租辦公室、剛買辦公室／廠辦，公開資料沒電話的 */
+  async function walkIns() {
+    if (!root) root = document.getElementById('paneIndustry');
+    if (!root) return [];
+    await start();
+    if (!ready) return [];
+    return rows.filter((r) => (r.moveIn || r.buyIn) && !r.tel && !isHid(r) && !deletedOf(r.name, r.taxId)).map((r) => ({
+      taxId: r.taxId, name: r.name, address: r.address, city: r.branch.city || '', district: r.district, capital: r.capital || 0, years: r.years,
+      kind: r.buyIn ? BUY_KIND : MOVE_KIND, ym: ymIso((r.buyIn || r.moveIn).ym), due: false,
+      what: r.buyIn ? buyText(r.buyIn) : moveText(r.moveIn), add: () => addToList([r]),
+    }));
+  }
+  global.Industry = { show, walkIns, ensureData, lookup, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY, kindLabel, isNewSite };
 })(window);

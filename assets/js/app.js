@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261207-511';
+  const APP_VERSION = '20261207-512';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6114,6 +6114,11 @@
     '新北市三芝區': [25.258, 121.501], '新北市石門區': [25.290, 121.568], '新北市八里區': [25.147, 121.399], '新北市平溪區': [25.026, 121.739],
     '新北市雙溪區': [25.034, 121.866], '新北市貢寮區': [25.022, 121.909], '新北市金山區': [25.222, 121.637], '新北市萬里區': [25.179, 121.689],
     '新北市烏來區': [24.865, 121.550],
+    // 桃園（版本 512：順路上門要算鄰區；行政區中心點的約略座標）
+    '桃園市桃園區': [24.993, 121.301], '桃園市中壢區': [24.965, 121.225], '桃園市平鎮區': [24.946, 121.218], '桃園市八德區': [24.953, 121.290],
+    '桃園市楊梅區': [24.908, 121.145], '桃園市蘆竹區': [25.045, 121.292], '桃園市大溪區': [24.880, 121.287], '桃園市龜山區': [24.993, 121.338],
+    '桃園市大園區': [25.064, 121.196], '桃園市觀音區': [25.033, 121.082], '桃園市新屋區': [24.972, 121.106], '桃園市龍潭區': [24.864, 121.216],
+    '桃園市復興區': [24.820, 121.352],
   };
   // 「📍 用地圖座標排」版本 329 拿掉（一週用 0 次，一天多半只跑一家）：排順路只看行政區中心點
   const visitAddr = (v) => (v.addressActual || v.address || '');
@@ -6152,6 +6157,113 @@
     return out;
   }
   window.routeOrder = (items) => routeOrder(items).map((x) => x.v.company);   // 測試用
+
+  /*
+   * 順路上門（版本 512）。
+   * 使用者 12/07：「剛買或租的廠房、辦公室、工廠名單很多沒電話」→ 顧問會議建議「有約訪的那天，列出拜訪地點附近 3～5 家沒電話的剛買剛租公司，
+   * 附一句開場，順路進去遞名片、抄招牌電話」→「好，做」。
+   * 放在行事曆那天的行程底下（今天和之後、有排拜訪的日子），不用多按什麼。候選是找名單裡「剛買廠房、剛租廠房、剛搬進新租辦公室、
+   * 剛買辦公室／廠辦」而且公開資料、上網查到的電話都沒有的（新設工廠、產業名單兩頁的 walkIns）。
+   * 「附近」沒有門牌座標，用：同一條路 → 同一區 → 鄰區（行政區中心點 6 公里內）；同樣近的，剛買廠房而且現在該打的先，再照買／租的月份新到舊。
+   * 跟每日新名單同一條線：只要北北桃（資料本來就只有北北桃）、成立 10 年以上的不列（剛買廠房照列，跟找名單一樣）、資本額查得到的要 500 萬～未達 5 億、
+   * ⚠ 拒絕往來／欠薪的不列、名單上禁止推廣或已經有電話的不列。一天最多 5 家，不重複。
+   */
+  const WALKIN_MAX = 5;
+  const WALKIN_KM = 6;
+  const WALKIN_KIND_RANK = { 剛買廠房: 0, 剛租廠房: 1, '剛買辦公室／廠辦': 2, 剛搬進新租辦公室: 3 };
+  // 一句開場（進門遞名片時說的）：照這家是買還是租、廠房還是辦公室
+  const WALKIN_OPEN = {
+    剛買廠房: '恭喜買了新廠房！我是中租的業務，剛好在附近拜訪客戶，順道來遞張名片。之後添設備、備料要週轉，可以先找我比較看看。',
+    剛租廠房: '看到新廠開始運作了，我是中租的業務，在附近拜訪順道來遞張名片。擴線、買設備需要資金時可以找我。',
+    '剛買辦公室／廠辦': '恭喜新辦公室！我是中租的業務，在附近拜訪順道來遞張名片。裝修、擴編需要資金時可以找我。',
+    剛搬進新租辦公室: '恭喜喬遷！我是中租的業務，在附近拜訪順道來遞張名片。搬家裝修、擴編要週轉時可以找我。',
+  };
+  let walkInLoad = null;
+  function walkInPool() {
+    if (!walkInLoad) {
+      walkInLoad = (async () => {
+        const out = [];
+        for (const m of [window.Factory, window.Industry]) {
+          if (m && m.walkIns) { try { out.push(...await m.walkIns()); } catch (err) { console.error('順路上門的名單載不到', err); } }
+        }
+        await exclusionReady();
+        return out;
+      })();
+    }
+    return walkInLoad;
+  }
+  // 路名：先去掉縣市、區，不然「新北市新莊區中正路」跟「新莊區中正路」對不起來
+  const walkInRoad = (addr) => roadOf(String(addr || '').replace(/台/g, '臺').replace(/\s+/g, '').replace(/^.{2}[市縣]/, '').replace(/^.{1,3}?[區鄉鎮市]/, ''));
+  const walkInXY = (city, dist) => DIST_XY[`${String(city || '').replace(/台/g, '臺')}${dist || ''}`] || null;
+  /** 這天的拜訪（planned）附近可以順路進去的：[{ c, stop, near, km }]，最多 5 家 */
+  function pickWalkIns(pool, planned) {
+    const mine = new Map();
+    allViews().forEach((v) => { const t = String(v.taxId || '').replace(/\D/g, ''); if (t.length === 8 && !mine.has(t)) mine.set(t, v); });
+    const stops = planned.map((x) => {
+      const a = window.Normalize.parseAddress(visitAddr(x.v));
+      const city = String(a.city || x.v.city || '').replace(/台/g, '臺');
+      const dist = a.district || x.v.district || '';
+      return { v: x.v, city, dist, road: walkInRoad(visitAddr(x.v)), xy: walkInXY(city, dist) };
+    });
+    const best = new Map();   // 統編 → 最近的那一站
+    pool.forEach((c) => {
+      const tax = String(c.taxId || '').replace(/\D/g, '');
+      if (window.foundPhoneOf && window.foundPhoneOf(tax)) return;   // 上網查到電話的，打電話就好
+      const v = mine.get(tax);
+      if (v && (offLimits(v) || v.outcome === 'blocked' || (v.phones || []).length)) return;
+      if (c.years != null && c.years > 10 && c.kind !== '剛買廠房') return;
+      if (c.capital && (c.capital < 5e6 || c.capital >= 5e8)) return;
+      if (window.Exclusion && window.Exclusion.labelsOf(tax).length) return;
+      const city = String(c.city || '').replace(/台/g, '臺');
+      const road = walkInRoad(c.address);
+      stops.forEach((s) => {
+        let rank; let km = 0; let near;
+        if (s.dist && c.district === s.dist && (!city || !s.city || city === s.city)) {
+          rank = s.road && road === s.road ? 0 : 1; near = rank === 0 ? '同一條路' : '同一區';
+        } else {
+          const xy = walkInXY(city, c.district);
+          if (!xy || !s.xy) return;
+          km = kmBetween(xy, s.xy);
+          if (km > WALKIN_KM) return;
+          rank = 2; near = `鄰區 ${c.district}，約 ${Math.max(1, Math.round(km))} 公里`;
+        }
+        const key = tax || c.name;
+        const cur = best.get(key);
+        if (cur) { if (!cur.c.kinds.includes(c.kind)) cur.c.kinds.push(c.kind); cur.c.due = cur.c.due || c.due; }
+        if (!cur || rank < cur.rank || (rank === cur.rank && km < cur.km)) best.set(key, { c: cur ? cur.c : { ...c, kinds: [c.kind] }, v, stop: s.v, near, rank, km });
+      });
+    });
+    const kindRank = (x) => Math.min(...x.c.kinds.map((k) => WALKIN_KIND_RANK[k] ?? 9));
+    return [...best.values()].sort((a, b) => a.rank - b.rank || a.km - b.km || Number(b.c.due) - Number(a.c.due) || kindRank(a) - kindRank(b)
+      || String(b.c.ym || '').localeCompare(String(a.c.ym || '')) || a.c.name.localeCompare(b.c.name, 'zh-Hant')).slice(0, WALKIN_MAX);
+  }
+  window.pickWalkInsFor = async (iso) => (pickWalkIns(await walkInPool(), (calEvents().get(iso) || []).filter((x) => !x.done)).map((x) => `${x.c.name}|${x.near}`));   // 測試用
+  function walkInSection(planned) {
+    const host = el('div', { className: 'walkin' });
+    walkInPool().then((pool) => {
+      const got = pickWalkIns(pool, planned);
+      if (!got.length) return;
+      const many = planned.length > 1;
+      host.append(el('div', { className: 'cal-cap', textContent: `🚪 順路可以進去（附近沒電話的剛買／剛租，${got.length} 家）` }),
+        el('p', { className: 'muted walkin-tip', textContent: '這幾家查不到電話。拜訪完順路進去遞名片、抄招牌或名片上的電話；拿到電話按「加入名單」，在打開的那家填電話、記一筆。' }));
+      got.forEach((x) => {
+        const c = x.c;
+        const from = visitAddr(x.stop);
+        host.append(el('div', { className: 'cal-row walkin-row' }, [
+          ...c.kinds.map((k) => el('span', { className: 'badge badge-up', textContent: k })),
+          c.due ? el('span', { className: 'badge badge-pin', textContent: '現在該打' }) : '',
+          el('b', { textContent: c.name }),
+          copyDot(c.name, `複製公司名稱 ${c.name}`, `已複製：${c.name}`),
+          el('span', { className: 'muted', textContent: [many ? `${x.stop.company}${x.near === '同一條路' || x.near === '同一區' ? `的${x.near}` : `附近（${x.near}）`}` : x.near, String(c.address || '').replace(/^.{2,3}[市縣]/, '')].join('・') }),
+          navLink(from, c.address),
+          x.v ? el('button', { className: 'btn btn-tiny', type: 'button', textContent: '打開', title: '已經在名單上（還沒電話）', onclick: () => openDetail(x.v.id) })
+            : el('button', { className: 'btn btn-tiny', type: 'button', textContent: '加入名單', title: '加進名單、打開這家，填上抄到的電話', onclick: async (e) => { e.target.disabled = true; try { await c.add(); e.target.textContent = '已加入'; } catch (err) { e.target.disabled = false; } } }),
+          el('div', { className: 'walkin-open', textContent: `開場：${WALKIN_OPEN[c.kinds[0]] || WALKIN_OPEN['剛買廠房']}${c.what ? `（${c.what}）` : ''}` }),
+        ]));
+      });
+    }).catch((err) => console.error('順路上門', err));
+    return host;
+  }
 
   function calAgenda(iso, list) {
     const H = window.Holidays;
@@ -6197,6 +6309,8 @@
         el('button', { className: 'btn btn-tiny cal-del', type: 'button', textContent: '刪除', title: '從行事曆拿掉這次拜訪（取消約到拜訪，紀錄留著）', onclick: () => cancelVisit(x) }),
       ]));
     });
+    // 順路上門（版本 512）：今天和之後有排拜訪的日子，列拜訪地點附近沒電話的剛買／剛租公司
+    if (planned.length && iso >= todayISO()) box.append(walkInSection(planned));
     if (done.length) {
       box.append(el('div', { className: 'cal-cap', textContent: '✓ 去過的' }));
       done.forEach((x) => box.append(el('div', { className: 'cal-row is-done' }, [
