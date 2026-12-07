@@ -7,6 +7,7 @@
 //     版本 507 那次 feed-drive.mjs 少一個反引號，排程一啟動就壞，這裡會在下一次看門狗就抓到。
 //   - 資料本身（只看、不能補的）：標案最新決標日、公司／商業登記清冊期別（Mac／公司電腦每月 6 日起抓）、工廠清冊期別（19 日起抓）。
 //     這幾個雲端抓不到，落後就寫「要開 Mac 或公司電腦」。104 在 Mac 的同步檔裡，雲端看不到，這裡不管。
+//   - 排程分支上有機器人推的 leads/ 資料、main 還沒有（每月清冊、補成立年那些推送不會自己叫「得標資料自動合併」）→ 叫它合進 main，網站才看得到（版本 519）。
 // 結果印在記錄與 job summary，也寫 watchdog.json（Claude 每天早上看這份）；只印 workflow 名稱、日期、筆數，不印任何公司。
 // 用法（Actions 上，.github/workflows/watchdog.yml）：GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo node tools/watchdog.mjs [--dry-run] [--out watchdog.json]
 import fs from 'node:fs';
@@ -91,6 +92,15 @@ export function judgeRerun(runs) {
   if (!last || last.conclusion === 'success' || last.conclusion === 'skipped') return { state: 'ok', note: last ? `最近 ${last.conclusion}` : '還沒跑過' };
   if ((last.run_attempt || 1) >= 2) return { state: 'stuck', note: `重跑過還是 ${last.conclusion}，要人看` };
   return { state: 'rerun', note: `上次 ${last.conclusion}（${last.created_at}）`, runId: last.id };
+}
+
+/** 排程分支比 main 多的只有 leads/ 資料 → 該叫「得標資料自動合併」（compare：GitHub compare API 的結果） */
+export function judgeLeadsMerge(cmp) {
+  if (!cmp || !cmp.ahead_by) return { state: 'ok', note: '網站的資料跟排程分支一樣' };
+  const files = (cmp.files || []).map((f) => f.filename);
+  const other = files.filter((f) => !f.startsWith('leads/'));
+  if (other.length) return { state: 'ok', note: `分支上有 ${other.length} 個程式檔還沒合併，等使用者說「合併」` };
+  return { state: 'merge', note: `分支多 ${cmp.ahead_by} 個資料 commit（${files.length} 個檔）還沒進 main` };
 }
 
 /** 上一個上班日（只看週末，不看國定假日）的 YYYY-MM-DD；標案抓的是「昨天以前」的決標公告 */
@@ -198,6 +208,17 @@ async function main() {
       }
     } catch (e) { r = { state: 'stuck', note: `查不到：${e.message}` }; }
     rows.push({ kind: '排程', name: job.name, file: job.file, ...r });
+  }
+  {
+    let r;
+    try {
+      r = judgeLeadsMerge(await gh('GET', `/repos/${repo}/compare/main...${encodeURIComponent(ref)}`));
+      if (r.state === 'merge') {
+        if (!dry) await gh('POST', `/repos/${repo}/actions/workflows/auto-merge-leads.yml/dispatches`, { ref });
+        r = { state: 'redo', note: `${r.note} → ${dry ? '（空跑）應合併' : '已叫自動合併'}` };
+      }
+    } catch (e) { r = { state: 'stuck', note: `查不到：${e.message}` }; }
+    rows.push({ kind: '資料', name: '網站上的資料', ...r });
   }
   for (const d of checkData(now, readData(dataDir))) rows.push({ kind: '資料', ...d });
 
