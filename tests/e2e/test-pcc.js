@@ -29,6 +29,12 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
  await ctx.route('**/leads/pcc/index.json*',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(INDEX)}));
  await ctx.route('**/leads/pcc/pcc.csv*',r=>r.fulfill({status:200,contentType:'text/csv',body:CSV}));
+ // 版本 508：近年每年得標金額——舊客戶後台算好了；補電話還沒，打開時瀏覽器自己去標案 API 算（這裡接假的 API）
+ await ctx.route('**/leads/pcc/yearly.json*',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({by:{'22222222':{at:'2026-10-03',last:'2026-10-01',y:{2026:{n:15000000,c:2,o:12000000,x:500000,xc:1},2025:{n:9000000,c:3,o:0,x:0,xc:0}}}}})}));
+ let apiCalls=0;
+ await ctx.route('https://pcc-api.openfun.app/**',r=>{ apiCalls++; const u=r.request().url();
+   const b=u.includes('searchbycompanyid')?{total_pages:1,records:[{date:20260915,filename:'F1',job_number:'J1',unit_id:'U1',award_amount:1200000,brief:{type:'決標公告',title:'清潔服務',companies:{ids:['33333333'],names:['補電話股份有限公司'],id_key:{'33333333':['投標廠商:投標廠商1:廠商代碼']},name_key:{'補電話股份有限公司':['投標廠商:投標廠商1:廠商名稱','決標品項:第1品項:得標廠商1:得標廠商']}}}}]}:{records:[]};
+   return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(b)}); });
  const pg=await ctx.newPage({viewport:{width:1300,height:1100}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
  await pg.goto('http://localhost:9598/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
  await pg.evaluate(async(r)=>{ await window.Store.saveRecords(r); await window.Store.addLog({recordId:'2',date:'2026-09-29',text:'老闆說年底再談',outcome:'contacted',createdAt:Date.now()-1e6}); localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('leads-hunt','0'); },[mk('1','老客戶股份有限公司','11111111'), {...mk('2','舊客戶股份有限公司','22222222'),outcome:'contacted',lastDate:'2026-09-29',nextDate:'2026-11-20',address:'新北市板橋區文化路2號',district:'板橋區'}, {...mk('3','補電話股份有限公司','33333333'),phoneRaw:'',phones:[],address:'新北市板橋區文化路3號',district:'板橋區'}]);
@@ -75,17 +81,27 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  const ob=await pg.locator('#cards .card:has-text("舊客戶") .badge-opp:has-text("📈")').textContent().catch(()=>'');
  chk(/📈 得標 800 萬/.test(ob), `聯絡過（9/29）之後得標（10/01）→ 有新變化：${ob}`);
  chk((await pg.locator('#cards .card:has-text("老客戶") .badge-opp:has-text("📈")').count())===0, '沒聯絡過的（new）不標有新變化，本來就在待打清單');
+ const calls0=apiCalls;   // 前面「名祿」單張加入時打開過詳細頁，它剛得標、後台沒算過，會當場查一次
  await pg.evaluate(()=>{ const c=[...document.querySelectorAll('#cards .card')].find(x=>x.textContent.includes('舊客戶')); c.querySelector('.card-name').click(); }); await pg.waitForTimeout(500);
  const al=(await pg.locator('#drawerBody .award-line').textContent().catch(()=>'')).replace(/\s+/g,' ');
  chk(/🏆 政府標案得標 2026\/10\/01：某局「辦公設備採購」，決標 800 萬/.test(al), `詳細頁一行得標：${al}`);
  // 版本 425：近三件——第一件就是上面那行，再列第二、三件
  const prev=(await pg.locator('#drawerBody .award-prev').allTextContents()).map(x=>x.replace(/\s+/g,' ').trim());
  chk(prev.length===2 && /2026\/06\/10：某校「冷氣汰換」，決標 120 萬/.test(prev[0]) && /2026\/03\/02：某所「清潔勞務」，決標 50 萬/.test(prev[1]), `詳細頁再列前兩件：${prev.join(' / ')}`);
+ // 版本 508：近年每年得標金額（後台算好的）
+ const yl=(await pg.locator('#drawerBody .award-yearly').textContent().catch(()=>'')).replace(/\s+/g,' ');
+ chk(/📊 近年得標（只算它自己得標的）：2026 到 10\/3 1,500 萬（2 件）｜2025 900 萬（3 件）｜2024 0｜2023 0/.test(yl) && /另有變更設計追加（沒算進上面）：2026 50 萬/.test(yl) && /大多是預約／開口契約，金額是上限/.test(yl), `詳細頁近年每年得標金額：${yl}`);
+ chk(apiCalls===calls0, '後台算好的不再去查標案 API');
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
  // 版本 409：沒電話的打開詳細頁，從公開資料（標案）貼上手機
  await pg.evaluate(()=>{ const c=[...document.querySelectorAll('#cards .card')].find(x=>x.textContent.includes('補電話')); c.querySelector('.card-name').click(); }); await pg.waitForTimeout(1500);
  const filled=await pg.evaluate(async()=>{ const all=await window.Store.allRecords(); const r=all.find(x=>x.company==='補電話股份有限公司'); const st=await window.Store.allStates(); const s=Object.values(st||{}).find(x=>x.recordId===r.id)||{}; return {edit:s.edits&&s.edits.phoneRaw, from:s.phoneSource&&s.phoneSource.name, shown:(document.querySelector('#drawerBody')||{textContent:''}).textContent.includes('0922-333-444')}; });
  chk(filled.edit==='0922-333-444' && filled.from==='政府標案得標' && filled.shown, `打開詳細頁自動從標案資料貼上手機、畫面也更新：${JSON.stringify(filled)}`);
+ // 版本 508：剛得標、後台還沒算到的，打開時當場算，存在這台裝置
+ await pg.waitForFunction(()=>/120 萬/.test((document.querySelector('#drawerBody .award-yearly')||{textContent:''}).textContent),null,{timeout:8000}).catch(()=>{});
+ const yl2=(await pg.locator('#drawerBody .award-yearly').textContent().catch(()=>'')).replace(/\s+/g,' ');
+ chk(/📊 近年得標（只算它自己得標的）：2026 到 10\/5 120 萬（1 件）｜2025 0/.test(yl2) && apiCalls===calls0+1, `當場算（查 ${apiCalls-calls0} 次）：${yl2}`);
+ chk(await pg.evaluate(()=>!!JSON.parse(localStorage.getItem('pcc-yearly-live-v1')||'{}')['33333333']), '算好的存在這台裝置');
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
