@@ -1141,6 +1141,10 @@ body.has-registry-bar .update-bar { bottom: 60px; }
 }
 
 /* 行事曆：排拜訪／改期 */
+/* 順路上門（版本 513）：行事曆那天底下，附近沒電話的剛買／剛租公司 */
+.walkin-tip { margin: 0 0 6px; font-size: 13px; }
+.walkin-row b { font-size: 15px; }
+.walkin-open { flex-basis: 100%; font-size: 13px; color: var(--muted); line-height: 1.5; }
 .cal-agenda-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .cal-agenda-head h3 { margin: 0; }
 .cal-chosen { margin: 0 0 10px; font-weight: 600; }
