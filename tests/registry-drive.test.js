@@ -93,3 +93,26 @@ test('查的順序（版本 427）：最久沒查過商工登記的先、沒查�
   assert.deepEqual(m.orderTargets(records, new Map()).map((r) => r.id), ['a', 'b', 'c', 'e']);
 });
 
+
+test('只查新進的（版本 506）：只挑從沒查過的；不動「今天跑過了」的記號；報告疊在上一份前面', async () => {
+  const m = await import(path.join(ROOT, 'tools', 'registry-drive.mjs'));
+  const { DriveSync } = loadModules(['sync']);
+  const records = [{ id: 'a', company: '甲', taxId: '1' }, { id: 'b', company: '乙', taxId: '2' }, { id: 'c', company: '丙', taxId: '3' }, { id: 'd', company: '' }];
+  const states = new Map([['a', { recordId: 'a', regAt: 500 }], ['c', { recordId: 'c', regAt: 0 }]]);
+  assert.deepEqual(m.orderTargets(records, states, { onlyNew: true }).map((r) => r.id), ['b', 'c'], '查過的不查、沒名稱沒統編的不查');
+  assert.deepEqual(m.orderTargets(records, states).map((r) => r.id), ['b', 'c', 'a'], '全名單照舊：最久沒查的先');
+
+  const dump = { version: 2, records, logs: [], tombstones: {}, settings: { 'registry-backend-last': { v: '2026-01-01', at: 1 } }, states: [] };
+  const results = [{ recordId: 'b', company: '乙', ok: true, view: { company: '乙', owner: '' }, changes: { owner: { from: '', to: '王小明' } }, regChanged: '', status: '核准設立' }];
+  const out = m.applyResults(dump, results, { now: 9000, today: '2026-01-05', mergeRegChanges: DriveSync.mergeRegChanges, regHistoryOf: DriveSync.regHistoryOf, onlyNew: true });
+  const st = out.states.find((s) => s.recordId === 'b');
+  assert.equal(st.edits.owner, '王小明', '空白的負責人補上');
+  assert.equal(st.regAt, 9000);
+  assert.equal(st.regChanges, undefined, '原本空白的不算變更登記');
+  assert.equal(out.settings['registry-backend-last'].v, '2026-01-01', '全名單那支的記號不動');
+  assert.equal(out.settings['registry-auto-last'], undefined);
+
+  assert.equal(m.stackReport('新的', ''), '新的');
+  assert.match(m.stackReport('新的', '舊的'), /^新的[\s\S]*舊的$/);
+  assert.ok(m.stackReport('新', 'x'.repeat(20000)).length < 12100, '太長切掉');
+});
