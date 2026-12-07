@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261206-504';
+  const APP_VERSION = '20261207-505';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -306,7 +306,7 @@
    *
    * 回傳 Promise<string|null>，取消是 null。
    */
-  function askPick(message, options) {
+  function askPick(message, options, opts) {
     return new Promise((resolve) => {
       const box = el('div', { className: 'ask-box' });
       const list = el('div', { className: 'ask-list' });
@@ -327,11 +327,26 @@
         b.onclick = () => finish(opt);
         list.append(b);
       });
+      /*
+       * 自己寫原因（版本 505）：opts.freeText 給按鈕上的字，選項底下多一格可以打字，
+       * 寫了才按得下去，回傳 { text }（跟選項的字串分得開）。
+       */
+      let own = null;
+      if (opts && opts.freeText) {
+        const input = el('input', { type: 'text', className: 'ask-own-input', maxLength: 80, placeholder: opts.placeholder || '自己寫原因' });
+        const go = el('button', { className: 'btn ask-own-go', type: 'button', textContent: opts.freeText, disabled: true });
+        const val = () => input.value.trim();
+        input.oninput = () => { go.disabled = !val(); };
+        input.onkeydown = (e) => { if (e.key === 'Enter' && val()) { e.preventDefault(); finish({ text: val() }); } };
+        go.onclick = () => { if (val()) finish({ text: val() }); };
+        own = el('div', { className: 'ask-own' }, [input, go]);
+      }
       const cancel = el('button', { className: 'btn', type: 'button', textContent: '取消' });
       cancel.onclick = () => finish(null);
       box.append(
         el('div', { className: 'ask-text', textContent: String(message) }),
         list,
+        own || '',
         el('div', { className: 'ask-actions' }, [cancel]),
       );
       const overlay = el('div', { className: 'ask-overlay', 'aria-modal': 'true' }, [box]);
@@ -1415,7 +1430,12 @@
   const NO_PHONE_PICK = '找不到電話，先收起來（之後查到電話會提醒你）';
   // 版本 346：「其他原因」改成「總機不轉接」——使用者說會選其他的都是總機不幫忙轉給老闆；key 不改，舊資料照舊
   const DELETE_REASONS = [['target', '不是目標（行業、規模不對）'], ['customer', '已是客戶／跟中租有往來'], ['other', '總機不轉接給老闆，刪掉']];
-  const REASON_BADGE = { target: '不是目標', customer: '已是客戶', other: '總機不轉接' };
+  const REASON_BADGE = { target: '不是目標', customer: '已是客戶', other: '總機不轉接', own: '自己寫' };
+  /*
+   * 自己寫的刪除原因（版本 505，使用者 2026/12/07「刪除的這欄多一個讓我自己填刪除原因」）：
+   * 記成 reason 'own'＋note（原文，最多 80 字），跟著墓碑同步、進摘要檔給覆盤看。
+   * 不算「不是目標」：不餵行業、不讓來源排後面，也不拿去做任何自動規則。
+   */
   /*
    * 不是目標：一步刪掉（版本 447；11 月刪除 238 次裡 167 次選「不是目標」，每次都是「刪除這筆」→ 選原因兩步）。
    * 只給「還沒動過」的單一家用：沒通話紀錄、沒連結同老闆的公司、名單裡沒有同一家的重複、沒改過欄位——
@@ -1495,11 +1515,13 @@
        * 「不是目標」太多的來源，挑新名單時排後面（demotedOrigins，是排序不是門檻）；「找不到電話」照舊會在查到電話時提醒。
        */
       const noPhoneOk = core.every((x) => !(x.phones && x.phones.length));
-      const pick = await askPick(msg, [...(noPhoneOk ? [NO_PHONE_PICK] : []), ...DELETE_REASONS.map(([, t]) => t)]);
+      const pick = await askPick(msg, [...(noPhoneOk ? [NO_PHONE_PICK] : []), ...DELETE_REASONS.map(([, t]) => t)],
+        { freeText: '照這個原因刪掉', placeholder: '或自己寫原因（例如：老闆說今年不缺錢）' });
       if (!pick) return;
       const spot = dueSpot(r.id);   // 版本 447：刪完開今天要打的下一家
+      const ownNote = typeof pick === 'object' ? String(pick.text).slice(0, 80) : '';
       const noPhone = pick === NO_PHONE_PICK;
-      const why = { noPhone, reason: noPhone ? 'nophone' : (DELETE_REASONS.find(([, t]) => t === pick) || ['other'])[0], src: freshOrigin(r) || '', industry: String(r.industry || '').slice(0, 40) };
+      const why = { noPhone, reason: ownNote ? 'own' : noPhone ? 'nophone' : (DELETE_REASONS.find(([, t]) => t === pick) || ['other'])[0], ...(ownNote ? { note: ownNote } : {}), src: freshOrigin(r) || '', industry: String(r.industry || '').slice(0, 40) };
 
       // 刪不掉要講出來：以前沒有 try，失敗就是一個沒人看得到的錯誤
       try {
@@ -1905,6 +1927,7 @@
       if (Array.isArray(info.deadTels)) e.deadTels = [...new Set([...e.deadTels, ...info.deadTels.map(taxOnly)])];   // 空號收起來的：這幾支打不通
       if (info.keep) e.keep = true;      // 按過「還是不要」：查到電話也不再提
       if (info.reason && info.reason !== 'nophone') e.reason = info.reason;   // 刪的原因（版本 326）
+      if (info.reason === 'own' && info.note) e.note = String(info.note);   // 自己寫的原因（版本 505）
       if (info.company) e.company = info.company;
       by.set(id, e);
     });
@@ -2090,7 +2113,7 @@
         row.append(el('div', { className: 'excluded-head' }, [
           el('strong', { textContent: e.company }),
           e.noPhone ? el('span', { className: 'badge', textContent: e.deadTels && e.deadTels.length ? '空號' : '找不到電話' }) : '',
-          !e.noPhone && REASON_BADGE[e.reason] ? el('span', { className: 'badge', textContent: REASON_BADGE[e.reason] }) : '',
+          !e.noPhone && REASON_BADGE[e.reason] ? el('span', { className: 'badge', textContent: e.reason === 'own' && e.note ? e.note : REASON_BADGE[e.reason], title: e.reason === 'own' ? '自己寫的刪除原因' : '' }) : '',
           ph ? el('span', { className: 'badge badge-phone-back', textContent: '有電話了' }) : '',
         ]));
         row.append(el('div', { className: 'muted excluded-meta', textContent: [e.taxId ? `統編 ${e.taxId}` : '', e.at ? `${dateLabel(isoOfMs(e.at))} 排除` : ''].filter(Boolean).join('　') }));
@@ -9477,7 +9500,7 @@ export default {
     return {
       generatedAt: new Date().toISOString(), version: APP_VERSION, device: deviceLabel(),
       customers: views.length, settings: { mainCap: mainCap(), newQuota: newQuota() },
-      funnel: f, deals, channels, longTrack, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), byList, meetByMonth: recent(meetByMonth),
+      funnel: f, deals, channels, longTrack, deletes: delStats, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), byList, meetByMonth: recent(meetByMonth),
       usage: Object.fromEntries(Object.entries(usageLoad()).map(([m, o]) => [m, Object.fromEntries(Object.entries(o).filter(([k]) => usageKeyOk(k)))])),
     };
   }
@@ -9591,11 +9614,23 @@ export default {
    * 排到跟顧問、投資業同一級（indRank 2）。是排序不是門檻；「每天打得完幾家」視窗會列出來。
    */
   let delByIndustry = new Map();   // 行業 → 最近 90 天「不是目標」的次數
+  let delStats = { byMonth: {}, own: [] };   // 摘要檔用（版本 505）：每月各原因幾家、自己寫的原因原文
   async function refreshDeleted() {
     try {
       const tombs = (await window.Store.getTombstones()).companies || {};
       deletedKeys = new Set(Object.keys(tombs).filter((k) => tombs[k] !== undefined && !(tombs[k] && tombs[k].lifted)));
       const by = new Map(); const byInd = new Map(); const seen = new Set(); const since = Date.now() - 90 * 86400000;
+      const byMonth = {}; const own = []; const seenAll = new Set(); const since6 = Date.now() - 186 * 86400000;
+      Object.entries(tombs).forEach(([k, v]) => {
+        if (!v || typeof v !== 'object' || v.lifted || !v.reason || !v.at || v.at < since6) return;
+        const id = v.taxId ? `tax:${v.taxId}` : `name:${v.company || k}`;
+        if (seenAll.has(id)) return; seenAll.add(id);
+        const mo = isoOfMs(v.at).slice(0, 7);
+        const o = byMonth[mo] || (byMonth[mo] = {});
+        o[v.reason] = (o[v.reason] || 0) + 1;
+        if (v.reason === 'own' && v.note) own.push({ date: isoOfMs(v.at), note: String(v.note).slice(0, 80) });
+      });
+      delStats = { byMonth, own: own.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 50) };
       Object.entries(tombs).forEach(([k, v]) => {
         if (!v || typeof v !== 'object' || v.lifted || !v.reason || (v.at || 0) < since) return;
         const id = v.taxId ? `tax:${v.taxId}` : `name:${v.company || k}`;
