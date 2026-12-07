@@ -28,13 +28,13 @@ on:
         required: false
         default: 'auto'
       backfill_minutes:
-        description: '桃園回頭補最多幾分鐘（版本 508）'
+        description: '桃園回頭補最多幾分鐘（版本 508；510 起 100）'
         required: false
-        default: '40'
+        default: '100'
       yearly_minutes:
-        description: '算近年每年得標金額最多幾分鐘（版本 508）'
+        description: '算近年每年得標金額最多幾分鐘（版本 508；510 起 60）'
         required: false
-        default: '35'
+        default: '60'
 
 defaults:
   run:
@@ -51,7 +51,7 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 230   # 版本 508 多了桃園回頭補（≤40 分）與近年得標金額（≤35 分）
+    timeout-minutes: 330   # 版本 510：桃園回頭補 ≤100 分、近年得標金額 ≤60 分（GitHub 上限 360）
     env:
       TZ: Asia/Taipei
     steps:
@@ -84,11 +84,11 @@ jobs:
       - name: 桃園回頭補（只印筆數）
         if: steps.fetch.outputs.rc != '3'
         continue-on-error: true
-        timeout-minutes: 45
+        timeout-minutes: 110
         env:
           OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
         run: |
-          python3 tools/fetch-pcc.py --backfill-ty --minutes "${{ inputs.backfill_minutes || '40' }}" | tee backfill.log
+          python3 -u tools/fetch-pcc.py --backfill-ty --minutes "${{ inputs.backfill_minutes || '100' }}" | tee backfill.log
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat backfill.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: 名單有沒有變
@@ -110,11 +110,11 @@ jobs:
       - name: 算近年每年得標金額（只印家數）
         if: steps.fetch.outputs.rc != '3'
         continue-on-error: true
-        timeout-minutes: 40
+        timeout-minutes: 65
         env:
           OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
         run: |
-          node tools/pcc-yearly.mjs --minutes "${{ inputs.yearly_minutes || '35' }}" | tee yearly.log
+          node tools/pcc-yearly.mjs --minutes "${{ inputs.yearly_minutes || '60' }}" | tee yearly.log
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat yearly.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: 存回 repo
