@@ -580,7 +580,7 @@
     const r = factIdx.get(String(taxId || '').replace(/\D/g, ''));
     return r ? cardFacts(r) : null;
   }
-  /* 順路上門（版本 512，跟 factory.js 的 walkIns 同一套）：剛搬進新租辦公室、剛買辦公室／廠辦，公開資料沒電話的 */
+  /* 順路上門（版本 513，跟 factory.js 的 walkIns 同一套）：剛搬進新租辦公室、剛買辦公室／廠辦，公開資料沒電話的 */
   async function walkIns() {
     if (!root) root = document.getElementById('paneIndustry');
     if (!root) return [];
