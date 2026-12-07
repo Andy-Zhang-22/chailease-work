@@ -82,7 +82,7 @@ async function main() {
   const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
   const token = String(process.env.OPENFUN_TOKEN || '').trim();
   const minutes = Number(opt('minutes', '35'));
-  const gap = Number(opt('gap', token ? '300' : '1000'));
+  const gap = Number(opt('gap', '1000'));   // 版本 510：帶金鑰 0.3 秒一樣被 429（6 分鐘 90 次），改回 1 秒
   const max = Number(opt('max', '0'));
   const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   const deadline = Date.now() + minutes * 60000;
@@ -106,7 +106,7 @@ async function main() {
   console.log(`近年得標金額：名單 ${rows.length} 家，已算 ${Object.keys(by).length} 家；這次要算 ${todo.length} 家（像新名單會挑的 ${tiers[0]}、其他沒算過 ${tiers[1]}、又得標 ${tiers[2]}、過期重算 ${tiers[3]}）`);
   console.log(token ? '帶歐噴資料庫金鑰' : `沒有金鑰，匿名查（每次請求間隔 ${gap} 毫秒）`);
 
-  // 連線交給 tools/pcc-get.py（版本 509：Node 的 fetch 在 Actions 上連這個主機每次都失敗，Python 正常）。一行網址進、一行 JSON 出。
+  // 連線交給 tools/pcc-get.py（版本 510：Node 的 fetch 在 Actions 上連這個主機每次都失敗，Python 正常）。一行網址進、一行 JSON 出。
   const helper = spawn('python3', ['-u', path.join(ROOT, 'tools/pcc-get.py')], { stdio: ['pipe', 'pipe', 'inherit'] });
   const lines = readline.createInterface({ input: helper.stdout });
   const waiting = [];

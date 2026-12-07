@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""給 tools/pcc-yearly.mjs 用的連線小幫手（版本 509）：一行讀一個標案 API 網址，一行回一個 JSON（失敗回 null）。
+"""給 tools/pcc-yearly.mjs 用的連線小幫手（版本 510）：一行讀一個標案 API 網址，一行回一個 JSON（失敗回 null）。
 
 為什麼不用 Node 的 fetch：12/07 第一輪在 Actions 上，Node 連 pcc-api.openfun.app 每一次都立刻失敗（0 次成功），
 同一台機器上 Python（tools/fetch-pcc.py）帶同一把金鑰抓決標公告一直正常。所以連線借 fetch-pcc.py 的 get_json（同樣的標頭、金鑰、重試），
