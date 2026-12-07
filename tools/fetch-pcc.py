@@ -30,7 +30,8 @@ except ImportError:
 
 # ---------- 設定（使用者要改的都在這） ----------
 CONFIG = {
-    "cities": ["新北市", "臺北市", "台北市"],          # 廠商地址開頭要是這些（臺／台都認）
+    "cities": ["新北市", "臺北市", "台北市", "桃園市", "桃園縣"],   # 廠商地址開頭要是這些（臺／台都認；桃園版本 508 加，使用者只要北北桃）
+    "backfill_cities": ["桃園市", "桃園縣"],           # 版本 508 以前抓過的日子只有雙北，桃園要回頭補（--backfill-ty）
     "org_keep": ["公司登記", "商業登記"],              # 組織型態只留這些（醫院、學校、財團法人、其他都不要）
     "award_types": r"^(更正)?決標公告$",              # brief.type 要符合的（「無法決標公告」不算）
     "request_gap_sec": 1.0,                            # 每次請求間隔
@@ -303,8 +304,60 @@ def fetch_day(date, cfg=CONFIG, log=print):
                          "won": str(v.get("是否得標") or "").strip() == "是", "keep": keep, "why": why, "award": aw})
     return rows, stats
 
+def write_out(out, by, cases):
+    rows_out = sorted(by.values(), key=lambda o: (o["最近決標日"], o["名稱"]), reverse=True)
+    with open(os.path.join(out, "pcc.csv"), "w", encoding="utf-8", newline="") as f: f.write(csv_text([HEAD] + [[o.get(h, "") for h in HEAD] for o in rows_out]))
+    with open(os.path.join(out, "cases.csv"), "w", encoding="utf-8", newline="") as f: f.write(csv_text([["統編|案件"]] + [[c] for c in sorted(cases)]))
+    return rows_out
+
+def backfill_todo(index, keep_days, today):
+    """桃園回頭補（版本 508）：還沒補過桃園的日子。第一次＝index.json 裡抓成功過、還在保留天數內的每一天；之後照 tyBackfill 記的剩下幾天。由新到舊。"""
+    if isinstance(index.get("tyBackfill"), list):
+        todo = index["tyBackfill"]
+    else:
+        floor = (datetime.date.fromisoformat(today) - datetime.timedelta(days=keep_days)).strftime("%Y%m%d")
+        todo = [k for k, v in (index.get("dates") or {}).items() if isinstance(v, dict) and not v.get("api_down") and re.fullmatch(r"\d{8}", str(k)) and k >= floor and (v.get("awards") or 0) > 0]
+    return sorted(set(todo), reverse=True)
+
+def backfill_ty(out, minutes):
+    """--backfill-ty：把以前只抓雙北的日子再抓一次、只留桃園的得標廠商，併進 pcc.csv（cases.csv 去重，雙北的不會重複算）。
+    有時間預算，沒補完的記在 index.json 的 tyBackfill，明天接著補；API 連不上就停。"""
+    today = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%Y-%m-%d")
+    try:
+        index = json.load(open(os.path.join(out, "index.json"), encoding="utf-8"))
+    except Exception:
+        print("沒有 index.json，不補"); return 0
+    todo = backfill_todo(index, CONFIG["keep_days"], today)
+    if not todo:
+        if index.get("tyBackfill") != []:
+            index["tyBackfill"] = []
+            with open(os.path.join(out, "index.json"), "w", encoding="utf-8") as f: f.write(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
+        print("桃園都補完了"); return 0
+    cfg = dict(CONFIG, cities=CONFIG["backfill_cities"])
+    deadline = time.time() + minutes * 60
+    print(f"桃園回頭補：還有 {len(todo)} 天（{todo[-1]}～{todo[0]}），這次最多 {minutes:g} 分鐘")
+    done = 0; kept = 0
+    for d in list(todo):
+        if time.time() > deadline: break
+        rows, st = fetch_day(d, cfg, print)
+        if st["api_down"]: print(f"{d}：API 連不上，明天再補"); break
+        wins = [r for r in rows if r["keep"]]
+        prev_head, prev_rows = read_csv(os.path.join(out, "pcc.csv"))
+        _, case_rows = read_csv(os.path.join(out, "cases.csv"))
+        by, cases, m = merge_rows(prev_head, prev_rows, [r[0] for r in case_rows if r], wins, today)
+        rows_out = write_out(out, by, cases)
+        todo.remove(d); done += 1; kept += m["added"] + m["updated"]
+        index.update({"tyBackfill": todo, "total": len(rows_out), "withPhone": sum(1 for o in rows_out if o.get("電話")), "files": [{"path": "pcc.csv", "rows": len(rows_out)}]})
+        with open(os.path.join(out, "index.json"), "w", encoding="utf-8") as f: f.write(json.dumps(index, ensure_ascii=False, indent=1) + "\n")
+        print(f"{d}：桃園得標 {len(wins)} 家（新增 {m['added']}、既有再得標 {m['updated']}、重複略過 {m['dup']}）")
+    print(f"→ 桃園這次補了 {done} 天、{kept} 筆；還剩 {len(todo)} 天")
+    return 0
+
 def main():
     args = sys.argv[1:]
+    if "--backfill-ty" in args:
+        i = args.index("--minutes") if "--minutes" in args else -1
+        sys.exit(backfill_ty(args[args.index("--out") + 1] if "--out" in args else "leads/pcc", float(args[i + 1]) if i >= 0 else 40))
     opt = lambda n, d: (args[args.index(f"--{n}") + 1] if f"--{n}" in args and args.index(f"--{n}") + 1 < len(args) and not args[args.index(f"--{n}") + 1].startswith("--") else d)
     date_arg = (opt("date", "") or "").strip()
     days_arg = (opt("days", "auto") or "auto").strip().lower()
@@ -318,6 +371,8 @@ def main():
         index = json.load(open(os.path.join(out, "index.json"), encoding="utf-8"))
     except Exception:
         index = {}
+    if "tyBackfill" not in index and index.get("dates"):
+        index["tyBackfill"] = backfill_todo(index, CONFIG["keep_days"], today)   # 版本 508：以前只抓雙北的日子，記下來讓 --backfill-ty 回頭補桃園（這次起抓的已含桃園）
     if not date_arg and days_arg == "auto":
         dates = catchup_dates(index, taipei_yesterday(), CONFIG["catchup_days"])
         if len(dates) > 1: print(f"上次抓到 {min(dates)} 的前一天，這次補 {len(dates)} 天：{dates[0]}～{dates[-1]}")
@@ -345,14 +400,12 @@ def main():
         print(f"→ 這次 {len(down)} 天標案 API 都連不上，什麼都沒寫；之後再試")
         sys.exit(code)
     by, cases, m = merge_rows(prev_head, prev_rows, prev_cases, all_wins, today)
-    rows_out = sorted(by.values(), key=lambda o: (o["最近決標日"], o["名稱"]), reverse=True)
-    with open(os.path.join(out, "pcc.csv"), "w", encoding="utf-8", newline="") as f: f.write(csv_text([HEAD] + [[o.get(h, "") for h in HEAD] for o in rows_out]))
-    with open(os.path.join(out, "cases.csv"), "w", encoding="utf-8", newline="") as f: f.write(csv_text([["統編|案件"]] + [[c] for c in sorted(cases)]))
+    rows_out = write_out(out, by, cases)
     dates = index.get("dates") or {}
     for st in day_stats:
         dates[st["date"]] = {k: st[k] for k in ("notices", "awards", "vendors", "won", "kept", "api_down")}
     for k in sorted(dates)[:-400]: del dates[k]
-    index.update({"generatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"), "source": f"{CONFIG['base']}（政府電子採購網決標公告）", "cities": ["新北市", "臺北市"], "orgKeep": CONFIG["org_keep"],
+    index.update({"generatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"), "source": f"{CONFIG['base']}（政府電子採購網決標公告）", "cities": ["新北市", "臺北市", "桃園市"], "orgKeep": CONFIG["org_keep"],
                   "days": CONFIG["keep_days"], "total": len(rows_out), "withPhone": sum(1 for o in rows_out if o.get("電話")), "latestDate": rows_out[0]["最近決標日"] if rows_out else "", "lastFetched": date,
                   "apiDown": any(st["api_down"] for st in day_stats), "dates": dates, "files": [{"path": "pcc.csv", "rows": len(rows_out)}]})
     with open(os.path.join(out, "index.json"), "w", encoding="utf-8") as f: f.write(json.dumps(index, ensure_ascii=False, indent=1) + "\n")

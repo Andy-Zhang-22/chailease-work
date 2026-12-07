@@ -3,6 +3,7 @@
 # 探路（一次性的 probe-pcc.yml，跑完刪了）：12/01 從 Actions 不帶金鑰連 /api/listbydate 回 HTTP 200、2,755 筆——
 # 以前「從 Actions 連會被 Cloudflare 擋」（daily-pcc.yml 開頭寫的）的狀況已經沒有了。
 #
+# 版本 508：抓完再「桃園回頭補」（以前只抓雙北）、「算近年每年得標金額」（tools/pcc-yearly.mjs → leads/pcc/yearly.json），都有時間預算，沒做完明天接著做。
 # 做的事跟使用者電腦上的 tools/pcc-daily.sh 一樣：
 #   1. tools/fetch-pcc.py --days auto：從 leads/pcc/index.json 記的最後一天接著補到昨天（台灣時間），最多 7 個上班日
 #   2. 有新資料就在同一支裡補公司成立日與資本額（跟 daily-pcc.yml 同一行指令）
@@ -26,6 +27,14 @@ on:
         description: '從 date 往回抓幾天（不填＝auto）'
         required: false
         default: 'auto'
+      backfill_minutes:
+        description: '桃園回頭補最多幾分鐘（版本 508）'
+        required: false
+        default: '40'
+      yearly_minutes:
+        description: '算近年每年得標金額最多幾分鐘（版本 508）'
+        required: false
+        default: '35'
 
 defaults:
   run:
@@ -42,7 +51,7 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 230   # 版本 508 多了桃園回頭補（≤40 分）與近年得標金額（≤35 分）
     env:
       TZ: Asia/Taipei
     steps:
@@ -71,33 +80,62 @@ jobs:
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-pcc.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
 
+      # 版本 508：以前只抓雙北，桃園的得標廠商回頭補（一天約 10～15 分鐘一天份，這裡每次最多 40 分鐘，補完就不做事）
+      - name: 桃園回頭補（只印筆數）
+        if: steps.fetch.outputs.rc != '3'
+        continue-on-error: true
+        timeout-minutes: 45
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
+        run: |
+          python3 tools/fetch-pcc.py --backfill-ty --minutes "${{ inputs.backfill_minutes || '40' }}" | tee backfill.log
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat backfill.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 名單有沒有變
+        id: list
+        run: |
+          git add -A leads/pcc
+          if git diff --cached --quiet HEAD -- leads/pcc/pcc.csv; then echo "changed=no" >> "$GITHUB_OUTPUT"; else echo "changed=yes" >> "$GITHUB_OUTPUT"; fi
+
       - uses: actions/setup-node@v5
-        if: steps.fetch.outputs.changed == 'yes'
         with:
           node-version: '22'
 
       - name: 補上公司成立日與資本額
-        if: steps.fetch.outputs.changed == 'yes'
+        if: steps.list.outputs.changed == 'yes'
         continue-on-error: true
         run: node tools/fill-founded.mjs --source pcc --minutes 30 --concurrency 4
 
+      # 版本 508：每家近年每年得標金額（只算自己得標的），沒算完的明天接著算
+      - name: 算近年每年得標金額（只印家數）
+        if: steps.fetch.outputs.rc != '3'
+        continue-on-error: true
+        timeout-minutes: 40
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
+        run: |
+          node tools/pcc-yearly.mjs --minutes "${{ inputs.yearly_minutes || '35' }}" | tee yearly.log
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat yearly.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
+
       - name: 存回 repo
-        if: steps.fetch.outputs.changed == 'yes'
+        id: save
         env:
           RC: ${{ steps.fetch.outputs.rc }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A leads/pcc
+          if git diff --cached --quiet HEAD; then echo "沒有變動，不用推"; echo "pushed=no" >> "$GITHUB_OUTPUT"; exit 0; fi
           today="$(date +%Y-%m-%d)"
           if [ "$RC" = 4 ]; then msg="政府標案得標名單：$today（Actions 抓；部分日期 API 連不上）"; else msg="政府標案得標名單：$today（Actions 抓）"; fi
           git commit -q -m "$msg"
           git pull -q --rebase -X theirs origin "$GITHUB_REF_NAME"
           git push -q origin "HEAD:$GITHUB_REF_NAME"
+          echo "pushed=yes" >> "$GITHUB_OUTPUT"
           echo "推上 $GITHUB_REF_NAME 了"
 
       - name: 叫「得標資料自動合併」
-        if: steps.fetch.outputs.changed == 'yes'
+        if: steps.save.outputs.pushed == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run auto-merge-leads.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

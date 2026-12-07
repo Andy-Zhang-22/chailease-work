@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261207-507';
+  const APP_VERSION = '20261207-508';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6367,6 +6367,28 @@
       body.append(el('p', { className: 'muted award-line', textContent: `🏆 政府標案得標 ${awardDateLabel(a)}：${[a.agency, a.tender ? `「${a.tender}」` : ''].filter(Boolean).join('')}${a.amount ? `，決標 ${wanLabel(a.amount)}` : ''}${a.awards > 1 ? `（共 ${a.awards} 件）` : ''}` }));
       // 近三件（版本 425；使用者：「能查到他歷史決標的案件有哪些嗎」→「近期三個標案就好」）：第一件就是上面那行，再列第二、三件
       (a.recent || []).slice(1).forEach((x) => body.append(el('p', { className: 'muted award-prev', textContent: `　↳ ${awardDateLabel(x)}：${[x.agency, x.tender ? `「${x.tender}」` : ''].filter(Boolean).join('')}${x.amount ? `，決標 ${wanLabel(x.amount)}` : ''}` })));
+    }
+    // 近年每年得標金額（版本 508；使用者 2026/12/07「好，你試試」）：只算它自己得標的、變更設計另列、預約／開口契約講明是上限。
+    // 後台算好的直接顯示；剛得標、後台還沒輪到的，打開時當場算（約 10 秒，存在這台裝置）。不是得標廠商的不查。
+    if (window.Pcc && window.Pcc.ensureYearly && window.PccYearly && taxOnly(r.taxId).length === 8) {
+      const tax = taxOnly(r.taxId);
+      const box = el('div', { className: 'award-yearly' });
+      body.append(box);
+      const paint = (s, pending) => {
+        box.textContent = '';
+        const L = s ? window.PccYearly.lines(s) : null;
+        if (L) {
+          box.append(el('p', { className: 'muted award-yearly-line', textContent: L.main }));
+          if (L.note) box.append(el('p', { className: 'muted award-yearly-note', textContent: `　${L.note}` }));
+        } else if (pending) box.append(el('p', { className: 'muted award-yearly-line', textContent: '📊 近年得標：查政府標案中…' }));
+      };
+      window.Pcc.ensureYearly().then(() => {
+        const s = window.Pcc.yearlyOf(tax);
+        if (s) { paint(s); return; }
+        if (!r.newAward) return;
+        paint(null, true);
+        window.Pcc.yearlyLive(tax).then((x) => paint(x, false));
+      }).catch(() => {});
     }
     // 後台挑名單時用網路查到的擴張訊號（版本 322）：那一句＋來源網址
     if (r.intel) {
