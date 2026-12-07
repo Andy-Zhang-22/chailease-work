@@ -103,3 +103,10 @@ test('要盯的排程都真的存在', async () => {
   const fs = require('node:fs');
   for (const j of [...W.JOBS, ...W.RERUN_ON_FAIL]) assert.ok(fs.existsSync(path.join(ROOT, '.github/workflows', j.file)), j.file);
 });
+
+test('排程分支只多了 leads/ 資料就叫自動合併，有程式就不動', async () => {
+  const W = await load();
+  assert.equal(W.judgeLeadsMerge({ ahead_by: 0, files: [] }).state, 'ok');
+  assert.equal(W.judgeLeadsMerge({ ahead_by: 3, files: [{ filename: 'leads/11511/a.csv' }, { filename: 'leads/index.json' }] }).state, 'merge');
+  assert.equal(W.judgeLeadsMerge({ ahead_by: 2, files: [{ filename: 'leads/index.json' }, { filename: 'tools/x.mjs' }] }).state, 'ok');
+});
