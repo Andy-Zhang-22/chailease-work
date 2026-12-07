@@ -13,6 +13,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"   # launchd 叫起來時 PATH 很短
+# 版本 516：順便叫公司／商業登記清冊（每月 6 日起，這個月的有了就不連；出錯不影響這支）
+bash tools/gcis-monthly.sh || echo "登記清冊沒抓成（看 ~/Library/Logs/chailease-work/gcis.log）"
 FORCE=0; ARGS=()
 for a in "$@"; do case "$a" in --force) FORCE=1 ;; *) ARGS+=("$a") ;; esac; done
 STAMP_DIR="${CHAILEASE_STAMP_DIR:-$HOME/Library/Application Support/chailease-work}"
