@@ -1,0 +1,105 @@
+'use strict';
+/*
+ * 資料來源看門狗（版本 518）：tools/watchdog.mjs 什麼時候補跑、什麼時候不補、資料落後怎麼判斷。執行紀錄是假的，鍵名照 GitHub API。
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { ROOT } = require('./load');
+
+const load = () => import(pathToFileURL(path.join(ROOT, 'tools/watchdog.mjs')).href);
+// 台灣時間 → 毫秒
+const at = (s) => Date.parse(`${s}+08:00`);
+const run = (created, extra = {}) => ({ id: 1, created_at: new Date(at(created)).toISOString(), status: 'completed', conclusion: 'success', event: 'schedule', actor: { login: 'someone' }, ...extra });
+
+test('每天的：到了該完成的時間還沒成功才補跑', async () => {
+  const W = await load();
+  const job = { every: 'day', due: 12 };
+  assert.equal(W.judge(job, [], at('2026-12-08T11:00:00')).state, 'wait');
+  assert.equal(W.judge(job, [], at('2026-12-08T12:30:00')).state, 'dispatch');
+  assert.equal(W.judge(job, [run('2026-12-08T10:37:00')], at('2026-12-08T12:30:00')).state, 'ok');
+  // 昨天成功的不算今天
+  assert.equal(W.judge(job, [run('2026-12-07T10:37:00')], at('2026-12-08T12:30:00')).state, 'dispatch');
+  // 功能分支上試跑成功的不算
+  assert.equal(W.judge(job, [run('2026-12-08T10:37:00', { head_branch: 'claude/some-fix' })], at('2026-12-08T12:30:00')).state, 'dispatch');
+  assert.equal(W.judge(job, [run('2026-12-08T10:37:00', { head_branch: 'main' })], at('2026-12-08T12:30:00')).state, 'ok');
+  // 今天失敗的也補
+  assert.equal(W.judge(job, [run('2026-12-08T10:37:00', { conclusion: 'failure' })], at('2026-12-08T12:30:00')).state, 'dispatch');
+});
+
+test('正在跑的不補；機器人今天補過兩次還不成功就停', async () => {
+  const W = await load();
+  const job = { every: 'day', due: 10 };
+  const now = at('2026-12-08T13:00:00');
+  assert.equal(W.judge(job, [run('2026-12-08T12:50:00', { status: 'in_progress', conclusion: null })], now).state, 'running');
+  const bot = (t) => run(t, { event: 'workflow_dispatch', conclusion: 'failure', triggering_actor: { login: 'github-actions[bot]' } });
+  assert.equal(W.judge(job, [bot('2026-12-08T10:30:00')], now).state, 'dispatch');
+  assert.equal(W.judge(job, [bot('2026-12-08T12:30:00'), bot('2026-12-08T10:30:00')], now).state, 'stuck');
+});
+
+test('每月的：當月排程日之後要有一次成功', async () => {
+  const W = await load();
+  const job = { every: 'month', day: 10, due: 13 };
+  assert.equal(W.judge(job, [], at('2026-12-09T20:00:00')).state, 'wait');
+  assert.equal(W.judge(job, [], at('2026-12-10T12:00:00')).state, 'wait');
+  assert.equal(W.judge(job, [run('2026-11-10T16:51:00')], at('2026-12-10T14:00:00')).state, 'dispatch');
+  assert.equal(W.judge(job, [run('2026-12-10T16:51:00')], at('2026-12-15T09:00:00')).state, 'ok');
+  // 月初別的原因跑過（例如 push）不算這一期
+  assert.equal(W.judge(job, [run('2026-12-05T14:00:00', { event: 'push' })], at('2026-12-15T09:00:00')).state, 'dispatch');
+});
+
+test('每週的：八天內要有一次成功', async () => {
+  const W = await load();
+  const job = { every: 'week', due: 0 };
+  assert.equal(W.judge(job, [run('2026-12-07T02:16:00')], at('2026-12-14T09:00:00')).state, 'ok');
+  assert.equal(W.judge(job, [run('2026-11-29T02:16:00')], at('2026-12-14T09:00:00')).state, 'dispatch');
+});
+
+test('收清冊那支：失敗就重跑那一次，重跑過還失敗就要人看', async () => {
+  const W = await load();
+  assert.equal(W.judgeRerun([]).state, 'ok');
+  assert.equal(W.judgeRerun([run('2026-12-07T23:00:00')]).state, 'ok');
+  const f = W.judgeRerun([run('2026-12-07T23:00:00', { id: 77, conclusion: 'failure' })]);
+  assert.equal(f.state, 'rerun'); assert.equal(f.runId, 77);
+  assert.equal(W.judgeRerun([run('2026-12-07T23:00:00', { conclusion: 'failure', run_attempt: 2 })]).state, 'stuck');
+});
+
+test('資料：標案看上一個上班日、清冊看上個月那期', async () => {
+  const W = await load();
+  assert.equal(W.lastWorkday(at('2026-12-07T11:00:00')), '2026-12-04');   // 週一 → 上週五
+  assert.equal(W.lastWorkday(at('2026-12-08T11:00:00')), '2026-12-07');
+  assert.equal(W.wantPeriod(at('2026-12-07T11:00:00')), '11511');
+  assert.equal(W.wantPeriod(at('2027-01-07T11:00:00')), '11512');
+  const by = (rows) => Object.fromEntries(rows.map((r) => [r.name, r.state]));
+  const d = { pccLatest: '2026-12-04', cmpyLatest: '11510', bmsLatest: '11511', factoryPeriod: '11510' };
+  let r = by(W.checkData(at('2026-12-07T11:00:00'), d));
+  assert.equal(r['標案最新決標日'], 'ok');
+  assert.equal(r['公司登記清冊'], 'wait');   // 8 日前還在等 Mac／公司電腦
+  assert.equal(r['工廠清冊'], 'wait');
+  r = by(W.checkData(at('2026-12-09T11:00:00'), d));
+  assert.equal(r['標案最新決標日'], 'late');   // 應到 12/08，落後兩個上班日
+  assert.equal(r['公司登記清冊'], 'late');
+  assert.equal(r['商業登記清冊'], 'ok');
+  r = by(W.checkData(at('2026-12-22T11:00:00'), { ...d, factoryPeriod: '11511' }));
+  assert.equal(r['工廠清冊'], 'ok');
+});
+
+test('語法檢查抓得到壞掉的檔', async () => {
+  const W = await load();
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-'));
+  fs.writeFileSync(path.join(dir, 'good.mjs'), 'export const a = `x`;\n');
+  fs.writeFileSync(path.join(dir, 'bad.mjs'), 'export const a = `x;\n');
+  fs.writeFileSync(path.join(dir, 'bad.sh'), 'if then\n');
+  fs.writeFileSync(path.join(dir, 'ok.py'), 'print(1)\n');
+  assert.deepEqual(W.syntaxCheck(dir), ['bad.mjs', 'bad.sh']);
+  assert.deepEqual(W.syntaxCheck(path.join(ROOT, 'tools')), []);
+});
+
+test('要盯的排程都真的存在', async () => {
+  const W = await load();
+  const fs = require('node:fs');
+  for (const j of [...W.JOBS, ...W.RERUN_ON_FAIL]) assert.ok(fs.existsSync(path.join(ROOT, '.github/workflows', j.file)), j.file);
+});

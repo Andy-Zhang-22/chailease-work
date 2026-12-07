@@ -1,0 +1,47 @@
+# 資料來源看門狗（版本 518）：每天三次看各個抓資料的排程有沒有跑成、資料有沒有進來，沒跑成的自己補跑（tools/watchdog.mjs）。
+# 使用者 2026/12/07：「不要再遺漏」「我不想要下次還需要我提醒才更新名單」。
+# 結果在記錄與 job summary；Claude 每天早上 08:07 的檢查讀這裡最近一次的結果（流程寫在專案檔案 data-freshness/每日流程.md）。
+# 記錄是公開的：只印排程名稱、日期、期別，不印公司。
+name: 資料來源看門狗
+
+on:
+  schedule:
+    - cron: '23 2,5,11 * * *'   # 台灣 10:23、13:23、19:23（GitHub 排程常延後；一天三次，前一次沒輪到的後面會補）
+  push:
+    branches: ['claude/telemarketing-website-hf2uwj']
+    paths: ['tools/watchdog.mjs', '.github/workflows/watchdog.yml']   # 新的 workflow 要有 push 才會被 GitHub 登記（版本 481 的教訓）
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只看不補跑（yes／no）'
+        required: false
+        default: 'no'
+
+permissions:
+  contents: read
+  actions: write   # 補跑別的 workflow、重跑失敗的那一次
+
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: 拿 main 的資料（leads/ 在 main）
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          path: data-main
+          sparse-checkout: leads
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: 看各來源、補跑
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DISPATCH_REF: ${{ github.event.repository.default_branch }}
+        run: node tools/watchdog.mjs --data data-main --out watchdog.json ${{ inputs.dry_run == 'yes' && '--dry-run' || '' }}
