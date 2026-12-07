@@ -19,3 +19,11 @@ test('tools/*.mjs 語法都正確', () => {
     assert.doesNotThrow(() => execFileSync(process.execPath, ['--check', path.join(dir, f)], { stdio: 'pipe' }), `${f} 語法錯誤`);
   }
 });
+
+// 版本 516：Mac 上跑的 shell 腳本（pcc-daily.sh、gcis-monthly.sh…）也用 bash -n 檢查
+test('tools/*.sh 語法都正確', () => {
+  const dir = path.join(ROOT, 'tools');
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.sh'))) {
+    assert.doesNotThrow(() => execFileSync('bash', ['-n', path.join(dir, f)], { stdio: 'pipe' }), `${f} 語法錯誤`);
+  }
+});
