@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-538';
+  const APP_VERSION = '20261208-539';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -589,7 +589,8 @@
       const iso = `${y}-${m[1]}-${m[2]}`;
       const days = Math.round((Date.parse(today) - Date.parse(iso > today ? `${y - 1}-${m[1]}-${m[2]}` : iso)) / 86400000);
       // 不是今天的就講明（版本 360；使用者：「為什麼日期還是怪怪的」——後台兩天沒寫成，那行停在 10-17 看起來像今天的）
-      if (days >= 0 && days <= 3) bar.append(el('div', { className: 'feed-backend muted', textContent: days ? `後台今天還沒跑；最近一次 ${stamp}` : `後台 ${stamp}` }));
+      const forToday = String(stamp).includes(`排在 ${today}`);   // 版本 539：前一晚就挑好今天的，不算「還沒跑」
+      if (days >= 0 && days <= 3) bar.append(el('div', { className: 'feed-backend muted', textContent: days && !forToday ? `後台今天還沒跑；最近一次 ${stamp}` : `後台 ${stamp}` }));
     }
     /*
      * 本機今天跑了沒（版本 401；使用者：「我現在有mac跟公司電腦可以在本機上使用，有什麼建議讓我增強我的系統」→「1、2都做」）：
@@ -4404,10 +4405,11 @@
   window.topicInfo = topicInfo;   // 測試用
   async function dailyFeed(opts) {
     await quotaRev451();
-    const { force = false, more = false, awaitPhones = false } = opts || {};
+    const { force = false, more = false, awaitPhones = false, forDay = '' } = opts || {};
     if (feeding) return { picked: 0, busy: true };
     if (!force && !more && !dailyFeedOn()) return { picked: 0, off: true };
-    const today = todayISO();
+    // 版本 539：後台晚上就挑明天的（forDay＝明天），只有後台能指定，使用者自己按的照舊是今天
+    const today = (BACKEND_RUN && /^\d{4}-\d{2}-\d{2}$/.test(String(forDay || ''))) ? String(forDay) : todayISO();
     if (!more && window.Holidays && !window.Holidays.isWorkday(today)) return { picked: 0, holiday: true, day: today };
     if (!force && !more && registryPref('daily-feed-on') === today) return { picked: 0, done: true, day: today };
     // 後台三天內挑過（feed-backend-last，只有後台會寫）：這台裝置的自動挑不跑，不然網站開著跨過 0:00 就先挑了 15 家沒查訊號的，
