@@ -93,7 +93,7 @@ export async function fetchOfficeLeases(opts = {}) { const r = await fetchOffice
 /** 同上，一次抓租賃與買賣 → { leases, buys }；一季都抓不到回 null */
 export async function fetchOfficeDeals({ seasons = 13, now = new Date(), ua = 'Mozilla/5.0' } = {}) {
   const out = []; const buys = [];
-  const seenA = new Set(); const seenC = new Set();   // 版本 520：當期檔與日後的季檔同一筆用「編號」去重
+  const seenA = new Set(); const seenC = new Set();   // 版本 521：當期檔與日後的季檔同一筆用「編號」去重
   const zips = await fetchLvrZips({ seasons, now, ua, log: (m) => console.log(`  ${m}`) });
   for (const { label, buf } of zips) {
     try {
