@@ -855,7 +855,7 @@
     const list = Array.isArray(d['董監事名單']) ? d['董監事名單'] : [];
     const names = [...new Set(list.map((x) => x && x['所代表法人']).filter(Boolean)
       .map((x) => (Array.isArray(x) ? String(x[1] || '') : typeof x === 'object' ? String(x.name || '') : String(x)).trim()).filter(Boolean))];
-    // 版本 531：法人代表的統編也帶回來（每日新名單拿去對上市櫃名單）；沒有統編的是 0
+    // 版本 534：法人代表的統編也帶回來（每日新名單拿去對上市櫃名單）；沒有統編的是 0
     const ids = [...new Set(list.map((x) => x && x['所代表法人']).filter(Array.isArray).map((x) => String(x[0] || '').replace(/\D/g, '')).filter((x) => /^\d{8}$/.test(x)))];
     const foreign = names.filter(isForeignCorp);
     return { ok: true, corps: names, ids, foreign, haven: foreign.filter((n) => HAVEN_RE.test(n)) };
