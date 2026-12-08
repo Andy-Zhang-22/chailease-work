@@ -1,0 +1,52 @@
+# 每月查「可談外幣」（版本 523）：找名單裡的公司（北北桃、資本額 500 萬～未達 5 億、成立 10 年內）查 g0v 董監事名單，
+# 董監法人有境外公司（薩摩亞、英屬維京群島、塞席爾…）、而且不是外商／上市櫃的，寫進 leads/fx/index.json（只有統編與地名）。
+# 每家 180 天重查一次；第一次約 1.4 萬家、之後每月只查新進來與到期的。記錄只印筆數。
+name: 每月可談外幣
+
+on:
+  schedule:
+    - cron: '47 19 14 * *'   # 每月 15 日台灣 03:47（稅籍行業、產業名單之後）
+  workflow_dispatch:
+  # 抓取程式或這份排程改了、合進 main 就跑一次（第一次上線也靠這個把資料抓進來）
+  push:
+    branches: [main]
+    paths:
+      - 'tools/fetch-fx.mjs'
+      - '.github/workflows/monthly-fx.yml'
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-fx
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: 查董監事的境外法人
+        run: |
+          node tools/fetch-fx.mjs --minutes 200 | tee fetch-fx.log
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-fx.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 存回 repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A leads/fx
+          if git diff --cached --quiet; then echo "沒有變動"; exit 0; fi
+          git commit -m "可談外幣：$(date -u +%Y-%m-%d)"
+          git pull --rebase -X theirs origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
