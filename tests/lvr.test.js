@@ -72,3 +72,40 @@ test('剛租廠房（版本 490）：租賃檔只留廠房／廠辦，月租放 
   const m = L.matchBought(r, fac, { maxGap: 12 });
   assert.deepEqual([...m.keys()], ['11111111'], '起租前就登記的不算');
 });
+
+test('每 10 天的當期檔（版本 520）：季檔之後的發布日、用編號去重', async () => {
+  const L = await tool();
+  // 最新季檔 115S3（7～9 月）→ 10/1 起每月 1、11、21 日，到今天為止
+  assert.deepEqual(L.releasesAfter('115S3', new Date(2026, 11, 8)), ['20261001', '20261011', '20261021', '20261101', '20261111', '20261121', '20261201']);
+  assert.deepEqual(L.releasesAfter('115S4', new Date(2027, 0, 11)), ['20270101', '20270111']);
+  assert.deepEqual(L.releasesAfter('', new Date(2026, 11, 8)), []);
+  const seen = new Set();
+  const t1 = [['編號', '交易年月日'], ['serial', 'date'], ['RPA1', '1151001'], ['RPA2', '1151002']];
+  const t2 = [['編號', '交易年月日'], ['serial', 'date'], ['RPA2', '1151002'], ['RPA3', '1151003']];
+  assert.equal(L.freshRows(t1, seen).length, 4);
+  assert.deepEqual(L.freshRows(t2, seen).slice(2).map((r) => r[0]), ['RPA3']);
+  const noId = [['交易年月日'], ['date'], ['1151001']];
+  assert.equal(L.freshRows(noId, seen), noId);
+});
+
+test('抓季檔＋當期檔：沒發布的（回 HTML 頁）跳過，從最新那季之後接當期檔', async () => {
+  const L = await tool();
+  const zip = Buffer.concat([Buffer.from('PK'), Buffer.alloc(2000)]);
+  const html = Buffer.from('<table>系統訊息</table>');
+  const asked = [];
+  const get = async (url) => {
+    asked.push(url);
+    const ok = /season=115S[23]/.test(url) || /fileName=2026(1001|1011|1021|1101|1111|1121)$/.test(url) || /Download\?type=zip/.test(url);
+    return { ok: true, status: 200, arrayBuffer: async () => (ok ? zip : html) };
+  };
+  const logs = [];
+  const got = await L.fetchLvrZips({ seasons: 3, now: new Date(2026, 11, 8), get, log: (m) => logs.push(m) });
+  assert.deepEqual(got.map((x) => x.label), ['115S3', '115S2', '20261001 那期', '20261011 那期', '20261021 那期', '20261101 那期', '20261111 那期', '20261121 那期', '最新一期']);
+  assert.equal(got[0].season, '115S3'); assert.equal(got[2].season, '');
+  assert.ok(logs.some((m) => /115S4/.test(m) && /跳過/.test(m)));
+  assert.ok(logs.some((m) => /20261201 那期/.test(m) && /還沒發布/.test(m)));
+  // 一包都抓不到 → 空的，不去抓當期檔
+  asked.length = 0;
+  const none = await L.fetchLvrZips({ seasons: 2, now: new Date(2026, 11, 8), get: async (u) => { asked.push(u); return { ok: false, status: 503, arrayBuffer: async () => html }; }, log: () => {} });
+  assert.deepEqual(none, []); assert.equal(asked.length, 2);
+});

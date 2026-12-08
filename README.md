@@ -6976,3 +6976,17 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 `tools/watchdog.mjs` 多一項：排程分支比 main 多的只有 `leads/` 資料，就叫 `auto-merge-leads.yml` 合進 main；分支上有程式沒合的照舊不動、等使用者說「合併」。
 
 測試：`tests/watchdog.test.js` 加一項。`npm test`。版號 20261207-519。
+
+## 實價登錄改抓季檔＋每 10 天的當期檔（版本 520）
+
+使用者 2026/12/08 問「買或租的，實價登錄名單是多久更新一次」「每天嗎」。回答：每月重算，但只抓季檔，12 月時最新只到 9 月底申報的，一筆 10 月的成交要到明年初季檔出來才進名單。提議改抓每 10 天的當期檔 →「好啊」「你試試」。
+
+- 探路（2026/12/08，Actions，一次性分支 claude/probe-lvr-period 不合併）：
+  - 季檔 `DownloadSeason?season=115S3` ＝那一季每 10 天發布的合起來（租賃起租日到 8/10）。
+  - `DownloadHistory?type=history&fileName=YYYYMMDD`：每月 1、11、21 日發布的，最新那一期要等下一期發布後才有（之前回 441 bytes 的「系統訊息」頁）。
+  - `Download?type=zip&fileName=lvr_landcsv.zip`：最新那一期。
+  - 格式跟季檔一樣，有「編號」欄，跟 115S3 重複 0 筆。12/01 那期的租約是 10/11～10/20 起租，11/21 那期的買賣中位數是 9 月成交。
+- `tools/lvr.mjs` 新增 `fetchLvrZips`：抓最近 13 季的季檔，再接上最新那季之後每一期的當期檔和最新一期；`freshRows` 用「編號」去重（當期檔日後會併進季檔）。`releasesAfter` 算發布日。
+- 剛買廠房、剛租廠房（`fetch-factory.mjs`，每月 20 日）、剛買辦公室／廠辦、剛搬進新租辦公室（`office-move.mjs`，每月 14 日）都改用它。重算的日子沒變。
+
+測試：`tests/lvr.test.js` 加兩項（發布日、編號去重、沒發布的跳過、季檔都抓不到就不抓當期檔）。`npm test`。版號 20261208-520。
