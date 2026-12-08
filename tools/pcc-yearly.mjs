@@ -66,7 +66,7 @@ export function plan(rows, by, today) {
     const addr = String(o['地址'] || '').replace(/^[\s\d\-－]+/, '');
     const cap = Number(String(o['資本額'] || '').replace(/\D/g, '')) || 0;
     const fy = foundedYear(o['成立日期']);
-    const likely = NORTH.test(addr) && cap >= 5e6 && cap < 5e8 && (!fy || thisYear - fy <= 10);
+    const likely = NORTH.test(addr) && cap >= 5e6 && cap < 5e8 && (!fy || thisYear - fy <= 15);
     let tier;
     if (!have) tier = likely ? 1 : 2;
     else if ((o['最近決標日'] || '') > (have.last || '')) tier = 3;

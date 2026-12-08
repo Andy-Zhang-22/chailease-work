@@ -172,10 +172,10 @@
   async function huntBatch(n) {
     const np = await readSetting(NOPHONE_KEY); if (!np || !Array.isArray(np.list)) return [];
     const tried = np.tried || {};
-    // 版本 446（使用者 11/19 選「只找用得到的」）：只找每日新名單會挑的——資本額 1,000 萬以上、未達 5 億（cap 是仟元），成立明顯超過 10 年的不找；
+    // 版本 446（使用者 11/19 選「只找用得到的」）：只找每日新名單會挑的——資本額 1,000 萬以上、未達 5 億（cap 是仟元），成立明顯超過 15 年的不找（版本 527 從 10 年放寬）；
     // 徵財務主管的排最前（有電話就進需求證據第四層，一個月內打得到），再來新北、職缺多的
     const year = new Date().getFullYear();
-    const usable = (x) => { const cap = Number(x.cap) || 0; const y = Number(x.setup) || 0; return cap >= HUNT_CAP_MIN && cap < HUNT_CAP_MAX && !(y && year - y >= 11); };
+    const usable = (x) => { const cap = Number(x.cap) || 0; const y = Number(x.setup) || 0; return cap >= HUNT_CAP_MIN && cap < HUNT_CAP_MAX && !(y && year - y >= 16); };
     const rank = (x) => (x.fin ? 0 : /^新北市/.test(String(x.city || x.addr || '')) ? 1 : 2);
     return np.list.filter((x) => x && x.key && !tried[x.key] && usable(x)).sort((a, b) => rank(a) - rank(b) || (Number(b.count) || 0) - (Number(a.count) || 0))
       .slice(0, Math.max(0, Number(n) || 0)).map((x) => ({ key: x.key, name: x.name, taxId: x.key, address: x.addr || '' }));
