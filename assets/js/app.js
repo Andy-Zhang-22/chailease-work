@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-535';
+  const APP_VERSION = '20261208-536';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1378,6 +1378,8 @@
     // 排除訊號（版本 481）：拒絕往來廠商、欠薪——名單上的客戶只標警示，不改狀態
     out.risk = window.Exclusion ? window.Exclusion.labelsOf(out.taxId) : [];
     out.riskTitle = out.risk.length ? window.Exclusion.titleOf(out.taxId) : '';
+    // 版本 536：歐噴的全國欠薪、重大欠稅、破產／清算、金管會裁罰也標
+    if (window.OpenFun) { const more = window.OpenFun.labelsOf(out.taxId).filter((x) => /^⚠ /.test(x)); if (more.length) { out.risk = out.risk.concat(more); out.riskTitle = [out.riskTitle, more.map((x) => x.slice(2)).join('、')].filter(Boolean).join('；'); } }
     out.chattelKinds = out.chattel.length
       ? ['has', out.chattelNext && out.chattelNext.days <= 92 ? 'm3' : '', out.chattelNext && out.chattelNext.days <= 366 ? 'm12' : ''].filter(Boolean)
       : ['none'];
@@ -3121,6 +3123,7 @@
       if (hi && hi.grow && hi.growAt) push(hi.growAt, `徵才擴編 ${hi.grow.from}→${hi.grow.to} 件`);
       const gn = window.GovNews && window.GovNews.lookup ? window.GovNews.lookup(t) : null;   // 版本 535
       if (gn && gn.kind && /^\d{4}-\d{2}-\d{2}$/.test(String(gn.date || ''))) push(gn.date, `政府公告：${gn.kind}`);
+      if (window.OpenFun && window.OpenFun.eventsOf) window.OpenFun.eventsOf(t).forEach((x) => push(x.date, x.label));   // 版本 536
     } catch (e) { console.error('公開名單的動靜', e); }
     return ev;
   }
@@ -3854,6 +3857,7 @@
     window.TaxInd ? window.TaxInd.ensureData().catch(() => null) : null,
     window.Fx ? window.Fx.ensureData().catch(() => null) : null,   // 版本 523：可談外幣
     window.GovNews ? window.GovNews.ensureData().catch(() => null) : null,   // 版本 535：政府公告
+    window.OpenFun ? window.OpenFun.ensureData().catch(() => null) : null,   // 版本 536：歐噴其他資料、公司變更歷程
   ]);
   /*
    * 每日新名單的規模門檻（版本 436；使用者 11/18：「你自動挑選的名單都是小企業居多」「我基本上要找可以貸放的額度是800-3000萬的客戶」「請以這樣的基準給我相對應的客戶名單」）：
@@ -3982,6 +3986,8 @@
       if (tax && window.Fx) window.Fx.labelsOf(tax).forEach((s) => c.signals.add(s));
       // 版本 535（使用者 12/08「做」）：政府公告提到在創投媒合找資金、拿參展補助、園區核准投資的，標「政府公告（創投媒合 12/08）」；只是籤，不改排序、不算需求證據
       if (tax && window.GovNews) window.GovNews.labelsOf(tax).forEach((s) => c.signals.add(s));
+      // 版本 536（使用者 12/08「都做」）：近兩年增資、剛遷址、剛換董監、剛推預售屋、縣市補助（只是籤）；⚠ 全國欠薪、重大欠稅、破產清算、金管會裁罰（每日新名單剔除）
+      if (tax && window.OpenFun) window.OpenFun.labelsOf(tax).forEach((s) => c.signals.add(s));
       // 版本 491：稅籍主行業補上（動保、標案、進出口、登記清冊本來沒有或只有大類），對得上目標行業的標「目標行業（工程／貿易／AI 硬體）」
       c.indCode = tax && window.TaxInd ? window.TaxInd.codeOf(tax) : '';
       if (c.indCode && !c.industry) { c.industry = window.TaxInd.nameOf(c.indCode); c.indRank = window.Rules && window.Rules.industryRank ? window.Rules.industryRank(c.industry) : 1; }
@@ -6289,6 +6295,7 @@
       if (c.years != null && c.years >= window.Rules.AGE_OLD && c.kind !== '剛買廠房') return;
       if (c.capital && (c.capital < 5e6 || c.capital >= 5e8)) return;
       if (window.Exclusion && window.Exclusion.labelsOf(tax).length) return;
+      if (window.OpenFun && window.OpenFun.labelsOf(tax).some((x) => /^⚠ /.test(x))) return;   // 版本 536
       const city = String(c.city || '').replace(/台/g, '臺');
       const road = walkInRoad(c.address);
       stops.forEach((s) => {
@@ -10703,6 +10710,7 @@ export default {
       if (window.Trade && window.Trade.ensureData) window.Trade.ensureData().then(again).catch(() => {});   // 只載資料，不畫那一頁
       if (window.Hire104 && window.Hire104.ensureData) window.Hire104.ensureData().then(again).catch(() => {});
       if (window.GovNews) window.GovNews.ensureData().then(again).catch(() => {});   // 版本 535：政府公告
+      if (window.OpenFun) window.OpenFun.ensureData().then(again).catch(() => {});   // 版本 536
     }, 4000);
     checkForUpdate();
     dropOldDossierDb();
