@@ -854,14 +854,17 @@
   /*
    * 成立年數離「最常成交的年紀」多遠（每日新名單挑的時候用）。
    * 使用者：「案件成交金額都是 1000 萬、利率 8%-14%、成立 7-8 年的公司」→ 版本 340「成立年改成 5-7 年」→ 版本 343「成立年 10 年以上的排最後」：
-   * 2～7 年排第一級；1 年、8～9 年第二；不到 1 年第三；不知道成立年第四；10 年以上排最後。是遠近，不是門檻。
+   * 2～7 年排第一級；1 年、8～9 年第二；不到 1 年、10～14 年第三；不知道成立年第四；15 年以上排最後。是遠近，不是門檻。
+   * 版本 527（使用者 2026/12/08「成立年放寬到15年」）：「太老」那條線從 10 年改成 15 年（AGE_OLD）。
+   * 每日新名單剔除、找名單合併頁不列、商行剔除、順路可以進去、可談外幣查董監，都看 ageRank 4（或 AGE_OLD）。
    */
   const AGE_SWEET = { from: 2, to: 7 };   // 版本 358：使用者「成立年改成 2-7 年都可以給我」（銀行要兩三年財報，這段正是銀行還不給的時候）
+  const AGE_OLD = 15;   // 成立滿這麼多年＝太老（ageRank 4）；版本 527 從 10 改 15
   function ageRank(years) {
     if (years == null || !Number.isFinite(years)) return 3;
+    if (years >= AGE_OLD) return 4;
     if (years >= AGE_SWEET.from && years <= AGE_SWEET.to) return 0;
     if (years === AGE_SWEET.from - 1 || (years >= AGE_SWEET.to + 1 && years <= AGE_SWEET.to + 2)) return 1;
-    if (years > AGE_SWEET.to + 2) return 4;
     return 2;
   }
 
@@ -966,7 +969,7 @@
 
   global.Rules = {
     RULES, ANALYSIS, evaluate, assessControl, buildCheckpoints, parseSchedule, fmt,
-    shareSplit, routeCustomer, SHARE_SCENARIOS, branchOf, branchRank, NEAR, ageRank, AGE_SWEET, industryRank, BRANCH_AREAS, COMMON_AREAS,
+    shareSplit, routeCustomer, SHARE_SCENARIOS, branchOf, branchRank, NEAR, ageRank, AGE_SWEET, AGE_OLD, industryRank, BRANCH_AREAS, COMMON_AREAS,
     checkDeal, parseBalance, HANDOVER_MIN_LEASE, PASSIVE_MIN_YIELD,
     EXCLUDING, CONTROLLED_COLLATERAL, IRREGULAR_METHODS,
     MICRO_CAPITAL_LIMIT, LARGE_CAPITAL_LIMIT, MICRO_CREDIT_LIMIT, MICRO_SHARE_CAP, MICRO_MIN_SPREAD,

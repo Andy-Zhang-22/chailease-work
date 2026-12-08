@@ -130,7 +130,7 @@ jobs:
               d = founded(r['設立日期'])
               if not d: continue
               years = (today - d).days // 365
-              if years > 9: continue                                   # 成立 10 年以上不要（跟 Rules.ageRank 同一條線）
+              if years >= 15: continue                                 # 成立 15 年以上不要（跟 Rules.ageRank 同一條線；版本 527 從 10 年放寬）
               hitCode = r['行業代號'] in CODES
               hitName = bool(NAME_RE and NAME_RE.search(r['營業人名稱'] or ''))
               hitInd = bool(IND_RE and IND_RE.search(r['名稱'] or ''))

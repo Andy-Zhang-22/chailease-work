@@ -111,12 +111,14 @@ test('branchRank：我的分公司 0、共用的共同區 1、鄰近照順序、
   assert.equal(rk('新北市', '新莊區', '新北'), 2);
 });
 
-test('ageRank：2～7 年最前，1／8～9 其次，不到 1 年第三，不知道第四，10 年以上最後（版本 358）', () => {
+test('ageRank：2～7 年最前，1／8～9 其次，不到 1 年與 10～14 年第三，不知道第四，15 年以上最後（版本 358、527）', () => {
   assert.deepEqual([2, 5, 7].map(Rules.ageRank), [0, 0, 0]);
   assert.deepEqual([1, 8, 9].map(Rules.ageRank), [1, 1, 1]);
   assert.equal(Rules.ageRank(0), 2); assert.equal(Rules.ageRank(0.5), 2);
+  assert.deepEqual([10, 12, 14, 14.9].map(Rules.ageRank), [2, 2, 2, 2], '版本 527：10～14 年不再算太老');
   assert.equal(Rules.ageRank(null), 3); assert.equal(Rules.ageRank(undefined), 3);
-  assert.equal(Rules.ageRank(10), 4); assert.equal(Rules.ageRank(30), 4);
+  assert.equal(Rules.AGE_OLD, 15);
+  assert.equal(Rules.ageRank(15), 4); assert.equal(Rules.ageRank(30), 4);
 });
 
 test('industryRank：有設備廠房的行業 0、貿易顧問類 2、其他或不知道 1（版本 341）', () => {
