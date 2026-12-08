@@ -6166,7 +6166,7 @@
    * 剛買辦公室／廠辦」而且公開資料、上網查到的電話都沒有的（新設工廠、產業名單兩頁的 walkIns）。
    * 「附近」沒有門牌座標，用：同一條路 → 同一區 → 鄰區（行政區中心點 6 公里內）；同樣近的，剛買廠房而且現在該打的先，再照買／租的月份新到舊。
    * 跟每日新名單同一條線：只要北北桃（資料本來就只有北北桃）、成立 10 年以上的不列（剛買廠房照列，跟找名單一樣）、資本額查得到的要 500 萬～未達 5 億、
-   * ⚠ 拒絕往來／欠薪的不列、名單上禁止推廣或已經有電話的不列。一天最多 5 家，不重複。
+   * ⚠ 拒絕往來／欠薪的不列、名單上禁止推廣或已經有電話的不列。先列 5 家，不重複（版本 524 起底下有「看更多」）。
    */
   const WALKIN_MAX = 5;
   const WALKIN_KM = 6;
@@ -6196,7 +6196,15 @@
   const walkInRoad = (addr) => roadOf(String(addr || '').replace(/台/g, '臺').replace(/\s+/g, '').replace(/^.{2}[市縣]/, '').replace(/^.{1,3}?[區鄉鎮市]/, ''));
   const walkInXY = (city, dist) => DIST_XY[`${String(city || '').replace(/台/g, '臺')}${dist || ''}`] || null;
   /** 這天的拜訪（planned）附近可以順路進去的：[{ c, stop, near, km }]，最多 5 家 */
-  function pickWalkIns(pool, planned) {
+  /*
+   * 找不到電話、收起來（版本 524；使用者 12/08「如果我真的找不到電話的也幫我多一個按鈕收起來，等查到電話時再加近來」）：
+   * 統編記在會同步的設定 walkin-parked，順路清單不再列；底下「已收起的」可以放回來。
+   * 之後查到電話（公開資料或 found-phones）它本來就不算沒電話，會照常出現在找名單、每日新名單，到時再加入名單。
+   */
+  const walkInParked = () => { try { const a = JSON.parse(registryPref('walkin-parked') || '[]'); return new Set(Array.isArray(a) ? a : []); } catch (e) { return new Set(); } };
+  const setWalkInParked = (set) => registryPref('walkin-parked', set.size ? JSON.stringify([...set]) : '');
+  function pickWalkIns(pool, planned, { withParked = false } = {}) {
+    const parked = withParked ? new Set() : walkInParked();
     const mine = new Map();
     allViews().forEach((v) => { const t = String(v.taxId || '').replace(/\D/g, ''); if (t.length === 8 && !mine.has(t)) mine.set(t, v); });
     const stops = planned.map((x) => {
@@ -6209,6 +6217,7 @@
     pool.forEach((c) => {
       const tax = String(c.taxId || '').replace(/\D/g, '');
       if (window.foundPhoneOf && window.foundPhoneOf(tax)) return;   // 上網查到電話的，打電話就好
+      if (parked.has(tax || c.name)) return;   // 找不到電話、收起來的（版本 524）
       const v = mine.get(tax);
       if (v && (offLimits(v) || v.outcome === 'blocked' || (v.phones || []).length)) return;
       if (c.years != null && c.years > 10 && c.kind !== '剛買廠房') return;
@@ -6235,9 +6244,9 @@
     });
     const kindRank = (x) => Math.min(...x.c.kinds.map((k) => WALKIN_KIND_RANK[k] ?? 9));
     return [...best.values()].sort((a, b) => a.rank - b.rank || a.km - b.km || Number(b.c.due) - Number(a.c.due) || kindRank(a) - kindRank(b)
-      || String(b.c.ym || '').localeCompare(String(a.c.ym || '')) || a.c.name.localeCompare(b.c.name, 'zh-Hant')).slice(0, WALKIN_MAX);
+      || String(b.c.ym || '').localeCompare(String(a.c.ym || '')) || a.c.name.localeCompare(b.c.name, 'zh-Hant'));   // 版本 524：全部回傳，畫面先列 5 家、「看更多」再展開
   }
-  window.pickWalkInsFor = async (iso) => (pickWalkIns(await walkInPool(), (calEvents().get(iso) || []).filter((x) => !x.done)).map((x) => `${x.c.name}|${x.near}`));   // 測試用
+  window.pickWalkInsFor = async (iso) => (pickWalkIns(await walkInPool(), (calEvents().get(iso) || []).filter((x) => !x.done)).slice(0, WALKIN_MAX).map((x) => `${x.c.name}|${x.near}`));   // 測試用
   /*
    * 順路那幾家的資料（版本 524）。
    * 使用者 12/08（附行事曆截圖）：「我會在外訪時用這個，多半是手機在操作，無法查到客戶資訊請協助我改善」——
@@ -6289,15 +6298,36 @@
   function walkInSection(planned) {
     const host = el('div', { className: 'walkin' });
     walkInPool().then((pool) => {
+     const draw = () => {
+      host.textContent = '';
       const got = pickWalkIns(pool, planned);
-      if (!got.length) return;
+      const parkedSet = walkInParked();
+      const parkedHere = parkedSet.size ? pickWalkIns(pool, planned, { withParked: true }).filter((x) => parkedSet.has(String(x.c.taxId || '').replace(/\D/g, '') || x.c.name)) : [];
+      if (!got.length && !parkedHere.length) return;
       const many = planned.length > 1;
-      host.append(el('div', { className: 'cal-cap', textContent: `🚪 順路可以進去（附近沒電話的剛買／剛租，${got.length} 家）` }),
-        el('p', { className: 'muted walkin-tip', textContent: '這幾家查不到電話。拜訪完順路進去遞名片、抄招牌或名片上的電話；拿到電話按「加入名單」，在打開的那家填電話、記一筆。' }));
-      got.forEach((x) => {
+      /*
+       * 看更多（版本 524；使用者 12/08 問「畫面上的家數是有限制嗎?」→ 要不要調高上限或加「看更多」→「好」）：
+       * 先列最近的 5 家，底下「看更多」一次再多 10 家（照遠近，範圍一樣是同一條路、同一區、鄰區 6 公里內）。
+       */
+      const cap = el('div', { className: 'cal-cap', textContent: `🚪 順路可以進去（附近沒電話的剛買／剛租，共 ${got.length} 家）` });
+      host.append(cap,
+        el('p', { className: 'muted walkin-tip', textContent: '這幾家查不到電話。拜訪完順路進去遞名片、抄招牌或名片上的電話；拿到電話按「加入名單」，在打開的那家填電話、記一筆；真的找不到就按「找不到電話，收起來」。' }));
+      const list = el('div', { className: 'walkin-list' });
+      host.append(list);
+      let shown = 0;
+      const more = el('button', { className: 'btn walkin-more', type: 'button' });
+      const drawMore = (n) => {
+        got.slice(shown, shown + n).forEach(drawRow);
+        shown = Math.min(got.length, shown + n);
+        const left = got.length - shown;
+        more.hidden = left <= 0;
+        more.textContent = `看更多（還有 ${left} 家）`;
+      };
+      more.onclick = () => drawMore(10);
+      const drawRow = (x) => {
         const c = x.c;
         const from = visitAddr(x.stop);
-        host.append(el('div', { className: 'cal-row walkin-row' }, [
+        list.append(el('div', { className: 'cal-row walkin-row' }, [
           ...c.kinds.map((k) => el('span', { className: 'badge badge-up', textContent: k })),
           c.due ? el('span', { className: 'badge badge-pin', textContent: '現在該打' }) : '',
           // 版本 524：點公司名展開這家的資料（外訪多半用手機，以前要先加入名單才看得到）
@@ -6307,10 +6337,29 @@
           navLink(from, c.address),
           x.v ? el('button', { className: 'btn btn-tiny', type: 'button', textContent: '打開', title: '已經在名單上（還沒電話）', onclick: () => openDetail(x.v.id) })
             : el('button', { className: 'btn btn-tiny', type: 'button', textContent: '加入名單', title: '加進名單、打開這家，填上抄到的電話', onclick: async (e) => { e.target.disabled = true; try { await c.add(); e.target.textContent = '已加入'; } catch (err) { e.target.disabled = false; } } }),
+          x.v ? '' : el('button', { className: 'btn btn-tiny walkin-park', type: 'button', textContent: '找不到電話，收起來', title: '順路清單不再列這家（底下「已收起的」可以放回來）；之後查到電話會照常出現在找名單', onclick: () => {
+            const set = walkInParked(); set.add(String(c.taxId || '').replace(/\D/g, '') || c.name); setWalkInParked(set);
+            toast(`已收起：${c.name}`); draw();
+          } }),
           el('div', { className: 'walkin-open', textContent: `開場：${WALKIN_OPEN[c.kinds[0]] || WALKIN_OPEN['剛買廠房']}${c.what ? `（${c.what}）` : ''}` }),
           el('div', { className: 'walkin-info', hidden: true }),
         ]));
-      });
+      };
+      host.append(more);
+      drawMore(WALKIN_MAX);
+      if (parkedHere.length) {
+        const det = el('details', { className: 'walkin-parked' }, [el('summary', { textContent: `已收起的（找不到電話，${parkedHere.length} 家）` })]);
+        parkedHere.forEach((x) => det.append(el('div', { className: 'walkin-parked-row' }, [
+          el('span', { textContent: x.c.name }),
+          el('span', { className: 'muted', textContent: String(x.c.address || '').replace(/^.{2,3}[市縣]/, '') }),
+          el('button', { className: 'btn btn-tiny', type: 'button', textContent: '放回來', onclick: () => {
+            const set = walkInParked(); set.delete(String(x.c.taxId || '').replace(/\D/g, '') || x.c.name); setWalkInParked(set); draw();
+          } }),
+        ])));
+        host.append(det);
+      }
+     };
+     draw();
     }).catch((err) => console.error('順路上門', err));
     return host;
   }
@@ -8151,6 +8200,8 @@ export default {
     'auto-rebalance', 'auto-rebalance-on',
     // 拜訪目標（版本 509）：每週、每月幾場
     'visit-goal',
+    // 順路上門按了「找不到電話，收起來」的統編（版本 524），兩台都收
+    'walkin-parked',
     // Claude 分身專案的網址：電腦設好，手機也能直接開
     'claude-twin-url']);
   /** 每天自動對商工登記：預設開，使用者關掉才存 '0'。 */
