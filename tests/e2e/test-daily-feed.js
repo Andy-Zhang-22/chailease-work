@@ -120,6 +120,8 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  const peers=await pg.evaluate(()=>['28451237','22222223','99999999'].map((id)=>window.Chattel.peerLenderOf(id)));
  chk(JSON.stringify(peers)==='["新鑫","",""]', `利率不敏感：跟同業借的抓得到金主，跟中租借的、沒動保的不算：${JSON.stringify(peers)}`);
  // 名單頁最上面的「再補」列：打完了按一下再補 5 家
+ // CI 機器慢時，挑完存好了這一條還沒重畫（還寫「今天還沒有新名單」），這時按再補會沒反應：等它畫好再看、再按
+ await pg.waitForFunction(()=>/今天的新名單 5 家/.test((document.querySelector('#feedBar')||{}).textContent||''),null,{timeout:15000}).catch(()=>{});
  const barText=(await pg.textContent('#feedBar')).replace(/\s+/g,' ');
  chk(/今天的新名單 5 家/.test(barText) && /再補 5 家/.test(barText), `再補那一條：${barText}`);
  await pg.click('#feedMore');
