@@ -111,7 +111,7 @@ test('排程分支只多了 leads/ 資料就叫自動合併，有程式就不動
   assert.equal(W.judgeLeadsMerge({ ahead_by: 2, files: [{ filename: 'leads/index.json' }, { filename: 'tools/x.mjs' }] }).state, 'ok');
 });
 
-test('一個月好幾次的（版本 525）：看今天以前最近的那一次', async () => {
+test('一個月好幾次的（版本 528）：看今天以前最近的那一次', async () => {
   const W = await load();
   const job = { every: 'month', days: [3, 13, 20, 23], due: 13 };
   assert.equal(W.judge(job, [], at('2026-12-03T10:00:00')).state, 'wait');
