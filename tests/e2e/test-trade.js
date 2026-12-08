@@ -41,7 +41,7 @@ const mk=(id,company,taxId,o)=>Object.assign({id,source:'A.csv',company,aliases:
  let n=await names();
  // 預設篩資本額 300～6,000 萬、有電話、我的分公司（使用者：「照你的建議做」）
  const defs=await pg.evaluate(()=>({min:document.querySelector('#trade-capMin').value,max:document.querySelector('#trade-capMax').value,phone:document.querySelector('#trade-fPhone .chip[aria-pressed="true"]')?.textContent,branch:document.querySelector('#trade-fBranch .chip[aria-pressed="true"]')?.textContent}));
- chk(defs.min==='300'&&defs.max==='6000'&&/有電話/.test(defs.phone||'')&&/新莊分公司/.test(defs.branch||''), `預設篩選：${JSON.stringify(defs)}`);
+ chk(defs.min==='3000'&&defs.max==='60000'&&/有電話/.test(defs.phone||'')&&/新莊分公司/.test(defs.branch||''), `預設篩選：${JSON.stringify(defs)}`);
  chk(n.join('|')==='晨光貿易有限公司', `預設只剩最值得打的：${n.join('|')}`);
  // 把預設清掉看全部
  const clearAll=async()=>{ await pg.fill('#trade-capMin',''); await pg.fill('#trade-capMax',''); await pg.waitForTimeout(200); for (const sel of ['#trade-fPhone','#trade-fBranch']) { const on=pg.locator(`${sel} .chip[aria-pressed="true"]`); if (await on.count()) { await on.first().click(); await pg.waitForTimeout(200); } } };
@@ -52,7 +52,7 @@ const mk=(id,company,taxId,o)=>Object.assign({id,source:'A.csv',company,aliases:
  const top=(await first.locator('.card-top').textContent()).replace(/\s+/g,' ');
  chk(/新登記/.test(top) && /進口＋出口/.test(top) && /新莊分公司/.test(top), `卡片標籤：${top}`);
  const meta=(await first.locator('.card-meta').textContent()).replace(/\s+/g,' ');
- chk(/📞 02-2990-1234/.test(meta) && /📠 02-2990-1235/.test(meta) && /代表人 王O明/.test(meta) && /原始登記 2026\/08\/20（1 個月前）/.test(meta) && /最近異動 2026\/09\/10/.test(meta) && /🎂 成立 2019\/10（7 年）/.test(meta) && /💰 資本額 1,200 萬/.test(meta), `卡片內容：${meta}`);
+ chk(/📞 02-2990-1234/.test(meta) && /📠 02-2990-1235/.test(meta) && /代表人 王O明/.test(meta) && /原始登記 2026\/08\/20（1 個月前）/.test(meta) && /最近異動 2026\/09\/10/.test(meta) && /🎂 成立 2019\/10（7 年）/.test(meta) && /💰 資本額 12,000 仟/.test(meta), `卡片內容：${meta}`);
  chk(/成立年還沒查到/.test(await pg.locator('#trade-cards .card:has-text("遠帆")').locator('.card-meta').textContent()), '沒查到成立年的有寫');
  chk(await first.locator('a[href^="tel:"]').count()===1, '電話可以直接撥');
  chk(/已在名單/.test(await pg.locator('#trade-cards .card:has-text("遠帆")').locator('.card-top').textContent()), '已在名單的有標');
@@ -61,7 +61,7 @@ const mk=(id,company,taxId,o)=>Object.assign({id,source:'A.csv',company,aliases:
  await clickChip('#trade-fAge','5～10 年'); n=await names(); chk(n.join('|')==='晨光貿易有限公司', `再篩成立 5～10 年：${n.join('|')}`); await clickChip('#trade-fAge','5～10 年');
  await clickChip('#trade-fPhone','有電話'); n=await names(); chk(n.join('|')==='晨光貿易有限公司', `再篩有電話：${n.join('|')}`);
  await clickChip('#trade-fPhone','有電話'); await clickChip('#trade-fWhen','3 個月內'); await clickChip('#trade-fPhone','手機'); n=await names(); chk(n.join('|')==='遠帆國際開發有限公司', `只按「手機」就只剩手機的：${n.join('|')}`); await clickChip('#trade-fPhone','手機'); await clickChip('#trade-fWhen','3 個月內'); await clickChip('#trade-fPhone','有電話');
- await pg.fill('#trade-capMin','500'); await pg.waitForTimeout(300); n=await names(); chk(n.join('|')==='晨光貿易有限公司', `資本額 500 萬以上：${n.join('|')}`);
+ await pg.fill('#trade-capMin','5000'); await pg.waitForTimeout(300); n=await names(); chk(n.join('|')==='晨光貿易有限公司', `資本額 5,000 仟以上：${n.join('|')}`);
  await pg.click('#trade-reset'); await pg.waitForTimeout(300); n=await names(); chk(n.join('|')==='晨光貿易有限公司', `「回到預設篩選」回到那組預設：${n.join('|')}`); await clearAll(); n=await names(); chk(n.length===3, '再清掉看全部');
  await pg.fill('#search','MORNING'); await pg.waitForTimeout(400); n=await names(); chk(n.join('|')==='晨光貿易有限公司', `頂端搜尋欄搜英文名：${n.join('|')}`); await pg.fill('#search',''); await pg.waitForTimeout(400);
 

@@ -165,7 +165,7 @@
   const hide = (r) => { if (taxOfRec(r).length === 8 && typeof global.srcHide === 'function') global.srcHide(taxOfRec(r)); else hidden.add(r.key); };
   const unhide = (r) => { hidden.delete(r.key); if (typeof global.srcUnhide === 'function') global.srcUnhide(taxOfRec(r)); };
 
-  const criteria = () => ({ min: (Number($('#industry-capMin').value) || 0) * 1e4, max: (Number($('#industry-capMax').value) || 0) * 1e4 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
+  const criteria = () => ({ min: (Number($('#industry-capMin').value) || 0) * 1e3, max: (Number($('#industry-capMax').value) || 0) * 1e3 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
   function passes(r, c, except) {
     return (except === 'branches' || !f.branches.size || f.branches.has(r.branch.key))
       && (except === 'districts' || !f.districts.size || f.districts.has(r.district))
@@ -346,7 +346,7 @@
    * 優先順序（是順序不是門檻）：有電話（沒電話等於沒用）→ 資本額 300～6,000 萬 → 我的分公司（遠近）→ 成立 2～7 年
    * （Rules.ageRank，成交多半 7～8 年）→ 最近 3 個月才出現；全一樣資本額高的先。
    */
-  const DAILY_PRIORITY = ['利率不敏感', '有電話', '資本額 300～6,000 萬', '我的分公司', '成立 2～7 年', '剛出現或剛有新工地／新廠（3 個月內）'];
+  const DAILY_PRIORITY = ['利率不敏感', '有電話', '資本額 3,000～60,000 仟', '我的分公司', '成立 2～7 年', '剛出現或剛有新工地／新廠（3 個月內）'];
   // 使用者：「每天補給我的名單優先給我加入利率不敏感的客群」——排最前面：動產擔保上跟同業（租賃／融資，不含銀行）借的，或剛登記工廠的（在擴廠，缺的是錢，不是便宜的錢）
   const peerOf = (id) => (global.Chattel && global.Chattel.peerLenderOf ? global.Chattel.peerLenderOf(id) : '');
   const rateFreeOf = (r) => {
@@ -411,7 +411,7 @@
       forId ? el('label', { htmlFor: forId, textContent: label }) : el('span', { className: 'lbl', textContent: label }), node]);
     const filters = el('details', { className: 'leads-filters', id: 'industry-filters' }, [
       el('summary', {}, [el('strong', { textContent: '篩選' })]),
-      el('p', { className: 'muted leads-hint', textContent: '籤上的數字＝套用其他條件後這一顆會剩幾家。預設篩資本額 300～6,000 萬、我的分公司；要看全部就把數字清掉、籤按掉。' }),
+      el('p', { className: 'muted leads-hint', textContent: '籤上的數字＝套用其他條件後這一顆會剩幾家。預設篩資本額 3,000～60,000 仟、我的分公司；要看全部就把數字清掉、籤按掉。' }),
       group('歸屬分公司（同「規則」的劃分表）', el('div', { className: 'chips', id: 'industry-fBranch' })),
       group('區', el('div', { className: 'chips', id: 'industry-fDistrict' })),
       group('類別', el('div', { className: 'chips', id: 'industry-fKind' })),
@@ -420,9 +420,9 @@
       group('利率（跟同業借、剛擴張的，比較不在乎利率）', el('div', { className: 'chips', id: 'industry-fRate' })),
       group('電話（對出進口廠商登記來的）', el('div', { className: 'chips', id: 'industry-fPhone' })),
       group('跟我的名單比對', el('div', { className: 'chips', id: 'industry-fMine' })),
-      group('資本額（萬元；公司登記的資本總額）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'industry-capMin', type: 'number', min: '0', step: '10', placeholder: '下限' }), '～',
-        el('input', { id: 'industry-capMax', type: 'number', min: '0', step: '10', placeholder: '上限' })])),
+      group('資本額（仟元；公司登記的資本總額）', el('div', { className: 'leads-row' }, [
+        el('input', { id: 'industry-capMin', type: 'number', min: '0', step: '100', placeholder: '下限' }), '～',
+        el('input', { id: 'industry-capMax', type: 'number', min: '0', step: '100', placeholder: '上限' })])),
       group('關鍵字', el('input', { id: 'industry-q', type: 'search', placeholder: '名稱、統編、地址、類別、行業、電話', autocomplete: 'off' }), 'industry-q'),
       group('排序', el('select', { id: 'industry-sort' }, [
         el('option', { value: 'capital', textContent: '資本額（高到低）' }),
@@ -514,7 +514,7 @@
       const defaults = () => {
         Object.values(f).forEach((v) => { if (v instanceof Set) v.clear(); }); f.q = ''; rateDefault().forEach((k) => f.rate.add(k));
         f.branches.add(myBranch());
-        $('#industry-q').value = ''; $('#industry-capMin').value = '300'; $('#industry-capMax').value = '6000'; $('#industry-sort').value = 'capital'; showHidden = false;
+        $('#industry-q').value = ''; $('#industry-capMin').value = '3000'; $('#industry-capMax').value = '60000'; $('#industry-sort').value = 'capital'; showHidden = false;
       };
       $('#industry-reset').onclick = () => { defaults(); rerender(); };
       $('#industry-reset').textContent = '回到預設篩選';
@@ -546,10 +546,11 @@
    * 而且公司變更登記在起租前 3 個月～後 6 個月有遷址的，才算這家剛搬進去。搬家、租新辦公室多半在擴張，裝潢、押金也要錢。
    */
   const MOVE_KIND = '剛搬進新租辦公室';
-  const moveText = (m) => `${ymLabel(m.ym)} 起租${m.area ? `，約 ${Math.round(m.area).toLocaleString()} 坪` : ''}${m.rent ? `，月租 ${Math.round(m.rent / 1e4).toLocaleString()} 萬` : ''}`;
+  const qian = (yuan) => { const k = (Number(yuan) || 0) / 1000; return `${k > 0 && k < 1 ? k.toFixed(1) : Math.round(k).toLocaleString('en-US')} 仟`; };   // 元 → 「1,280 仟」（版本 530：中租內部用仟元）
+  const moveText = (m) => `${ymLabel(m.ym)} 起租${m.area ? `，約 ${Math.round(m.area).toLocaleString()} 坪` : ''}${m.rent ? `，月租 ${qian(m.rent)}` : ''}`;
   // 剛買辦公室／廠辦（版本 504，使用者 12/06「做成籤」）：同一套改用實價登錄的買賣（辦公室、店面、廠辦），遷址在交易前 3～後 12 個月
   const BUY_KIND = '剛買辦公室／廠辦';
-  const buyText = (m) => `${ymLabel(m.ym)} 買${m.area ? `，約 ${Math.round(m.area).toLocaleString()} 坪` : ''}${m.price ? `，總價 ${Math.round(m.price / 1e4).toLocaleString()} 萬` : ''}`;
+  const buyText = (m) => `${ymLabel(m.ym)} 買${m.area ? `，約 ${Math.round(m.area).toLocaleString()} 坪` : ''}${m.price ? `，總價 ${qian(m.price)}` : ''}`;
   // 剛搬進新租辦公室、剛買辦公室／廠辦那兩句：合併頁的籤、詳細頁上方（版本 520）同一句
   const placeSignals = (r) => [...(r.moveIn ? [`${MOVE_KIND}（${moveText(r.moveIn)}）`] : []), ...(r.buyIn ? [`${BUY_KIND}（${buyText(r.buyIn)}）`] : [])];
   /**

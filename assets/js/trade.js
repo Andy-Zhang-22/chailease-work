@@ -173,7 +173,7 @@
   const hide = (r) => { if (taxOfRec(r).length === 8 && typeof global.srcHide === 'function') global.srcHide(taxOfRec(r)); else hidden.add(r.key); };
   const unhide = (r) => { hidden.delete(r.key); if (typeof global.srcUnhide === 'function') global.srcUnhide(taxOfRec(r)); };
 
-  const criteria = () => ({ min: (Number($('#trade-capMin').value) || 0) * 1e4, max: (Number($('#trade-capMax').value) || 0) * 1e4 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
+  const criteria = () => ({ min: (Number($('#trade-capMin').value) || 0) * 1e3, max: (Number($('#trade-capMax').value) || 0) * 1e3 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
   function passes(r, c, except) {
     return (except === 'branches' || !f.branches.size || f.branches.has(r.branch.key))
       && (except === 'districts' || !f.districts.size || f.districts.has(r.district))
@@ -360,7 +360,7 @@
    * 優先順序（是順序不是門檻）：有電話（沒電話等於沒用）→ 資本額 300～6,000 萬 → 我的分公司（遠近，新莊挑完接新北）→ 成立 2～7 年
    * （Rules.ageRank，成交多半 7～8 年）→ 原始登記 1 年內（剛開始做進出口，週轉金需求）→ 進口＋出口；全一樣最新登記的先。
    */
-  const DAILY_PRIORITY = ['利率不敏感', '有電話', '資本額 300～6,000 萬', '我的分公司', '成立 2～7 年', '登記 1 年內', '進口＋出口'];
+  const DAILY_PRIORITY = ['利率不敏感', '有電話', '資本額 3,000～60,000 仟', '我的分公司', '成立 2～7 年', '登記 1 年內', '進口＋出口'];
   // 使用者：「每天補給我的名單優先給我加入利率不敏感的客群」——排最前面：動產擔保上跟同業（租賃／融資，不含銀行）借的，或剛做進出口的（擴張期缺的是錢，不是便宜的錢）
   const peerOf = (id) => (global.Chattel && global.Chattel.peerLenderOf ? global.Chattel.peerLenderOf(id) : '');
   const rateFreeOf = (r) => {
@@ -425,7 +425,7 @@
       forId ? el('label', { htmlFor: forId, textContent: label }) : el('span', { className: 'lbl', textContent: label }), node]);
     const filters = el('details', { className: 'leads-filters', id: 'trade-filters' }, [
       el('summary', {}, [el('strong', { textContent: '篩選' })]),
-      el('p', { className: 'muted leads-hint', textContent: '籤上的數字＝套用其他條件後這一顆會剩幾家。預設篩資本額 300～6,000 萬、有電話、我的分公司；要看全部就把數字清掉、籤按掉。' }),
+      el('p', { className: 'muted leads-hint', textContent: '籤上的數字＝套用其他條件後這一顆會剩幾家。預設篩資本額 3,000～60,000 仟、有電話、我的分公司；要看全部就把數字清掉、籤按掉。' }),
       group('歸屬分公司（同「規則」的劃分表）', el('div', { className: 'chips', id: 'trade-fBranch' })),
       group('區', el('div', { className: 'chips', id: 'trade-fDistrict' })),
       group('原始登記（開始做進出口）', el('div', { className: 'chips', id: 'trade-fWhen' })),
@@ -434,9 +434,9 @@
       group('利率（跟同業借、剛擴張的，比較不在乎利率）', el('div', { className: 'chips', id: 'trade-fRate' })),
       group('電話', el('div', { className: 'chips', id: 'trade-fPhone' })),
       group('跟我的名單比對', el('div', { className: 'chips', id: 'trade-fMine' })),
-      group('資本額（萬元；查商工登記來的）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'trade-capMin', type: 'number', min: '0', step: '10', placeholder: '下限' }), '～',
-        el('input', { id: 'trade-capMax', type: 'number', min: '0', step: '10', placeholder: '上限' })])),
+      group('資本額（仟元；查商工登記來的）', el('div', { className: 'leads-row' }, [
+        el('input', { id: 'trade-capMin', type: 'number', min: '0', step: '100', placeholder: '下限' }), '～',
+        el('input', { id: 'trade-capMax', type: 'number', min: '0', step: '100', placeholder: '上限' })])),
       group('關鍵字', el('input', { id: 'trade-q', type: 'search', placeholder: '名稱、英文名、統編、代表人、地址、電話', autocomplete: 'off' }), 'trade-q'),
       group('排序', el('select', { id: 'trade-sort' }, [
         el('option', { value: 'capital', textContent: '資本額（高到低）' }),   // 使用者：找名單的分頁預設都照資本額高到低
@@ -533,7 +533,7 @@
       const defaults = () => {
         Object.values(f).forEach((v) => { if (v instanceof Set) v.clear(); }); f.q = ''; rateDefault().forEach((k) => f.rate.add(k));
         f.phone.add('Y'); f.branches.add(myBranch());
-        $('#trade-q').value = ''; $('#trade-capMin').value = '300'; $('#trade-capMax').value = '6000'; $('#trade-sort').value = 'capital'; showHidden = false;
+        $('#trade-q').value = ''; $('#trade-capMin').value = '3000'; $('#trade-capMax').value = '60000'; $('#trade-sort').value = 'capital'; showHidden = false;
       };
       $('#trade-reset').onclick = () => { defaults(); rerender(); };
       $('#trade-reset').textContent = '回到預設篩選';

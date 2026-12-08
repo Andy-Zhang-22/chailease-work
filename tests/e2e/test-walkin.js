@@ -80,7 +80,7 @@ const SEED=[ mk('1','今天拜訪甲有限公司','新北市新莊區中正路10
  chk(await info.isHidden(), '資料一開始收著');
  await r0.locator('.walkin-name').click(); await pg.waitForTimeout(300);
  const it=(await info.textContent()).replace(/\s+/g,' ');
- chk(await info.isVisible() && /統編\s*80000001/.test(it) && /負責人\s*王O明/.test(it) && /資本額\s*2,000 萬/.test(it) && /成立\s*8 年/.test(it) && /做什麼\s*模具・其他金屬製品製造/.test(it) && /2026\/03 成交/.test(it), `點公司名展開資料：${it}`);
+ chk(await info.isVisible() && /統編\s*80000001/.test(it) && /負責人\s*王O明/.test(it) && /資本額\s*20,000 仟/.test(it) && /成立\s*8 年/.test(it) && /做什麼\s*模具・其他金屬製品製造/.test(it) && /2026\/03 成交/.test(it), `點公司名展開資料：${it}`);
  chk((await info.locator('a:has-text("Google 搜尋")').count())===1 && /maps\/search/.test(await info.locator('a:has-text("地圖")').getAttribute('href')), 'Google 搜尋、地圖／街景連結');
  await r0.locator('.walkin-name').click(); await pg.waitForTimeout(200);
  await r0.locator('.walkin-name').click(); await pg.waitForTimeout(200);

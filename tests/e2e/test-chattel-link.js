@@ -37,7 +37,7 @@ const SEED=[mk('1','禾泰精密工業有限公司','28451237'), mk('2','昱昌�
  chk(/動保 新鑫 11\/12 到期/.test(top), `卡片標最近到期的那件：${top}`);
  chk(await c1.locator('.badge-chattel.is-soon').count()===1, '38 天內到期標紅');
  const meta=(await c1.locator('.badge-chattel').getAttribute('title'))||'';
- chk(meta.split('\n').length===3 && /新鑫 附條件買賣 1,200 萬，2023\/10\/15 → 2026\/11\/12（還有 38 天）/.test(meta), `滑過動保籤看到全部 3 件：${meta.replace(/\n/g,' ／ ')}`);
+ chk(meta.split('\n').length===3 && /新鑫 附條件買賣 12,000 仟，2023\/10\/15 → 2026\/11\/12（還有 38 天）/.test(meta), `滑過動保籤看到全部 3 件：${meta.replace(/\n/g,' ／ ')}`);
  const c2=pg.locator('#paneList .card:has-text("昱昌")');
  chk(await c2.locator('.badge-chattel').count()===0, '只有過期案件的不標到期');
  // 篩選
@@ -54,10 +54,10 @@ const SEED=[mk('1','禾泰精密工業有限公司','28451237'), mk('2','昱昌�
  // 使用者：「動產登記也顯示在詳細頁中，別收在下面，但僅顯示最新一筆，資訊越簡單越好」
  const det=(await pg.textContent('#drawerBody .detail-chattel')).replace(/\s+/g,' ').trim();
  const rowTxt=async(sel)=>pg.$$eval(sel,(trs)=>trs.filter((t)=>!t.hidden).map((t)=>[...t.cells].map((c)=>c.textContent).join('|')));
- chk(JSON.stringify(await rowTxt('#drawerBody .detail-chattel tr.chattel-line'))==='["新鑫|2023/10|金額：1,200 萬|2026/11 到期"]' && (await pg.textContent('#drawerBody .chattel-more'))==='共 3 件 ▾', `只顯示最新一筆（2023 的新鑫，不是 2019 的裕融）、一行、照範例「金主　年月  金額：…，年月 到期」：${det}`);
+ chk(JSON.stringify(await rowTxt('#drawerBody .detail-chattel tr.chattel-line'))==='["新鑫|2023/10|金額：12,000 仟|2026/11 到期"]' && (await pg.textContent('#drawerBody .chattel-more'))==='共 3 件 ▾', `只顯示最新一筆（2023 的新鑫，不是 2019 的裕融）、一行、照範例「金主　年月  金額：…，年月 到期」：${det}`);
  await pg.click('#drawerBody .chattel-more'); await pg.waitForTimeout(150);
  const rest=await rowTxt('#drawerBody .detail-chattel tr.chattel-line.is-rest');
- chk(JSON.stringify(rest)===JSON.stringify(['合迪|2021/11|金額：450 萬|2028/11 到期','裕融|2019/03|金額：200 萬|2026/12 到期']), `點「共 3 件」看其他幾件的金額與資訊：${JSON.stringify(rest)}`);
+ chk(JSON.stringify(rest)===JSON.stringify(['合迪|2021/11|金額：4,500 仟|2028/11 到期','裕融|2019/03|金額：2,000 仟|2026/12 到期']), `點「共 3 件」看其他幾件的金額與資訊：${JSON.stringify(rest)}`);
  chk(await pg.locator('#drawerBody .detail-chattel .is-soon').count()===2, '3 個月內到期的標橘色（新鑫 11 月、裕融 12 月到期；合迪 2028 不標）');
  await pg.click('#drawerBody .chattel-more'); await pg.waitForTimeout(150);
  chk((await rowTxt('#drawerBody .detail-chattel tr.chattel-line')).length===1, '再按收回去');

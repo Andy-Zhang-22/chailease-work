@@ -78,12 +78,8 @@
     if (t.getMonth() + 1 < dt.m || (t.getMonth() + 1 === dt.m && t.getDate() < dt.d)) n -= 1;
     return Math.max(0, n);
   }
-  /** 元 → 「100 萬」「1.2 億」 */
-  function money(n) {
-    const v = Number(n) || 0;
-    if (v >= 1e8) return `${(v / 1e8).toLocaleString('zh-TW', { maximumFractionDigits: 1 })} 億`;
-    return `${(v / 1e4).toLocaleString('zh-TW', { maximumFractionDigits: 0 })} 萬`;
-  }
+  /** 元 → 「1,000 仟」「120,000 仟」（版本 530：中租內部用仟元） */
+  const money = (yuan) => { const k = (Number(yuan) || 0) / 1000; return `${k > 0 && k < 1 ? k.toFixed(1) : Math.round(k).toLocaleString('en-US')} 仟`; };
   const ageOf = (r) => (!r.setup ? 'unknown' : r.years < 5 ? 'lt5' : r.years < 10 ? '5to10' : 'ge10');
   function branchOf(address) {
     if (!global.Rules || !global.Normalize) return { key: '', label: '', kind: '', city: '', district: '' };
@@ -209,8 +205,8 @@
 
   function criteria() {
     return {
-      min: (Number($('#biz-capMin').value) || 0) * 1e4,
-      max: (Number($('#biz-capMax').value) || 0) * 1e4 || Infinity,
+      min: (Number($('#biz-capMin').value) || 0) * 1e3,
+      max: (Number($('#biz-capMax').value) || 0) * 1e3 || Infinity,
       terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean),
       cm: customerMap(),
     };
@@ -504,7 +500,7 @@
   // 使用者：「商行的話就單純看資本額跟成立年」——原本的商業登記、電話、本期變更、分公司、開發票、利率不敏感都不看，只分四級往下走，同一級資本額高的先：
   //   500 萬以上＋成立 5 年內 → 500 萬以上＋5 年以上（成立年不明的也在這級）→ 200 萬以上＋5 年內 → 其他
   // 名稱裡不用「、」：成效統計是用「、」切條件的
-  const DAILY_PRIORITY = ['資本額 500 萬以上＋成立 5 年內', '資本額 500 萬以上＋成立 5 年以上', '資本額 200 萬以上＋成立 5 年內'];
+  const DAILY_PRIORITY = ['資本額 5,000 仟以上＋成立 5 年內', '資本額 5,000 仟以上＋成立 5 年以上', '資本額 2,000 仟以上＋成立 5 年內'];
   const youngBiz = (r) => !!r.setup && r.years < 5;
   const tierOf = (r) => (r.capital >= 5000000 ? (youngBiz(r) ? 0 : 1) : r.capital >= 2000000 && youngBiz(r) ? 2 : 3);
   // 分頁篩選的「利率不敏感」：動產擔保上跟同業（租賃／融資，不含銀行）借的（每日挑選不看，見上）
@@ -541,7 +537,7 @@
   const whyOf = (r) => {
     const t = r._checks[0];
     if (t > 2) return '基準都不符，補位';
-    return `符合：${t === 1 && !r.setup ? '資本額 500 萬以上＋成立年不明' : DAILY_PRIORITY[t]}`;
+    return `符合：${t === 1 && !r.setup ? '資本額 5,000 仟以上＋成立年不明' : DAILY_PRIORITY[t]}`;
   };
   /** 同一區、還不在名單上的商行（客戶詳細頁「附近可以順訪的」用，店面型可以直接走進去）；有電話的在前 */
   async function nearby(district, limit) {
@@ -612,9 +608,9 @@
       group('跟我的名單比對', el('div', { className: 'chips', id: 'biz-fMine' })),
       group('利率（跟同業借、剛擴張的，比較不在乎利率）', el('div', { className: 'chips', id: 'biz-fRate' })),
       group('電話（貿易署出進口廠商登記對得到的）', el('div', { className: 'chips', id: 'biz-fPhone' })),
-      group('資本額（萬元）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'biz-capMin', type: 'number', min: '0', step: '10', placeholder: '下限' }), '～',
-        el('input', { id: 'biz-capMax', type: 'number', min: '0', step: '10', placeholder: '上限' })])),
+      group('資本額（仟元）', el('div', { className: 'leads-row' }, [
+        el('input', { id: 'biz-capMin', type: 'number', min: '0', step: '100', placeholder: '下限' }), '～',
+        el('input', { id: 'biz-capMax', type: 'number', min: '0', step: '100', placeholder: '上限' })])),
       group('關鍵字', el('input', { id: 'biz-q', type: 'search', placeholder: '名稱、統編、負責人、地址、行業', autocomplete: 'off' }), 'biz-q'),
       group('排序', el('select', { id: 'biz-sort' }, [
         el('option', { value: 'capital', textContent: '資本額（高到低）' }),
@@ -647,7 +643,7 @@
       el('div', { className: 'empty', id: 'biz-empty', hidden: true }),
       el('div', { className: 'leads-row leads-more' }, [el('button', { className: 'btn', id: 'biz-more', type: 'button', textContent: '載入更多', hidden: true })]),
       el('div', { className: 'chattel-legend' }, [el('span', {}, [el('i', { className: 'swatch is-up' }), ' 在我的分公司轄區'])]),
-      el('p', { className: 'muted leads-foot', textContent: '資料來源：財政部財政資訊中心「全國營業（稅籍）登記資料」（每月更新），只留新北市、獨資或合夥、資本額 50 萬以上、非分公司；GitHub Actions 每月抓。負責人與正式資本額來自新北市商業登記清冊；「只有稅籍登記」的是沒辦商業登記的（小規模營業人可免辦），商工登記查不到、資本額是自填的。電話一律沒有。「本月新設立／本月變更」是經濟部「商業每月登記資料清冊」（新北市，次月初產製，Actions 每月抓，留最近 6 期）；名單裡的商行有在本期清冊出現的，卡片上標 🔔。「已在名單」是在這台瀏覽器裡比對的，名單不會上傳。' }),
+      el('p', { className: 'muted leads-foot', textContent: '資料來源：財政部財政資訊中心「全國營業（稅籍）登記資料」（每月更新），只留新北市、獨資或合夥、資本額 500 仟以上、非分公司；GitHub Actions 每月抓。負責人與正式資本額來自新北市商業登記清冊；「只有稅籍登記」的是沒辦商業登記的（小規模營業人可免辦），商工登記查不到、資本額是自填的。電話一律沒有。「本月新設立／本月變更」是經濟部「商業每月登記資料清冊」（新北市，次月初產製，Actions 每月抓，留最近 6 期）；名單裡的商行有在本期清冊出現的，卡片上標 🔔。「已在名單」是在這台瀏覽器裡比對的，名單不會上傳。' }),
     );
   }
 

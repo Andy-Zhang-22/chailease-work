@@ -141,13 +141,12 @@
 
   const wan = (n) => {
     const v = Number(n) || 0;
-    if (v >= 1e8) return `${(Math.round(v / 1e7) / 10).toLocaleString()} 億`;
-    return `${Math.round(v / 1e4).toLocaleString()} 萬`;
+    return `${Math.round(v / 1000).toLocaleString('en-US')} 仟`;   // 版本 530：中租內部用仟元
   };
 
   /**
    * 詳細頁那幾行。asOf：資料算到哪一天（今年寫「到 M/D」）。回 { main, note }；一件都沒有回 null。
-   * 例：main「📊 近年得標（只算它自己得標的）：2026 到 12/4 7,166 萬（5 件）｜2025 6,970 萬（6 件）｜…」
+   * 例：main「📊 近年得標（只算它自己得標的）：2026 到 12/4 71,660 仟（5 件）｜2025 69,700 仟（6 件）｜…」
    */
   function lines(s, today) {
     if (!s || !s.y) return null;

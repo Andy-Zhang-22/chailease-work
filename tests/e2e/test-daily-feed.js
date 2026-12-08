@@ -109,7 +109,7 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  // 版本 451（照約訪率重排）：商行固定約 1/3（額度 5＝商行 2、公司 3）；公司照證據順序——本期增資的登記清冊三家（D 層）先，跟同業借的三家動保挪到 E 層、跟剛做進出口（晨光）一起，這輪沒輪到；只有請人／發票的不挑
  chk(fed.length===5 && fed.filter(f=>/商行|企業社/.test(f.company)).length===2, `額度 5（版本 451）：商行固定約 1/3（2 家）、公司 3 家：${fed.map(f=>f.company).join('|')}`);
  const ec=await pg.evaluate(async()=>(await window.Einv.dailyCandidates()).map(r=>r.name+'|'+r._why));
- chk(ec.length===2 && /^新開發票有限公司\|符合：利率不敏感（剛開電子發票）、有電話、資本額 300～6,000 萬、我的分公司、成立 2～7 年、剛導入 3 個月內$/.test(ec[0]), `剛開電子發票的候選照優先順序、寫符合哪幾條：${ec.join(' / ')}`);
+ chk(ec.length===2 && /^新開發票有限公司\|符合：利率不敏感（剛開電子發票）、有電話、資本額 3,000～60,000 仟、我的分公司、成立 2～7 年、剛導入 3 個月內$/.test(ec[0]), `剛開電子發票的候選照優先順序、寫符合哪幾條：${ec.join(' / ')}`);
  chk(!fed.some(f=>/請人|名祿|晨光|發票/.test(f.company)), `不保底：只有請人、進出口、發票訊號的這輪沒輪到：${fed.map(f=>f.company).join('|')}`);
  // 版本 489（使用者 12/06 選「拿掉行業剔除＋同業借退回」）：只跟同業借、沒有成長訊號的三家（禾泰、泓宇、巨鎰）退回後面，本期增資的三家先；本期擴張的甲一照舊剔除
  chk(['乙二機械股份有限公司','丙三工程有限公司','丁四貿易有限公司'].every(n=>fed.some(f=>f.company===n)) && !fed.some(f=>/禾泰|泓宇|巨鎰|甲一/.test(f.company)), `本期增資的三家先；只跟同業借的三家（版本 489 退回）這輪沒輪到、本期擴張的甲一照舊剔除：${fed.map(f=>f.company).join('|')}`);
@@ -131,15 +131,15 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  chk(fed2.length===10, `再補之後 10 家：${fed2.join('|')}`);
  chk(['禾泰精密工業有限公司','泓宇塑膠射出有限公司','巨鎰金屬製品有限公司'].every(n=>fed2.includes(n)) && !fed2.includes('昱昌汽車貨運股份有限公司') && !fed2.some(n=>/名祿|新開發票/.test(n)), `再補那輪：跟同業借的三家動保進來（昱昌刪過不挑）；只有請人、只有發票的沒有需求證據，不挑（版本 451）：${fed2.join('|')}`);
  chk(/每日新名單，符合：跟同業借（新鑫）(\n|$)/.test(await pg.evaluate(async()=>(await window.Store.allRecords()).find(r=>r.company==='禾泰精密工業有限公司').notesRaw)), '禾泰（跟同業借）再補那輪進來，訪談內容寫符合哪一條');
- chk(fed2.includes('新莊好商行') && fed2.includes('只有稅籍商行') && !fed2.some(n=>/板橋企業社|新設小商行/.test(n)), `商行／企業社固定約 1/3（版本 451，第一輪就進來）：500 萬以上＋成立 5 年內的先（比資本額 6,000 萬但 8 年的只有稅籍商行前面；成立 10 年以上的不挑（版本 469，原本是沉到最後），所以它設 8 年）：${fed2.filter(n=>/商行|企業社/.test(n)).join('、')}`);
- chk(/符合：資本額 500 萬以上＋成立 5 年內/.test(await pg.evaluate(async()=>(await window.Store.allRecords()).find(r=>r.company==='新莊好商行').notesRaw)), '新莊好商行落在第一級，寫在訪談內容');
+ chk(fed2.includes('新莊好商行') && fed2.includes('只有稅籍商行') && !fed2.some(n=>/板橋企業社|新設小商行/.test(n)), `商行／企業社固定約 1/3（版本 451，第一輪就進來）：5,000 仟以上＋成立 5 年內的先（比資本額 60,000 仟但 8 年的只有稅籍商行前面；成立 10 年以上的不挑（版本 469，原本是沉到最後），所以它設 8 年）：${fed2.filter(n=>/商行|企業社/.test(n)).join('、')}`);
+ chk(/符合：資本額 5,000 仟以上＋成立 5 年內/.test(await pg.evaluate(async()=>(await window.Store.allRecords()).find(r=>r.company==='新莊好商行').notesRaw)), '新莊好商行落在第一級，寫在訪談內容');
  const bc=await pg.evaluate(async()=>(await window.Biz.dailyCandidates()).map(r=>r.name+'|'+r._why));
- chk(JSON.stringify(bc)===JSON.stringify(['新莊雜貨商行|符合：資本額 500 萬以上＋成立 5 年內','免用發票商行|符合：資本額 500 萬以上＋成立 5 年內','十六年老商行|符合：資本額 500 萬以上＋成立 5 年以上','新設小商行|符合：資本額 200 萬以上＋成立 5 年內','板橋企業社|基準都不符，補位']), `商行那頁的順序只看資本額跟成立年、收現金的照樣列（新莊好商行、只有稅籍商行已進名單）：${bc.join(' / ')}`);
- chk(!fed2.includes('老早過期有限公司') && fed2.includes('泓宇塑膠射出有限公司'), `版本 436（要找貸放 800～3,000 萬的客戶）：查不到資本額的，動保跟別家單件擔保 800 萬以上才挑（泓宇 950 萬挑、老早過期 300 萬不挑）：${fed2.join('|')}`);
+ chk(JSON.stringify(bc)===JSON.stringify(['新莊雜貨商行|符合：資本額 5,000 仟以上＋成立 5 年內','免用發票商行|符合：資本額 5,000 仟以上＋成立 5 年內','十六年老商行|符合：資本額 5,000 仟以上＋成立 5 年以上','新設小商行|符合：資本額 2,000 仟以上＋成立 5 年內','板橋企業社|基準都不符，補位']), `商行那頁的順序只看資本額跟成立年、收現金的照樣列（新莊好商行、只有稅籍商行已進名單）：${bc.join(' / ')}`);
+ chk(!fed2.includes('老早過期有限公司') && fed2.includes('泓宇塑膠射出有限公司'), `版本 436（要找貸放 8,000～30,000 仟的客戶）：查不到資本額的，動保跟別家單件擔保 8,000 仟以上才挑（泓宇 9,500 仟挑、老早過期 3,000 仟不挑）：${fed2.join('|')}`);
  chk(!fed2.includes('十六年老商行'), `版本 469（使用者 12/02：「商行的部分如果沒有滿足成立年的條件就不用給我了」）：成立 15 年以上（版本 527 起）的商行條件再好也不挑，商行那頁照樣列：${fed2.filter(x=>/商行|企業社/.test(x)).join('|')}`);
  chk(!fed2.includes('新莊雜貨商行') && !fed2.includes('免用發票商行'), `版本 429：零售的、不開發票的商行條件再好也不挑：${fed2.join('|')}`);
- chk(fed2.includes('只有稅籍商行') && !fed2.includes('板橋企業社'), `再補的商行是只有稅籍商行（500 萬以上＋5 年以上），板橋企業社還沒輪到：${fed2.filter(x=>/商行|企業社/.test(x)).join('|')}`);
- chk(/符合：3 個月內到期、我的分公司、500 萬以上/.test(await pg.evaluate(async()=>{ const r=(await window.Store.allRecords()).find(r=>r.company==='自家客戶有限公司'); return r?r.notesRaw:''; })) || !fed2.includes('自家客戶有限公司'), '中租自家的不算同業，排在後面補位');
+ chk(fed2.includes('只有稅籍商行') && !fed2.includes('板橋企業社'), `再補的商行是只有稅籍商行（5,000 仟以上＋5 年以上），板橋企業社還沒輪到：${fed2.filter(x=>/商行|企業社/.test(x)).join('|')}`);
+ chk(/符合：3 個月內到期、我的分公司、5,000 仟以上/.test(await pg.evaluate(async()=>{ const r=(await window.Store.allRecords()).find(r=>r.company==='自家客戶有限公司'); return r?r.notesRaw:''; })) || !fed2.includes('自家客戶有限公司'), '中租自家的不算同業，排在後面補位');
  chk(fed.every(f=>f.nextDate===TODAY), `都排在今天：${[...new Set(fed.map(f=>f.nextDate))].join('|')}`);
  chk(fed.every(f=>/^每日新名單-2026-10-05(-補1)?\.csv$/.test(f.source)), `來源名稱帶日期，再補的另外取名：${[...new Set(fed.map(f=>f.source))].join('|')}`);
  const ht=await pg.evaluate(async()=>{ const r=(await window.Store.allRecords()).find(r=>r.company==='禾泰精密工業有限公司'); return r?{notes:r.notesRaw.slice(0,60),founded:r.founded}:null; }); chk(ht && /動保：新鑫/.test(ht.notes) && ht.founded==='2022', `動保的備註與成立年進來（只挑成立 5 年內）：${ht&&ht.notes} / ${ht&&ht.founded}`);
@@ -175,7 +175,7 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  await pg.evaluate(()=>window.switchTab('chattel')); await pg.waitForSelector('#chattel-cards .card'); await pg.locator('#chattel-fDue .chip:has-text("全部")').click(); await pg.waitForTimeout(200);
  await pg.evaluate(()=>window.switchTab('leads')); await pg.waitForTimeout(300); await pg.locator('#leads-fInd .chip:has-text("批發零售")').click(); await pg.waitForTimeout(200);
  const cand=await pg.evaluate(async()=>{ const c=await window.Chattel.dailyCandidates(); const l=await window.Leads.dailyCandidates(); return {c:c.map(r=>r.cust.name), l:l.map(r=>r['公司名稱'])}; });
- chk(cand.c.length===2 && cand.c.includes('自家客戶有限公司') && cand.c.includes('老早過期有限公司') && !cand.c.includes('昱昌汽車貨運股份有限公司') && cand.l.includes('甲一精密有限公司') && cand.l.length<=2 && !cand.l.includes('丁四貿易有限公司'), `兩輪挑完：動保只剩跟中租借的自家客戶、擔保只有 300 萬又查不到資本額的老早過期（版本 436：規模看不出來不挑）（以前刪掉的昱昌分頁也不列）、登記清冊剩被剔除的甲一（本期擴張）；跟畫面篩選無關：${JSON.stringify(cand)}`);
+ chk(cand.c.length===2 && cand.c.includes('自家客戶有限公司') && cand.c.includes('老早過期有限公司') && !cand.c.includes('昱昌汽車貨運股份有限公司') && cand.l.includes('甲一精密有限公司') && cand.l.length<=2 && !cand.l.includes('丁四貿易有限公司'), `兩輪挑完：動保只剩跟中租借的自家客戶、擔保只有 3,000 仟又查不到資本額的老早過期（版本 436：規模看不出來不挑）（以前刪掉的昱昌分頁也不列）、登記清冊剩被剔除的甲一（本期擴張）；跟畫面篩選無關：${JSON.stringify(cand)}`);
  // 今天不打了：今天排著的全部挪到下一個上班日（10/5 一 → 10/6 二）
  await pg.click('.tab[data-tab="all"]'); await pg.waitForTimeout(300);
  const dueNow=await pg.evaluate(()=>window.customerViews().filter(v=>v.nextDate==='2026-10-05'&&!v.blocked).length);
