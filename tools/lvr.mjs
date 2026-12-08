@@ -75,6 +75,81 @@ export function recentSeasons(n, now = new Date()) {
   return out;
 }
 
+/* ---------------- 季檔＋每 10 天的當期檔（版本 521） ---------------- */
+// 使用者 2026/12/08 問「實價登錄名單是多久更新一次」「每天嗎」→ 只抓季檔時最新只到上一季（12 月時只到 9 月底的申報），
+// 改抓每 10 天的當期檔「好啊」「你試試」。2026/12/08 在 Actions 上探路確認：
+//   季檔 DownloadSeason?season=115S3 ＝那一季（7/1～9/21）每 10 天發布的合起來；之後的發布在季檔出來前只有：
+//   DownloadHistory?type=history&fileName=YYYYMMDD（每月 1、11、21 日發布的，最新那一期要等下一期發布後才有，之前回 441 bytes 的「系統訊息」頁）
+//   Download?type=zip&fileName=lvr_landcsv.zip（最新那一期）。格式跟季檔一樣（a／f／h_lvr_land_a／c.csv，有「編號」欄）。
+//   跟 115S3 的編號重複 0 筆；租賃檔是發布前 1～2 個旬的起租日（12/01 那期是 10/11～10/20 起租），買賣多半是前 1～3 個月成交。
+export const LVR_SEASON = (season) => `https://plvr.land.moi.gov.tw/DownloadSeason?season=${season}&type=zip&fileName=lvr_landcsv.zip`;
+export const LVR_RELEASE = (ymd) => `https://plvr.land.moi.gov.tw/DownloadHistory?type=history&fileName=${ymd}`;
+export const LVR_LATEST = 'https://plvr.land.moi.gov.tw/Download?type=zip&fileName=lvr_landcsv.zip';
+
+/** 季別（115S3）的下一季第一天之後、到 now 為止的每 10 天發布日（YYYYMMDD，西元） */
+export function releasesAfter(season, now = new Date()) {
+  const m = /^(\d+)S([1-4])$/.exec(season || '');
+  if (!m) return [];
+  let y = Number(m[1]) + 1911; let mo = Number(m[2]) * 3 + 1;   // 下一季第一個月
+  if (mo > 12) { mo = 1; y += 1; }
+  const out = [];
+  const end = Number(`${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`);
+  for (;;) {
+    for (const d of [1, 11, 21]) {
+      const ymd = `${y}${String(mo).padStart(2, '0')}${String(d).padStart(2, '0')}`;
+      if (Number(ymd) > end) return out;
+      out.push(ymd);
+    }
+    mo += 1; if (mo > 12) { mo = 1; y += 1; }
+  }
+}
+
+/** 是不是 zip（抓不到時網站回 200 的 HTML「系統訊息」頁） */
+const isZip = (buf) => buf && buf.length > 1000 && buf[0] === 0x50 && buf[1] === 0x4b;
+
+/**
+ * 最近 n 季的季檔，加上最新那季之後還沒進季檔的每 10 天發布檔 → [{ label, buf, season }]（season：是季檔就是季別）。
+ * 每個抓不到的印一行跳過；全部抓不到回 []。同一筆交易可能同時在當期檔與日後的季檔，用 freshRows 以「編號」去重。
+ */
+export async function fetchLvrZips({ seasons = 13, now = new Date(), ua = 'Mozilla/5.0', log = console.log, get = fetch } = {}) {
+  const out = [];
+  const grab = async (label, url) => {
+    try {
+      const res = await get(url, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(300000) });
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (!res.ok || !isZip(buf)) { log(`實價登錄 ${label}：HTTP ${res.status}（${buf.length} bytes），還沒發布，跳過`); return null; }
+      return buf;
+    } catch (e) { log(`實價登錄 ${label}：${e.message}，跳過`); return null; }
+  };
+  let newest = '';
+  for (const s of recentSeasons(seasons, now)) {
+    const buf = await grab(s, LVR_SEASON(s));
+    if (buf) { out.push({ label: s, buf, season: s }); if (!newest) newest = s; }
+  }
+  if (!newest) return out;
+  for (const ymd of releasesAfter(newest, now)) {
+    const buf = await grab(`${ymd} 那期`, LVR_RELEASE(ymd));
+    if (buf) out.push({ label: `${ymd} 那期`, buf, season: '' });
+  }
+  const latest = await grab('最新一期', LVR_LATEST);
+  if (latest) out.push({ label: '最新一期', buf: latest, season: '' });
+  return out;
+}
+
+/** 表格只留沒看過的「編號」（第一列中文表頭、第二列英文表頭照留）；seen 會被加進去。沒有編號欄的照原樣回 */
+export function freshRows(table, seen) {
+  const h = (table[0] || []).map((x) => String(x).trim());
+  const i = h.indexOf('編號');
+  if (i < 0) return table;
+  return table.filter((r, k) => {
+    if (k < 2) return true;
+    const id = String(r[i] || '').trim();
+    if (!id) return true;
+    if (seen.has(id)) return false;
+    seen.add(id); return true;
+  });
+}
+
 /** 實價登錄買賣 CSV 的表格 → 交易（只留廠房／廠辦） */
 export function dealsOf(table, city) {
   const h = (table[0] || []).map((x) => String(x).trim());
