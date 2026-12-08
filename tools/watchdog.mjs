@@ -37,6 +37,8 @@ export const JOBS = [
   { file: 'monthly-industry.yml', name: '產業名單（含剛租／剛買辦公室）', every: 'month', days: [3, 14, 23], due: 13, inputs: {} },
   { file: 'monthly-fx.yml', name: '可談外幣', every: 'month', day: 15, due: 13, inputs: {} },
   { file: 'monthly-govnews.yml', name: '政府公告', every: 'month', day: 16, due: 13, inputs: {} },
+  { file: 'monthly-openfun.yml', name: '歐噴其他資料', every: 'month', day: 17, due: 13, inputs: {} },
+  { file: 'monthly-changes.yml', name: '公司變更歷程', every: 'month', day: 18, due: 13, inputs: {} },
   { file: 'monthly-factory.yml', name: '新設工廠（含剛買／剛租廠房）', every: 'month', days: [3, 13, 20, 23], due: 13, inputs: {} },
 ];
 // 失敗就重新執行同一次（輸入是電腦推上來的檔案）
