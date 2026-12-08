@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-521';
+  const APP_VERSION = '20261208-522';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6466,14 +6466,31 @@
     ...(window.Factory && window.Factory.placeOf ? window.Factory.placeOf(tax) : []),
     ...(window.Industry && window.Industry.placeOf ? window.Industry.placeOf(tax) : []),
   ];
+  /** 比地址是不是同一戶用：半形、去空白、台→臺、拿掉「○○里」「○鄰」 */
+  const placeAddrKey = (a) => String(a || '').replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\s/g, '').replace(/台/g, '臺')
+    .replace(/([區鄉鎮])[^\d區鄉鎮路街段巷弄號]{1,3}里/, '$1').replace(/\d+鄰/, '');
   function detailPlace(r) {
     const tax = String(r.taxId || '').replace(/\D/g, '');
     if (tax.length !== 8 || !window.Factory || !window.Industry) return null;
-    const p = el('p', { className: 'brief-place', hidden: true });
+    const p = el('div', { className: 'brief-place', hidden: true });
     const fill = () => {
       const lines = placeLines(tax);
       if (!lines.length || !p.hidden) return;
-      p.textContent = `🏢 ${lines.join('；')}`;
+      // 版本 522（使用者 12/08「實價登錄的地址為甚麼沒有在詳細頁上」）：每一句底下帶買／租的那一戶門牌，點了開地圖；跟登記地址同一戶的寫出來
+      const reg = placeAddrKey(r.addressRegistered || r.address);
+      const seen = new Set();
+      lines.forEach(({ text, address, note }) => {
+        p.append(el('p', { className: 'brief-place-what', textContent: `🏢 ${text}` }));
+        const k = placeAddrKey(address);
+        if (!address || seen.has(k)) return;
+        seen.add(k);
+        p.append(el('p', { className: 'brief-place-addr' }, [
+          '📍 這一戶：',
+          el('a', { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`, target: '_blank', rel: 'noopener', textContent: address }),
+          reg ? el('span', { className: 'muted', textContent: k === reg ? '（就是登記地址）' : '（跟登記地址不同）' }) : '',
+          note ? el('span', { className: 'muted', textContent: `　${note}` }) : '',
+        ]));
+      });
       p.title = '內政部實價登錄（近三年）對工廠登記／公司登記地址：這一戶成交或起租後才搬進來、登記的。沒有買方名稱，也可能是房東，電話確認';
       p.hidden = false;
       p.dispatchEvent(new Event('place-ready'));
