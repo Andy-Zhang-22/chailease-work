@@ -363,6 +363,8 @@ details.detail-more[open] > summary::before { content: '▾ '; }
 .detail-brief { margin: 6px 0 2px; padding: 8px 10px; border-left: 3px solid var(--primary); background: var(--surface, rgba(0,0,0,.03)); border-radius: 4px; }
 .detail-brief p { margin: 0; font-size: 14px; line-height: 1.5; }
 .detail-brief .brief-why { color: var(--muted); font-size: 13px; }
+/* 版本 520：剛買／剛租廠房、辦公室——打電話的開場白，放在挑它的原因上面、字粗一點 */
+.detail-brief .brief-place { font-weight: 600; color: var(--primary); }
 .detail-grid {
   display: grid; grid-template-columns: 84px 1fr; gap: 7px 12px;
   margin: 16px 0; font-size: 14px;
