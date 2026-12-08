@@ -1,0 +1,53 @@
+# 每月歐噴其他資料（版本 536）：全國勞動違規（欠薪）、重大欠稅、破產／清算、金管會裁罰（剔除用），預售屋建案、縣市補助（籤）
+# → leads/openfun/index.json（只有統編、日期、種類）。要 repo secret OPENFUN_TOKEN。記錄只印筆數。
+name: 每月歐噴其他資料
+
+on:
+  schedule:
+    - cron: '37 19 16 * *'   # 每月 17 日台灣 03:37（政府公告之後）
+  workflow_dispatch:
+  # 抓取程式或這份排程改了、合進 main 就跑一次（第一次上線也靠這個把資料抓進來）
+  push:
+    branches: [main]
+    paths:
+      - 'tools/fetch-openfun.mjs'
+      - '.github/workflows/monthly-openfun.yml'
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-openfun
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: 查歐噴其他資料
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
+        run: |
+          node tools/fetch-openfun.mjs | tee fetch-openfun.log
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-openfun.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 存回 repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A leads/openfun
+          if git diff --cached --quiet; then echo "沒有變動"; exit 0; fi
+          git commit -m "歐噴其他資料：$(date -u +%Y-%m-%d)"
+          git pull --rebase -X theirs origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
