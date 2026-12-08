@@ -1,5 +1,5 @@
 // 詳細頁顯示剛買／剛租（版本 520）：名單上的客戶，統編對得到新設工廠（剛買廠房、剛租廠房）或產業名單（剛買辦公室／廠辦、剛搬進新租辦公室）的，
-// 公司名底下那塊寫「🏢 …」，底下帶買／租的那一戶門牌（版本 521，跟登記地址同不同也寫），在挑它的原因上面；訪談內容沒寫也看得到（以前加進來的也有）；對不到的不顯示；只有這一句時那塊也要出現
+// 公司名底下那塊寫「🏢 …」，底下帶買／租的那一戶門牌（版本 522，跟登記地址同不同也寫），在挑它的原因上面；訪談內容沒寫也看得到（以前加進來的也有）；對不到的不顯示；只有這一句時那塊也要出現
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};

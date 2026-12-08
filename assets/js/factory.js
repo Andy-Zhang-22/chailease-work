@@ -534,7 +534,7 @@
     ...(r.rented ? [`剛租廠房（${ymLabel(r.rented.ym)}${r.rented.price ? `，月租 ${wan(r.rented.price)}` : ''}）`] : [])];
   /**
    * 名單上的客戶（詳細頁用）：統編 → [{ text: 剛買／剛租廠房那句, address: 那一戶的門牌 }]，沒有回 []。
-   * 實價登錄是跟工廠登記地址比到同一戶（同門牌同樓層）才算，所以那一戶就是這裡的工廠地址（版本 521）；
+   * 實價登錄是跟工廠登記地址比到同一戶（同門牌同樓層）才算，所以那一戶就是這裡的工廠地址（版本 522）；
    * 同一家好幾個廠時 factory.csv 只留一個，不一定是買／租的那個，note 寫出來。
    */
   const placeOf = (taxId) => { const r = lookup(taxId); return r ? placeSignals(r).map((text) => ({ text, address: r.address || '', note: r.factories > 1 ? `這家有 ${r.factories} 個廠，這裡只記最近登記的一個，買／租的可能是另一個` : '' })) : []; };

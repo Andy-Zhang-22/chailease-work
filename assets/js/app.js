@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-521';
+  const APP_VERSION = '20261208-522';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6476,7 +6476,7 @@
     const fill = () => {
       const lines = placeLines(tax);
       if (!lines.length || !p.hidden) return;
-      // 版本 521（使用者 12/08「實價登錄的地址為甚麼沒有在詳細頁上」）：每一句底下帶買／租的那一戶門牌，點了開地圖；跟登記地址同一戶的寫出來
+      // 版本 522（使用者 12/08「實價登錄的地址為甚麼沒有在詳細頁上」）：每一句底下帶買／租的那一戶門牌，點了開地圖；跟登記地址同一戶的寫出來
       const reg = placeAddrKey(r.addressRegistered || r.address);
       const seen = new Set();
       lines.forEach(({ text, address, note }) => {
