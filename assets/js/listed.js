@@ -58,11 +58,10 @@
     if (t.getMonth() + 1 < dt.m || (t.getMonth() + 1 === dt.m && t.getDate() < dt.d)) n -= 1;
     return Math.max(0, n);
   }
-  /** 實收資本額（元）→ 「77.2 億」「4,644 萬」 */
+  /** 實收資本額（元）→ 「7,720,000 仟」「46,440 仟」 */
   function money(n) {
     const v = Number(n) || 0;
-    if (v >= 1e8) return `${(v / 1e8).toLocaleString('zh-TW', { maximumFractionDigits: 1 })} 億`;
-    return `${Math.round(v / 1e4).toLocaleString()} 萬`;
+    return `${Math.round(v / 1000).toLocaleString('en-US')} 仟`;   // 版本 530：中租內部用仟元
   }
   /** 商工登記的資本額是仟元（「50,000」）→ 元 */
   const thousandsToYuan = (s) => (Number(String(s || '').replace(/\D/g, '')) || 0) * 1000;
@@ -195,8 +194,8 @@
   function criteria() {
     return {
       hideBig: $('#listed-hideBig').checked,
-      min: (Number($('#listed-capMin').value) || 0) * 1e8,
-      max: (Number($('#listed-capMax').value) || 0) * 1e8 || Infinity,
+      min: (Number($('#listed-capMin').value) || 0) * 1e3,
+      max: (Number($('#listed-capMax').value) || 0) * 1e3 || Infinity,
       terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean),
       cm: customerMap(),
     };
@@ -392,7 +391,7 @@
       .map(([k, label]) => [k, label, facet('invest', (r) => investKeys(r, c.cm).has(k))]), f.invest);
     chips($('#listed-fPledge'), [['pledge', '董監有設質'], ['pledge-chair', '董事長本人有設質'], ['pledge-50', '有人設質 50% 以上'], ['pledge-total', '董監合計設質 30% 以上']]
       .map(([k, label]) => [k, label, facet('pledge', (r) => r.dynKeys && r.dynKeys.has(k))]), f.pledge);
-    chips($('#listed-fDyn'), [['news', `近 ${NEWS_DAYS} 天有重大訊息`], ['asset', '資產設備'], ['fund', '籌資'], ['deal', '投資併購'], ['people', '人事異動'], ['rename', '更名'], ['rev-fit', '營收 8,000 萬～3 億（額度 800～3,000 萬）'], ['rev-up', '營收年增 20% 以上'], ['rev-down', '營收年減 20% 以上'], ['basic', `近 ${CHANGE_DAYS} 天基本資料異動`]]
+    chips($('#listed-fDyn'), [['news', `近 ${NEWS_DAYS} 天有重大訊息`], ['asset', '資產設備'], ['fund', '籌資'], ['deal', '投資併購'], ['people', '人事異動'], ['rename', '更名'], ['rev-fit', '營收 80,000～300,000 仟（額度 8,000～30,000 仟）'], ['rev-up', '營收年增 20% 以上'], ['rev-down', '營收年減 20% 以上'], ['basic', `近 ${CHANGE_DAYS} 天基本資料異動`]]
       .map(([k, label]) => [k, label, facet('dyn', (r) => r.dynKeys && r.dynKeys.has(k))]), f.dyn);
     chips($('#listed-fMine'), [['out', '名單裡沒有'], ['in', '已在我的名單裡'], ['declined', '名單上禁止推廣']].map(([k, label]) => [k, label, facet('mine', (r) => mineKey(r, c.cm) === k)]), f.mine);
   }
@@ -470,10 +469,10 @@
       group('歸屬分公司（依上市櫃公司地址，同「規則」的劃分表）', el('div', { className: 'chips', id: 'listed-fBranch' })),
       group('產業別', el('div', { className: 'chips', id: 'listed-fInd' })),
       group('上市櫃公司本身跟我的名單比對', el('div', { className: 'chips', id: 'listed-fMine' })),
-      el('div', { className: 'leads-group' }, [el('label', {}, [el('input', { type: 'checkbox', id: 'listed-hideBig', checked: true }), ' 剔除實收資本額 50 億以上的企業'])]),
-      group('實收資本額（億元）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'listed-capMin', type: 'number', min: '0', step: '1', placeholder: '下限' }), '～',
-        el('input', { id: 'listed-capMax', type: 'number', min: '0', step: '1', placeholder: '上限' })])),
+      el('div', { className: 'leads-group' }, [el('label', {}, [el('input', { type: 'checkbox', id: 'listed-hideBig', checked: true }), ' 剔除實收資本額 5,000,000 仟以上的企業'])]),
+      group('實收資本額（仟元）', el('div', { className: 'leads-row' }, [
+        el('input', { id: 'listed-capMin', type: 'number', min: '0', step: '100000', placeholder: '下限' }), '～',
+        el('input', { id: 'listed-capMax', type: 'number', min: '0', step: '100000', placeholder: '上限' })])),
       group('關鍵字', el('input', { id: 'listed-q', type: 'search', placeholder: '公司、代號、統編、董事長、總經理、地址、投資公司名稱', autocomplete: 'off' }), 'listed-q'),
       group('排序', el('select', { id: 'listed-sort' }, [
         // 預設照最新動態（版本 460；使用者 11/30：有時間序的名單預設從最近期到最早。原本是「找名單的分頁預設都照資本額高到低」）

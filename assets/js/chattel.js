@@ -120,7 +120,7 @@
   }
   const lenderLabel = (k) => (LENDERS.find((x) => x[0] === k) || [])[1] || '其他';
   const typeShort = (t) => String(t || '').replace(/登記$/, '') || '動保';
-  const wan = (n) => (n >= 1e8 ? `${(n / 1e8).toFixed(n % 1e8 ? 1 : 0)} 億` : `${Math.round(n / 1e4).toLocaleString()} 萬`);
+  const wan = (yuan) => { const k = (Number(yuan) || 0) / 1000; return `${k > 0 && k < 1 ? k.toFixed(1) : Math.round(k).toLocaleString('en-US')} 仟`; };   // 版本 530：中租內部用仟元（名稱沒改）
   const dueText = (days) => (days == null ? '' : days < 0 ? `已過期 ${-days} 天` : days === 0 ? '今天到期' : `還有 ${days} 天到期`);
   /**
    * 寫進訪談內容的那一行。日期用 - 不用 /：主站的訪談內容會把 2026/10/14 這種當成一筆通話
@@ -239,8 +239,8 @@
 
   function criteria() {
     return {
-      min: (Number($('#chattel-amtMin').value) || 0) * 10000,
-      max: (Number($('#chattel-amtMax').value) || 0) * 10000 || Infinity,
+      min: (Number($('#chattel-amtMin').value) || 0) * 1e3,
+      max: (Number($('#chattel-amtMax').value) || 0) * 1e3 || Infinity,
       hideFin: $('#chattel-hideFin').checked,
       terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean),
       cm: customerMap(),
@@ -384,7 +384,7 @@
       textContent: open ? '收起 ▴' : `其他 ${sorted.length - SHOW} 件 ▾`,
       onclick: () => { if (open) openCases.delete(r.cust.id); else openCases.add(r.cust.id); render(); } }) : '';
     return el('div', { className: 'chattel-cases' }, [
-      el('div', { className: 'muted chattel-cases-head', textContent: `這家共 ${sorted.length} 件動保，擔保合計 ${Math.round(total / 1e4).toLocaleString()} 萬` }),   // 合計用萬，不四捨五入成「1.1 億」
+      el('div', { className: 'muted chattel-cases-head', textContent: `這家共 ${sorted.length} 件動保，擔保合計 ${wan(total)}` }),
       el('table', { className: 'chattel-table' }, [el('tbody', {}, rows)]),
       toggle,
     ]);
@@ -528,7 +528,7 @@
   // 使用者：「每天補給我的名單優先給我加入利率不敏感的客群」——跟同業（租賃／融資，不含銀行）借的排最前面，
   // 原本第三條的「同業」併進去（銀行借的不算：會拿銀行利率來比）
   // 使用者：「以最近有買設備進來的公司優先提供名單給我」——契約起算越近越前面（3 個月內 → 6 個月內 → 1 年內 → 更早），排在利率不敏感之前
-  const DAILY_PRIORITY = ['3 個月內買設備', '利率不敏感', '成立 5 年內', '3 個月內到期', '有電話', '我的分公司', '500 萬以上'];
+  const DAILY_PRIORITY = ['3 個月內買設備', '利率不敏感', '成立 5 年內', '3 個月內到期', '有電話', '我的分公司', '5,000 仟以上'];
   const RECENT_GRADE = { m3: 0, m6: 1, y1: 2, old: 3, none: 3 };
   const rateFreeOf = (r) => (isPeerCase(r) ? lenderShort(r.lender.name) : peerLenderOf(r.cust.id));
   // 分頁篩選的「利率不敏感」：跟每日新名單同一套
@@ -595,9 +595,9 @@
       group('跟我的名單比對', el('div', { className: 'chips', id: 'chattel-fMine' })),
       group('利率（跟同業借、剛擴張的，比較不在乎利率）', el('div', { className: 'chips', id: 'chattel-fRate' })),
       group('電話（貿易署出進口廠商登記對得到的）', el('div', { className: 'chips', id: 'chattel-fPhone' })),
-      group('擔保債權金額（萬元）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'chattel-amtMin', type: 'number', min: '0', step: '100', placeholder: '下限', value: '100' }), '～',
-        el('input', { id: 'chattel-amtMax', type: 'number', min: '0', step: '100', placeholder: '上限' })])),
+      group('擔保債權金額（仟元）', el('div', { className: 'leads-row' }, [
+        el('input', { id: 'chattel-amtMin', type: 'number', min: '0', step: '1000', placeholder: '下限', value: '1000' }), '～',
+        el('input', { id: 'chattel-amtMax', type: 'number', min: '0', step: '1000', placeholder: '上限' })])),
       el('div', { className: 'leads-group' }, [el('label', {}, [el('input', { type: 'checkbox', id: 'chattel-hideFin', checked: true }), ' 藏起客戶那一方也是租賃／銀行的案件（同業之間的融資，不是要打的對象）'])]),
       group('關鍵字', el('input', { id: 'chattel-q', type: 'search', placeholder: '公司、統編、金主、地址、登記編號', autocomplete: 'off' }), 'chattel-q'),
       group('排序', el('select', { id: 'chattel-sort' }, [
@@ -721,7 +721,7 @@
     $('#chattel-hidden').onclick = () => { showHidden = !showHidden; rerender(); };
     $('#chattel-reset').onclick = () => {
       f.due = 'all'; f.recent = 'all'; f.lenders.clear(); f.types.clear(); f.branches.clear(); f.districts.clear(); f.mine.clear(); f.ages.clear(); f.phone.clear(); f.rate.clear(); rateDefault().forEach((k) => f.rate.add(k)); f.q = '';
-      $('#chattel-q').value = ''; $('#chattel-amtMin').value = '100'; $('#chattel-amtMax').value = ''; $('#chattel-hideFin').checked = true; $('#chattel-sort').value = 'start';
+      $('#chattel-q').value = ''; $('#chattel-amtMin').value = '1000'; $('#chattel-amtMax').value = ''; $('#chattel-hideFin').checked = true; $('#chattel-sort').value = 'start';
       showHidden = false;
       rerender();
     };

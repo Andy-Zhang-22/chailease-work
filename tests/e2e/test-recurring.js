@@ -76,8 +76,8 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
 
  // 版本 479：營業額（萬）記在狀態；摘要檔多「成交從哪裡來」與營業額落在目標的家數（只有家數）
  await pg.locator('#cards .card:has-text("剛成交") .card-name').click(); await pg.waitForSelector('#drawerBody h2');
- await pg.fill('#drawerBody .revenue-wan','12000'); await pg.locator('#drawerBody .revenue-wan').dispatchEvent('input');
- chk(/可給額度約 1,200 萬（在目標內）/.test(await pg.textContent('#drawerBody .revenue-hint')), `營業額旁邊算可給額度：${await pg.textContent('#drawerBody .revenue-hint')}`);
+ await pg.fill('#drawerBody .revenue-wan','120000'); await pg.locator('#drawerBody .revenue-wan').dispatchEvent('input');
+ chk(/可給額度約 12,000 仟（在目標內）/.test(await pg.textContent('#drawerBody .revenue-hint')), `營業額旁邊算可給額度：${await pg.textContent('#drawerBody .revenue-hint')}`);
  await pg.locator('#drawerBody .revenue-wan').dispatchEvent('change'); await pg.waitForTimeout(400); await closeDrawer();
  const sum=await pg.evaluate(()=>{ const s=window.buildSummary(); return { rev: window.customerViews().find(v=>v.company==='剛成交有限公司').revenueWan, deals: s.deals, won: s.funnel && s.byList.main.won }; });
  chk(sum.rev===12000, `營業額存起來：${sum.rev}`);
@@ -102,7 +102,7 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
    const r2=await window.markDeals([{taxId:'71000002',dealWon:'2026-02-28',channel:'resource'}]);
    const ch=(n)=>window.customerViews().find(x=>x.company===n).channel; return { r1, r2, a: ch('丙級半年有限公司'), b: ch('沒分級有限公司'), c: window.customerViews().find(x=>x.company==='沒分級有限公司').dealWon }; });
  chk(cr.r1.channeled===2 && cr.r1.bad===1 && !cr.r2.channeled && cr.a==='resource' && cr.b==='referral' && !cr.c, `整批補怎麼來的：${JSON.stringify(cr)}`);
- chk(await pg.evaluate(()=>[window.sigName('目標行業（工程）'),window.sigName('利率不敏感（跟和潤借）'),window.sigName('剛買廠房（2026/03，4,650 萬，現在該打）')].join('|'))==='目標行業（工程）|利率不敏感|剛買廠房', '統計名稱：目標行業留分類、其他去掉括號');
+ chk(await pg.evaluate(()=>[window.sigName('目標行業（工程）'),window.sigName('利率不敏感（跟和潤借）'),window.sigName('剛買廠房（2026/03，46,500 仟，現在該打）')].join('|'))==='目標行業（工程）|利率不敏感|剛買廠房', '統計名稱：目標行業留分類、其他去掉括號');
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);

@@ -56,7 +56,7 @@ test('畫面：一列 → 卡片資料（分公司、設立年數、行業）、
   const r = B.toRecord({ '統編': '38965019', '名稱': '原味商行', '組織別': '獨資', '資本額': '1000000', '設立日期': '2022/04/13', '地址': '新北市新莊區中正路371號一樓', '行業代號': '472927', '行業': '豆類製品零售', '行業2': '雜貨店', '行業3': '', '開發票': 'Y', '負責人': '王小明' }, TODAY);
   assert.equal(r.branch.key, '新莊分公司'); assert.equal(r.district, '新莊區'); assert.equal(r.years, 4); assert.equal(B.ageOf(r), 'lt5');
   assert.deepEqual(r.inds, ['豆類製品零售', '雜貨店']); assert.equal(r.invoice, true);
-  assert.equal(B.money(1000000), '100 萬'); assert.equal(B.money(150000000), '1.5 億');
+  assert.equal(B.money(1000000), '1,000 仟'); assert.equal(B.money(150000000), '150,000 仟'); assert.equal(B.money(400), '0.4 仟');
   const csv = B.toStandardCsv([r], ['2026-10-06']);
   const rows = w.Normalize.parseCsv(csv);
   assert.equal(rows[0].join(','), '公司名稱,統編,分級,成立,資本額,電話,負責人,KEYMAN,產業別,下次聯絡日,最近聯絡日,訪談內容,地址,名單新增日期,國家');

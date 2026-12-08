@@ -147,7 +147,7 @@
   const hide = (r) => { if (taxOfRec(r).length === 8 && typeof global.srcHide === 'function') global.srcHide(taxOfRec(r)); else hidden.add(r.key); };
   const unhide = (r) => { hidden.delete(r.key); if (typeof global.srcUnhide === 'function') global.srcUnhide(taxOfRec(r)); };
 
-  const criteria = () => ({ min: (Number($('#factory-capMin').value) || 0) * 1e4, max: (Number($('#factory-capMax').value) || 0) * 1e4 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
+  const criteria = () => ({ min: (Number($('#factory-capMin').value) || 0) * 1e3, max: (Number($('#factory-capMax').value) || 0) * 1e3 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
   function passes(r, c, except) {
     return (except === 'branches' || !f.branches.size || f.branches.has(r.branch.key))
       && (except === 'districts' || !f.districts.size || f.districts.has(r.district))
@@ -202,7 +202,7 @@
   const findbiz = (taxId, text) => (taxId
     ? el('a', { href: global.Normalize.findbizUrl(taxId, text), target: '_blank', rel: 'noopener', textContent: text, title: '商工登記公示資料（開新分頁）' })
     : el('span', { textContent: text }));
-  const wan = (yuan) => `${Math.round(yuan / 1e4).toLocaleString()} 萬`;
+  const wan = (yuan) => { const k = (Number(yuan) || 0) / 1000; return `${k > 0 && k < 1 ? k.toFixed(1) : Math.round(k).toLocaleString('en-US')} 仟`; };   // 版本 530：中租內部用仟元（名稱沒改）
   const boughtText = (r) => `${ymLabel(r.bought.ym)} 成交${r.bought.price ? `，總價 ${wan(r.bought.price)}` : ''}${r.bought.type ? `（${r.bought.type.replace(/\(.*\)/, '')}）` : ''}`;
   const whenText = (r) => (r.regMonths == null ? '' : r.regMonths < 1 ? '這個月' : `${r.regMonths} 個月前`);
 
@@ -328,7 +328,7 @@
    * 優先順序（是順序不是門檻）：有電話（沒電話等於沒用）→ 資本額 300～6,000 萬 → 我的分公司（遠近）→ 成立 2～7 年
    * （Rules.ageRank，成交多半 7～8 年）→ 最近 3 個月才登記工廠；全一樣最近登記的先。
    */
-  const DAILY_PRIORITY = ['利率不敏感', '有電話', '資本額 300～6,000 萬', '我的分公司', '成立 2～7 年', '剛登記工廠 3 個月內'];
+  const DAILY_PRIORITY = ['利率不敏感', '有電話', '資本額 3,000～60,000 仟', '我的分公司', '成立 2～7 年', '剛登記工廠 3 個月內'];
   // 使用者：「每天補給我的名單優先給我加入利率不敏感的客群」——排最前面：動產擔保上跟同業（租賃／融資，不含銀行）借的，或剛登記工廠的（在擴廠，缺的是錢，不是便宜的錢）
   const peerOf = (id) => (global.Chattel && global.Chattel.peerLenderOf ? global.Chattel.peerLenderOf(id) : '');
   const rateFreeOf = (r) => {
@@ -379,7 +379,7 @@
       forId ? el('label', { htmlFor: forId, textContent: label }) : el('span', { className: 'lbl', textContent: label }), node]);
     const filters = el('details', { className: 'leads-filters', id: 'factory-filters' }, [
       el('summary', {}, [el('strong', { textContent: '篩選' })]),
-      el('p', { className: 'muted leads-hint', textContent: '籤上的數字＝套用其他條件後這一顆會剩幾家。預設篩資本額 300～6,000 萬、公司、我的分公司；要看全部就把數字清掉、籤按掉。' }),
+      el('p', { className: 'muted leads-hint', textContent: '籤上的數字＝套用其他條件後這一顆會剩幾家。預設篩資本額 3,000～60,000 仟、公司、我的分公司；要看全部就把數字清掉、籤按掉。' }),
       group('歸屬分公司（同「規則」的劃分表）', el('div', { className: 'chips', id: 'factory-fBranch' })),
       group('區', el('div', { className: 'chips', id: 'factory-fDistrict' })),
       group('什麼時候登記工廠', el('div', { className: 'chips', id: 'factory-fWhen' })),
@@ -389,9 +389,9 @@
       group('利率（跟同業借、剛擴張、剛買廠房的，比較不在乎利率）', el('div', { className: 'chips', id: 'factory-fRate' })),
       group('電話（對出進口廠商登記來的）', el('div', { className: 'chips', id: 'factory-fPhone' })),
       group('跟我的名單比對', el('div', { className: 'chips', id: 'factory-fMine' })),
-      group('資本額（萬元；查商工登記來的）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'factory-capMin', type: 'number', min: '0', step: '10', placeholder: '下限' }), '～',
-        el('input', { id: 'factory-capMax', type: 'number', min: '0', step: '10', placeholder: '上限' })])),
+      group('資本額（仟元；查商工登記來的）', el('div', { className: 'leads-row' }, [
+        el('input', { id: 'factory-capMin', type: 'number', min: '0', step: '100', placeholder: '下限' }), '～',
+        el('input', { id: 'factory-capMax', type: 'number', min: '0', step: '100', placeholder: '上限' })])),
       group('關鍵字', el('input', { id: 'factory-q', type: 'search', placeholder: '名稱、統編、地址、行業、主要產品、電話', autocomplete: 'off' }), 'factory-q'),
       group('排序', el('select', { id: 'factory-sort' }, [
         el('option', { value: 'capital', textContent: '資本額（高到低）' }),
@@ -489,7 +489,7 @@
       const defaults = () => {
         Object.values(f).forEach((v) => { if (v instanceof Set) v.clear(); }); f.q = ''; rateDefault().forEach((k) => f.rate.add(k));
         f.org.add('company'); f.branches.add(myBranch());
-        $('#factory-q').value = ''; $('#factory-capMin').value = '300'; $('#factory-capMax').value = '6000'; $('#factory-sort').value = 'capital'; showHidden = false;
+        $('#factory-q').value = ''; $('#factory-capMin').value = '3000'; $('#factory-capMax').value = '60000'; $('#factory-sort').value = 'capital'; showHidden = false;
       };
       $('#factory-reset').onclick = () => { defaults(); rerender(); };
       $('#factory-reset').textContent = '回到預設篩選';
