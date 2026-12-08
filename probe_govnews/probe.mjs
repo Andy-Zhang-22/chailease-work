@@ -54,24 +54,26 @@ async function main() {
   // 3. 對商工登記（g0v）
   const list = [...names.keys()];
   const info = {};
-  for (let i = 0; i < list.length; i += 20) {
-    const batch = list.slice(i, i + 20);
+  console.log('名字樣本：' + list.slice(0, 25).join('、'));
+  let dbg = 0;
+  for (const nm of list) {
     try {
-      const r = await fetch(`https://company.g0v.ronny.tw/api/bulksearch?names=${encodeURIComponent(batch.join(';'))}`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-      const arr = await r.json();
-      for (const x of arr) {
-        const res = x.result; const d = res && (res.data ? (Array.isArray(res.data) ? res.data[0] : res.data) : res);
-        if (d) info[x.query] = d;
-      }
-    } catch (e) { console.log('g0v 失敗', String(e).slice(0, 120)); }
-    await sleep(400);
+      const r = await fetch(`https://company.g0v.ronny.tw/api/search?q=${encodeURIComponent(nm)}&alive_only=true&page=1`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+      const t = await r.text();
+      if (dbg < 2) { console.log('g0v 回應', r.status, t.slice(0, 300)); dbg++; }
+      const j = JSON.parse(t);
+      const arr = Array.isArray(j.data) ? j.data : Object.values(j.data || {});
+      const d = arr.find((x) => (x['公司名稱'] || x['商業名稱'] || '') === nm) || null;
+      if (d) info[nm] = d;
+    } catch (e) { if (dbg < 4) { console.log('g0v 失敗', String(e).slice(0, 120)); dbg++; } }
+    await sleep(250);
   }
   if (Object.keys(info).length) console.log('g0v 一筆的鍵：', Object.keys(Object.values(info)[0]).join(','));
   const cut = new Date(); cut.setFullYear(cut.getFullYear() - 15);
   const rows = [];
   for (const nm of list) {
     const d = info[nm]; if (!d) continue;
-    const id = d['統一編號'] || d.id || d['統編'] || '';
+    const id = d['統一編號'] || d['統編'] || d.id || d['統編'] || '';
     const addr = d['公司所在地'] || d['地址'] || '';
     const cap = Number(d['資本總額(元)'] || d['資本額(元)'] || 0);
     const f = d['核准設立日期'] || {}; const fy = f.year || 0;

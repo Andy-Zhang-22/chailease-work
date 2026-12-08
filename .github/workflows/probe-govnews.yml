@@ -17,7 +17,3 @@ jobs:
         env:
           OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
           DAYS: '30'
-      - run: node probe_govnews/probe.mjs
-        env:
-          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
-          DAYS: '180'
