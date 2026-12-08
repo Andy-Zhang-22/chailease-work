@@ -1149,7 +1149,7 @@ body.has-registry-bar .update-bar { bottom: 60px; }
 .walkin-tip { margin: 0 0 6px; font-size: 13px; }
 .walkin-row b { font-size: 15px; }
 .walkin-row .walkin-name { font-size: 15px; font-weight: 700; color: var(--primary); padding: 6px 0; text-align: left; }
-/* 點公司名展開的資料（版本 524）：手機上一行一項、字大一點好讀 */
+/* 點公司名展開的資料（版本 526）：手機上一行一項、字大一點好讀 */
 .walkin-parked { margin: 4px 0 8px; font-size: 14px; }
 .walkin-parked summary { cursor: pointer; color: var(--muted); padding: 6px 0; }
 .walkin-parked-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--border); }

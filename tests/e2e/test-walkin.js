@@ -1,6 +1,6 @@
 // 順路上門（版本 513）：行事曆那天有排拜訪，底下列拜訪地點附近「沒電話的剛買／剛租」公司（新設工廠＋產業名單），
 // 同一條路 → 同一區 → 鄰區（6 公里內）排、一天最多 5 家；有電話、上網查到電話、成立 10 年以上（剛買廠房除外）、太遠的不列；
-// 每家帶開場一句、導航（從拜訪那家出發）、加入名單；過去的日子不列；點公司名展開資料（版本 524）
+// 每家帶開場一句、導航（從拜訪那家出發）、加入名單；過去的日子不列；點公司名展開資料（版本 526）
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=require('path').resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
@@ -68,13 +68,13 @@ const SEED=[ mk('1','今天拜訪甲有限公司','新北市新莊區中正路10
  const href=await r0.locator('a:has-text("導航")').getAttribute('href');
  chk(/origin=.*%E4%B8%AD%E6%AD%A3%E8%B7%AF100/.test(href) && /destination=.*%E4%B8%AD%E6%AD%A3%E8%B7%AF200/.test(href), '導航從拜訪那家出發');
  chk(/鄰區 泰山區，約 3 公里/.test(rows[4]||''), `鄰區寫區名與距離：${(rows[4]||'').replace(/\s+/g,' ')}`);
- // 看更多（版本 524）：還有 1 家（樹林，鄰區約 6 公里），按了才列、按鈕不見
+ // 看更多（版本 526）：還有 1 家（樹林，鄰區約 6 公里），按了才列、按鈕不見
  const moreBtn=pg.locator('#paneCal .walkin-more');
  chk(await moreBtn.isVisible() && /看更多（還有 1 家）/.test(await moreBtn.textContent()), `底下有看更多：${await moreBtn.textContent()}`);
  await moreBtn.click(); await pg.waitForTimeout(200);
  const all=await pg.locator('#paneCal .walkin-row').allTextContents();
  chk(all.length===6 && /庚樹林紙業/.test(all[5]) && await moreBtn.isHidden(), `按看更多列出第 6 家、按鈕收起：${all.length}`);
- // 版本 524：點公司名展開這家的資料（統編、負責人、資本額、成立、做什麼、買的那一戶、Google）；負責人當場查商工登記（這裡換成假的）
+ // 版本 526：點公司名展開這家的資料（統編、負責人、資本額、成立、做什麼、買的那一戶、Google）；負責人當場查商工登記（這裡換成假的）
  await pg.evaluate(()=>{ window.__regCalls=0; window.Registry.lookupCompany=async({taxId})=>{ window.__regCalls++; return { ok:true, data:{ taxId, owner:'王O明', status:'核准設立', capital:'20,000' } }; }; });
  const info=r0.locator('.walkin-info');
  chk(await info.isHidden(), '資料一開始收著');
@@ -86,7 +86,7 @@ const SEED=[ mk('1','今天拜訪甲有限公司','新北市新莊區中正路10
  await r0.locator('.walkin-name').click(); await pg.waitForTimeout(200);
  chk(await info.isVisible() && (await pg.evaluate(()=>window.__regCalls))===1, '再點收起、再點打開，不重查商工登記');
  if (process.env.SHOT) { await pg.setViewportSize({width:390,height:900}); await pg.waitForTimeout(300); await r0.scrollIntoViewIfNeeded(); await pg.locator('#paneCal .walkin').screenshot({path:process.env.SHOT}); await pg.setViewportSize({width:1300,height:1100}); }
- // 找不到電話，收起來（版本 524）：第二家收起來 → 不列、底下「已收起的」有它；放回來 → 回到清單；設定 walkin-parked 會同步
+ // 找不到電話，收起來（版本 526）：第二家收起來 → 不列、底下「已收起的」有它；放回來 → 回到清單；設定 walkin-parked 會同步
  await pg.locator('#paneCal .walkin-row:has-text("乙同區塑膠") button:has-text("找不到電話，收起來")').click(); await pg.waitForTimeout(300);
  let nm=(await pg.locator('#paneCal .walkin-row .walkin-name').allTextContents()).join('|');
  const pk=pg.locator('#paneCal details.walkin-parked');
