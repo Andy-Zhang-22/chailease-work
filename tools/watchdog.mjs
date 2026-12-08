@@ -35,6 +35,7 @@ export const JOBS = [
   { file: 'monthly-exclusion.yml', name: '排除訊號', every: 'month', day: 12, due: 13, inputs: {} },
   { file: 'monthly-taxind.yml', name: '稅籍行業', every: 'month', day: 13, due: 13, inputs: {} },
   { file: 'monthly-industry.yml', name: '產業名單', every: 'month', day: 14, due: 13, inputs: {} },
+  { file: 'monthly-fx.yml', name: '可談外幣', every: 'month', day: 15, due: 13, inputs: {} },
   { file: 'monthly-factory.yml', name: '新設工廠', every: 'month', day: 20, due: 13, inputs: {} },
 ];
 // 失敗就重新執行同一次（輸入是電腦推上來的檔案）
