@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-534';
+  const APP_VERSION = '20261208-535';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3119,6 +3119,8 @@
       if (tr && /^\d{4}-\d{2}$/.test(String(tr.ym || ''))) push(tr.ym, '登記進出口');
       const hi = window.Hire104 && window.Hire104.lookup ? window.Hire104.lookup(t) : null;
       if (hi && hi.grow && hi.growAt) push(hi.growAt, `徵才擴編 ${hi.grow.from}→${hi.grow.to} 件`);
+      const gn = window.GovNews && window.GovNews.lookup ? window.GovNews.lookup(t) : null;   // 版本 535
+      if (gn && gn.kind && /^\d{4}-\d{2}-\d{2}$/.test(String(gn.date || ''))) push(gn.date, `政府公告：${gn.kind}`);
     } catch (e) { console.error('公開名單的動靜', e); }
     return ev;
   }
@@ -3851,6 +3853,7 @@
     window.Exclusion ? window.Exclusion.ensureData().catch(() => null) : null,
     window.TaxInd ? window.TaxInd.ensureData().catch(() => null) : null,
     window.Fx ? window.Fx.ensureData().catch(() => null) : null,   // 版本 523：可談外幣
+    window.GovNews ? window.GovNews.ensureData().catch(() => null) : null,   // 版本 535：政府公告
   ]);
   /*
    * 每日新名單的規模門檻（版本 436；使用者 11/18：「你自動挑選的名單都是小企業居多」「我基本上要找可以貸放的額度是800-3000萬的客戶」「請以這樣的基準給我相對應的客戶名單」）：
@@ -3977,6 +3980,8 @@
       if (tax && window.Exclusion) window.Exclusion.labelsOf(tax).forEach((s) => c.signals.add(s));   // 版本 481：⚠ 拒絕往來廠商、⚠ 欠薪
       // 版本 523（使用者 12/08 要找有 OBU、外幣需求的客戶 →「請做」）：董監事有境外公司（薩摩亞、BVI…）的標「可談外幣」；只是籤，不改排序、不算需求證據
       if (tax && window.Fx) window.Fx.labelsOf(tax).forEach((s) => c.signals.add(s));
+      // 版本 535（使用者 12/08「做」）：政府公告提到在創投媒合找資金、拿參展補助、園區核准投資的，標「政府公告（創投媒合 12/08）」；只是籤，不改排序、不算需求證據
+      if (tax && window.GovNews) window.GovNews.labelsOf(tax).forEach((s) => c.signals.add(s));
       // 版本 491：稅籍主行業補上（動保、標案、進出口、登記清冊本來沒有或只有大類），對得上目標行業的標「目標行業（工程／貿易／AI 硬體）」
       c.indCode = tax && window.TaxInd ? window.TaxInd.codeOf(tax) : '';
       if (c.indCode && !c.industry) { c.industry = window.TaxInd.nameOf(c.indCode); c.indRank = window.Rules && window.Rules.industryRank ? window.Rules.industryRank(c.industry) : 1; }
@@ -10697,6 +10702,7 @@ export default {
       if (window.Industry && window.Industry.ensureData) window.Industry.ensureData().then(again).catch(() => {});
       if (window.Trade && window.Trade.ensureData) window.Trade.ensureData().then(again).catch(() => {});   // 只載資料，不畫那一頁
       if (window.Hire104 && window.Hire104.ensureData) window.Hire104.ensureData().then(again).catch(() => {});
+      if (window.GovNews) window.GovNews.ensureData().then(again).catch(() => {});   // 版本 535：政府公告
     }, 4000);
     checkForUpdate();
     dropOldDossierDb();
