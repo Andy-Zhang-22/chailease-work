@@ -1,0 +1,29 @@
+# 探路（不合併）：試算「可談外幣」訊號，結果只放 Actions 附件（保留 1 天），不寫進 repo
+name: 探路 外幣客戶試算
+on:
+  push:
+    branches: [claude/probe-obu]
+    paths: ['.github/workflows/probe-obu.yml', 'tools/probe-obu/**']
+defaults:
+  run:
+    shell: bash
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - name: 取 main 的 leads
+        run: |
+          git fetch --depth 1 origin main
+          mkdir -p /tmp/main /tmp/out
+          git archive FETCH_HEAD leads | tar -x -C /tmp/main
+      - name: 候選池
+        run: python3 tools/probe-obu/pool.py /tmp/main/leads /tmp/out/pool.json
+      - name: 出進口名冊＋g0v 董監事
+        run: python3 tools/probe-obu/probe.py /tmp/main/leads /tmp/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-obu
+          path: /tmp/out/result.json
+          retention-days: 1
