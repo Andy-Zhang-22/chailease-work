@@ -81,8 +81,13 @@ JS = r"""(() => {
   const AI_RE = /(^|[^A-Za-z])AI([^A-Za-z]|$)|人工智慧|機器學習|Machine Learning|MLOps|深度學習|Deep Learning|LLM|大語言模型|生成式|資料科學|Data Scien|演算法|GPU|CUDA|電腦視覺|Computer Vision|NLP|自然語言/i;
   const AI_EX = /業務|銷售|客服|行銷|助理|實習|講師|顧問/;   // 賣 AI 產品、教 AI 的不算在買算力
   const ai = new Map();
-  const st = window.__hire104 = { started: 0, areas: 0, areaDone: 0, pages: 0, overflow: 0, finPages: 0, aiPages: 0, retries: 0, stopped: '', finished: false, sent: false, sendError: '', resendAt: null };
-  st.poll = () => JSON.stringify({ started: !!st.started, areas: st.areas, areaDone: st.areaDone, pages: st.pages, companies: seen.size, fin: fin.size, finPages: st.finPages, ai: ai.size, aiPages: st.aiPages, retries: st.retries, overflow: st.overflow, stopped: st.stopped, finished: st.finished, sent: st.sent, sendError: st.sendError, resendAt: st.resendAt });
+  // 徵外貿（版本 528；使用者 12/08 要找有 OBU、外幣需求的客戶：「趁現在跑104查三角貿易、押匯、信用狀」「每週都要這樣去跑」）：
+  // 職缺內容提到三角貿易、押匯、信用狀＝做國際貿易、要開信用狀的公司。職稱不限，記的是對到哪個關鍵字；物流、報關、船務這些代辦的不算
+  const TRADE_KW = ['三角貿易', '押匯', '信用狀'];
+  const TRADE_EX = /物流|報關|貨運|船務|攬貨|運通|快遞|倉儲|航空貨運|海運|銀行|會計師|律師|記帳/;
+  const trade = new Map();
+  const st = window.__hire104 = { started: 0, areas: 0, areaDone: 0, pages: 0, overflow: 0, finPages: 0, aiPages: 0, tradePages: 0, retries: 0, stopped: '', finished: false, sent: false, sendError: '', resendAt: null };
+  st.poll = () => JSON.stringify({ started: !!st.started, areas: st.areas, areaDone: st.areaDone, pages: st.pages, companies: seen.size, fin: fin.size, finPages: st.finPages, ai: ai.size, aiPages: st.aiPages, trade: trade.size, tradePages: st.tradePages, retries: st.retries, overflow: st.overflow, stopped: st.stopped, finished: st.finished, sent: st.sent, sendError: st.sendError, resendAt: st.resendAt });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let win = null;
   const fromRecv = (pred, ms) => new Promise((res) => {
@@ -115,7 +120,7 @@ JS = r"""(() => {
     }
   };
   const send = async () => {
-    const body = JSON.stringify({ at: Date.now(), areas: st.areas, areaDone: st.areaDone, pages: st.pages, overflow: st.overflow, stopped: st.stopped, list: [...seen.values()], fin: [...fin.values()], ai: [...ai.values()] });
+    const body = JSON.stringify({ at: Date.now(), areas: st.areas, areaDone: st.areaDone, pages: st.pages, overflow: st.overflow, stopped: st.stopped, list: [...seen.values()], fin: [...fin.values()], ai: [...ai.values()], trade: [...trade.values()] });
     st.sendError = '';
     if (win && !win.closed) {
       const reply = fromRecv((d) => 'ok' in d, 60000);
@@ -156,20 +161,23 @@ JS = r"""(() => {
       }
     } catch (e) { st.stopped = `找公司：${(e && e.message) || e}`; }
     // 職缺搜尋：每個關鍵字最多 30 頁，連續 2 頁沒命中就換下一個；一頁一次、間隔照舊。找公司那段停了這段照跑（版本 418）
-    const search = async (kws, re_, ex, store, counter) => {
+    // byKw（版本 528）：只搜臺北、新北；記的是對到哪個關鍵字（不是職稱），一家對到好幾個就用「／」接起來；ex 也比對公司名
+    const search = async (kws, re_, ex, store, counter, byKw) => {
       for (const kw of kws) {
         let miss = 0;
         for (let p = 1; p <= 30; p++) {
           await sleep(GAP);
-          const j = await get(`/jobs/search/api/jobs?jobsource=index_s&keyword=${encodeURIComponent(kw)}&mode=s&order=1&page=${p}&pagesize=20`);
+          const j = await get(`/jobs/search/api/jobs?jobsource=index_s&keyword=${encodeURIComponent(kw)}&mode=s&order=1&page=${p}&pagesize=20${byKw ? '&area=6001001000,6001002000' : ''}`);
           const rows = Array.isArray(j && j.data) ? j.data : [];
           st[counter] += 1;
           if (!rows.length) break;
           let hit = 0;
           rows.forEach((x) => {
             const title = String((x && x.jobName) || ''); const addr = String((x && x.jobAddrNoDesc) || ''); const n = String((x && x.custName) || '');
-            if (!n || !re_.test(title) || (ex && ex.test(title)) || !/^(臺北市|台北市|新北市)/.test(addr)) return;
+            if (!n || !re_.test(title) || (ex && (ex.test(title) || (byKw && ex.test(n)))) || !/^(臺北市|台北市|新北市)/.test(addr)) return;
             hit += 1;
+            if (byKw && !`${title} ${String((x && x.description) || '')}`.includes(kw)) { hit -= 1; return; }   // 104 的關鍵字搜尋會擴大到相近的字，職稱或內容真的有這個詞才算
+            if (byKw) { const o = store.get(n); if (!o) store.set(n, { name: n, area: addr.slice(0, 6), title: kw }); else if (!o.title.split('／').includes(kw)) o.title += `／${kw}`; return; }
             if (!store.has(n)) store.set(n, { name: n, area: addr.slice(0, 6), title });
           });
           miss = hit ? 0 : miss + 1;
@@ -181,6 +189,8 @@ JS = r"""(() => {
     catch (e) { st.stopped = `${st.stopped ? st.stopped + '；' : ''}職缺搜尋：${(e && e.message) || e}`; }
     try { await search(AI_KW, AI_RE, AI_EX, ai, 'aiPages'); }   // 徵 AI 人才（版本 440）
     catch (e) { st.stopped = `${st.stopped ? st.stopped + '；' : ''}AI 職缺搜尋：${(e && e.message) || e}`; }
+    try { await search(TRADE_KW, /./, TRADE_EX, trade, 'tradePages', true); }   // 徵外貿（版本 528）
+    catch (e) { st.stopped = `${st.stopped ? st.stopped + '；' : ''}外貿職缺搜尋：${(e && e.message) || e}`; }
     await send();
     st.finished = true;
   };
@@ -253,17 +263,17 @@ def fin_map(fin):
     return m
 
 
-def build_pool(crawl, fia_rows, phones, existing, buried, today, in_pool=frozenset(), fin=None, dup_counts=None, ai=None):
+def build_pool(crawl, fia_rows, phones, existing, buried, today, in_pool=frozenset(), fin=None, dup_counts=None, ai=None, trade=None):
     """104 抓到的公司 → 這次新進候選池的（list 已排好）＋統計。crawl：[{name, area, count}]；fia_rows：正規化名 → [稅籍列]；
     in_pool：池子裡已經有的統編（版本 411：池子跨週累積，同一家再抓到就跳過，舊的那筆照留）；
     fin：徵財務主管的公司（版本 417）：排最前面、備註多一行「徵財務主管：職稱」、list 多 fin；只在職缺搜尋出現、找公司沒抓到的也收（count 算 1）。"""
-    fm = fin_map(fin); am = fin_map(ai)
+    fm = fin_map(fin); am = fin_map(ai); tm = fin_map(trade)   # tm：徵外貿對到的關鍵字（版本 528）
     crawl = list(crawl)
     have = {norm(c.get('name')) for c in crawl}
-    for x in list(fin or []) + list(ai or []):
+    for x in list(fin or []) + list(ai or []) + list(trade or []):
         n = norm(x.get('name'))
         if n and n not in have: have.add(n); crawl.append({'name': x.get('name'), 'area': x.get('area') or '', 'count': 1, 'finOnly': True})   # 只在職缺搜尋出現：件數是湊的，不拿去更新歷程
-    stats = {'crawled': len(crawl), 'hiring': 0, 'matched': 0, 'ambiguous': 0, 'noTax': 0, 'already': 0, 'lowCap': 0, 'noPhone': 0, 'dup': 0, 'fin': 0, 'ai': 0}
+    stats = {'crawled': len(crawl), 'hiring': 0, 'matched': 0, 'ambiguous': 0, 'noTax': 0, 'already': 0, 'lowCap': 0, 'noPhone': 0, 'dup': 0, 'fin': 0, 'ai': 0, 'trade': 0}
     out, seen, nophone = [], set(), []
     for c in crawl:
         if int(c.get('count') or 0) <= 0: continue
@@ -289,22 +299,23 @@ def build_pool(crawl, fia_rows, phones, existing, buried, today, in_pool=frozens
         if not tel:   # 每日新名單只進有電話的（版本 318）；版本 442 起沒電話的另外記下來，後台每天讓 Claude 上網找幾家
             stats['noPhone'] += 1
             nophone.append({'key': hit['tax'], 'name': hit['name'], 'addr': hit['addr'], 'cap': cap, 'setup': year_of(hit['setup']), 'ind': hit['ind'], 'count': int(c['count']),
-                            'fin': fm.get(n) or fm.get(strip_branch(n)) or '', 'ai': am.get(n) or am.get(strip_branch(n)) or '', 'week': week_of(today), 'day': f'{today.month}/{today.day}',
+                            'fin': fm.get(n) or fm.get(strip_branch(n)) or '', 'ai': am.get(n) or am.get(strip_branch(n)) or '', 'trade': tm.get(n) or tm.get(strip_branch(n)) or '', 'week': week_of(today), 'day': f'{today.month}/{today.day}',
                             'target': CAP_LO <= cap <= CAP_HI, 'city': hit['city']})
             continue
         title = fm.get(n) or fm.get(strip_branch(n)) or ''
-        out.append({'hit': hit, 'count': int(c['count']), 'tel': tel, 'target': CAP_LO <= cap <= CAP_HI, 'fin': title, 'ai': am.get(n) or am.get(strip_branch(n)) or ''})
+        out.append({'hit': hit, 'count': int(c['count']), 'tel': tel, 'target': CAP_LO <= cap <= CAP_HI, 'fin': title, 'ai': am.get(n) or am.get(strip_branch(n)) or '', 'trade': tm.get(n) or tm.get(strip_branch(n)) or ''})
     out.sort(key=lambda x: (not x['fin'], not x['target'], -x['count'], x['hit']['name']))
     if POOL_MAX: out = out[:POOL_MAX]
     md = f'{today.month}/{today.day}'
     lst = []
     for x in out:
         h = x['hit']
-        note = f"104 徵才中：{x['count']} 件（{md} 查）" + (f"\n徵財務主管：{x['fin']}" if x['fin'] else '') + (f"\n徵 AI 人才：{x['ai']}" if x['ai'] else '') + "\n每日新名單，符合：104 徵才中"
+        note = f"104 徵才中：{x['count']} 件（{md} 查）" + (f"\n徵財務主管：{x['fin']}" if x['fin'] else '') + (f"\n徵 AI 人才：{x['ai']}" if x['ai'] else '') + (f"\n徵外貿：{x['trade']}" if x['trade'] else '') + "\n每日新名單，符合：104 徵才中"
         row = csv_row([h['name'], h['tax'], '', year_of(h['setup']), f"{h['cap']:,}" if h['cap'] else '', x['tel'], '', '', h['ind'], DAY, '', note, h['addr'], today.isoformat(), ''])
         e = {'key': h['tax'], 'name': h['name'], 'src': '104 徵才中', 'count': x['count'], 'week': week_of(today), 'row': row}
         if x['fin']: e['fin'] = x['fin']; stats['fin'] += 1
         if x['ai']: e['ai'] = x['ai']; stats['ai'] += 1
+        if x['trade']: e['trade'] = x['trade']; stats['trade'] += 1
         lst.append(e)
     stats['pool'] = len(lst)
     stats['target'] = sum(1 for x in out if x['target'])
@@ -361,7 +372,9 @@ def apply_title(entries, items, field, label):
             note = cells[HEAD.index('訪談內容')]
             note = re.sub(r'\n?' + re.escape(label) + r'：[^\n]*', '', note)
             lines = note.split('\n')
-            at = 1 + (1 if label == '徵 AI 人才' and len(lines) > 1 and lines[1].startswith('徵財務主管') else 0)   # 財務主管那行在前、AI 在後，跟新進的一樣
+            before = {'徵 AI 人才': ('徵財務主管',), '徵外貿': ('徵財務主管', '徵 AI 人才')}.get(label, ())   # 財務主管 → AI → 外貿，跟新進的一樣
+            at = 1
+            while at < len(lines) and lines[at].startswith(before): at += 1
             lines.insert(at, f'{label}：{title}')
             cells[HEAD.index('訪談內容')] = '\n'.join(lines)
             e['row'] = csv_row(cells)
@@ -377,6 +390,11 @@ def apply_fin(entries, fin):
 def apply_ai(entries, ai):
     """徵 AI 人才（版本 440）：排序不動，只記職稱、備註多一行，網站掛訊號"""
     return apply_title(entries, ai, 'ai', '徵 AI 人才')
+
+
+def apply_trade(entries, trade):
+    """徵外貿（版本 528）：職缺提到三角貿易、押匯、信用狀；排序不動，記對到的關鍵字、備註多一行，網站掛訊號"""
+    return apply_title(entries, trade, 'trade', '徵外貿')
 
 
 def read_fia(path, wanted):
@@ -563,7 +581,8 @@ def cmd_write(a):
     crawl = res.get('list') or []
     fin = res.get('fin') or []
     ai = res.get('ai') or []
-    if not crawl and not fin and not ai:
+    trade = res.get('trade') or []
+    if not crawl and not fin and not ai and not trade:
         print(f"一家都沒抓到{('（' + res.get('stopped') + '）') if res.get('stopped') else ''}；同步檔不動。"); return 1
     today = datetime.date.fromisoformat(os.environ['HIRE104_TODAY']) if os.environ.get('HIRE104_TODAY') else datetime.date.today()   # 測試用：假裝是哪一天
     wanted = set()
@@ -584,16 +603,18 @@ def cmd_write(a):
     # 池子跨週累積（版本 411）：舊的照留，這次只加池子裡沒有的；表頭不同（以後改欄位）才整個重來
     old = h104.setting_json(data, POOL_KEY) or {}
     old_list = [x for x in (old.get('list') or []) if isinstance(x, dict) and x.get('key') and x.get('row')] if old.get('head') == ','.join(HEAD) else []
-    for x in list(fin) + list(ai):
+    for x in list(fin) + list(ai) + list(trade):
         n = norm(x.get('name')); wanted.add(n); wanted.add(strip_branch(n))
-    fia = read_fia(ensure_fia(a.fia), wanted) if (fin or ai) else fia
+    fia = read_fia(ensure_fia(a.fia), wanted) if (fin or ai or trade) else fia
     dup_counts = {}
-    lst, stats, nophone = build_pool(crawl, fia, phones, existing, buried, today, in_pool=frozenset(x['key'] for x in old_list), fin=fin, dup_counts=dup_counts, ai=ai)
+    lst, stats, nophone = build_pool(crawl, fia, phones, existing, buried, today, in_pool=frozenset(x['key'] for x in old_list), fin=fin, dup_counts=dup_counts, ai=ai, trade=trade)
     stats.update({'areas': res.get('areas'), 'pages': res.get('pages'), 'overflow': res.get('overflow'), 'stopped': res.get('stopped') or ''})
     stats['finOld'] = apply_fin(old_list, fin)
     stats['finCrawl'] = len(fin)
     stats['aiOld'] = apply_ai(old_list, ai)
     stats['aiCrawl'] = len(ai)
+    stats['tradeOld'] = apply_trade(old_list, trade)
+    stats['tradeCrawl'] = len(trade)
     stats['histOld'], stats['grow'] = apply_hist(old_list, dup_counts, week_of(today), f'{today.month}/{today.day}')
     # 沒電話的合格公司（版本 442；使用者：「找電話應該不用花太多點數吧」→ 點數每月送 US$100、不儲值、別浪費）：
     # 記進設定 hiring-pool-104-nophone，後台每天拿幾家（資本額符合且新北先）讓 Claude 上網找，找到的搬進池子、沒找到的記著不重查。
@@ -608,7 +629,7 @@ def cmd_write(a):
     stats['nophoneNew'] = len(added_np); stats['nophoneTotal'] = len(np_list); stats['nophoneTarget'] = sum(1 for x in np_list if x.get('target'))
     if added_np or len(np_list) != len(oldnp.get('list') or []):
         save_setting(spath, data, NOPHONE_KEY, {'list': np_list, 'tried': tried})
-    if not lst and not stats['finOld'] and not stats['histOld'] and not stats['aiOld']:
+    if not lst and not stats['finOld'] and not stats['histOld'] and not stats['aiOld'] and not stats['tradeOld']:
         print(f"抓了 {stats['crawled']} 家，可以新進候選池的 0 家（池子裡已有 {stats['dup']} 家）；同步檔不動。"); return 1
     merged = old_list + lst
     stats['total'] = len(merged)
@@ -620,6 +641,7 @@ def cmd_write(a):
           f"徵財務主管：職缺搜尋 {stats['finCrawl']} 家，新進池子的 {stats['fin']} 家、池子裡原有的補上 {stats['finOld']} 家。"
           f"池子裡原有的更新件數 {stats['histOld']} 家（其中徵才擴編 {stats['grow']} 家）。"
           f"徵 AI 人才：職缺搜尋 {stats['aiCrawl']} 家，新進池子的 {stats['ai']} 家、池子裡原有的補上 {stats['aiOld']} 家。"
+          f"徵外貿（三角貿易、押匯、信用狀）：職缺搜尋 {stats['tradeCrawl']} 家，新進池子的 {stats['trade']} 家、池子裡原有的補上 {stats['tradeOld']} 家。"
           f"沒電話待找 {stats['nophoneTotal']} 家（資本額符合 {stats['nophoneTarget']}；這次新增 {stats['nophoneNew']}）。已寫回同步檔（備份在 {backup}）")
     return 0
 
@@ -634,7 +656,7 @@ def cmd_status(a):
     wk = collections.Counter(x.get('week') or '（11/05 首批）' for x in (pool.get('list') or []))
     lst = pool.get('list') or []
     print(f"候選池：{len(lst)} 家（最近 {pool.get('week')}，{pool.get('day')} 寫的，那次抓了 {s.get('crawled')} 家、新進 {s.get('pool')} 家）；各週：{dict(sorted(wk.items()))}；"
-          f"徵財務主管 {sum(1 for x in lst if x.get('fin'))} 家、徵 AI 人才 {sum(1 for x in lst if x.get('ai'))} 家、後台找到電話的 {sum(1 for x in lst if x.get('hunted'))} 家")
+          f"徵財務主管 {sum(1 for x in lst if x.get('fin'))} 家、徵 AI 人才 {sum(1 for x in lst if x.get('ai'))} 家、徵外貿 {sum(1 for x in lst if x.get('trade'))} 家、後台找到電話的 {sum(1 for x in lst if x.get('hunted'))} 家")
     np = h104.setting_json(data, NOPHONE_KEY) or {}
     print(f"沒電話待找：{len(np.get('list') or [])} 家（資本額符合 {sum(1 for x in (np.get('list') or []) if x.get('target'))}）；查過沒找到 {len(np.get('tried') or {})} 家")
     return 0
