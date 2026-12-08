@@ -554,7 +554,7 @@
   const placeSignals = (r) => [...(r.moveIn ? [`${MOVE_KIND}（${moveText(r.moveIn)}）`] : []), ...(r.buyIn ? [`${BUY_KIND}（${buyText(r.buyIn)}）`] : [])];
   /**
    * 名單上的客戶（詳細頁用）：統編 → [{ text: 剛買／剛租辦公室那句, address: 那一戶的門牌 }]，沒有回 []。
-   * 實價登錄是跟稅籍營業地址比到同一戶才算，所以那一戶就是這裡的地址（版本 521）。
+   * 實價登錄是跟稅籍營業地址比到同一戶才算，所以那一戶就是這裡的地址（版本 522）。
    */
   const placeOf = (taxId) => { const r = lookup(taxId); return r ? placeSignals(r).map((text) => ({ text, address: r.address || '' })) : []; };
   function dailyFacts(r) {

@@ -27,7 +27,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { zipEntries, zipRead, inCity, districtOf, monthsAgo } from './fetch-nhi.mjs';
-import { recentSeasons, dealsOf, rentalsOf, matchBought } from './lvr.mjs';
+import { recentSeasons, dealsOf, rentalsOf, matchBought, fetchLvrZips, freshRows } from './lvr.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
@@ -45,7 +45,6 @@ const RENT_SEASONS = 13;   // 剛租廠房：租賃檔跟買賣一樣看最近 1
 const REGISTRY_ONLY = args.includes('--registry-only');
 // registry.csv 留的欄位（不含負責人、許可案號）
 const REG_HEAD = ['工廠名稱', '工廠地址', '統一編號', '工廠組織型態', '工廠登記核准日期', '工廠登記狀態', '產業類別', '主要產品'];
-const LVR = (season) => `https://plvr.land.moi.gov.tw/DownloadSeason?season=${season}&type=zip&fileName=lvr_landcsv.zip`;
 const LVR_CITY = { 臺北市: 'a', 新北市: 'f' };
 
 const csvCell = (v) => { const t = String(v == null ? '' : v); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
@@ -100,36 +99,36 @@ export const toRow = (r) => [r.taxId, r.name, r.address, r.indCode, r.industry, 
   r.bought ? r.bought.ym : '', r.bought ? r.bought.price : '', r.bought ? r.bought.type : '',
   r.rented ? r.rented.ym : '', r.rented ? r.rented.price : '', r.rented ? r.rented.type : ''];
 
-/** 實價登錄最近幾季 → 雙北的廠房／廠辦買賣（deals）＋最近 RENT_SEASONS 季的租賃（rents，版本 490）；一季都抓不到回 null */
+/** 實價登錄最近幾季＋之後每 10 天的當期檔（版本 521）→ 雙北的廠房／廠辦買賣（deals）＋租賃（rents，版本 490）；一包都抓不到回 null */
 async function fetchDeals(cities) {
-  const deals = []; const rents = []; let got = 0; let rentGot = 0;
+  const deals = []; const rents = []; let rentGot = 0;
   const rentSeasons = new Set(recentSeasons(RENT_SEASONS));
-  for (const s of recentSeasons(SEASONS)) {
+  const seenA = new Set(); const seenC = new Set();   // 同一筆可能在當期檔與日後的季檔各出現一次，用「編號」去重
+  const zips = await fetchLvrZips({ seasons: SEASONS, ua: UA });
+  for (const { label, buf, season } of zips) {
     try {
-      const res = await fetch(LVR(s), { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(300000) });
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (!res.ok || buf.length < 1000) { console.log(`實價登錄 ${s}：HTTP ${res.status}（${buf.length} bytes），跳過`); continue; }
       const ents = zipEntries(buf); let n = 0;
       for (const city of cities) {
         const L = LVR_CITY[city]; if (!L) continue;
         const e = ents.find((x) => x.name.toLowerCase() === `${L}_lvr_land_a.csv`);
-        if (!e) { console.log(`實價登錄 ${s}：沒有 ${L}_lvr_land_a.csv`); continue; }
-        const part = dealsOf(parseCsv(zipRead(buf, e).toString('utf8')), city); n += part.length; deals.push(...part);
+        if (!e) { console.log(`實價登錄 ${label}：沒有 ${L}_lvr_land_a.csv`); continue; }
+        const part = dealsOf(freshRows(parseCsv(zipRead(buf, e).toString('utf8')), seenA), city); n += part.length; deals.push(...part);
       }
+      const withRent = !season || rentSeasons.has(season);
       let rn = 0;
-      if (rentSeasons.has(s)) {
+      if (withRent) {
         for (const city of cities) {
           const L = LVR_CITY[city]; if (!L) continue;
           const e = ents.find((x) => x.name.toLowerCase() === `${L}_lvr_land_c.csv`);
-          if (!e) { console.log(`實價登錄 ${s}：沒有 ${L}_lvr_land_c.csv`); continue; }
-          const part = rentalsOf(parseCsv(zipRead(buf, e).toString('utf8')), city); rn += part.length; rents.push(...part);
+          if (!e) { console.log(`實價登錄 ${label}：沒有 ${L}_lvr_land_c.csv`); continue; }
+          const part = rentalsOf(freshRows(parseCsv(zipRead(buf, e).toString('utf8')), seenC), city); rn += part.length; rents.push(...part);
         }
         rentGot += 1;
       }
-      got += 1; console.log(`實價登錄 ${s}：廠房／廠辦買賣 ${n} 筆${rentSeasons.has(s) ? `、租賃 ${rn} 筆` : ''}`);
-    } catch (e) { console.log(`實價登錄 ${s}：${e.message}，跳過`); }
+      console.log(`實價登錄 ${label}：廠房／廠辦買賣 ${n} 筆${withRent ? `、租賃 ${rn} 筆` : ''}`);
+    } catch (e) { console.log(`實價登錄 ${label}：${e.message}，跳過`); }
   }
-  return got ? { deals, rents: rentGot ? rents : null } : null;
+  return zips.length ? { deals, rents: rentGot ? rents : null } : null;
 }
 
 async function main() {
