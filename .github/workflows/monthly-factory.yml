@@ -7,6 +7,7 @@ name: 每月新設工廠
 on:
   schedule:
     - cron: '47 19 19 * *'   # 每月 20 日台灣 03:47
+    - cron: '47 19 2,12,22 * *'   # 版本 525：再加每月 3、13、23 日（實價登錄每月 1、11、21 日發布，剛買／剛租廠房跟著每 10 天重算）
   # 公司電腦推上新的工廠清冊（tools/factory-monthly.ps1，版本 483）就用它重算
   push:
     paths: ['leads/factory/registry.csv']
