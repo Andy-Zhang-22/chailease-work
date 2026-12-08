@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-533';
+  const APP_VERSION = '20261208-534';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3884,6 +3884,15 @@
   const FOREIGN_CO_RE = /^(香港|澳門|美|日|韓|英|英屬[^商]{0,6}|德|法|荷蘭|新加坡|馬來西亞|薩摩亞|開曼群島|塞席爾|貝里斯|模里西斯|百慕達|瑞士|瑞典|義大利|加拿大|澳大利亞|澳洲|紐西蘭|泰|泰國|越南|菲律賓|印尼|印度|以色列|盧森堡|比利時|丹麥|芬蘭|挪威|奧地利|西班牙|愛爾蘭|安圭拉|巴拿馬|汶萊)商/;
   const LOGI_CODE_RE = /^(49|50|51|52|53)/;
   const PERSON_NAME_RE = /負責人/; const PERSON_PER_DAY = 1;   // 版本 511：個人／診所名義一天最多 1 家
+  /*
+   * 工程、營造、裝潢類一天最多 3 家（版本 534；使用者 12/08 看了刪除原因檢視「都做」）：
+   * 目標行業（工程）排第三群、營造業又常有新工地、剛得標，12/08 的新名單 15 家約 10 家是這類，兩天裡 5 家被按「總機不轉接」刪掉。
+   * 不剔除：照原本順序前 3 家照挑（今天已經挑進來的也算），第 4 家起跟「非必要」一樣排到最後。公司、商行合算。
+   */
+  const ENG_PER_DAY = 3;
+  const ENG_NOTE_RE = /目標行業（工程）|營造業（有工地）/;
+  const ENG_NAME_RE = /營造|裝潢|裝修/;   // 稅籍行業不是 41～43、名稱卻是營造廠、裝修公司的也算
+  const isEngC = (c) => c.target === '工程' || /^4[123]/.test(String(c.indCode || '')) || [...(c.signals || [])].some((x) => /^營造業/.test(x)) || ENG_NAME_RE.test(String(c.name || ''));
   const LOGI_IND_RE = /物流|貨運|倉儲|快遞|貨櫃|報關|船務|航運|海運|空運|^運輸/;
   const LOGI_NAME_RE = /物流|貨運|倉儲|快遞|通運|報關/;
   const FIN_NAME_RE = /銀行|租賃|融資|資融|金控|保險|信託|證券|信用合作社|農會|漁會/;
@@ -4563,10 +4572,13 @@
        */
       let personN = allViews().filter((v) => isFreshLead(v) && v.nextDate === day && PERSON_NAME_RE.test(String(v.company || ''))).length;   // 今天已經挑過的（再補時）也算
       merged.forEach((c) => { if (!c.later && PERSON_NAME_RE.test(String(c.name || ''))) { personN += 1; if (personN > PERSON_PER_DAY) c.later = '個人／診所名義'; } });
+      let engN = allViews().filter((v) => isFreshLead(v) && v.nextDate === day && (ENG_NOTE_RE.test(String(v.notesRaw || '')) || ENG_NAME_RE.test(String(v.company || '')) || /^4[123]/.test(window.TaxInd && window.TaxInd.codeOf && /^\d{8}$/.test(String(v.taxId || '')) ? String(window.TaxInd.codeOf(v.taxId) || '') : ''))).length;   // 版本 534：今天已經挑過的也算
+      merged.forEach((c) => { if (!c.later && isEngC(c)) { engN += 1; if (engN > ENG_PER_DAY) c.later = '工程類今天已滿 3 家'; } });
       const laterB = new Map(bz.map((r) => [r, laterWhyOf({ key: String(r.taxId || '').replace(/\D/g, ''), name: r.name, indCode: String(r.code || ''), industry: (r.inds && r.inds[0]) || '' })]));
       merged = merged.map((c, i) => [c, i]).sort((a, b) => Number(!!a[0].later) - Number(!!b[0].later) || a[1] - b[1]).map(([c]) => c);
+      bz.forEach((r) => { if (!laterB.get(r) && (/^4[123]/.test(String(r.code || '')) || ENG_NAME_RE.test(String(r.name || '')))) { engN += 1; if (engN > ENG_PER_DAY) laterB.set(r, '工程類今天已滿 3 家'); } });   // 版本 534：商行的工程行一起算
       bz = bz.map((r, i) => [r, i]).sort((a, b) => Number(!!laterB.get(a[0])) - Number(!!laterB.get(b[0])) || a[1] - b[1]).map(([r]) => r);
-      const later = { logistics: merged.filter((c) => c.later === '運輸倉儲').length + [...laterB.values()].filter((x) => x === '運輸倉儲').length, group: merged.filter((c) => c.later === '母公司是大企業').length + [...laterB.values()].filter((x) => x === '母公司是大企業').length, person: merged.filter((c) => c.later === '個人／診所名義').length };
+      const later = { logistics: merged.filter((c) => c.later === '運輸倉儲').length + [...laterB.values()].filter((x) => x === '運輸倉儲').length, group: merged.filter((c) => c.later === '母公司是大企業').length + [...laterB.values()].filter((x) => x === '母公司是大企業').length, person: merged.filter((c) => c.later === '個人／診所名義').length, eng: merged.filter((c) => c.later === '工程類今天已滿 3 家').length + [...laterB.values()].filter((x) => x === '工程類今天已滿 3 家').length, groupReg: 0 };
       // 時事優先（版本 458）：對得上時事的最多 perDay 家排到最前面；超過的、又沒有其他需求證據的今天不挑
       const boostMatched = merged.filter((c) => c.topic).length;
       const topicFirst = merged.filter((c) => c.topic).slice(0, boost.perDay);
@@ -4587,6 +4599,35 @@
         picks = pickMerged(strongM, mixTake, []);
         if (picks.length < mixTake) { const used = new Set(picks.map((p) => p.c.key)); picks.push(...pickMerged(merged.filter((c) => !used.has(c.key)), mixTake - picks.length, [])); }
       } else picks = pickMerged(merged, mixTake, []);
+      /*
+       * 母公司是大企業，挑之前再查一次董監事（版本 534；使用者 12/08 刪了兩家：母公司是上櫃集團、外商子公司，版本 507 的名稱與董事長比對都沒擋到 →「都做」）：
+       * 要挑的公司查 g0v 的董監事名單（Registry.corpHolders），有董監事代表上市櫃公司（統編對 leads/listed）或外國公司
+       * （不含薩摩亞、英屬維京群島這種境外控股——那多半是台灣老闆自己的控股公司）的，排到最後、換下一家，最多換三輪、查 40 家。查不到就照挑。
+       */
+      // 只在後台（每天自動挑那支）查：使用者自己按「再補」不等這一步；連續兩家連不上就不查了，照挑
+      if ((BACKEND_RUN || window.__feedGroupCheck) && window.Registry && window.Registry.corpHolders && picks.length) {
+        const checked = new Map(); let asked = 0; let fails = 0;
+        const hitOf = async (c) => {
+          if (checked.has(c.key)) return checked.get(c.key);
+          let hit = false;
+          if (/^\d{8}$/.test(c.key) && asked < 40 && fails < 2) {
+            asked += 1;
+            try {
+              const res = await window.Registry.corpHolders(c.key);
+              if (res && res.ok) hit = (res.ids || []).some((id) => bigGroup && bigGroup.listed.has(id)) || (res.foreign || []).some((n) => !(res.haven || []).includes(n));
+              else if (res && /連不上|HTTP/.test(String(res.reason || ''))) fails += 1;
+            } catch (e) { hit = false; }
+          }
+          checked.set(c.key, hit); return hit;
+        };
+        for (let round = 0; round < 3; round += 1) {
+          let changed = false;
+          for (const p of picks) { if (!p.c.later && await hitOf(p.c)) { p.c.later = '母公司是大企業'; later.groupReg += 1; changed = true; } }
+          if (!changed) break;
+          merged = merged.map((c, i) => [c, i]).sort((a, b) => Number(!!a[0].later) - Number(!!b[0].later) || a[1] - b[1]).map(([c]) => c);
+          picks = pickMerged(merged, mixTake, []);
+        }
+      }
       const pickB = bz.slice(0, bizTake);
       if (research) research.pickedStrong = picks.filter(({ c }) => strongKey(c.key)).length + pickB.filter((r) => strongKey(bizKey(r))).length;
       if (topic.q && !topic.rows.length && topic.keep.length !== topic.q.list.length) await topicSave(topic.q, topic.keep);   // 沒帶到，但佇列裡有已在名單／刪過的：照樣清掉
@@ -4795,7 +4836,7 @@
         const parts = [...delByOrigin.entries()].filter(([, d]) => d.target).map(([o, d]) => `${o} ${d.target} 家`);
         if (parts.length) host.append(el('p', { className: 'muted', textContent: `最近 90 天刪掉時選「不是目標」的：${parts.join('、')}。只是提醒，不影響排序（版本 356 拿掉排後面那條）。` }));
       }
-      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 15 年以上、資本額未達 5,000 仟或 500,000 仟以上（版本 487 從 10,000 仟放寬）（要找貸放 8,000～30,000 仟的客戶；動保上跟別家單件擔保 8,000 仟以上的不受資本額限制；剛拿到補助的放寬到 3,000 仟）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。運輸倉儲、母公司是大企業（外商、上市櫃與它的關係企業）的排最後，其他合格的挑完了才輪到（版本 507）。動保上用負責人個人名義登記的（診所、工作室）一天最多 1 家（版本 511）。商行／企業社一樣要資本額 5,000 仟以上、成立 15 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
+      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 15 年以上、資本額未達 5,000 仟或 500,000 仟以上（版本 487 從 10,000 仟放寬）（要找貸放 8,000～30,000 仟的客戶；動保上跟別家單件擔保 8,000 仟以上的不受資本額限制；剛拿到補助的放寬到 3,000 仟）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。運輸倉儲、母公司是大企業（外商、上市櫃與它的關係企業）的排最後，其他合格的挑完了才輪到（版本 507）。動保上用負責人個人名義登記的（診所、工作室）一天最多 1 家（版本 511）。工程、營造、裝潢類一天最多 3 家；挑之前查董監事，代表上市櫃或外國公司的換掉（版本 534）。商行／企業社一樣要資本額 5,000 仟以上、成立 15 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
       const bi = boostRead(todayISO());
       if (bi.themes.length) {
         const offB = el('button', { className: 'btn btn-tiny boost-off', type: 'button', textContent: '不要了' });
