@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-523';
+  const APP_VERSION = '20261208-524';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6239,7 +6239,7 @@
   }
   window.pickWalkInsFor = async (iso) => (pickWalkIns(await walkInPool(), (calEvents().get(iso) || []).filter((x) => !x.done)).map((x) => `${x.c.name}|${x.near}`));   // 測試用
   /*
-   * 順路那幾家的資料（版本 523）。
+   * 順路那幾家的資料（版本 524）。
    * 使用者 12/08（附行事曆截圖）：「我會在外訪時用這個，多半是手機在操作，無法查到客戶資訊請協助我改善」——
    * 以前列上只有名稱、地址、導航、加入名單，要知道這家是誰、做什麼得先加入名單。現在點公司名就在那一列底下展開：
    * 統編（可複製）、資本額、成立幾年、做什麼（工廠登記的產品／稅籍行業）、買或租的那一戶；負責人與登記狀態當場查商工登記（g0v 先），
@@ -6300,7 +6300,7 @@
         host.append(el('div', { className: 'cal-row walkin-row' }, [
           ...c.kinds.map((k) => el('span', { className: 'badge badge-up', textContent: k })),
           c.due ? el('span', { className: 'badge badge-pin', textContent: '現在該打' }) : '',
-          // 版本 523：點公司名展開這家的資料（外訪多半用手機，以前要先加入名單才看得到）
+          // 版本 524：點公司名展開這家的資料（外訪多半用手機，以前要先加入名單才看得到）
           el('button', { className: 'link-btn walkin-name', type: 'button', textContent: `${c.name} ▸`, 'aria-expanded': 'false', title: '看這家的資料（負責人、資本額、做什麼…）', onclick: (e) => toggleWalkInInfo(e.currentTarget, c) }),
           copyDot(c.name, `複製公司名稱 ${c.name}`, `已複製：${c.name}`),
           el('span', { className: 'muted', textContent: [many ? `${x.stop.company}${x.near === '同一條路' || x.near === '同一區' ? `的${x.near}` : `附近（${x.near}）`}` : x.near, String(c.address || '').replace(/^.{2,3}[市縣]/, '')].join('・') }),
