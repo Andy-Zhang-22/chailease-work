@@ -89,7 +89,7 @@ async function es(body, token) {
   if (!r.ok) throw new Error(`公告搜尋 HTTP ${r.status}`);
   return r.json();
 }
-async function g0v(name) {
+export async function g0v(name) {
   for (let i = 0; i < 3; i++) {
     try {
       const r = await fetch(`${G0V}?q=${encodeURIComponent(name)}&alive_only=true&page=1`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
