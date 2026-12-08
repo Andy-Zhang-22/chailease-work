@@ -26,6 +26,8 @@ const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index
    {key:'89000007',signals:['剛做進出口','目標行業（貿易）'],capital:5000000},                 // 已經查過、查得到：不動
  ].map(c=>window.webThin(c)?'後':'-').join(''));
  chk(r==='後後-----', `只有剛做進出口、資本額未達 2,500 萬、還沒查到的才排最後：${r}`);
+ const u=await pg.evaluate(()=>['89000007','89000001'].map(k=>window.webUnfound(k)).join(''));
+ chk(u==='01', `版本 538：查得到的先挑（0），還沒查過的排在後面（1）：${u}`);
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`有 ${bad} 項沒過`:'全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);

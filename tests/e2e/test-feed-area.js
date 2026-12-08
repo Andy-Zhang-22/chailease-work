@@ -20,7 +20,7 @@ const PCC=csv('統編,名稱,組織型態,地址,電話,最近決標日,標案�
  pcc('86000005','戊鄰近得標有限公司','臺北市士林區中正路5號','02-0000-4321','107/03/01')]);
 // 剛做進出口（需求證據最後一層）：本命區的己——證據比鄰近的得標弱，但在自己的區，還是先挑
 const TRADE=csv('統編,名稱,英文名稱,地址,代表人,電話,傳真,原始登記日期,核發日期,進口,出口,成立日期,資本額',[
- ['86000006','己本命貿易有限公司','','新北市泰山區明志路6號','','02-0000-8765','','2026/10/15','2026/10/15','Y','Y','107/10/01','20000000']]);
+ ['86000006','己本命貿易有限公司','','新北市泰山區明志路6號','','02-0000-8765','','2026/10/15','2026/10/15','Y','Y','107/10/01','30000000']]);   // 版本 537：只剛做進出口、資本額未達 2,500 萬的會排最後；己用 3,000 萬，照原本順序
 // 剛拿到研發補助（需求證據第一層）：外區的庚——證據最強，以前會排第一
 const IND=csv('統編,名稱,類別,地址,資本額,實收資本額,首見年月,設立日期,組織別,行業代號,行業,電話,場所,新場所年月,新場所,建照年月,建照用途,建照造價,建照種類,建照地址,補助年月,補助金額,補助計畫,補助來源',[
  ['86000007','庚外區補助有限公司','研發補助','臺北市中正區重慶南路7號','20000000','','202610','111/03/01','有限公司','259900','其他金屬製品製造','0955-666-777','','','','','','','','','202611','800000','檢測設備開發','SBIR']]);
@@ -31,9 +31,7 @@ const IDX=(f,n,extra)=>JSON.stringify({generatedAt:'2026-11-28T20:00:00.000Z',ci
  const ctx=await br.newContext({viewport:{width:1300,height:1000},serviceWorkers:'block'});
  await ctx.addInitScript(`{ const real=Date; window.__now=new real('${TODAY}T09:00:00').getTime();
    class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; }`);
- await ctx.addInitScript(()=>{try{localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('new-quota-rev','451');
-   localStorage.setItem('web-check',JSON.stringify({at:1,by:{'86000006':{ok:true,what:'假貿易公司',opener:'',src:[],at:1}}}));   // 版本 537：只剛做進出口的小公司會排最後；己已經上網查到，照原本順序
- }catch(e){}});
+ await ctx.addInitScript(()=>{try{localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('new-quota-rev','451'); }catch(e){}});
  await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
  await ctx.route('**/leads/pcc/index.json*',r=>r.fulfill({status:200,contentType:'application/json',body:IDX('pcc.csv',5,{days:180,latestDate:'2026-11-20'})}));
  await ctx.route('**/leads/pcc/pcc.csv*',r=>r.fulfill({status:200,contentType:'text/csv',body:PCC}));
