@@ -151,7 +151,7 @@ async function buildPool() {
     if (!/公司/.test(r.name)) return;
     if (r.addr && !NBT_RE.test(r.addr)) return;
     if (!(r.cap >= CAP_MIN && r.cap < CAP_MAX)) return;
-    if (r.year && thisYear - r.year > 10) return;
+    if (r.year && thisYear - r.year > 15) return;   // 版本 527：10 → 15（只有年份，差 16 年以上才算太老；跟找名單同一條線）
     out.set(t, r);
   });
   return out;
@@ -177,7 +177,7 @@ async function main() {
   const stale = (d) => !d || (Date.now() - Date.parse(d)) / 86400000 > RECHECK_DAYS;
   let todo = [...pool.keys()].filter((t) => stale(checked[t]));
   if (LIMIT) todo = todo.slice(0, LIMIT);
-  console.log(`候選 ${pool.size} 家（北北桃、資本額 500 萬～未達 5 億、成立 10 年內）；這次要查 ${todo.length} 家`);
+  console.log(`候選 ${pool.size} 家（北北桃、資本額 500 萬～未達 5 億、成立 15 年內）；這次要查 ${todo.length} 家`);
   let i = 0; let done = 0; let fail = 0; let timeUp = false;
   const worker = async () => {
     while (i < todo.length) {
@@ -193,7 +193,7 @@ async function main() {
     }
   };
   await Promise.all(Array.from({ length: CONC }, worker));
-  // 不在候選裡的（變成 10 年以上、搬出北北桃…）留著查過的日期，可談外幣只留還在候選裡的
+  // 不在候選裡的（變成 15 年以上、搬出北北桃…）留著查過的日期，可談外幣只留還在候選裡的
   Object.keys(fx).forEach((t) => { if (!pool.has(t)) delete fx[t]; });
   const byHaven = {};
   Object.values(fx).forEach((h) => { byHaven[h] = (byHaven[h] || 0) + 1; });
