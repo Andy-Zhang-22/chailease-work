@@ -50,8 +50,8 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  const card=pg.locator('#pcc-cards .card:has-text("名祿")');
  chk((await card.locator('.card-name a[href="https://company.g0v.ronny.tw/id/54867253"]').count())===1, '公司名直達商工登記頁（商號走用統編查的規則在 normalize.test.js）');
  const ct=(await card.textContent()).replace(/\s+/g,' ');
- chk(/📜 2026\/08\/05 新北市政府工務局「某公園步道工程」，決標 300 萬/.test(ct), `標案頁卡片列第二件（版本 425）：${ct.slice(0,200)}`);
- chk(/剛得標/.test(ct) && /得標 2 件/.test(ct) && /📞 02-2960-0000/.test(ct) && /🏆 2026\/09\/28 決標（1 個月前）/.test(ct) && /📜 某國小校舍整修工程/.test(ct) && /🏛 新北市政府教育局/.test(ct) && /💵 決標 1,250 萬/.test(ct) && /資本額 1,200 萬/.test(ct), `卡片：${ct.slice(0,260)}`);
+ chk(/📜 2026\/08\/05 新北市政府工務局「某公園步道工程」，決標 3,000 仟/.test(ct), `標案頁卡片列第二件（版本 425）：${ct.slice(0,200)}`);
+ chk(/剛得標/.test(ct) && /得標 2 件/.test(ct) && /📞 02-2960-0000/.test(ct) && /🏆 2026\/09\/28 決標（1 個月前）/.test(ct) && /📜 某國小校舍整修工程/.test(ct) && /🏛 新北市政府教育局/.test(ct) && /💵 決標 12,500 仟/.test(ct) && /資本額 12,000 仟/.test(ct), `卡片：${ct.slice(0,260)}`);
  chk((await card.locator('.copy-dot').count())===2 && (await card.locator('.card-meta .copy-dot').count())===1 && (await card.locator('.phone-search a').count())===4 && (await card.locator('.phone-search input').count())===0, '公司名、電話後面各有複製點；有電話的也有找電話那排，但沒有貼電話的框');
  // 清掉預設：四家都出來，沒電話的有找電話那排
  await pg.click('#pcc-reset'); await pg.waitForTimeout(200);
@@ -66,7 +66,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  await pg.evaluate(()=>{ const c=[...document.querySelectorAll('#pcc-cards .card')].find(x=>x.textContent.includes('名祿')); c.querySelector('.pcc-add-one').click(); });
  await pg.waitForTimeout(1200);
  const rec=await pg.evaluate(async()=>{ const r=(await window.Store.allRecords()).find(x=>x.company==='名祿營造有限公司'); return r?{phone:r.phoneRaw,founded:r.founded,capital:r.capital,industry:r.industry,notes:r.notesRaw,source:r.source,next:r.nextDate}:null; });
- chk(rec && rec.phone==='02-2960-0000' && rec.founded==='2019' && rec.capital==='12,000' && rec.industry==='' && /^政府標案得標 2026-09-28，某國小校舍整修工程，招標機關 新北市政府教育局，決標 1,250 萬，共 2 件/.test(rec.notes) && /^政府標案得標-2026-10-05-1家\.csv$/.test(rec.source), `加進來的（產業別留空不猜）：${JSON.stringify(rec)}`);
+ chk(rec && rec.phone==='02-2960-0000' && rec.founded==='2019' && rec.capital==='12,000' && rec.industry==='' && /^政府標案得標 2026-09-28，某國小校舍整修工程，招標機關 新北市政府教育局，決標 12,500 仟，共 2 件/.test(rec.notes) && /^政府標案得標-2026-10-05-1家\.csv$/.test(rec.source), `加進來的（產業別留空不猜）：${JSON.stringify(rec)}`);
  chk(await pg.isVisible('#drawer') && /名祿/.test(await pg.textContent('#drawerBody h2')), '單張加入直接打開那一筆');
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
  chk((await pg.locator('#pcc-cards .card:has-text("名祿") .badge-mine').count())===1, '加完卡片標已在名單');
@@ -76,21 +76,21 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  // 名單上已經有的客戶剛得標：卡片標 🏆（不用打開那一頁）
  await pg.evaluate(()=>window.switchTab('all')); await pg.waitForTimeout(400);
  const fb=await pg.locator('#cards .card:has-text("老客戶") .badge:has-text("剛得標")').textContent().catch(()=>'');
- chk(/🏆 剛得標 2026\/09\/30（5,000 萬）/.test(fb), `名單卡片標剛得標、帶日期與金額（版本 409）：${fb}`);
+ chk(/🏆 剛得標 2026\/09\/30（50,000 仟）/.test(fb), `名單卡片標剛得標、帶日期與金額（版本 409）：${fb}`);
  // 版本 409：聯絡過之後又得標 → 📈 得標；詳細頁一行得標資料
  const ob=await pg.locator('#cards .card:has-text("舊客戶") .badge-opp:has-text("📈")').textContent().catch(()=>'');
- chk(/📈 得標 800 萬/.test(ob), `聯絡過（9/29）之後得標（10/01）→ 有新變化：${ob}`);
+ chk(/📈 得標 8,000 仟/.test(ob), `聯絡過（9/29）之後得標（10/01）→ 有新變化：${ob}`);
  chk((await pg.locator('#cards .card:has-text("老客戶") .badge-opp:has-text("📈")').count())===0, '沒聯絡過的（new）不標有新變化，本來就在待打清單');
  const calls0=apiCalls;   // 前面「名祿」單張加入時打開過詳細頁，它剛得標、後台沒算過，會當場查一次
  await pg.evaluate(()=>{ const c=[...document.querySelectorAll('#cards .card')].find(x=>x.textContent.includes('舊客戶')); c.querySelector('.card-name').click(); }); await pg.waitForTimeout(500);
  const al=(await pg.locator('#drawerBody .award-line').textContent().catch(()=>'')).replace(/\s+/g,' ');
- chk(/🏆 政府標案得標 2026\/10\/01：某局「辦公設備採購」，決標 800 萬/.test(al), `詳細頁一行得標：${al}`);
+ chk(/🏆 政府標案得標 2026\/10\/01：某局「辦公設備採購」，決標 8,000 仟/.test(al), `詳細頁一行得標：${al}`);
  // 版本 425：近三件——第一件就是上面那行，再列第二、三件
  const prev=(await pg.locator('#drawerBody .award-prev').allTextContents()).map(x=>x.replace(/\s+/g,' ').trim());
- chk(prev.length===2 && /2026\/06\/10：某校「冷氣汰換」，決標 120 萬/.test(prev[0]) && /2026\/03\/02：某所「清潔勞務」，決標 50 萬/.test(prev[1]), `詳細頁再列前兩件：${prev.join(' / ')}`);
+ chk(prev.length===2 && /2026\/06\/10：某校「冷氣汰換」，決標 1,200 仟/.test(prev[0]) && /2026\/03\/02：某所「清潔勞務」，決標 500 仟/.test(prev[1]), `詳細頁再列前兩件：${prev.join(' / ')}`);
  // 版本 508：近年每年得標金額（後台算好的）
  const yl=(await pg.locator('#drawerBody .award-yearly').textContent().catch(()=>'')).replace(/\s+/g,' ');
- chk(/📊 近年得標（只算它自己得標的）：2026 到 10\/3 1,500 萬（2 件）｜2025 900 萬（3 件）｜2024 0｜2023 0/.test(yl) && /另有變更設計追加（沒算進上面）：2026 50 萬/.test(yl) && /大多是預約／開口契約，金額是上限/.test(yl), `詳細頁近年每年得標金額：${yl}`);
+ chk(/📊 近年得標（只算它自己得標的）：2026 到 10\/3 15,000 仟（2 件）｜2025 9,000 仟（3 件）｜2024 0｜2023 0/.test(yl) && /另有變更設計追加（沒算進上面）：2026 500 仟/.test(yl) && /大多是預約／開口契約，金額是上限/.test(yl), `詳細頁近年每年得標金額：${yl}`);
  chk(apiCalls===calls0, '後台算好的不再去查標案 API');
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
  // 版本 409：沒電話的打開詳細頁，從公開資料（標案）貼上手機
@@ -98,9 +98,9 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  const filled=await pg.evaluate(async()=>{ const all=await window.Store.allRecords(); const r=all.find(x=>x.company==='補電話股份有限公司'); const st=await window.Store.allStates(); const s=Object.values(st||{}).find(x=>x.recordId===r.id)||{}; return {edit:s.edits&&s.edits.phoneRaw, from:s.phoneSource&&s.phoneSource.name, shown:(document.querySelector('#drawerBody')||{textContent:''}).textContent.includes('0922-333-444')}; });
  chk(filled.edit==='0922-333-444' && filled.from==='政府標案得標' && filled.shown, `打開詳細頁自動從標案資料貼上手機、畫面也更新：${JSON.stringify(filled)}`);
  // 版本 508：剛得標、後台還沒算到的，打開時當場算，存在這台裝置
- await pg.waitForFunction(()=>/120 萬/.test((document.querySelector('#drawerBody .award-yearly')||{textContent:''}).textContent),null,{timeout:8000}).catch(()=>{});
+ await pg.waitForFunction(()=>/1,200 仟/.test((document.querySelector('#drawerBody .award-yearly')||{textContent:''}).textContent),null,{timeout:8000}).catch(()=>{});
  const yl2=(await pg.locator('#drawerBody .award-yearly').textContent().catch(()=>'')).replace(/\s+/g,' ');
- chk(/📊 近年得標（只算它自己得標的）：2026 到 10\/5 120 萬（1 件）｜2025 0/.test(yl2) && apiCalls===calls0+1, `當場算（查 ${apiCalls-calls0} 次）：${yl2}`);
+ chk(/📊 近年得標（只算它自己得標的）：2026 到 10\/5 1,200 仟（1 件）｜2025 0/.test(yl2) && apiCalls===calls0+1, `當場算（查 ${apiCalls-calls0} 次）：${yl2}`);
  chk(await pg.evaluate(()=>!!JSON.parse(localStorage.getItem('pcc-yearly-live-v1')||'{}')['33333333']), '算好的存在這台裝置');
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);

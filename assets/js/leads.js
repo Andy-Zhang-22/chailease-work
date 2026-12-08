@@ -334,8 +334,8 @@
    */
   function criteria() {
     return {
-      min: (Number($('#leads-capMin').value) || 0) * 10000,
-      max: (Number($('#leads-capMax').value) || 0) * 10000 || Infinity,
+      min: (Number($('#leads-capMin').value) || 0) * 1e3,
+      max: (Number($('#leads-capMax').value) || 0) * 1e3 || Infinity,
       skipHolding: $('#leads-skipHolding').checked,
       terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean),
       cm: customerMap(),
@@ -389,7 +389,7 @@
 
   /* ---------------- 畫面 ---------------- */
 
-  const wan = (n) => (n >= 1e8 ? `${(n / 1e8).toFixed(n % 1e8 ? 1 : 0)} 億` : `${Math.round(n / 1e4).toLocaleString()} 萬`);
+  const wan = (yuan) => { const k = (Number(yuan) || 0) / 1000; return `${k > 0 && k < 1 ? k.toFixed(1) : Math.round(k).toLocaleString('en-US')} 仟`; };   // 版本 530：中租內部用仟元（名稱沒改）
 
   /*
    * 分頁上就先找電話、填電話（使用者：「我會複製分頁內名單的公司名，去看一下他是做什麼的，順便找他的電話，
@@ -644,7 +644,7 @@
   const myBranch = () => { let b = ''; try { b = localStorage.getItem('my-branch') || ''; } catch (e) { /* 無痕 */ } return `${b || '新莊'}分公司`; };
   // 使用者：「每天補給我的名單優先給我加入利率不敏感的客群」——排最前面的是：動產擔保上跟同業（租賃／融資，不含銀行）
   // 借的，或本期剛增資／擴張的（成長快的時候缺的是錢，不是便宜的錢）
-  const DAILY_PRIORITY = ['利率不敏感', '本期', '增資', '擴張', '有電話', '資本額 300～6,000 萬', '我的分公司', '成立 2～7 年'];
+  const DAILY_PRIORITY = ['利率不敏感', '本期', '增資', '擴張', '有電話', '資本額 3,000～60,000 仟', '我的分公司', '成立 2～7 年'];
   const peerOf = (id) => (global.Chattel && global.Chattel.peerLenderOf ? global.Chattel.peerLenderOf(id) : '');
   const rateFreeOf = (r, latest) => {
     const peer = peerOf(r['統一編號']);
@@ -726,9 +726,9 @@
       group('跟我的名單比對', el('div', { className: 'chips', id: 'leads-fMine' })),
       group('利率（跟同業借、剛擴張的，比較不在乎利率）', el('div', { className: 'chips', id: 'leads-fRate' })),
       group('電話（貿易署出進口廠商登記對得到的）', el('div', { className: 'chips', id: 'leads-fPhone' })),
-      group('資本額（萬元）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'leads-capMin', type: 'number', min: '0', step: '100', placeholder: '下限', value: '500' }), '～',
-        el('input', { id: 'leads-capMax', type: 'number', min: '0', step: '100', placeholder: '上限', value: '6000' })])),
+      group('資本額（仟元）', el('div', { className: 'leads-row' }, [
+        el('input', { id: 'leads-capMin', type: 'number', min: '0', step: '1000', placeholder: '下限', value: '5000' }), '～',
+        el('input', { id: 'leads-capMax', type: 'number', min: '0', step: '1000', placeholder: '上限', value: '60000' })])),
       el('div', { className: 'leads-group' }, [el('label', {}, [el('input', { type: 'checkbox', id: 'leads-skipHolding', checked: true }), ' 略過投資／控股類（通常找不到電話）'])]),
       group('關鍵字', el('input', { id: 'leads-q', type: 'search', placeholder: '公司、統編、代表人、地址、營業項目', autocomplete: 'off' }), 'leads-q'),
       group('排序', el('select', { id: 'leads-sort' }, [
@@ -810,7 +810,7 @@
     $('#leads-founded-btn').onclick = toggleHunt;
     $('#leads-reset').onclick = async () => {
       f.types.clear(); f.types.add('change'); f.cities.clear(); f.reasons.clear(); f.reasons.add('up'); f.inds.clear(); f.branches.clear(); f.ages.clear(); f.mine.clear(); f.phone.clear(); f.rate.clear(); rateDefault().forEach((k) => f.rate.add(k)); f.q = ''; showHidden = false;
-      $('#leads-q').value = ''; $('#leads-capMin').value = '300'; $('#leads-capMax').value = '6000'; $('#leads-skipHolding').checked = true;
+      $('#leads-q').value = ''; $('#leads-capMin').value = '3000'; $('#leads-capMax').value = '60000'; $('#leads-skipHolding').checked = true;
       await rerender();
     };
     /*

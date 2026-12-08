@@ -54,7 +54,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  chk(/剛開始請人/.test(ct) && /剛登記工廠/.test(ct), `卡片標出兩份名單的訊號：${ct.slice(0,120)}`);
  const lines=await c.locator('.mix-srcs li').allTextContents();
  chk(lines.length===2 && lines.some(l=>/^剛開始請人：2026\/09 成立投保單位/.test(l)) && lines.some(l=>/^新設工廠：2026\/09 登記工廠，金屬模具/.test(l)), `每份名單看到的那一句：${lines.join(' ／ ')}`);
- chk(/📞 02-2960-0000/.test(ct) && /資本額 1,200 萬/.test(ct) && /成立 7 年/.test(ct), '電話、資本額、成立年');
+ chk(/📞 02-2960-0000/.test(ct) && /資本額 12,000 仟/.test(ct) && /成立 7 年/.test(ct), '電話、資本額、成立年');
  chk(/1 家出現在兩份以上的名單、2 家已在名單/.test(await pg.textContent('#mix-count')), `寫出幾家出現在兩份以上、幾家已在名單：${await pg.textContent('#mix-count')}`);
  // 篩選：來源只看新設工廠
  await pg.locator('#mix-fSrc .chip:has-text("新設工廠")').click(); await pg.waitForTimeout(300);
@@ -75,7 +75,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  // 版本 484：剛買廠房（實價登錄）是訊號籤，按了剩丙三與老廠（照成交日期新到舊），卡片標出成交年月
  await pg.locator('#mix-fSig .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
  // 版本 490：照該打的時間排——丙三買後 7 個月（現在該打）排在老廠（買後 4 個月，2026/12 起該打）前面，雖然老廠買得比較晚
- chk(JSON.stringify(await names())===JSON.stringify(['丙三工業有限公司','老廠買房有限公司']) && (await pg.locator('#mix-cards .mix-card:has-text("丙三") .badge:has-text("剛買廠房（2026/03，4,650 萬，現在該打）")').count())===1
+ chk(JSON.stringify(await names())===JSON.stringify(['丙三工業有限公司','老廠買房有限公司']) && (await pg.locator('#mix-cards .mix-card:has-text("丙三") .badge:has-text("剛買廠房（2026/03，46,500 仟，現在該打）")').count())===1
    && (await pg.locator('#mix-cards .mix-card:has-text("老廠") .badge:has-text("2026/12 起該打")').count())===1, `剛買廠房籤：${(await names()).join('|')}`);
  await pg.locator('#mix-fSig .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
  // 版本 424：訊號是「且」——按「剛開始請人」剩 3 家，籤「剛登記工廠」旁寫 1（再加這個會剩 1 家）；再按「剛登記工廠」只剩名祿
