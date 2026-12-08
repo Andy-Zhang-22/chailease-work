@@ -1,6 +1,6 @@
 // 順路上門（版本 513）：行事曆那天有排拜訪，底下列拜訪地點附近「沒電話的剛買／剛租」公司（新設工廠＋產業名單），
 // 同一條路 → 同一區 → 鄰區（6 公里內）排、一天最多 5 家；有電話、上網查到電話、成立 10 年以上（剛買廠房除外）、太遠的不列；
-// 每家帶開場一句、導航（從拜訪那家出發）、加入名單；過去的日子不列；點公司名展開資料（版本 523）
+// 每家帶開場一句、導航（從拜訪那家出發）、加入名單；過去的日子不列；點公司名展開資料（版本 524）
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=require('path').resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
@@ -68,7 +68,7 @@ const SEED=[ mk('1','今天拜訪甲有限公司','新北市新莊區中正路10
  const href=await r0.locator('a:has-text("導航")').getAttribute('href');
  chk(/origin=.*%E4%B8%AD%E6%AD%A3%E8%B7%AF100/.test(href) && /destination=.*%E4%B8%AD%E6%AD%A3%E8%B7%AF200/.test(href), '導航從拜訪那家出發');
  chk(/鄰區 泰山區，約 3 公里/.test(rows[4]||''), `鄰區寫區名與距離：${(rows[4]||'').replace(/\s+/g,' ')}`);
- // 版本 523：點公司名展開這家的資料（統編、負責人、資本額、成立、做什麼、買的那一戶、Google）；負責人當場查商工登記（這裡換成假的）
+ // 版本 524：點公司名展開這家的資料（統編、負責人、資本額、成立、做什麼、買的那一戶、Google）；負責人當場查商工登記（這裡換成假的）
  await pg.evaluate(()=>{ window.__regCalls=0; window.Registry.lookupCompany=async({taxId})=>{ window.__regCalls++; return { ok:true, data:{ taxId, owner:'王O明', status:'核准設立', capital:'20,000' } }; }; });
  const info=r0.locator('.walkin-info');
  chk(await info.isHidden(), '資料一開始收著');
