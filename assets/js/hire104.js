@@ -62,6 +62,7 @@
     const m = /104 徵才中：(\d+) 件（([^）]*)查）/.exec(note);
     const fm = /徵財務主管：([^\n；]+)/.exec(note);
     const am = /徵 AI 人才：([^\n；]+)/.exec(note);
+    const tm = /徵外貿：([^\n；]+)/.exec(note);
     const gm = /徵才擴編：(\d+)→(\d+) 件/.exec(note);
     const lm = /104 直播試撈：([^\n；]+)/.exec(note);
     const year = Number(col('成立')) || 0;
@@ -77,6 +78,7 @@
       count: Number(c.count) || (m ? Number(m[1]) : 0), checked: m ? m[2].trim() : '',
       fin: String(c.fin || (fm ? fm[1] : '')).trim(),   // 徵財務主管的職稱（版本 417）
       ai: String(c.ai || (am ? am[1] : '')).trim(),   // 徵 AI 人才的職稱（版本 440；使用者：「想找這幾年有買 GPU 的客戶」→ 徵 AI 職缺當代理訊號，先只掛訊號不動排序）
+      trade: String(c.trade || (tm ? tm[1] : '')).trim(),   // 徵外貿（版本 528；使用者 12/08 找有 OBU、外幣需求的客戶）：職缺提到三角貿易、押匯、信用狀，記對到的關鍵字。只掛訊號、不動排序
       live: String(c.live || (lm ? lm[1] : '')).trim(),   // 在 104 徵直播相關職缺（版本 488；使用者 12/05 要耕耘做直播的公司：先試撈一批，「你直接匯找名單那就好」）。只掛訊號、不動排序
       grow, growAt: weekMonday(upAt),
     };
@@ -136,16 +138,16 @@
       .sort(dailyCompare);
   }
   function dailyFacts(r) {
-    return { key: r.taxId, name: r.name, signals: [`104 徵才中（${r.count} 件）`, ...(r.fin ? [`104 徵財務主管（${r.fin}）`] : []), ...(r.ai ? [`104 徵 AI 人才（${r.ai}）`] : []), ...(r.live ? [`104 直播（${r.live}）`] : []), ...(r.grow ? [`徵才擴編（${r.grow.from}→${r.grow.to} 件）`] : [])], ageRank: ageRankOf(r), capOk: capRank(r) === 0, phone: !!r.tel, branchRank: branchRank(r), industry: r.industry, mobile: isMobile(r.tel) };
+    return { key: r.taxId, name: r.name, signals: [`104 徵才中（${r.count} 件）`, ...(r.fin ? [`104 徵財務主管（${r.fin}）`] : []), ...(r.ai ? [`104 徵 AI 人才（${r.ai}）`] : []), ...(r.trade ? [`104 徵外貿（${r.trade}）`] : []), ...(r.live ? [`104 直播（${r.live}）`] : []), ...(r.grow ? [`徵才擴編（${r.grow.from}→${r.grow.to} 件）`] : [])], ageRank: ageRankOf(r), capOk: capRank(r) === 0, phone: !!r.tel, branchRank: branchRank(r), industry: r.industry, mobile: isMobile(r.tel) };
   }
   function cardFacts(r) {
     return { name: r.name, taxId: r.taxId, address: r.address, capital: r.capital || 0, years: r.years, tel: r.tel, branchKey: r.branch.key,
-      info: `104 徵才中 ${r.count} 件${r.checked ? `（${r.checked}查）` : ''}${r.grow ? `，徵才擴編 ${r.grow.from}→${r.grow.to} 件` : ''}${r.fin ? `，徵財務主管：${r.fin}` : ''}${r.ai ? `，徵 AI 人才：${r.ai}` : ''}${r.live ? `，直播：${r.live}` : ''}`, ym: '', add: () => addToList([r]) };
+      info: `104 徵才中 ${r.count} 件${r.checked ? `（${r.checked}查）` : ''}${r.grow ? `，徵才擴編 ${r.grow.from}→${r.grow.to} 件` : ''}${r.fin ? `，徵財務主管：${r.fin}` : ''}${r.ai ? `，徵 AI 人才：${r.ai}` : ''}${r.trade ? `，徵外貿：${r.trade}` : ''}${r.live ? `，直播：${r.live}` : ''}`, ym: '', add: () => addToList([r]) };
   }
   const factsOf = (taxId) => { const r = lookup(taxId); return r ? cardFacts(r) : null; };
 
   /* ---------------- 加入客戶名單 ---------------- */
-  const noteFor = (r) => `104 徵才中：${r.count} 件${r.checked ? `（${r.checked}查）` : ''}${r.grow ? `\n徵才擴編：${r.grow.from}→${r.grow.to} 件` : ''}${r.fin ? `\n徵財務主管：${r.fin}` : ''}${r.ai ? `\n徵 AI 人才：${r.ai}` : ''}${r.live ? `\n104 直播試撈：${r.live}` : ''}`;
+  const noteFor = (r) => `104 徵才中：${r.count} 件${r.checked ? `（${r.checked}查）` : ''}${r.grow ? `\n徵才擴編：${r.grow.from}→${r.grow.to} 件` : ''}${r.fin ? `\n徵財務主管：${r.fin}` : ''}${r.ai ? `\n徵 AI 人才：${r.ai}` : ''}${r.trade ? `\n徵外貿：${r.trade}` : ''}${r.live ? `\n104 直播試撈：${r.live}` : ''}`;
   function toStandardCsv(list, dates) {
     const today = todayIso();
     const lines = [HEAD.join(','), ...list.map((r, i) => [r.name, r.taxId, '', r.foundedYear || '', thousands(r.capital), r.tel, '', '', r.industry, (dates && dates[i]) || '', '',
@@ -196,12 +198,13 @@
       if (r && r.phone) {
         if (!inPool.has(x.key)) {
           const who = String(r.who || '').trim(); let host = ''; try { host = new URL(r.source).hostname; } catch (e) { host = ''; }
-          const note = [`104 徵才中：${Number(x.count) || 1} 件（${x.day || ''} 查）`, x.fin ? `徵財務主管：${x.fin}` : '', x.ai ? `徵 AI 人才：${x.ai}` : '',
+          const note = [`104 徵才中：${Number(x.count) || 1} 件（${x.day || ''} 查）`, x.fin ? `徵財務主管：${x.fin}` : '', x.ai ? `徵 AI 人才：${x.ai}` : '', x.trade ? `徵外貿：${x.trade}` : '',
             `電話：Claude 上網找到${who ? `（${who}）` : ''}${host ? ` ${host}` : ''}`, '每日新名單，符合：104 徵才中'].filter(Boolean).join('\n');
           const row = [x.name, x.key, '', x.setup || '', x.cap ? Number(x.cap).toLocaleString() : '', r.phone, '', '', x.ind || '', DAY, '', note, x.addr || '', today, ''].map(csvCell).join(',');
           const e = { key: x.key, name: x.name, src: '104 徵才中', count: Number(x.count) || 1, week: x.week || '', row, hunted: today };
           if (x.fin) e.fin = x.fin;
           if (x.ai) e.ai = x.ai;
+          if (x.trade) e.trade = x.trade;
           pool.list.push(e); inPool.add(x.key);
         }
         found += 1;
