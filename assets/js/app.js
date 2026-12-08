@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-530';
+  const APP_VERSION = '20261208-533';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1391,6 +1391,8 @@
     out.remindNote = (mine && mine.remindNote) || '';
     // 成交日（版本 475）：詳細頁「往來情形」自己填；3 個月後提醒回訪、請客戶介紹（oppOf 的 referral）
     out.dealWon = (mine && mine.dealWon) || '';
+    // 從找名單合併頁加入時勾著的籤（版本 533）：{ date, chips }
+    out.addChips = (mine && mine.addChips && Array.isArray(mine.addChips.chips)) ? mine.addChips : null;
     // 營業額（萬，版本 479）：電話上問到的，詳細頁「往來情形」自己填；摘要檔拿來比對哪些公開線索最準
     out.revenueWan = Number(mine && mine.revenueWan) || 0;
     /*
@@ -9810,7 +9812,51 @@ export default {
   /** 以前記下來的鍵有帶到名字（「」、冒號後面），寫摘要前再過一次 */
   const usageKeyOk = (k) => !/[「『」』:：]/.test(k.replace(/^[^:]+:/, '')) && !NAMEISH_RE.test(k.replace(/^[^:]+:/, ''));
   window.usageKeyOk = usageKeyOk;   // 測試用
+  /*
+   * 每天點了哪些籤（版本 533；使用者 12/08 問「你會記錄我在系統上點選哪些標籤嗎」→「我指的是工作內容」→「好」）。
+   * 上面的使用次數只記「篩選（哪一組）」、按月算，看不出哪天用了哪顆籤；這裡另外按天記「哪一區｜哪一組｜籤上的字」，
+   * 只記按下去（打開）的那一下，再按一次取消的不算。籤上的字是固定的分類（訊號、來源、條件），不是公司名；
+   * 保險起見對得上名單公司名、有「有限公司／股份」、@ 或一串數字的不記。留最近 62 天，跟著摘要檔寫上雲端硬碟。
+   */
+  const CHIP_LOG_KEY = 'chip-log-v1';
+  const chipLogLoad = () => { try { return JSON.parse(localStorage.getItem(CHIP_LOG_KEY) || '{}') || {}; } catch (e) { return {}; } };
+  function chipLogKey(target) {
+    const b = target && target.closest && target.closest('.chip');
+    if (!b || b.closest('#lockGate')) return '';
+    if (b.getAttribute('aria-pressed') === 'true') return '';   // 已經按著，這一下是取消
+    const text = [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('') || b.textContent || '';
+    const label = String(text).replace(/\s+/g, ' ').replace(/\s*\d+$/, '').trim().slice(0, 40);
+    if (!label || /@|\d{4,}|有限公司|股份/.test(label) || isCompanyName(label)) return '';
+    const g = b.closest('[data-group]');
+    return `${usageArea(b)}｜${g ? g.dataset.group : ''}｜${label}`;
+  }
+  window.chipLogKey = chipLogKey;   // 測試用
+  function logChip(e) {
+    try {
+      const k = chipLogKey(e.target);
+      if (!k) return;
+      const d = todayISO();
+      const all = chipLogLoad();
+      all[d] = all[d] || {};
+      all[d][k] = (all[d][k] || 0) + 1;
+      const keep = Object.keys(all).sort().slice(-62);
+      Object.keys(all).forEach((x) => { if (!keep.includes(x)) delete all[x]; });
+      localStorage.setItem(CHIP_LOG_KEY, JSON.stringify(all));
+    } catch (err) { /* 無痕模式或存不下：不影響籤本身 */ }
+  }
+  /*
+   * 從找名單合併頁按「加入客戶名單」時，當下勾著哪些籤（版本 533）：記在那一家的 addChips { date, chips }，跟著同步檔走，
+   * 摘要檔的 byChip 再算每顆籤加了幾家、打過、接通、約到、成交。mix.js 加完、重新比對後呼叫。
+   */
+  window.noteAddChips = async (key, name, chips) => {
+    try {
+      const m = mixMineOf()({ key: String(key || ''), name: String(name || '') });
+      if (!m) return;
+      await saveState(m.id, { addChips: { date: todayISO(), chips: (chips || []).map(String).slice(0, 20) } });
+    } catch (err) { console.warn('加入時的籤記不下來', err); }
+  };
   function countUsage(e) {
+    logChip(e);
     try {
       const k = usageKey(e.target);
       if (!k) return;
@@ -9997,11 +10043,28 @@ export default {
       const o = askRefByMonth[mo] || (askRefByMonth[mo] = { no: 0, asked: 0, gave: 0 });
       if (o[l.askRef] != null) o[l.askRef] += 1;
     });
+    // 每顆籤加進來的成效（版本 533）：只有從合併頁加、有 addChips 的；沒勾任何籤加的算「（沒按籤）」
+    const byChip = {};
+    views.forEach((v) => {
+      if (!v.addChips) return;
+      const list = v.addChips.chips.length ? [...new Set(v.addChips.chips)] : ['（沒按籤）'];
+      list.forEach((c) => {
+        const t = byChip[c] || (byChip[c] = { ...blank(), won: 0 });
+        t.n += 1;
+        if (v.blocked || (v.outcome && v.outcome !== 'new')) t.called += 1;
+        if (v.outcome === 'contacted') t.reached += 1;
+        if (v.chance === 'yes') t.chance += 1;
+        if (v.blocked) t.blocked += 1;
+        if (met.has(v.id)) t.meetings += 1;
+        if (v.dealWon) t.won += 1;
+      });
+    });
     const recent = (o) => Object.fromEntries(Object.keys(o).sort().slice(-6).map((k) => [k, o[k]]));
     return {
       generatedAt: new Date().toISOString(), version: APP_VERSION, device: deviceLabel(),
       customers: views.length, settings: { mainCap: mainCap(), newQuota: newQuota() },
       funnel: f, deals, channels, longTrack, deletes: delStats, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), byList, meetByMonth: recent(meetByMonth),
+      byChip, chipsByDay: chipLogLoad(),
       usage: Object.fromEntries(Object.entries(usageLoad()).map(([m, o]) => [m, Object.fromEntries(Object.entries(o).filter(([k]) => usageKeyOk(k)))])),
     };
   }

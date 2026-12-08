@@ -90,11 +90,19 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  await c.locator('.mix-src:has-text("新設工廠")').click(); await pg.waitForTimeout(300);
  chk(await pg.locator('#paneMix').isVisible() && (await c.locator('button.mix-src').count())===0, '來源名稱是文字，點了留在合併頁');
  // 加入名單：之後留在原地、改標「已在名單」
+ // 版本 533：勾著「沒電話」加入，那一家記下加入時的籤；點籤也按天記（籤上的字，不含數字）
+ await pg.locator('#mix-fPhone .chip:has-text("沒電話")').click(); await pg.waitForTimeout(300);
  await pg.locator('#mix-cards .mix-card:has-text("宇駿") .mix-add-one').click(); await pg.waitForTimeout(1500);
  const added=await pg.evaluate(()=>window.customerViews().some(v=>v.company==='宇駿貿易有限公司'));
  chk(added, '加入客戶名單');
+ const ac=await pg.evaluate(()=>{ const v=window.customerViews().find(x=>x.company==='宇駿貿易有限公司'); return v&&v.addChips; });
+ chk(ac && /^\d{4}-\d{2}-\d{2}$/.test(ac.date) && JSON.stringify(ac.chips)===JSON.stringify(['電話：沒電話']), `加入時勾著的籤記在那一家：${JSON.stringify(ac)}`);
+ const cl=await pg.evaluate(()=>JSON.parse(localStorage.getItem('chip-log-v1')||'{}'));
+ const clk=Object.keys(Object.values(cl).pop()||{});
+ chk(clk.some(k=>/｜電話｜沒電話$/.test(k)) && clk.some(k=>/｜訊號｜剛買廠房$/.test(k)) && !clk.some(k=>/範例|有限公司|\d/.test(k)), `點籤按天記籤名：${clk.join('、')}`);
  if (await pg.locator('#drawer').isVisible()) { await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(200); }
  await pg.click('#subtabs .subtab[data-tab="mix"]'); await pg.waitForTimeout(800);
+ await pg.locator('#mix-fPhone .chip:has-text("沒電話")').click(); await pg.waitForTimeout(300);
  const yj=pg.locator('#mix-cards .mix-card:has-text("宇駿")');
  chk((await yj.count())===1 && (await yj.locator('.badge-mine').count())===1 && (await yj.locator('.mix-add-one').count())===0, `加完留在原地、標已在名單：${(await names()).join('|')}`);
  // 在別的地方加進名單（別的分頁、別台裝置同步下來）：切回合併頁要重新比對（版本 336；使用者：「新增過來到重點名單的客戶後他的狀態沒有變更」）
