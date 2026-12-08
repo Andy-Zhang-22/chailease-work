@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-537';
+  const APP_VERSION = '20261208-538';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3912,6 +3912,18 @@
     return !(wc && wc.ok === true);
   };
   window.webThin = webThin;   // 測試用
+  /*
+   * 每一家都要查到（版本 538；使用者 12/08「我就是要你給我的新名單都要查到」「上限都可以配合你調整」）：
+   * 每晚上網查過、查得到的（web-check ok）先挑，還沒查過的排在所有查得到的後面（查不到的照舊剔除）。
+   * 清晨實際挑的跟前一晚試挑的若有出入，先用以前查到、還沒挑過的補，不會塞進沒查過的。設定裡一筆都沒有時不動順序。
+   */
+  const webUnfound = (key) => {
+    const by = webChecks();
+    if (!Object.keys(by).length) return 0;
+    const wc = webCheckOf(key);
+    return wc && wc.ok === true ? 0 : 1;
+  };
+  window.webUnfound = webUnfound;   // 測試用
   const ENG_PER_DAY = 3;
   const ENG_NOTE_RE = /目標行業（工程）|營造業（有工地）/;
   const ENG_NAME_RE = /營造|裝潢|裝修/;   // 稅籍行業不是 41～43、名稱卻是營造廠、裝修公司的也算
@@ -4603,9 +4615,9 @@
       merged.forEach((c) => { if (!c.later && isEngC(c)) { engN += 1; if (engN > ENG_PER_DAY) c.later = '工程類今天已滿 3 家'; } });
       merged.forEach((c) => { if (!c.later && webThin(c)) c.later = '網路大概查不到'; });   // 版本 537
       const laterB = new Map(bz.map((r) => [r, laterWhyOf({ key: String(r.taxId || '').replace(/\D/g, ''), name: r.name, indCode: String(r.code || ''), industry: (r.inds && r.inds[0]) || '' })]));
-      merged = merged.map((c, i) => [c, i]).sort((a, b) => Number(!!a[0].later) - Number(!!b[0].later) || a[1] - b[1]).map(([c]) => c);
+      merged = merged.map((c, i) => [c, i]).sort((a, b) => webUnfound(a[0].key) - webUnfound(b[0].key) || Number(!!a[0].later) - Number(!!b[0].later) || a[1] - b[1]).map(([c]) => c);
       bz.forEach((r) => { if (!laterB.get(r) && (/^4[123]/.test(String(r.code || '')) || ENG_NAME_RE.test(String(r.name || '')))) { engN += 1; if (engN > ENG_PER_DAY) laterB.set(r, '工程類今天已滿 3 家'); } });   // 版本 534：商行的工程行一起算
-      bz = bz.map((r, i) => [r, i]).sort((a, b) => Number(!!laterB.get(a[0])) - Number(!!laterB.get(b[0])) || a[1] - b[1]).map(([r]) => r);
+      bz = bz.map((r, i) => [r, i]).sort((a, b) => webUnfound(bizKey(a[0])) - webUnfound(bizKey(b[0])) || Number(!!laterB.get(a[0])) - Number(!!laterB.get(b[0])) || a[1] - b[1]).map(([r]) => r);
       const later = { logistics: merged.filter((c) => c.later === '運輸倉儲').length + [...laterB.values()].filter((x) => x === '運輸倉儲').length, group: merged.filter((c) => c.later === '母公司是大企業').length + [...laterB.values()].filter((x) => x === '母公司是大企業').length, person: merged.filter((c) => c.later === '個人／診所名義').length, eng: merged.filter((c) => c.later === '工程類今天已滿 3 家').length + [...laterB.values()].filter((x) => x === '工程類今天已滿 3 家').length, web: merged.filter((c) => c.later === '網路大概查不到').length, groupReg: 0 };
       // 時事優先（版本 458）：對得上時事的最多 perDay 家排到最前面；超過的、又沒有其他需求證據的今天不挑
       const boostMatched = merged.filter((c) => c.topic).length;
@@ -4652,7 +4664,7 @@
           let changed = false;
           for (const p of picks) { if (!p.c.later && await hitOf(p.c)) { p.c.later = '母公司是大企業'; later.groupReg += 1; changed = true; } }
           if (!changed) break;
-          merged = merged.map((c, i) => [c, i]).sort((a, b) => Number(!!a[0].later) - Number(!!b[0].later) || a[1] - b[1]).map(([c]) => c);
+          merged = merged.map((c, i) => [c, i]).sort((a, b) => webUnfound(a[0].key) - webUnfound(b[0].key) || Number(!!a[0].later) - Number(!!b[0].later) || a[1] - b[1]).map(([c]) => c);
           picks = pickMerged(merged, mixTake, []);
         }
       }
