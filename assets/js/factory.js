@@ -573,7 +573,7 @@
     await start();
     if (!ready) return [];
     return rows.filter((r) => (r.bought || r.rented) && !r.tel && !isHid(r) && !deletedOf(r.name, r.taxId)).map((r) => ({
-      taxId: r.taxId, name: r.name, address: r.address, city: r.branch.city || '', district: r.district, capital: r.capital || 0, years: r.years,
+      taxId: r.taxId, name: r.name, address: r.address, city: r.branch.city || '', district: r.district, capital: r.capital || 0, years: r.years, industry: [r.products, r.industry].filter(Boolean).join('・'),
       kind: r.bought ? '剛買廠房' : '剛租廠房', ym: ymIso(r.bought ? r.bought.ym : r.rented.ym),
       due: !!(r.bought && r.bought.months != null && r.bought.months >= 6 && r.bought.months <= 18),   // 買後 6～18 個月＝現在該打
       what: r.bought ? boughtText(r) : rentText(r.rented), add: () => addToList([r]),

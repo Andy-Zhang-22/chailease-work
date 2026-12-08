@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-522';
+  const APP_VERSION = '20261208-523';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6238,6 +6238,54 @@
       || String(b.c.ym || '').localeCompare(String(a.c.ym || '')) || a.c.name.localeCompare(b.c.name, 'zh-Hant')).slice(0, WALKIN_MAX);
   }
   window.pickWalkInsFor = async (iso) => (pickWalkIns(await walkInPool(), (calEvents().get(iso) || []).filter((x) => !x.done)).map((x) => `${x.c.name}|${x.near}`));   // 測試用
+  /*
+   * 順路那幾家的資料（版本 523）。
+   * 使用者 12/08（附行事曆截圖）：「我會在外訪時用這個，多半是手機在操作，無法查到客戶資訊請協助我改善」——
+   * 以前列上只有名稱、地址、導航、加入名單，要知道這家是誰、做什麼得先加入名單。現在點公司名就在那一列底下展開：
+   * 統編（可複製）、資本額、成立幾年、做什麼（工廠登記的產品／稅籍行業）、買或租的那一戶；負責人與登記狀態當場查商工登記（g0v 先），
+   * 再給 Google 搜尋（公司名）與 Google 地圖（地址，看街景找招牌）。只是看，不寫進名單。
+   */
+  const walkInReg = new Map();   // 統編 → 商工登記查詢的 Promise（同一頁面不重查）
+  function toggleWalkInInfo(btn, c) {
+    const row = btn.closest('.walkin-row');
+    const box = row && row.querySelector('.walkin-info');
+    if (!box) return;
+    const open = box.hidden;
+    box.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.textContent = `${c.name} ${open ? '▾' : '▸'}`;
+    if (!open || box.childElementCount) return;
+    const tax = String(c.taxId || '').replace(/\D/g, '');
+    const line = (label, value) => el('div', { className: 'walkin-kv' }, [el('span', { className: 'muted', textContent: label }), value]);
+    const capText = c.capital ? `${Math.round(c.capital / 1e4).toLocaleString()} 萬` : '';
+    const owner = el('span', { textContent: tax.length === 8 ? '查商工登記中…' : '沒有統編，查不到' });
+    const status = el('span', { className: 'muted' });
+    const capSpan = el('span', { textContent: capText || '—' });
+    const q = encodeURIComponent(c.name);
+    box.append(
+      line('統編', tax ? el('span', {}, [el('span', { textContent: tax }), copyDot(tax, `複製統編 ${tax}`, `已複製 ${tax}`)]) : el('span', { textContent: '—' })),
+      line('負責人', el('span', {}, [owner, status])),
+      line('資本額', capSpan),
+      line('成立', el('span', { textContent: c.years != null ? `${c.years} 年` : '—' })),
+      c.industry ? line('做什麼', el('span', { textContent: c.industry })) : '',
+      c.what ? line(c.kinds.join('、'), el('span', { textContent: c.what })) : '',
+      line('地址', el('span', { textContent: c.address || '—' })),
+      el('div', { className: 'walkin-links' }, [
+        el('a', { className: 'btn btn-tiny', href: `https://www.google.com/search?q=${q}`, target: '_blank', rel: 'noopener', textContent: 'Google 搜尋', title: '搜這家公司（官網、做什麼）' }),
+        c.address ? el('a', { className: 'btn btn-tiny', href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}`, target: '_blank', rel: 'noopener', textContent: '地圖／街景', title: '在 Google 地圖看這個地址，街景找招牌' }) : '',
+      ]),
+    );
+    if (tax.length !== 8 || !window.Registry || !window.Registry.lookupCompany) { if (tax.length === 8) owner.textContent = '查不到'; return; }
+    if (!walkInReg.has(tax)) walkInReg.set(tax, window.Registry.lookupCompany({ taxId: tax, name: c.name }, { mirrorFirst: true }).catch((err) => ({ ok: false, reason: err.message })));
+    walkInReg.get(tax).then((res) => {
+      const d = res && res.ok ? res.data || {} : null;
+      if (!d) { owner.textContent = '商工登記查不到（網路不通時晚點再點一次）'; walkInReg.delete(tax); return; }
+      owner.textContent = d.owner || '登記上沒寫';
+      status.textContent = d.status && !/核准設立|^核准$/.test(d.status) ? `（${d.status}）` : '';
+      if (!capText && d.capital) capSpan.textContent = `${Math.round(Number(String(d.capital).replace(/\D/g, '')) / 10).toLocaleString()} 萬`;
+    });
+  }
+  window.toggleWalkInInfo = toggleWalkInInfo;
   function walkInSection(planned) {
     const host = el('div', { className: 'walkin' });
     walkInPool().then((pool) => {
@@ -6252,13 +6300,15 @@
         host.append(el('div', { className: 'cal-row walkin-row' }, [
           ...c.kinds.map((k) => el('span', { className: 'badge badge-up', textContent: k })),
           c.due ? el('span', { className: 'badge badge-pin', textContent: '現在該打' }) : '',
-          el('b', { textContent: c.name }),
+          // 版本 523：點公司名展開這家的資料（外訪多半用手機，以前要先加入名單才看得到）
+          el('button', { className: 'link-btn walkin-name', type: 'button', textContent: `${c.name} ▸`, 'aria-expanded': 'false', title: '看這家的資料（負責人、資本額、做什麼…）', onclick: (e) => toggleWalkInInfo(e.currentTarget, c) }),
           copyDot(c.name, `複製公司名稱 ${c.name}`, `已複製：${c.name}`),
           el('span', { className: 'muted', textContent: [many ? `${x.stop.company}${x.near === '同一條路' || x.near === '同一區' ? `的${x.near}` : `附近（${x.near}）`}` : x.near, String(c.address || '').replace(/^.{2,3}[市縣]/, '')].join('・') }),
           navLink(from, c.address),
           x.v ? el('button', { className: 'btn btn-tiny', type: 'button', textContent: '打開', title: '已經在名單上（還沒電話）', onclick: () => openDetail(x.v.id) })
             : el('button', { className: 'btn btn-tiny', type: 'button', textContent: '加入名單', title: '加進名單、打開這家，填上抄到的電話', onclick: async (e) => { e.target.disabled = true; try { await c.add(); e.target.textContent = '已加入'; } catch (err) { e.target.disabled = false; } } }),
           el('div', { className: 'walkin-open', textContent: `開場：${WALKIN_OPEN[c.kinds[0]] || WALKIN_OPEN['剛買廠房']}${c.what ? `（${c.what}）` : ''}` }),
+          el('div', { className: 'walkin-info', hidden: true }),
         ]));
       });
     }).catch((err) => console.error('順路上門', err));
