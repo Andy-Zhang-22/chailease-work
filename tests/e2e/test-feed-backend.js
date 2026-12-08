@@ -39,6 +39,7 @@ const SEED=[mk('1','主力客戶一有限公司','99999991','02-2222-3333'),mk('
    const places=/乙二/.test(qq)?[{id:'p2',displayName:{text:'乙二機械股份有限公司'},formattedAddress:'243新北市泰山區中港西路2號',nationalPhoneNumber:'02 2990 2222'}]
      :/戊五/.test(qq)?[{id:'p5',displayName:{text:'戊五範例有限公司'},formattedAddress:'242新北市新莊區中正路9號',nationalPhoneNumber:'02 2345 6789'}]:[];
    r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({places})}); });
+ await ctx.route('https://company.g0v.ronny.tw/**',r=>r.fulfill({status:404,body:''}));   // 版本 531：後台挑名單會查董監事，測試不連真的
  await ctx.route('**/leads/**',r=>{
    const u=r.request().url();
    if(/leads\/index\.json/.test(u)) return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(LINDEX)});
