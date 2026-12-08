@@ -34,9 +34,9 @@ export const JOBS = [
   { file: 'monthly-einv.yml', name: '電子發票', every: 'month', day: 11, due: 13, inputs: {} },
   { file: 'monthly-exclusion.yml', name: '排除訊號', every: 'month', day: 12, due: 13, inputs: {} },
   { file: 'monthly-taxind.yml', name: '稅籍行業', every: 'month', day: 13, due: 13, inputs: {} },
-  { file: 'monthly-industry.yml', name: '產業名單', every: 'month', day: 14, due: 13, inputs: {} },
+  { file: 'monthly-industry.yml', name: '產業名單（含剛租／剛買辦公室）', every: 'month', days: [3, 14, 23], due: 13, inputs: {} },
   { file: 'monthly-fx.yml', name: '可談外幣', every: 'month', day: 15, due: 13, inputs: {} },
-  { file: 'monthly-factory.yml', name: '新設工廠', every: 'month', day: 20, due: 13, inputs: {} },
+  { file: 'monthly-factory.yml', name: '新設工廠（含剛買／剛租廠房）', every: 'month', days: [3, 13, 20, 23], due: 13, inputs: {} },
 ];
 // 失敗就重新執行同一次（輸入是電腦推上來的檔案）
 export const RERUN_ON_FAIL = [{ file: 'inbox-gcis.yml', name: '收電腦下載的清冊' }];
@@ -58,8 +58,9 @@ export function windowStart(job, now) {
   if (job.every === 'day') return t.h >= job.due ? twMidnight(t.y, t.m, t.d) : null;
   if (job.every === 'week') return now - 8 * 24 * HOUR;   // 週日跑；八天內要有一次成功
   if (job.every === 'month') {
-    if (t.d < job.day || (t.d === job.day && t.h < job.due)) return null;
-    return twMidnight(t.y, t.m, job.day);
+    // days：一個月跑好幾次的（版本 525，實價登錄每 10 天）→ 看今天以前最近的那一次
+    const day = [...(job.days || [job.day])].sort((a, b) => b - a).find((d) => t.d > d || (t.d === d && t.h >= job.due));
+    return day == null ? null : twMidnight(t.y, t.m, day);
   }
   return null;
 }
