@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-520';
+  const APP_VERSION = '20261208-521';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6447,11 +6447,43 @@
     const what = [r.industry ? `做 ${r.industry}` : '', r.capital ? `資本額 ${r.capital} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : '',
       years != null && years >= 0 ? `成立 ${years} 年` : ''].filter(Boolean).join('・');
     const why = (String(r.notesRaw || '').match(/每日新名單，符合：([^\n]+)/) || [])[1] || '';
-    if (!what && !why) return '';
-    return el('div', { className: 'detail-brief' }, [
+    const place = detailPlace(r);
+    if (!what && !why && !place) return '';
+    const box = el('div', { className: 'detail-brief' }, [
       what ? el('p', { className: 'brief-what', textContent: what }) : '',
+      place || '',
       why ? el('p', { className: 'brief-why', textContent: `挑它的原因：${why}` }) : '',
     ].filter(Boolean));
+    if (!what && !why && place.hidden) { box.hidden = true; place.addEventListener('place-ready', () => { box.hidden = false; }); }
+    return box;
+  }
+  /*
+   * 剛買／剛租廠房、辦公室（版本 520）。使用者 12/08：「為甚麼買或租廠辦或辦公室的資訊沒有在詳細頁中」——
+   * 找名單卡片上有這顆籤，但加進名單時只把「第一份來源」（多半是登記清冊）的那句寫進訪談內容，產業名單、新設工廠那句沒帶到。
+   * 改成打開詳細頁時用統編現查新設工廠、產業名單兩份公開資料（不寫進客戶資料），所以以前加進來的也看得到；資料還沒載好就等載好再補上。
+   */
+  const placeLines = (tax) => [
+    ...(window.Factory && window.Factory.placeOf ? window.Factory.placeOf(tax) : []),
+    ...(window.Industry && window.Industry.placeOf ? window.Industry.placeOf(tax) : []),
+  ];
+  function detailPlace(r) {
+    const tax = String(r.taxId || '').replace(/\D/g, '');
+    if (tax.length !== 8 || !window.Factory || !window.Industry) return null;
+    const p = el('p', { className: 'brief-place', hidden: true });
+    const fill = () => {
+      const lines = placeLines(tax);
+      if (!lines.length || !p.hidden) return;
+      p.textContent = `🏢 ${lines.join('；')}`;
+      p.title = '內政部實價登錄（近三年）對工廠登記／公司登記地址：這一戶成交或起租後才搬進來、登記的。沒有買方名稱，也可能是房東，電話確認';
+      p.hidden = false;
+      p.dispatchEvent(new Event('place-ready'));
+    };
+    fill();
+    if (p.hidden) {
+      const loads = [window.Factory.ensureData, window.Industry.ensureData].filter(Boolean).map((f) => Promise.resolve().then(f).catch(() => {}));
+      Promise.all(loads).then(fill);
+    }
+    return p;
   }
   function openDetail(id, opts) {
     const raw = state.records.find((r) => r.id === id);

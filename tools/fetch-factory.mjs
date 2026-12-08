@@ -99,7 +99,7 @@ export const toRow = (r) => [r.taxId, r.name, r.address, r.indCode, r.industry, 
   r.bought ? r.bought.ym : '', r.bought ? r.bought.price : '', r.bought ? r.bought.type : '',
   r.rented ? r.rented.ym : '', r.rented ? r.rented.price : '', r.rented ? r.rented.type : ''];
 
-/** 實價登錄最近幾季＋之後每 10 天的當期檔（版本 520）→ 雙北的廠房／廠辦買賣（deals）＋租賃（rents，版本 490）；一包都抓不到回 null */
+/** 實價登錄最近幾季＋之後每 10 天的當期檔（版本 521）→ 雙北的廠房／廠辦買賣（deals）＋租賃（rents，版本 490）；一包都抓不到回 null */
 async function fetchDeals(cities) {
   const deals = []; const rents = []; let rentGot = 0;
   const rentSeasons = new Set(recentSeasons(RENT_SEASONS));
