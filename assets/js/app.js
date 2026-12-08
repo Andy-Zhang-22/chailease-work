@@ -3846,6 +3846,7 @@
   const exclusionReady = () => Promise.all([
     window.Exclusion ? window.Exclusion.ensureData().catch(() => null) : null,
     window.TaxInd ? window.TaxInd.ensureData().catch(() => null) : null,
+    window.Fx ? window.Fx.ensureData().catch(() => null) : null,   // 版本 523：可談外幣
   ]);
   /*
    * 每日新名單的規模門檻（版本 436；使用者 11/18：「你自動挑選的名單都是小企業居多」「我基本上要找可以貸放的額度是800-3000萬的客戶」「請以這樣的基準給我相對應的客戶名單」）：
@@ -3961,6 +3962,8 @@
       const lenders = tax && window.Chattel.lenderCountOf ? window.Chattel.lenderCountOf(tax) : 0;
       if (lenders >= 2) c.signals.add(`動保 ${lenders} 家金主`);
       if (tax && window.Exclusion) window.Exclusion.labelsOf(tax).forEach((s) => c.signals.add(s));   // 版本 481：⚠ 拒絕往來廠商、⚠ 欠薪
+      // 版本 523（使用者 12/08 要找有 OBU、外幣需求的客戶 →「請做」）：董監事有境外公司（薩摩亞、BVI…）的標「可談外幣」；只是籤，不改排序、不算需求證據
+      if (tax && window.Fx) window.Fx.labelsOf(tax).forEach((s) => c.signals.add(s));
       // 版本 491：稅籍主行業補上（動保、標案、進出口、登記清冊本來沒有或只有大類），對得上目標行業的標「目標行業（工程／貿易／AI 硬體）」
       c.indCode = tax && window.TaxInd ? window.TaxInd.codeOf(tax) : '';
       if (c.indCode && !c.industry) { c.industry = window.TaxInd.nameOf(c.indCode); c.indRank = window.Rules && window.Rules.industryRank ? window.Rules.industryRank(c.industry) : 1; }
