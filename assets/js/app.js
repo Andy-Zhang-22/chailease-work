@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-531';
+  const APP_VERSION = '20261208-534';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1391,6 +1391,8 @@
     out.remindNote = (mine && mine.remindNote) || '';
     // 成交日（版本 475）：詳細頁「往來情形」自己填；3 個月後提醒回訪、請客戶介紹（oppOf 的 referral）
     out.dealWon = (mine && mine.dealWon) || '';
+    // 從找名單合併頁加入時勾著的籤（版本 533）：{ date, chips }
+    out.addChips = (mine && mine.addChips && Array.isArray(mine.addChips.chips)) ? mine.addChips : null;
     // 營業額（萬，版本 479）：電話上問到的，詳細頁「往來情形」自己填；摘要檔拿來比對哪些公開線索最準
     out.revenueWan = Number(mine && mine.revenueWan) || 0;
     /*
@@ -3883,7 +3885,7 @@
   const LOGI_CODE_RE = /^(49|50|51|52|53)/;
   const PERSON_NAME_RE = /負責人/; const PERSON_PER_DAY = 1;   // 版本 511：個人／診所名義一天最多 1 家
   /*
-   * 工程、營造、裝潢類一天最多 3 家（版本 531；使用者 12/08 看了刪除原因檢視「都做」）：
+   * 工程、營造、裝潢類一天最多 3 家（版本 534；使用者 12/08 看了刪除原因檢視「都做」）：
    * 目標行業（工程）排第三群、營造業又常有新工地、剛得標，12/08 的新名單 15 家約 10 家是這類，兩天裡 5 家被按「總機不轉接」刪掉。
    * 不剔除：照原本順序前 3 家照挑（今天已經挑進來的也算），第 4 家起跟「非必要」一樣排到最後。公司、商行合算。
    */
@@ -4570,11 +4572,11 @@
        */
       let personN = allViews().filter((v) => isFreshLead(v) && v.nextDate === day && PERSON_NAME_RE.test(String(v.company || ''))).length;   // 今天已經挑過的（再補時）也算
       merged.forEach((c) => { if (!c.later && PERSON_NAME_RE.test(String(c.name || ''))) { personN += 1; if (personN > PERSON_PER_DAY) c.later = '個人／診所名義'; } });
-      let engN = allViews().filter((v) => isFreshLead(v) && v.nextDate === day && (ENG_NOTE_RE.test(String(v.notesRaw || '')) || ENG_NAME_RE.test(String(v.company || '')) || /^4[123]/.test(window.TaxInd && window.TaxInd.codeOf && /^\d{8}$/.test(String(v.taxId || '')) ? String(window.TaxInd.codeOf(v.taxId) || '') : ''))).length;   // 版本 531：今天已經挑過的也算
+      let engN = allViews().filter((v) => isFreshLead(v) && v.nextDate === day && (ENG_NOTE_RE.test(String(v.notesRaw || '')) || ENG_NAME_RE.test(String(v.company || '')) || /^4[123]/.test(window.TaxInd && window.TaxInd.codeOf && /^\d{8}$/.test(String(v.taxId || '')) ? String(window.TaxInd.codeOf(v.taxId) || '') : ''))).length;   // 版本 534：今天已經挑過的也算
       merged.forEach((c) => { if (!c.later && isEngC(c)) { engN += 1; if (engN > ENG_PER_DAY) c.later = '工程類今天已滿 3 家'; } });
       const laterB = new Map(bz.map((r) => [r, laterWhyOf({ key: String(r.taxId || '').replace(/\D/g, ''), name: r.name, indCode: String(r.code || ''), industry: (r.inds && r.inds[0]) || '' })]));
       merged = merged.map((c, i) => [c, i]).sort((a, b) => Number(!!a[0].later) - Number(!!b[0].later) || a[1] - b[1]).map(([c]) => c);
-      bz.forEach((r) => { if (!laterB.get(r) && (/^4[123]/.test(String(r.code || '')) || ENG_NAME_RE.test(String(r.name || '')))) { engN += 1; if (engN > ENG_PER_DAY) laterB.set(r, '工程類今天已滿 3 家'); } });   // 版本 531：商行的工程行一起算
+      bz.forEach((r) => { if (!laterB.get(r) && (/^4[123]/.test(String(r.code || '')) || ENG_NAME_RE.test(String(r.name || '')))) { engN += 1; if (engN > ENG_PER_DAY) laterB.set(r, '工程類今天已滿 3 家'); } });   // 版本 534：商行的工程行一起算
       bz = bz.map((r, i) => [r, i]).sort((a, b) => Number(!!laterB.get(a[0])) - Number(!!laterB.get(b[0])) || a[1] - b[1]).map(([r]) => r);
       const later = { logistics: merged.filter((c) => c.later === '運輸倉儲').length + [...laterB.values()].filter((x) => x === '運輸倉儲').length, group: merged.filter((c) => c.later === '母公司是大企業').length + [...laterB.values()].filter((x) => x === '母公司是大企業').length, person: merged.filter((c) => c.later === '個人／診所名義').length, eng: merged.filter((c) => c.later === '工程類今天已滿 3 家').length + [...laterB.values()].filter((x) => x === '工程類今天已滿 3 家').length, groupReg: 0 };
       // 時事優先（版本 458）：對得上時事的最多 perDay 家排到最前面；超過的、又沒有其他需求證據的今天不挑
@@ -4598,7 +4600,7 @@
         if (picks.length < mixTake) { const used = new Set(picks.map((p) => p.c.key)); picks.push(...pickMerged(merged.filter((c) => !used.has(c.key)), mixTake - picks.length, [])); }
       } else picks = pickMerged(merged, mixTake, []);
       /*
-       * 母公司是大企業，挑之前再查一次董監事（版本 531；使用者 12/08 刪了兩家：母公司是上櫃集團、外商子公司，版本 507 的名稱與董事長比對都沒擋到 →「都做」）：
+       * 母公司是大企業，挑之前再查一次董監事（版本 534；使用者 12/08 刪了兩家：母公司是上櫃集團、外商子公司，版本 507 的名稱與董事長比對都沒擋到 →「都做」）：
        * 要挑的公司查 g0v 的董監事名單（Registry.corpHolders），有董監事代表上市櫃公司（統編對 leads/listed）或外國公司
        * （不含薩摩亞、英屬維京群島這種境外控股——那多半是台灣老闆自己的控股公司）的，排到最後、換下一家，最多換三輪、查 40 家。查不到就照挑。
        */
@@ -4834,7 +4836,7 @@
         const parts = [...delByOrigin.entries()].filter(([, d]) => d.target).map(([o, d]) => `${o} ${d.target} 家`);
         if (parts.length) host.append(el('p', { className: 'muted', textContent: `最近 90 天刪掉時選「不是目標」的：${parts.join('、')}。只是提醒，不影響排序（版本 356 拿掉排後面那條）。` }));
       }
-      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 15 年以上、資本額未達 5,000 仟或 500,000 仟以上（版本 487 從 10,000 仟放寬）（要找貸放 8,000～30,000 仟的客戶；動保上跟別家單件擔保 8,000 仟以上的不受資本額限制；剛拿到補助的放寬到 3,000 仟）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。運輸倉儲、母公司是大企業（外商、上市櫃與它的關係企業）的排最後，其他合格的挑完了才輪到（版本 507）。動保上用負責人個人名義登記的（診所、工作室）一天最多 1 家（版本 511）。工程、營造、裝潢類一天最多 3 家；挑之前查董監事，代表上市櫃或外國公司的換掉（版本 531）。商行／企業社一樣要資本額 5,000 仟以上、成立 15 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
+      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 15 年以上、資本額未達 5,000 仟或 500,000 仟以上（版本 487 從 10,000 仟放寬）（要找貸放 8,000～30,000 仟的客戶；動保上跟別家單件擔保 8,000 仟以上的不受資本額限制；剛拿到補助的放寬到 3,000 仟）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。運輸倉儲、母公司是大企業（外商、上市櫃與它的關係企業）的排最後，其他合格的挑完了才輪到（版本 507）。動保上用負責人個人名義登記的（診所、工作室）一天最多 1 家（版本 511）。工程、營造、裝潢類一天最多 3 家；挑之前查董監事，代表上市櫃或外國公司的換掉（版本 534）。商行／企業社一樣要資本額 5,000 仟以上、成立 15 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
       const bi = boostRead(todayISO());
       if (bi.themes.length) {
         const offB = el('button', { className: 'btn btn-tiny boost-off', type: 'button', textContent: '不要了' });
@@ -9851,7 +9853,51 @@ export default {
   /** 以前記下來的鍵有帶到名字（「」、冒號後面），寫摘要前再過一次 */
   const usageKeyOk = (k) => !/[「『」』:：]/.test(k.replace(/^[^:]+:/, '')) && !NAMEISH_RE.test(k.replace(/^[^:]+:/, ''));
   window.usageKeyOk = usageKeyOk;   // 測試用
+  /*
+   * 每天點了哪些籤（版本 533；使用者 12/08 問「你會記錄我在系統上點選哪些標籤嗎」→「我指的是工作內容」→「好」）。
+   * 上面的使用次數只記「篩選（哪一組）」、按月算，看不出哪天用了哪顆籤；這裡另外按天記「哪一區｜哪一組｜籤上的字」，
+   * 只記按下去（打開）的那一下，再按一次取消的不算。籤上的字是固定的分類（訊號、來源、條件），不是公司名；
+   * 保險起見對得上名單公司名、有「有限公司／股份」、@ 或一串數字的不記。留最近 62 天，跟著摘要檔寫上雲端硬碟。
+   */
+  const CHIP_LOG_KEY = 'chip-log-v1';
+  const chipLogLoad = () => { try { return JSON.parse(localStorage.getItem(CHIP_LOG_KEY) || '{}') || {}; } catch (e) { return {}; } };
+  function chipLogKey(target) {
+    const b = target && target.closest && target.closest('.chip');
+    if (!b || b.closest('#lockGate')) return '';
+    if (b.getAttribute('aria-pressed') === 'true') return '';   // 已經按著，這一下是取消
+    const text = [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('') || b.textContent || '';
+    const label = String(text).replace(/\s+/g, ' ').replace(/\s*\d+$/, '').trim().slice(0, 40);
+    if (!label || /@|\d{4,}|有限公司|股份/.test(label) || isCompanyName(label)) return '';
+    const g = b.closest('[data-group]');
+    return `${usageArea(b)}｜${g ? g.dataset.group : ''}｜${label}`;
+  }
+  window.chipLogKey = chipLogKey;   // 測試用
+  function logChip(e) {
+    try {
+      const k = chipLogKey(e.target);
+      if (!k) return;
+      const d = todayISO();
+      const all = chipLogLoad();
+      all[d] = all[d] || {};
+      all[d][k] = (all[d][k] || 0) + 1;
+      const keep = Object.keys(all).sort().slice(-62);
+      Object.keys(all).forEach((x) => { if (!keep.includes(x)) delete all[x]; });
+      localStorage.setItem(CHIP_LOG_KEY, JSON.stringify(all));
+    } catch (err) { /* 無痕模式或存不下：不影響籤本身 */ }
+  }
+  /*
+   * 從找名單合併頁按「加入客戶名單」時，當下勾著哪些籤（版本 533）：記在那一家的 addChips { date, chips }，跟著同步檔走，
+   * 摘要檔的 byChip 再算每顆籤加了幾家、打過、接通、約到、成交。mix.js 加完、重新比對後呼叫。
+   */
+  window.noteAddChips = async (key, name, chips) => {
+    try {
+      const m = mixMineOf()({ key: String(key || ''), name: String(name || '') });
+      if (!m) return;
+      await saveState(m.id, { addChips: { date: todayISO(), chips: (chips || []).map(String).slice(0, 20) } });
+    } catch (err) { console.warn('加入時的籤記不下來', err); }
+  };
   function countUsage(e) {
+    logChip(e);
     try {
       const k = usageKey(e.target);
       if (!k) return;
@@ -10038,11 +10084,28 @@ export default {
       const o = askRefByMonth[mo] || (askRefByMonth[mo] = { no: 0, asked: 0, gave: 0 });
       if (o[l.askRef] != null) o[l.askRef] += 1;
     });
+    // 每顆籤加進來的成效（版本 533）：只有從合併頁加、有 addChips 的；沒勾任何籤加的算「（沒按籤）」
+    const byChip = {};
+    views.forEach((v) => {
+      if (!v.addChips) return;
+      const list = v.addChips.chips.length ? [...new Set(v.addChips.chips)] : ['（沒按籤）'];
+      list.forEach((c) => {
+        const t = byChip[c] || (byChip[c] = { ...blank(), won: 0 });
+        t.n += 1;
+        if (v.blocked || (v.outcome && v.outcome !== 'new')) t.called += 1;
+        if (v.outcome === 'contacted') t.reached += 1;
+        if (v.chance === 'yes') t.chance += 1;
+        if (v.blocked) t.blocked += 1;
+        if (met.has(v.id)) t.meetings += 1;
+        if (v.dealWon) t.won += 1;
+      });
+    });
     const recent = (o) => Object.fromEntries(Object.keys(o).sort().slice(-6).map((k) => [k, o[k]]));
     return {
       generatedAt: new Date().toISOString(), version: APP_VERSION, device: deviceLabel(),
       customers: views.length, settings: { mainCap: mainCap(), newQuota: newQuota() },
       funnel: f, deals, channels, longTrack, deletes: delStats, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), byList, meetByMonth: recent(meetByMonth),
+      byChip, chipsByDay: chipLogLoad(),
       usage: Object.fromEntries(Object.entries(usageLoad()).map(([m, o]) => [m, Object.fromEntries(Object.entries(o).filter(([k]) => usageKeyOk(k)))])),
     };
   }
