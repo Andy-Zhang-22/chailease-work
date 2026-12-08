@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-536';
+  const APP_VERSION = '20261208-537';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3896,6 +3896,22 @@
    * 目標行業（工程）排第三群、營造業又常有新工地、剛得標，12/08 的新名單 15 家約 10 家是這類，兩天裡 5 家被按「總機不轉接」刪掉。
    * 不剔除：照原本順序前 3 家照挑（今天已經挑進來的也算），第 4 家起跟「非必要」一樣排到最後。公司、商行合算。
    */
+  /*
+   * 網路大概查不到的排最後（版本 537；使用者 12/08 看了每晚上網查新名單「39 家只查得到 5 家」→「好，治本」）：
+   * 每晚會上網查新名單在做什麼，查不到的不給、換下一家（版本 496）。12/07～12/09 查過的 79 家裡，
+   * 需求證據只有「剛做進出口」、資本額未達 2,500 萬的新貿易公司幾乎都沒網站、沒新聞（約 30 家查到 0 家），一直被換掉。
+   * 不剔除：跟「非必要」一樣排到最後，其他合格的挑完了才輪到；已經查過、查得到的（web-check ok）照原本順序。
+   */
+  const WEB_THIN_CAP = 25000000;
+  const WEB_THIN_SIG_RE = /^(剛做進出口|目標行業|剛開始請人|104 徵才中|可談外幣)/;
+  const webThin = (c) => {
+    const sig = [...(c.signals || [])];
+    if (!sig.some((x) => /^剛做進出口/.test(x)) || !sig.every((x) => WEB_THIN_SIG_RE.test(x))) return false;
+    if ((Number(c.capital) || 0) >= WEB_THIN_CAP) return false;
+    const wc = webCheckOf(c.key);
+    return !(wc && wc.ok === true);
+  };
+  window.webThin = webThin;   // 測試用
   const ENG_PER_DAY = 3;
   const ENG_NOTE_RE = /目標行業（工程）|營造業（有工地）/;
   const ENG_NAME_RE = /營造|裝潢|裝修/;   // 稅籍行業不是 41～43、名稱卻是營造廠、裝修公司的也算
@@ -4585,11 +4601,12 @@
       merged.forEach((c) => { if (!c.later && PERSON_NAME_RE.test(String(c.name || ''))) { personN += 1; if (personN > PERSON_PER_DAY) c.later = '個人／診所名義'; } });
       let engN = allViews().filter((v) => isFreshLead(v) && v.nextDate === day && (ENG_NOTE_RE.test(String(v.notesRaw || '')) || ENG_NAME_RE.test(String(v.company || '')) || /^4[123]/.test(window.TaxInd && window.TaxInd.codeOf && /^\d{8}$/.test(String(v.taxId || '')) ? String(window.TaxInd.codeOf(v.taxId) || '') : ''))).length;   // 版本 534：今天已經挑過的也算
       merged.forEach((c) => { if (!c.later && isEngC(c)) { engN += 1; if (engN > ENG_PER_DAY) c.later = '工程類今天已滿 3 家'; } });
+      merged.forEach((c) => { if (!c.later && webThin(c)) c.later = '網路大概查不到'; });   // 版本 537
       const laterB = new Map(bz.map((r) => [r, laterWhyOf({ key: String(r.taxId || '').replace(/\D/g, ''), name: r.name, indCode: String(r.code || ''), industry: (r.inds && r.inds[0]) || '' })]));
       merged = merged.map((c, i) => [c, i]).sort((a, b) => Number(!!a[0].later) - Number(!!b[0].later) || a[1] - b[1]).map(([c]) => c);
       bz.forEach((r) => { if (!laterB.get(r) && (/^4[123]/.test(String(r.code || '')) || ENG_NAME_RE.test(String(r.name || '')))) { engN += 1; if (engN > ENG_PER_DAY) laterB.set(r, '工程類今天已滿 3 家'); } });   // 版本 534：商行的工程行一起算
       bz = bz.map((r, i) => [r, i]).sort((a, b) => Number(!!laterB.get(a[0])) - Number(!!laterB.get(b[0])) || a[1] - b[1]).map(([r]) => r);
-      const later = { logistics: merged.filter((c) => c.later === '運輸倉儲').length + [...laterB.values()].filter((x) => x === '運輸倉儲').length, group: merged.filter((c) => c.later === '母公司是大企業').length + [...laterB.values()].filter((x) => x === '母公司是大企業').length, person: merged.filter((c) => c.later === '個人／診所名義').length, eng: merged.filter((c) => c.later === '工程類今天已滿 3 家').length + [...laterB.values()].filter((x) => x === '工程類今天已滿 3 家').length, groupReg: 0 };
+      const later = { logistics: merged.filter((c) => c.later === '運輸倉儲').length + [...laterB.values()].filter((x) => x === '運輸倉儲').length, group: merged.filter((c) => c.later === '母公司是大企業').length + [...laterB.values()].filter((x) => x === '母公司是大企業').length, person: merged.filter((c) => c.later === '個人／診所名義').length, eng: merged.filter((c) => c.later === '工程類今天已滿 3 家').length + [...laterB.values()].filter((x) => x === '工程類今天已滿 3 家').length, web: merged.filter((c) => c.later === '網路大概查不到').length, groupReg: 0 };
       // 時事優先（版本 458）：對得上時事的最多 perDay 家排到最前面；超過的、又沒有其他需求證據的今天不挑
       const boostMatched = merged.filter((c) => c.topic).length;
       const topicFirst = merged.filter((c) => c.topic).slice(0, boost.perDay);
