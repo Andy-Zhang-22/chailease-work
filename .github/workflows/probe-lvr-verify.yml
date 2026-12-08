@@ -1,0 +1,13 @@
+# 一次性驗證（不合併）：版本 520 的 fetchOfficeDeals 實際抓到哪些包、幾筆。只印筆數。
+name: 探路：驗證實價登錄當期檔
+on:
+  push:
+    branches: ['claude/probe-lvr-verify']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: node --input-type=module -e "import { fetchOfficeDeals } from './tools/office-move.mjs'; const r = await fetchOfficeDeals(); console.log('租約', r.leases.length, '買賣', r.buys.length, '最新起租月', r.leases.map((d) => d.ym).sort().pop());"
