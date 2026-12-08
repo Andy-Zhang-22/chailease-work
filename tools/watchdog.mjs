@@ -58,7 +58,7 @@ export function windowStart(job, now) {
   if (job.every === 'day') return t.h >= job.due ? twMidnight(t.y, t.m, t.d) : null;
   if (job.every === 'week') return now - 8 * 24 * HOUR;   // 週日跑；八天內要有一次成功
   if (job.every === 'month') {
-    // days：一個月跑好幾次的（版本 528，實價登錄每 10 天）→ 看今天以前最近的那一次
+    // days：一個月跑好幾次的（版本 525，實價登錄每 10 天）→ 看今天以前最近的那一次
     const day = [...(job.days || [job.day])].sort((a, b) => b - a).find((d) => t.d > d || (t.d === d && t.h >= job.due));
     return day == null ? null : twMidnight(t.y, t.m, day);
   }
