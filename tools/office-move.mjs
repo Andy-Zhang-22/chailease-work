@@ -24,13 +24,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { zipEntries, zipRead } from './fetch-nhi.mjs';
 import { parseCsv } from './fetch-factory.mjs';
-import { addrKey, floorsOf, sameUnit, dealYm, recentSeasons, isFactoryDeal } from './lvr.mjs';
+import { addrKey, floorsOf, sameUnit, dealYm, recentSeasons, isFactoryDeal, fetchLvrZips, freshRows } from './lvr.mjs';
 
 export const MOVE_KIND = '剛搬進新租辦公室';
 export const BUY_KIND = '剛買辦公室／廠辦';
 export const MOVE_CITIES = { 臺北市: 'a', 新北市: 'f', 桃園市: 'h' };
 export const MOVE_MONTHS = 36;
-const LVR = (season) => `https://plvr.land.moi.gov.tw/DownloadSeason?season=${season}&type=zip&fileName=lvr_landcsv.zip`;
 const PING = 3.30579;   // 1 坪＝3.30579 平方公尺
 
 const half = (s) => String(s || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\s/g, '').replace(/台/g, '臺');
@@ -93,29 +92,28 @@ export async function fetchOfficeLeases(opts = {}) { const r = await fetchOffice
 
 /** 同上，一次抓租賃與買賣 → { leases, buys }；一季都抓不到回 null */
 export async function fetchOfficeDeals({ seasons = 13, now = new Date(), ua = 'Mozilla/5.0' } = {}) {
-  const out = []; const buys = []; let got = 0;
-  for (const s of recentSeasons(seasons, now)) {
+  const out = []; const buys = [];
+  const seenA = new Set(); const seenC = new Set();   // 版本 521：當期檔與日後的季檔同一筆用「編號」去重
+  const zips = await fetchLvrZips({ seasons, now, ua, log: (m) => console.log(`  ${m}`) });
+  for (const { label, buf } of zips) {
     try {
-      const res = await fetch(LVR(s), { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(300000) });
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (!res.ok || buf.length < 1000) { console.log(`  實價登錄 ${s}：HTTP ${res.status}（${buf.length} bytes），跳過`); continue; }
       const ents = zipEntries(buf); let n = 0; let b = 0;
       for (const [city, L] of Object.entries(MOVE_CITIES)) {
         const e = ents.find((x) => x.name.toLowerCase() === `${L}_lvr_land_c.csv`);
         if (e) {
-          const part = officeLeasesOf(parseCsv(zipRead(buf, e).toString('utf8')), city).filter((d) => monthsAgo(d.ym, now) <= MOVE_MONTHS);
+          const part = officeLeasesOf(freshRows(parseCsv(zipRead(buf, e).toString('utf8')), seenC), city).filter((d) => monthsAgo(d.ym, now) <= MOVE_MONTHS);
           n += part.length; out.push(...part);
         }
         const ea = ents.find((x) => x.name.toLowerCase() === `${L}_lvr_land_a.csv`);
         if (ea) {
-          const part = officeBuysOf(parseCsv(zipRead(buf, ea).toString('utf8')), city).filter((d) => monthsAgo(d.ym, now) <= MOVE_MONTHS);
+          const part = officeBuysOf(freshRows(parseCsv(zipRead(buf, ea).toString('utf8')), seenA), city).filter((d) => monthsAgo(d.ym, now) <= MOVE_MONTHS);
           b += part.length; buys.push(...part);
         }
       }
-      got += 1; console.log(`  實價登錄 ${s}：辦公室／商業用租約 ${n} 筆、辦公室／廠辦買賣 ${b} 筆`);
-    } catch (e) { console.log(`  實價登錄 ${s}：${e.message}，跳過`); }
+      console.log(`  實價登錄 ${label}：辦公室／商業用租約 ${n} 筆、辦公室／廠辦買賣 ${b} 筆`);
+    } catch (e) { console.log(`  實價登錄 ${label}：${e.message}，跳過`); }
   }
-  return got ? { leases: out, buys } : null;
+  return zips.length ? { leases: out, buys } : null;
 }
 
 /* ---------------- 遷址紀錄 ---------------- */
