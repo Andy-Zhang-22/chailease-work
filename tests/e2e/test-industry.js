@@ -39,7 +39,7 @@ const INDEX={generatedAt:'2026-12-01T20:00:00.000Z',cities:['新北市'],baselin
  chk(names.length===4 && /宇駿/.test(names[0]) && /鼎築|壬顧問/.test(names[1]) && /鼎築|壬顧問/.test(names[2]) && /名祿/.test(names[3]), `預設篩選後照資本額排（壬顧問是版本 426 進駐新商辦那家）：${names.join(' | ')}`);
  const co=(await pg.locator('#industry-cards .card:has-text("壬顧問")').textContent()).replace(/\s+/g,' ');
  chk(/🏢 進駐新商辦/.test(co) && /🏢 2026\/05 使照：進駐新商辦（新北市新莊區思源路88號）/.test(co) && !/蓋在/.test(co), `進駐新商辦卡片（版本 426）：${co.slice(0,220)}`);
- chk(/🚀 創業補助/.test(co) && /🔬 2026\/03 核定臺北市創業補助（雲端報價平台，補助 100 萬）/.test(co), `臺北市創業補助那行（版本 435）：${co.slice(0,300)}`);
+ chk(/🚀 創業補助/.test(co) && /🔬 2026\/03 核定臺北市創業補助（雲端報價平台，補助 1,000 仟）/.test(co), `臺北市創業補助那行（版本 435）：${co.slice(0,300)}`);
  const cs=(await pg.locator('#industry-cards .card:has-text("鼎築")').textContent()).replace(/\s+/g,' ');
  chk(/新工地/.test(cs) && /🏗 營造工地/.test(cs) && /🏗 工地 2 處/.test(cs) && /🆕 2026\/11 多了新工地/.test(cs) && !/剛出現/.test(cs), `營造業卡片：${cs.slice(0,220)}`);
  const ct=(await pg.locator('#industry-cards .card:has-text("名祿")').textContent()).replace(/\s+/g,' ');
@@ -62,12 +62,12 @@ const INDEX={generatedAt:'2026-12-01T20:00:00.000Z',cities:['新北市'],baselin
  await pg.click('#industry-reset'); await pg.waitForTimeout(200);
  await pg.fill('#industry-capMin',''); await pg.fill('#industry-capMax',''); await pg.locator('#industry-fKind .chip:has-text("新建廠房")').click(); await pg.waitForTimeout(300);
  const cp=(await pg.locator('#industry-cards .card:has-text("己五金")').textContent()).replace(/\s+/g,' ');
- chk(/🏗 新建廠房/.test(cp) && /🏗 2026\/09 建照：正在蓋廠房（造價 1,280 萬），蓋在 新北市三重區中正北路100號/.test(cp), `建照卡片：${cp.slice(0,220)}`);
- chk(/🔬 研發補助/.test(cp) && /🔬 2026\/06 核定 SBIR 研發補助（模具 AI 檢測，補助 80 萬）/.test(cp), `SBIR 那行（版本 433）：${cp.slice(0,260)}`);
+ chk(/🏗 新建廠房/.test(cp) && /🏗 2026\/09 建照：正在蓋廠房（造價 12,800 仟），蓋在 新北市三重區中正北路100號/.test(cp), `建照卡片：${cp.slice(0,220)}`);
+ chk(/🔬 研發補助/.test(cp) && /🔬 2026\/06 核定 SBIR 研發補助（模具 AI 檢測，補助 800 仟）/.test(cp), `SBIR 那行（版本 433）：${cp.slice(0,260)}`);
  await pg.locator('#industry-fKind .chip:has-text("新建廠房")').click(); await pg.waitForTimeout(200);
  // 合併頁：這一頁的公司進得去，訊號有「車輛業者」「營造業（有工地）、剛有新工地」
  const mix=await pg.evaluate(async()=>{ const m=await window.mixCandidates(); return m.filter(x=>!x.mine && x.facts.some(f=>f.key==='in')).map(x=>`${x.name}|${x.signals.join('、')}`); });
- chk(mix.length===5 && mix.some(x=>/壬顧問有限公司\|進駐新商辦/.test(x)) && mix.some(x=>/宇駿遊覽有限公司\|車輛業者/.test(x)) && mix.some(x=>/大板交通/.test(x)) && mix.some(x=>/鼎築營造有限公司\|.*營造業（有工地）.*剛有新工地/.test(x)) && mix.some(x=>/己五金股份有限公司\|正在蓋廠房（造價 1,280 萬）、剛拿到研發補助（補助 80 萬）/.test(x)), `合併頁有產業名單（名祿加進名單了，標已在名單）：${mix.join(' / ')}`);
+ chk(mix.length===5 && mix.some(x=>/壬顧問有限公司\|進駐新商辦/.test(x)) && mix.some(x=>/宇駿遊覽有限公司\|車輛業者/.test(x)) && mix.some(x=>/大板交通/.test(x)) && mix.some(x=>/鼎築營造有限公司\|.*營造業（有工地）.*剛有新工地/.test(x)) && mix.some(x=>/己五金股份有限公司\|正在蓋廠房（造價 12,800 仟）、剛拿到研發補助（補助 800 仟）/.test(x)), `合併頁有產業名單（名祿加進名單了，標已在名單）：${mix.join(' / ')}`);
  // 營造業加進來：備註寫新工地
  await pg.evaluate(()=>window.switchTab('industry')); await pg.waitForTimeout(300);
  await pg.evaluate(()=>{ const c=[...document.querySelectorAll('#industry-cards .card')].find(x=>x.textContent.includes('鼎築')); c.querySelector('.industry-add-one').click(); });

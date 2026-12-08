@@ -60,7 +60,7 @@ const PCCIDX={generatedAt:'2026-10-02T20:00:00.000Z',cities:['新北市'],days:1
  chk(all.length>=4 && all.slice(0,2).sort().join('|')==='常借甲有限公司|年年得標丁有限公司', `循環型排最前：${all.join('|')}`);
  chk(await pg.evaluate(()=>window.isRecurringOf({signals:new Set(['經常得標（半年 4 件）'])}) && !window.isRecurringOf({signals:new Set(['剛得標（2026/09）'])})), '只有這兩個訊號算循環型');
  // 版本 478：最近三件不同的標加起來 4,000 萬以上＝營收推估達標（只估下限）
- chk(/營收推估達標（半年得標 4,500 萬）/.test(await sig('大標己')) && !/營收推估達標/.test(await sig('年年得標丁')), `半年得標 4,000 萬以上標「營收推估達標」：${(await sig('大標己')).slice(0,80)}`);
+ chk(/營收推估達標（半年得標 45,000 仟）/.test(await sig('大標己')) && !/營收推估達標/.test(await sig('年年得標丁')), `半年得標 40,000 仟以上標「營收推估達標」：${(await sig('大標己')).slice(0,80)}`);
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);

@@ -33,7 +33,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  chk(await pg.locator('.subtab[data-tab=\"biz\"]').count()===0, '找名單底下沒有「商行／企業社」按鈕（版本 416 收進合併頁；程式還切得過去）');
  await pg.evaluate(()=>window.switchTab('biz')); await pg.waitForSelector('#biz-cards .card'); await pg.waitForTimeout(400);
  const sub=await pg.textContent('#biz-sub');
- chk(/新北市的商行、企業社 3 家（獨資 2、合夥 1）/.test(sub) && /50 萬 以上/.test(sub) && /查到負責人的 2 家/.test(sub), `副標：${sub}`);
+ chk(/新北市的商行、企業社 3 家（獨資 2、合夥 1）/.test(sub) && /500 仟 以上/.test(sub) && /查到負責人的 2 家/.test(sub), `副標：${sub}`);
  const names=async()=>pg.$$eval('#biz-cards .card .card-name',a=>a.map(x=>x.textContent.trim()));
  let n=await names();
  chk(n[0]==='樹德醫療器材行' && n.length===3, `預設照資本額：${n.join('|')}`);
@@ -41,7 +41,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  const top=(await first.locator('.card-top').textContent()).replace(/\s+/g,' ');
  chk(/合夥/.test(top) && /新莊分公司/.test(top) && /開發票/.test(top), `卡片標籤：${top}`);
  const meta=(await first.locator('.card-meta').textContent()).replace(/\s+/g,' ');
- chk(/資本額 120 萬/.test(meta) && /設立 2021\/02（5 年）/.test(meta) && /負責人 張大同/.test(meta) && /室內裝修工程、室內設計/.test(meta), `卡片內容：${meta}`);
+ chk(/資本額 1,200 仟/.test(meta) && /設立 2021\/02（5 年）/.test(meta) && /負責人 張大同/.test(meta) && /室內裝修工程、室內設計/.test(meta), `卡片內容：${meta}`);
  chk(await first.evaluate(e=>e.classList.contains('is-up')), '在我的分公司轄區的卡片左邊有色');
  chk(/已在名單・9\/1 加入/.test(await pg.locator('#biz-cards .card:has-text("樹德")').locator('.card-top').textContent()), `已在名單的有標，而且寫哪天加的：${await pg.locator('#biz-cards .card:has-text("樹德")').locator('.card-top').textContent()}`);
  const clickChip=async(host,label)=>{ await pg.locator(`${host} .chip:has-text("${label}")`).first().click(); await pg.waitForTimeout(250); };

@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-528';
+  const APP_VERSION = '20261208-530';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1021,7 +1021,7 @@
     if (!y) return '';
     return y === todayISO().slice(0, 4) ? `${+m}/${+d}` : `${y}/${+m}/${+d}`;
   };
-  const chattelMoney = (n) => (n >= 1e8 ? `${(n / 1e8).toFixed(n % 1e8 ? 1 : 0)} 億` : `${Math.round(n / 1e4).toLocaleString()} 萬`);
+  const chattelMoney = (yuan) => { const k = (Number(yuan) || 0) / 1000; return `${k > 0 && k < 1 ? k.toFixed(1) : Math.round(k).toLocaleString('en-US')} 仟`; };   // 版本 530：中租內部用仟元
   /** 滑過動保標記看到全部案件 */
   function chattelBrief(r) {
     return (r.chattel || []).map((c) => `${window.Chattel.lenderShort(c.lender.name)} ${window.Chattel.typeShort(c.type)} ${chattelMoney(c.amount)}，${c.start} → ${c.end}${c.days == null ? '' : c.days < 0 ? `（已過期 ${-c.days} 天，未註銷）` : `（還有 ${c.days} 天）`}`).join('\n');
@@ -1707,8 +1707,8 @@
         textContent: `${filename} 共 ${rows.length - 1} 筆。這種清冊一次幾千筆，`
           + '整份匯進來會把名單淹掉，所以先選要留哪些。' }));
 
-      const minIn = el('input', { type: 'number', value: '500', min: '0', step: '100' });
-      const maxIn = el('input', { type: 'number', value: '6000', min: '0', step: '100' });
+      const minIn = el('input', { type: 'number', value: '5000', min: '0', step: '1000' });
+      const maxIn = el('input', { type: 'number', value: '60000', min: '0', step: '1000' });
       const citySel = el('select', {}, Object.entries(GOV_CITY_PRESETS)
         .map(([k, v]) => el('option', { value: k, textContent: v.label })));
       const skipHolding = el('input', { type: 'checkbox' });
@@ -1717,9 +1717,9 @@
       const onlyUp = el('input', { type: 'checkbox' });
 
       host.append(el('label', { className: 'rule-field' }, [
-        el('span', { textContent: '資本額下限（萬元）' }), minIn]));
+        el('span', { textContent: '資本額下限（仟元）' }), minIn]));
       host.append(el('label', { className: 'rule-field' }, [
-        el('span', { textContent: '資本額上限（萬元）' }), maxIn]));
+        el('span', { textContent: '資本額上限（仟元）' }), maxIn]));
       host.append(el('label', { className: 'rule-field' }, [
         el('span', { textContent: '地區' }), citySel]));
       host.append(el('label', { className: 'rule-field' }, [
@@ -1733,8 +1733,8 @@
       host.append(preview);
 
       const opts = () => ({
-        minCapital: (Number(minIn.value) || 0) * 10000,
-        maxCapital: (Number(maxIn.value) || 0) * 10000 || Infinity,
+        minCapital: (Number(minIn.value) || 0) * 1000,
+        maxCapital: (Number(maxIn.value) || 0) * 1000 || Infinity,
         cities: GOV_CITY_PRESETS[citySel.value].cities(),
         onlyCapitalUp: hasReason && onlyUp.checked,
       });
@@ -1763,7 +1763,7 @@
           preview.append(el('div', { className: 'import-preview' }, [
             el('strong', { textContent: r.company }),
             el('p', { className: 'rule-note',
-              textContent: `${r.capitalThousands} 仟元　${r.industry || '產業未知'}${r.reason ? `　${r.reason}` : ''}　${r.address}` }),
+              textContent: `${kComma(r.capitalThousands)} 仟元　${r.industry || '產業未知'}${r.reason ? `　${r.reason}` : ''}　${r.address}` }),
           ]));
         });
         if (current.length > 5) {
@@ -2635,7 +2635,7 @@
       const bits = [
         c.taxId && `統編 ${c.taxId}`,
         c.owner && `負責人 ${c.owner}`,
-        c.capital && `資本總額 ${c.capital} 仟元`,
+        c.capital && `資本總額 ${kComma(c.capital)} 仟元`,
         c.status,
         c.address,
       ].filter(Boolean).join('　');
@@ -3033,6 +3033,8 @@
     if (value >= large) return '大企部範疇';
     return '一般組範疇';
   }
+  /** 仟元的數字加千分位（「38000」→「38,000」；本來就有逗號、或不是數字的照原樣）（版本 530） */
+  const kComma = (v) => { const t = String(v == null ? '' : v).trim(); return /^[\d,]+(\.\d+)?$/.test(t) ? Number(t.replace(/,/g, '')).toLocaleString('en-US', { maximumFractionDigits: 3 }) : t; };
   // 篩選晶片固定由小到大排，最後是沒填的；不跟著筆數浮動，位置才記得住
   const SCALE_ORDER = ['微企範疇', '一般組範疇', '大企部範疇', '未填資本額'];
 
@@ -3085,7 +3087,7 @@
   /** 標案的決標日（Pcc.lookup 的 ym：y／m／d）→ 'YYYY-MM-DD'、'2026/10/27'；元 → '4,932 萬' */
   const awardIso = (a) => (a && a.ym && a.ym.d ? `${a.ym.y}-${String(a.ym.m).padStart(2, '0')}-${String(a.ym.d).padStart(2, '0')}` : '');
   const awardDateLabel = (a) => (a && a.ym ? `${a.ym.y}/${String(a.ym.m).padStart(2, '0')}${a.ym.d ? `/${String(a.ym.d).padStart(2, '0')}` : ''}` : '');
-  const wanLabel = (n) => `${Math.round(Number(n) / 10000).toLocaleString()} 萬`;
+  const wanLabel = chattelMoney;   // 名稱沒改，顯示仟元
   const OPP_REG_KINDS = ['capitalUp', 'address', 'owner', 'other'];
   /*
    * 公開名單上看到的動靜（版本 461；使用者 11/30 問主力名單跟找名單的資訊有沒有串在一起，聽完哪些還沒串：「好照你說的做」）。
@@ -4594,7 +4596,7 @@
         const r = c.recs[k];
         const also = SRC.filter((x) => x.key !== k && c.recs[x.key]).map((x) => x.label);
         const sig = [...c.signals];
-        const extra = [c.ageRank === 0 ? '成立 2～7 年' : '', c.capOk ? '資本額 300～6,000 萬' : '', c.phone ? '有電話' : '', c.branchRank === 0 ? '我的分公司' : ''].filter(Boolean);
+        const extra = [c.ageRank === 0 ? '成立 2～7 年' : '', c.capOk ? '資本額 3,000～60,000 仟' : '', c.phone ? '有電話' : '', c.branchRank === 0 ? '我的分公司' : ''].filter(Boolean);
         // 訪談紀錄只留重點（使用者：「在訪談紀錄那的文字有點太多，能盡量給我重點就好嘛」）：其他條件、也在哪幾份、保底不寫
         void extra; void also; void via;
         r._why = sig.length ? `符合：${sig.join('、')}` : '沒有擴張或同業訊號，補位';
@@ -4791,7 +4793,7 @@
         const parts = [...delByOrigin.entries()].filter(([, d]) => d.target).map(([o, d]) => `${o} ${d.target} 家`);
         if (parts.length) host.append(el('p', { className: 'muted', textContent: `最近 90 天刪掉時選「不是目標」的：${parts.join('、')}。只是提醒，不影響排序（版本 356 拿掉排後面那條）。` }));
       }
-      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 15 年以上、資本額未達 500 萬或 5 億以上（版本 487 從 1,000 萬放寬）（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。運輸倉儲、母公司是大企業（外商、上市櫃與它的關係企業）的排最後，其他合格的挑完了才輪到（版本 507）。動保上用負責人個人名義登記的（診所、工作室）一天最多 1 家（版本 511）。商行／企業社一樣要資本額 500 萬以上、成立 15 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
+      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 15 年以上、資本額未達 5,000 仟或 500,000 仟以上（版本 487 從 10,000 仟放寬）（要找貸放 8,000～30,000 仟的客戶；動保上跟別家單件擔保 8,000 仟以上的不受資本額限制；剛拿到補助的放寬到 3,000 仟）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。運輸倉儲、母公司是大企業（外商、上市櫃與它的關係企業）的排最後，其他合格的挑完了才輪到（版本 507）。動保上用負責人個人名義登記的（診所、工作室）一天最多 1 家（版本 511）。商行／企業社一樣要資本額 5,000 仟以上、成立 15 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
       const bi = boostRead(todayISO());
       if (bi.themes.length) {
         const offB = el('button', { className: 'btn btn-tiny boost-off', type: 'button', textContent: '不要了' });
@@ -5499,7 +5501,7 @@
       r.regChange && r.regKinds[0] !== 'none' && r.regKinds[0] !== 'unchecked'
         ? el('span', { className: 'badge badge-regchange', textContent: regBadgeText(r), title: regChangeBrief(r) }) : '',
       r.chattelNext ? el('span', { className: `badge badge-chattel${r.chattelNext.days <= 92 ? ' is-soon' : ''}`, textContent: `動保 ${window.Chattel.lenderShort(r.chattelNext.lender.name)} ${r.chattelNext.end.replace(/^\d{4}\/0?(\d+)\/0?(\d+)$/, '$1/$2')} 到期`, title: chattelBrief(r) }) : '',
-      r.bought ? el('span', { className: 'badge badge-opp', textContent: `🏢 剛買廠房 ${r.bought.ym.y}/${String(r.bought.ym.m).padStart(2, '0')}${r.bought.price ? `・${Math.round(r.bought.price / 1e4).toLocaleString()} 萬` : ''}`, title: `內政部實價登錄：工廠登記的這一戶${r.bought.ym.y}/${String(r.bought.ym.m).padStart(2, '0')} 成交${r.bought.price ? `，總價 ${Math.round(r.bought.price / 1e4).toLocaleString()} 萬` : ''}${r.bought.type ? `（${r.bought.type.replace(/\(.*\)/, '')}）` : ''}；買廠房多半有銀行房貸，可以問週轉` }) : '',
+      r.bought ? el('span', { className: 'badge badge-opp', textContent: `🏢 剛買廠房 ${r.bought.ym.y}/${String(r.bought.ym.m).padStart(2, '0')}${r.bought.price ? `・${chattelMoney(r.bought.price)}` : ''}`, title: `內政部實價登錄：工廠登記的這一戶${r.bought.ym.y}/${String(r.bought.ym.m).padStart(2, '0')} 成交${r.bought.price ? `，總價 ${chattelMoney(r.bought.price)}` : ''}${r.bought.type ? `（${r.bought.type.replace(/\(.*\)/, '')}）` : ''}；買廠房多半有銀行房貸，可以問週轉` }) : '',
       r.newFactory ? el('span', { className: 'badge badge-opp', textContent: `🏭 新登記工廠 ${r.newFactory.ym.y}/${String(r.newFactory.ym.m).padStart(2, '0')}`, title: `經濟部生產中工廠清冊：${r.newFactory.name}${r.newFactory.products ? `，主要產品 ${r.newFactory.products}` : ''}` }) : '',
       r.newAward ? el('span', { className: 'badge badge-opp', textContent: `🏆 剛得標 ${awardDateLabel(r.newAward)}${r.newAward.amount ? `（${wanLabel(r.newAward.amount)}）` : ''}`, title: `政府電子採購網決標公告：${r.newAward.tender || ''}${r.newAward.agency ? `（${r.newAward.agency}）` : ''}` }) : '',
       (r.opp || []).includes('renew') ? el('span', { className: 'badge badge-opp', textContent: '🔁 換約時機', title: `跟同業的動保 ${oppText(r, 'renew')}，30 天內沒聯絡過` }) : '',
@@ -5657,9 +5659,9 @@
     // 規模：額度要落在做得到的區間
     {
       const cap = Number(String(r.capital || '').replace(/\D/g, '')) || 0;   // 仟元
-      if (cap >= 5000 && cap <= 60000) add(10, '資本額 500 萬～6,000 萬', PICK_QUIET);
+      if (cap >= 5000 && cap <= 60000) add(10, '資本額 5,000～60,000 仟', PICK_QUIET);
       else if (cap > 100000) add(-20, '大企部範疇', PICK_QUIET);
-      else if (cap > 0 && cap < 1000) add(-15, '資本額不到 100 萬', PICK_QUIET);
+      else if (cap > 0 && cap < 1000) add(-15, '資本額不到 1,000 仟', PICK_QUIET);
     }
     // 聯絡狀態：沒打過的、談過沒排下次的、到期逾期的、太久沒聯絡的
     if (r.referredBy && r.outcome === 'new') add(40, `${r.referredBy.company}介紹的`);   // 版本 496：有人背書的先打
@@ -5720,7 +5722,20 @@
    * 訊號的統計名稱：「利率不敏感（跟和潤借）」這種括號裡是細節，統計歸在同一條；
    * 例外（版本 493；使用者 12/06 要每月覆盤看得出「目標行業」三類各自有沒有效）：「目標行業（工程／貿易／AI 硬體）」括號是分類，留著分開算。
    */
-  const sigName = (x) => { const t = String(x || '').trim(); return /^目標行業（[^（）]+）$/.test(t) ? t : t.replace(/（[\s\S]*）$/, ''); };
+  /*
+   * 金額改成仟元（版本 530）以前寫進備註的訊號是「萬」：舊的換成新的名稱，統計才不會一條拆成兩條。
+   */
+  const LEGACY_SIG = {
+    '資本額 300～6,000 萬': '資本額 3,000～60,000 仟',
+    '資本額 500 萬以上＋成立 5 年內': '資本額 5,000 仟以上＋成立 5 年內',
+    '資本額 500 萬以上＋成立 5 年以上': '資本額 5,000 仟以上＋成立 5 年以上',
+    '資本額 200 萬以上＋成立 5 年內': '資本額 2,000 仟以上＋成立 5 年內',
+    '資本額 500 萬以上＋成立年不明': '資本額 5,000 仟以上＋成立年不明',
+    '500 萬以上': '5,000 仟以上',
+    '資本額 500 萬～6,000 萬': '資本額 5,000～60,000 仟',
+    '資本額不到 100 萬': '資本額不到 1,000 仟',
+  };
+  const sigName = (x) => { const t = String(x || '').trim(); if (/^目標行業（[^（）]+）$/.test(t)) return t; const s = t.replace(/（[\s\S]*）$/, ''); return LEGACY_SIG[s] || s; };
   window.sigName = sigName;   // 測試用
   function funnelStats(views) {
     // 約到拜訪（版本 412；使用者：「新名單跟既有的主力名單約訪率有差嗎」）：這家有任何一則勾了約到拜訪的紀錄就算
@@ -6269,7 +6284,7 @@
     if (!open || box.childElementCount) return;
     const tax = String(c.taxId || '').replace(/\D/g, '');
     const line = (label, value) => el('div', { className: 'walkin-kv' }, [el('span', { className: 'muted', textContent: label }), value]);
-    const capText = c.capital ? `${Math.round(c.capital / 1e4).toLocaleString()} 萬` : '';
+    const capText = c.capital ? chattelMoney(c.capital) : '';   // 版本 530：仟元
     const owner = el('span', { textContent: tax.length === 8 ? '查商工登記中…' : '沒有統編，查不到' });
     const status = el('span', { className: 'muted' });
     const capSpan = el('span', { textContent: capText || '—' });
@@ -6294,7 +6309,7 @@
       if (!d) { owner.textContent = '商工登記查不到（網路不通時晚點再點一次）'; walkInReg.delete(tax); return; }
       owner.textContent = d.owner || '登記上沒寫';
       status.textContent = d.status && !/核准設立|^核准$/.test(d.status) ? `（${d.status}）` : '';
-      if (!capText && d.capital) capSpan.textContent = `${Math.round(Number(String(d.capital).replace(/\D/g, '')) / 10).toLocaleString()} 萬`;
+      if (!capText && d.capital) capSpan.textContent = `${kComma(String(d.capital).replace(/\D/g, ''))} 仟`;   // 名單上的資本額本來就是仟元（版本 530）
     });
   }
   window.toggleWalkInInfo = toggleWalkInInfo;
@@ -6546,7 +6561,7 @@
    */
   function detailBrief(r) {
     const years = /^\d{4}$/.test(String(r.founded || '')) ? new Date().getFullYear() - Number(r.founded) : null;
-    const what = [r.industry ? `做 ${r.industry}` : '', r.capital ? `資本額 ${r.capital} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : '',
+    const what = [r.industry ? `做 ${r.industry}` : '', r.capital ? `資本額 ${kComma(r.capital)} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : '',
       years != null && years >= 0 ? `成立 ${years} 年` : ''].filter(Boolean).join('・');
     const why = (String(r.notesRaw || '').match(/每日新名單，符合：([^\n]+)/) || [])[1] || '';
     const place = detailPlace(r);
@@ -6861,8 +6876,8 @@
       ['境外法人股東', r.foreignCorps.length ? `🌏 ${r.foreignCorps.join('、')}` : ''],
       ['KEYMAN', r.keyman ? `${r.keyman}${r.keymanFrom === 'notes' ? `　（${r.keymanInfo.reason}：「${r.keymanInfo.snippet}」）` : r.keymanFrom === 'owner' ? '　（訪談看不出 KEYMAN，先填負責人）' : ''}` : ''],
       ['產業別', r.industry], ['成立年', r.founded],
-      ['資本總額', r.capital ? `${r.capital} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : ''],
-      ['實收資本額', r.capitalPaid ? `${r.capitalPaid} 仟元` : ''],
+      ['資本總額', r.capital ? `${kComma(r.capital)} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : ''],
+      ['實收資本額', r.capitalPaid ? `${kComma(r.capitalPaid)} 仟元` : ''],
       /*
        * 這一列一律顯示，即使登記上沒有變更紀錄（那種會是「1911年0月0日」，
        * 跟自己去查登記看到的一樣）。整列藏起來的話，看到的人只會以為是網站漏掉了。
@@ -7455,17 +7470,20 @@
           toast(v ? `已記成交日 ${dateLabel(v)}，${dateLabel(addMonths(v, 3))} 起提醒回訪、請他介紹` : '已清掉成交日');
           render(); scheduleSync();
         };
-        // 營業額（版本 479）：電話上問到的年營業額，單位萬；額度約營業額 1/10，8,000 萬～3 億＝給得起 800～3,000 萬
-        const rev = el('input', { type: 'number', className: 'revenue-wan', min: '0', step: '100', placeholder: '萬', value: r.revenueWan ? String(r.revenueWan) : '', style: 'width:7em' });
+        // 營業額（版本 479）：電話上問到的年營業額；額度約營業額 1/10，80,000～300,000 仟＝給得起 8,000～30,000 仟。
+        // 版本 530（使用者 12/08「系統內的單位都換成仟元」）：畫面上打、看都是仟元，存的照舊是萬（revenueWan），舊資料不用轉、不會差一千倍。
+        const fmtK = (k) => Number(k).toLocaleString('en-US', { maximumFractionDigits: 0 });
+        const rev = el('input', { type: 'number', className: 'revenue-wan', min: '0', step: '1000', placeholder: '仟元', value: r.revenueWan ? String(Math.round(r.revenueWan * 10)) : '', style: 'width:8em' });
         const revHint = el('span', { className: 'muted revenue-hint' });
-        const syncHint = () => { const w = Number(rev.value) || 0; revHint.textContent = w ? `萬，可給額度約 ${Math.round(w / 10).toLocaleString()} 萬${w < 8000 ? '（小於目標）' : w > 30000 ? '（大於目標）' : '（在目標內）'}` : '萬（電話上問到就記）'; };
+        const syncHint = () => { const k = Number(rev.value) || 0; revHint.textContent = k ? `仟元，可給額度約 ${fmtK(k / 10)} 仟${k < 80000 ? '（小於目標）' : k > 300000 ? '（大於目標）' : '（在目標內）'}` : '仟元（電話上問到就記）'; };
         syncHint();
         rev.oninput = syncHint;
         rev.onchange = async () => {
-          const w = Math.max(0, Math.round(Number(rev.value) || 0));
+          const k = Math.max(0, Math.round(Number(rev.value) || 0));
+          const w = k / 10;   // 存成萬
           if (w === (r.revenueWan || 0)) return;
           try { await saveState(r.id, { revenueWan: w || 0 }); } catch (err) { console.error('營業額存不進去', err); toast(`營業額存不進去：${err && err.message ? err.message : err}`); return; }
-          r.revenueWan = w; toast(w ? `已記營業額 ${w.toLocaleString()} 萬` : '已清掉營業額'); scheduleSync();
+          r.revenueWan = w; toast(k ? `已記營業額 ${fmtK(k)} 仟` : '已清掉營業額'); scheduleSync();
         };
         sec.append(el('p', { className: 'row deal-won-row' }, [el('span', { className: 'muted', textContent: '成交日' }), won,
           el('span', { className: 'muted', textContent: '（填了，3 個月後提醒回訪、請他介紹）' })]),
@@ -7662,7 +7680,7 @@
     const kinds = r.regKinds || [];
     if (kinds.includes('capitalUp')) {
       const c = changeOf('capitalUp', 'capital');
-      push(`最近增資${c.from && c.to ? `（${c.from} → ${c.to} 仟元）` : ''}：錢要用在哪？擴廠、買設備、還是接單備料？已經到位還是分批？`, c.date);
+      push(`最近增資${c.from && c.to ? `（${kComma(c.from)} → ${kComma(c.to)} 仟元）` : ''}：錢要用在哪？擴廠、買設備、還是接單備料？已經到位還是分批？`, c.date);
     }
     if (kinds.includes('capitalDown')) push('最近減資：是彌補虧損還是股東退出？現在的營運狀況？', changeOf('capitalDown', 'capital').date);
     if (kinds.includes('owner')) {
@@ -9333,7 +9351,7 @@ export default {
         set('founded', hit.founded ? String(hit.founded).slice(0, 4) : '');
         set('address', hit.address);
         if (hit.name && hit.name.replace(/\s/g, '') !== name.replace(/\s/g, '')) set('company', hit.name);
-        row.status.textContent = `已依商工登記（${res.label}）填入：統編 ${hit.taxId || '—'}、負責人 ${hit.owner || '—'}、資本額 ${hit.capital || '—'} 仟元、成立 ${hit.founded || '—'}。`;
+        row.status.textContent = `已依商工登記（${res.label}）填入：統編 ${hit.taxId || '—'}、負責人 ${hit.owner || '—'}、資本額 ${hit.capital ? kComma(hit.capital) : '—'} 仟元、成立 ${hit.founded || '—'}。`;
         row.status.className = 'rule-verdict is-ok';
       } catch (err) {
         row.status.textContent = `查詢失敗：${err && err.message ? err.message : err}`;

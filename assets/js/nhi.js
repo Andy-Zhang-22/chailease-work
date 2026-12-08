@@ -136,7 +136,7 @@
   const hide = (r) => { if (taxOfRec(r).length === 8 && typeof global.srcHide === 'function') global.srcHide(taxOfRec(r)); else hidden.add(r.key); };
   const unhide = (r) => { hidden.delete(r.key); if (typeof global.srcUnhide === 'function') global.srcUnhide(taxOfRec(r)); };
 
-  const criteria = () => ({ min: (Number($('#nhi-capMin').value) || 0) * 1e4, max: (Number($('#nhi-capMax').value) || 0) * 1e4 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
+  const criteria = () => ({ min: (Number($('#nhi-capMin').value) || 0) * 1e3, max: (Number($('#nhi-capMax').value) || 0) * 1e3 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
   function passes(r, c, except) {
     return (except === 'branches' || !f.branches.size || f.branches.has(r.branch.key))
       && (except === 'districts' || !f.districts.size || f.districts.has(r.district))
@@ -310,7 +310,7 @@
    * 優先順序（是順序不是門檻）：有電話（沒電話等於沒用）→ 資本額 300～6,000 萬 → 我的分公司（遠近）→ 成立 2～7 年
    * （Rules.ageRank，成交多半 7～8 年）→ 最近 3 個月才投保；全一樣最近投保的先。
    */
-  const DAILY_PRIORITY = ['利率不敏感', '有電話', '資本額 300～6,000 萬', '我的分公司', '成立 2～7 年', '剛投保 3 個月內'];
+  const DAILY_PRIORITY = ['利率不敏感', '有電話', '資本額 3,000～60,000 仟', '我的分公司', '成立 2～7 年', '剛投保 3 個月內'];
   // 使用者：「每天補給我的名單優先給我加入利率不敏感的客群」——排最前面：動產擔保上跟同業（租賃／融資，不含銀行）借的，或剛開始請人的（擴張期缺的是錢，不是便宜的錢）
   const peerOf = (id) => (global.Chattel && global.Chattel.peerLenderOf ? global.Chattel.peerLenderOf(id) : '');
   const rateFreeOf = (r) => {
@@ -361,7 +361,7 @@
       forId ? el('label', { htmlFor: forId, textContent: label }) : el('span', { className: 'lbl', textContent: label }), node]);
     const filters = el('details', { className: 'leads-filters', id: 'nhi-filters' }, [
       el('summary', {}, [el('strong', { textContent: '篩選' })]),
-      el('p', { className: 'muted leads-hint', textContent: '籤上的數字＝套用其他條件後這一顆會剩幾家。預設篩資本額 300～6,000 萬、公司、我的分公司；要看全部就把數字清掉、籤按掉。' }),
+      el('p', { className: 'muted leads-hint', textContent: '籤上的數字＝套用其他條件後這一顆會剩幾家。預設篩資本額 3,000～60,000 仟、公司、我的分公司；要看全部就把數字清掉、籤按掉。' }),
       group('歸屬分公司（同「規則」的劃分表）', el('div', { className: 'chips', id: 'nhi-fBranch' })),
       group('區', el('div', { className: 'chips', id: 'nhi-fDistrict' })),
       group('什麼時候成立投保單位（開始請人）', el('div', { className: 'chips', id: 'nhi-fWhen' })),
@@ -370,9 +370,9 @@
       group('利率（跟同業借、剛擴張的，比較不在乎利率）', el('div', { className: 'chips', id: 'nhi-fRate' })),
       group('電話（對出進口廠商登記來的）', el('div', { className: 'chips', id: 'nhi-fPhone' })),
       group('跟我的名單比對', el('div', { className: 'chips', id: 'nhi-fMine' })),
-      group('資本額（萬元；查商工登記來的）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'nhi-capMin', type: 'number', min: '0', step: '10', placeholder: '下限' }), '～',
-        el('input', { id: 'nhi-capMax', type: 'number', min: '0', step: '10', placeholder: '上限' })])),
+      group('資本額（仟元；查商工登記來的）', el('div', { className: 'leads-row' }, [
+        el('input', { id: 'nhi-capMin', type: 'number', min: '0', step: '100', placeholder: '下限' }), '～',
+        el('input', { id: 'nhi-capMax', type: 'number', min: '0', step: '100', placeholder: '上限' })])),
       group('關鍵字', el('input', { id: 'nhi-q', type: 'search', placeholder: '名稱、統編、地址、行業、電話', autocomplete: 'off' }), 'nhi-q'),
       group('排序', el('select', { id: 'nhi-sort' }, [
         el('option', { value: 'capital', textContent: '資本額（高到低）' }),
@@ -451,7 +451,7 @@
       const defaults = () => {
         Object.values(f).forEach((v) => { if (v instanceof Set) v.clear(); }); f.q = ''; rateDefault().forEach((k) => f.rate.add(k));
         f.org.add('company'); f.branches.add(myBranch());
-        $('#nhi-q').value = ''; $('#nhi-capMin').value = '300'; $('#nhi-capMax').value = '6000'; $('#nhi-sort').value = 'capital'; showHidden = false;
+        $('#nhi-q').value = ''; $('#nhi-capMin').value = '3000'; $('#nhi-capMax').value = '60000'; $('#nhi-sort').value = 'capital'; showHidden = false;
       };
       $('#nhi-reset').onclick = () => { defaults(); rerender(); };
       $('#nhi-reset').textContent = '回到預設篩選';

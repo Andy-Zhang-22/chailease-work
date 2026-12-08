@@ -41,7 +41,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  const card=pg.locator('#factory-cards .card:has-text("名祿")');
  chk((await card.locator('.card-name a[href="https://company.g0v.ronny.tw/id/54867253"]').count())===1, '公司名直達商工登記頁（商號走用統編查的規則在 normalize.test.js）');
  const ct=(await card.textContent()).replace(/\s+/g,' ');
- chk(/剛登記工廠/.test(ct) && /2 個廠/.test(ct) && /📞 02-2960-0000/.test(ct) && /🏭 2026\/09 登記工廠（1 個月前）/.test(ct) && /📦 金屬模具、其他金屬製品/.test(ct) && /資本額 1,200 萬/.test(ct) && /金屬製品製造業/.test(ct), `卡片：${ct.slice(0,240)}`);
+ chk(/剛登記工廠/.test(ct) && /2 個廠/.test(ct) && /📞 02-2960-0000/.test(ct) && /🏭 2026\/09 登記工廠（1 個月前）/.test(ct) && /📦 金屬模具、其他金屬製品/.test(ct) && /資本額 12,000 仟/.test(ct) && /金屬製品製造業/.test(ct), `卡片：${ct.slice(0,240)}`);
  chk((await card.locator('.copy-dot').count())===2 && (await card.locator('.card-meta .copy-dot').count())===1 && (await card.locator('.phone-search a').count())===4 && (await card.locator('.phone-search input').count())===0, '公司名、電話後面各有複製點；有電話的也有找電話那排，但沒有貼電話的框');
  // 清掉預設：四家都出來，沒電話的有找電話那排
  await pg.click('#factory-reset'); await pg.waitForTimeout(200);
@@ -56,7 +56,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  await pg.locator('#factory-fBought .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
  names=await pg.$$eval('#factory-cards .card .card-name',a=>a.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
  const bt=(await pg.locator('#factory-cards .card:has-text("宇駿")').textContent()).replace(/\s+/g,' ');
- chk(names.length===2 && names.some(x=>/宇駿/.test(x)) && names.some(x=>/老客戶/.test(x)) && /剛買廠房/.test(bt) && /🏢 2026\/06 成交，總價 4,650 萬（華廈）/.test(bt), `剛買廠房：${names.join(' | ')}／${bt.slice(0,200)}`);
+ chk(names.length===2 && names.some(x=>/宇駿/.test(x)) && names.some(x=>/老客戶/.test(x)) && /剛買廠房/.test(bt) && /🏢 2026\/06 成交，總價 46,500 仟（華廈）/.test(bt), `剛買廠房：${names.join(' | ')}／${bt.slice(0,200)}`);
  await pg.locator('#factory-fBought .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
  // 加入一家：帶電話、行業、成立年、資本額；單張加入直接打開
  await pg.evaluate(()=>{ const c=[...document.querySelectorAll('#factory-cards .card')].find(x=>x.textContent.includes('名祿')); c.querySelector('.factory-add-one').click(); });
@@ -74,7 +74,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  chk(/🏭 新登記工廠 2026\/09/.test(fb), `名單卡片標新登記工廠：${fb}`);
  // 版本 486：名單上的客戶剛買廠房，卡片標成交年月與總價（買在上次聯絡之前也標）
  const bb=await pg.locator('#cards .card:has-text("老客戶") .badge:has-text("剛買廠房")').textContent().catch(()=>'');
- chk(/🏢 剛買廠房 2025\/09・3,672 萬/.test(bb), `名單卡片標剛買廠房：${bb}`);
+ chk(/🏢 剛買廠房 2025\/09・36,720 仟/.test(bb), `名單卡片標剛買廠房：${bb}`);
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);
