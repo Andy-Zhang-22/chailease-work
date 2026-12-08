@@ -1,0 +1,22 @@
+name: tmp-dry (試跑，PR 前刪)
+on:
+  push:
+    branches: [claude/openfun-more]
+    paths: [.github/workflows/tmp-dry.yml]
+permissions:
+  contents: read
+jobs:
+  dry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: node tools/fetch-openfun.mjs --dry
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
+      - run: node tools/fetch-changes.mjs --dry --limit 400
+      - run: node tools/fetch-govnews.mjs --dry
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
