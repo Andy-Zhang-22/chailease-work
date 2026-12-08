@@ -162,6 +162,20 @@
       host.append(b);
     });
   }
+  /** 現在勾著的籤，寫成「組：籤上的字」（版本 533；搜尋框打的字不算，可能是公司名） */
+  function chipLabels() {
+    const srcLabel = new Map((global.MIX_SOURCES || []).map((s) => [s.key, s.label]));
+    const lab = (arr) => new Map(arr.map((x) => [x[0], x[1]]));
+    const P = lab(PHONE); const C = lab(COND); const M = lab(MINE);
+    return [
+      ...[...f.topic].map((t) => `時事：${t}`),
+      ...[...f.src].map((k) => `來源：${srcLabel.get(k) || k}`),
+      ...[...f.sig].map((x) => `訊號：${x}`),
+      ...[...f.phone].map((k) => `電話：${P.get(k) || k}`),
+      ...[...f.cond].map((k) => `條件：${C.get(k) || k}`),
+      ...[...f.mine].map((k) => `比對：${M.get(k) || k}`),
+    ];
+  }
   function drawChips() {
     const count = (except, pred) => items.filter((it) => pred(it) && passes(it, except)).length;
     $('#mix-gTopic').hidden = !topics.length;   // 沒有有效的時事主題就整組不出現
@@ -215,6 +229,8 @@
       add.disabled = true;
       try { await it.facts[0].add(); } finally { add.disabled = false; }
       await reload();
+      // 加入時勾著哪些籤（版本 533）：記在那一家，覆盤算每顆籤加了幾家、約到幾場
+      if (typeof global.noteAddChips === 'function') await global.noteAddChips(it.key, it.name, chipLabels());
     };
     const actions = el('div', { className: 'card-actions' }, [it.mine ? '' : add,
       isHidden ? el('button', { className: 'btn btn-tiny', type: 'button', textContent: '放回來', onclick: () => { unhide(it); render(); } })
