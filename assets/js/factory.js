@@ -528,10 +528,15 @@
     return '';
   };
   const rentText = (x) => `${ymLabel(x.ym)} 起租${x.price ? `，月租 ${wan(x.price)}` : ''}${x.type ? `（${x.type.replace(/\(.*\)/, '')}）` : ''}`;
+  // 剛買／剛租廠房那兩句：合併頁的籤、詳細頁上方（版本 520）同一句
+  const placeSignals = (r) => [
+    ...(r.bought ? [`剛買廠房（${ymLabel(r.bought.ym)}${r.bought.price ? `，${wan(r.bought.price)}` : ''}${callHint(r.bought)}）`] : []),
+    ...(r.rented ? [`剛租廠房（${ymLabel(r.rented.ym)}${r.rented.price ? `，月租 ${wan(r.rented.price)}` : ''}）`] : [])];
+  /** 名單上的客戶（詳細頁用）：統編 → 剛買／剛租廠房的句子，沒有回 [] */
+  const placeOf = (taxId) => { const r = lookup(taxId); return r ? placeSignals(r) : []; };
   function dailyFacts(r) {
     return { key: String(r.taxId || '').replace(/\D/g, '') || String(r.name || '').replace(/\s/g, ''), name: r.name, signals: [...((r.regMonths != null && r.regMonths < 3) ? ['剛登記工廠'] : []),
-      ...(r.bought ? [`剛買廠房（${ymLabel(r.bought.ym)}${r.bought.price ? `，${wan(r.bought.price)}` : ''}${callHint(r.bought)}）`] : []),
-      ...(r.rented ? [`剛租廠房（${ymLabel(r.rented.ym)}${r.rented.price ? `，月租 ${wan(r.rented.price)}` : ''}）`] : [])],
+      ...placeSignals(r)],
       ageRank: ageRankOf(r), capOk: capRank(r) === 0, phone: !!r.tel, branchRank: branchRank(r), industry: r.industry || r.products || '', mobile: phoneKinds(r).has('M') };
   }
   /*
@@ -570,5 +575,5 @@
       what: r.bought ? boughtText(r) : rentText(r.rented), add: () => addToList([r]),
     }));
   }
-  global.Factory = { show, walkIns, ensureData, lookup, lookupName, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, orgOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY };
+  global.Factory = { show, walkIns, ensureData, lookup, placeOf, lookupName, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, orgOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY };
 })(window);
