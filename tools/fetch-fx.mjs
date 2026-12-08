@@ -106,7 +106,7 @@ const num = (x) => Number(String(x || '').replace(/[,\s]/g, '')) || 0;
 
 /* ---------------- 組候選 ---------------- */
 
-async function buildPool() {
+export async function buildPool() {
   const pool = new Map();
   const add = (tax, name, addr, cap, founded) => {
     const t = String(tax || '').replace(/\D/g, '');
