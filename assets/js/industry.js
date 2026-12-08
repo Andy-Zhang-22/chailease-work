@@ -593,7 +593,7 @@
     await start();
     if (!ready) return [];
     return rows.filter((r) => (r.moveIn || r.buyIn) && !r.tel && !isHid(r) && !deletedOf(r.name, r.taxId)).map((r) => ({
-      taxId: r.taxId, name: r.name, address: r.address, city: r.branch.city || '', district: r.district, capital: r.capital || 0, years: r.years,
+      taxId: r.taxId, name: r.name, address: r.address, city: r.branch.city || '', district: r.district, capital: r.capital || 0, years: r.years, industry: r.industry || '',
       kind: r.buyIn ? BUY_KIND : MOVE_KIND, ym: ymIso((r.buyIn || r.moveIn).ym), due: false,
       what: r.buyIn ? buyText(r.buyIn) : moveText(r.moveIn), add: () => addToList([r]),
     }));

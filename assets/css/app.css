@@ -1148,6 +1148,18 @@ body.has-registry-bar .update-bar { bottom: 60px; }
 /* 順路上門（版本 513）：行事曆那天底下，附近沒電話的剛買／剛租公司 */
 .walkin-tip { margin: 0 0 6px; font-size: 13px; }
 .walkin-row b { font-size: 15px; }
+.walkin-row .walkin-name { font-size: 15px; font-weight: 700; color: var(--primary); padding: 6px 0; text-align: left; }
+/* 點公司名展開的資料（版本 526）：手機上一行一項、字大一點好讀 */
+.walkin-parked { margin: 4px 0 8px; font-size: 14px; }
+.walkin-parked summary { cursor: pointer; color: var(--muted); padding: 6px 0; }
+.walkin-parked-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+.walkin-more { width: 100%; padding: 10px; margin-bottom: 8px; }
+.walkin-info { flex-basis: 100%; border-top: 1px dashed var(--border); margin-top: 4px; padding-top: 8px; font-size: 14px; line-height: 1.6; }
+.walkin-info[hidden] { display: none; }
+.walkin-kv { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px; }
+.walkin-kv > span:last-child { word-break: break-all; }
+.walkin-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.walkin-links .btn { padding: 8px 14px; font-size: 14px; }
 .walkin-open { flex-basis: 100%; font-size: 13px; color: var(--muted); line-height: 1.5; }
 .cal-agenda-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .cal-agenda-head h3 { margin: 0; }
