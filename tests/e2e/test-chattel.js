@@ -58,7 +58,7 @@ const SEED=[mk('1','昱昌汽車貨運股份有限公司','53217846',{outcome:'n
  await pg.locator('#chattel-fDue .chip:has-text("6 個月內")').click(); await pg.waitForTimeout(200);
  await pg.selectOption('#chattel-sort','amount'); await pg.waitForTimeout(200);
  n=await names();
- chk(n.join('|')==='禾泰精密工業有限公司|昱昌汽車貨運股份有限公司|巨鎰金屬製品有限公司|泓宇塑膠射出有限公司', `預設 6 個月內、照擔保金額高到低排、中租自家與 50 萬的小案子藏起來：${n.join('|')}`);
+ chk(n.join('|')==='禾泰精密工業有限公司|昱昌汽車貨運股份有限公司|巨鎰金屬製品有限公司|泓宇塑膠射出有限公司', `預設 6 個月內、照擔保金額高到低排、中租自家與 500 仟的小案子藏起來：${n.join('|')}`);
  // 分頁按鈕上的數字（#countChattel）版本 327 隨按鈕拿掉了
 
  // 卡片內容
@@ -69,7 +69,7 @@ const SEED=[mk('1','昱昌汽車貨運股份有限公司','53217846',{outcome:'n
  chk(/新莊分公司/.test(top), `標的物所在地對到分公司：${top}`);
  chk(await first.evaluate(e=>e.classList.contains('is-overdue')), '30 天內到期的卡片左邊是紅色');
  const meta=(await first.locator('.card-meta').textContent()).replace(/\s+/g,' ');
- chk(/擔保 1,200 萬/.test(meta) && /2023\/10\/15 → 2026\/10\/14/.test(meta) && /112新經動字第004821號/.test(meta), `金額、契約起迄、登記編號：${meta}`);
+ chk(/擔保 12,000 仟/.test(meta) && /2023\/10\/15 → 2026\/10\/14/.test(meta) && /112新經動字第004821號/.test(meta), `金額、契約起迄、登記編號：${meta}`);
  chk(await first.locator('.card-name a[href="https://company.g0v.ronny.tw/id/28451237"]').count()===1, '公司名連到商工登記');
  chk(/成立 101\/10\/01（13 年）/.test(meta), `成立年（民國＋滿幾年）：${meta}`);
  chk(/2 家還沒查到成立年/.test((await pg.textContent('#chattel-count'))), `寫還有幾家沒查到成立年：${await pg.textContent('#chattel-count')}`);
@@ -110,8 +110,8 @@ const SEED=[mk('1','昱昌汽車貨運股份有限公司','53217846',{outcome:'n
  await clickChip('#chattel-fLender','中租');
  // 金額下限清掉，小案子出現
  await pg.fill('#chattel-amtMin',''); await pg.waitForTimeout(250); n=await names();
- chk(n.includes('小額案件有限公司'), `金額下限拿掉就看得到 50 萬的：${n.join('|')}`);
- await pg.fill('#chattel-amtMin','100'); await pg.waitForTimeout(250);
+ chk(n.includes('小額案件有限公司'), `金額下限拿掉就看得到 500 仟的：${n.join('|')}`);
+ await pg.fill('#chattel-amtMin','1000'); await pg.waitForTimeout(250);
 
  // 這家不用了：藏起來、記在 localStorage、重新整理還在
  await pg.locator('#chattel-cards .card:has-text("泓宇")').locator('button.chattel-hide').click(); await pg.waitForTimeout(250);
@@ -132,7 +132,7 @@ const SEED=[mk('1','昱昌汽車貨運股份有限公司','53217846',{outcome:'n
  const recs=await pg.evaluate(async()=>{ const all=await window.Store.allRecords(); return all.filter(r=>/動產擔保名單/.test(r.source)).map(r=>({company:r.company,taxId:r.taxId,source:r.source,notes:r.notesRaw,founded:r.founded,timeline:r.timeline.length,lastDate:r.lastDate,outcome:r.outcome,address:r.address})); });
  chk(recs.length===2, `匯進去 2 家（已在名單的略過）：${recs.map(r=>r.company).join('|')}`);
  const ht=recs.find(r=>r.taxId==='28451237');
- chk(ht && /^動保：新鑫 擔保 1,200 萬，2023-10 起/.test(ht.notes), `訪談內容只留重點：金主、金額、哪個月起：${ht&&ht.notes}`);
+ chk(ht && /^動保：新鑫 擔保 12,000 仟，2023-10 起/.test(ht.notes), `訪談內容只留重點：金主、金額、哪個月起：${ht&&ht.notes}`);
  chk(ht && !ht.lastDate, `契約日期沒有被當成最近聯絡日：${ht&&ht.lastDate}`);
  chk(ht && /動產擔保名單-2026-09-26/.test(ht.source), `來源名稱帶日期，之後可以整份管理：${ht&&ht.source}`);
  chk(ht && /新莊區/.test(ht.address), `標的物所在地當地址：${ht&&ht.address}`);

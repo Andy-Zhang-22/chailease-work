@@ -41,16 +41,16 @@ test('分頁：卡片資料、組織型態、剛登記工廠是利率不敏感�
   // 剛買廠房（版本 484）：當訊號，合併頁才看得到；版本 485 訊號帶總價
   const bought = F.toRecord({ 統編: '87654322', 名稱: '丁有限公司', 地址: '新北市新莊區', 登記年月: '202511', 組織型態: '有限公司', 買廠年月: '202503', 買廠總價: '46500000', 買廠型態: '華廈(10層含以下有電梯)' }, TODAY);
   // 版本 490：買後 6～18 個月寫「現在該打」，還沒滿 6 個月寫幾月起該打，超過一年半不寫（TODAY＝2026/10）
-  assert.deepEqual(F.dailyFacts(bought).signals, ['剛買廠房（2025/03，4,650 萬）'], '買後 19 個月，超過一年半不寫');
+  assert.deepEqual(F.dailyFacts(bought).signals, ['剛買廠房（2025/03，46,500 仟）'], '買後 19 個月，超過一年半不寫');
   const now = F.toRecord({ 統編: '87654326', 名稱: '辛有限公司', 地址: '新北市新莊區', 登記年月: '202511', 組織型態: '有限公司', 買廠年月: '202507', 買廠總價: '30000000' }, TODAY);
-  assert.deepEqual(F.dailyFacts(now).signals, ['剛買廠房（2025/07，3,000 萬，現在該打）']);
+  assert.deepEqual(F.dailyFacts(now).signals, ['剛買廠房（2025/07，30,000 仟，現在該打）']);
   const fresh = F.toRecord({ 統編: '87654323', 名稱: '戊有限公司', 地址: '新北市新莊區', 登記年月: '202605', 組織型態: '有限公司', 買廠年月: '202607', 買廠總價: '30000000' }, TODAY);
-  assert.deepEqual(F.dailyFacts(fresh).signals, ['剛買廠房（2026/07，3,000 萬，2027/01 起該打）']);
+  assert.deepEqual(F.dailyFacts(fresh).signals, ['剛買廠房（2026/07，30,000 仟，2027/01 起該打）']);
   // 剛租廠房（版本 490）：實價登錄租賃檔，月租
   const rent = F.toRecord({ 統編: '87654325', 名稱: '庚有限公司', 地址: '新北市新莊區', 登記年月: '202511', 組織型態: '有限公司', 租廠年月: '202508', 租廠月租: '120000', 租廠型態: '工廠' }, TODAY);
-  assert.deepEqual(F.dailyFacts(rent).signals, ['剛租廠房（2025/08，月租 12 萬）']);
-  assert.match(F.cardFacts(rent).info, /剛租廠房 2025\/08 起租，月租 12 萬（工廠）/);
-  assert.match(F.cardFacts(bought).info, /剛買廠房 2025\/03 成交，總價 4,650 萬/);
+  assert.deepEqual(F.dailyFacts(rent).signals, ['剛租廠房（2025/08，月租 120 仟）']);
+  assert.match(F.cardFacts(rent).info, /剛租廠房 2025\/08 起租，月租 120 仟（工廠）/);
+  assert.match(F.cardFacts(bought).info, /剛買廠房 2025\/03 成交，總價 46,500 仟/);
   const csv = F.toStandardCsv([r], ['2026-10-06']);
   assert.match(csv, /甲精密有限公司,12345678,,2018,"30,000",02-2222-3333/);
   assert.match(csv, /工廠登記 2026-08 新登記，產品 金屬模具/);   // 只留重點

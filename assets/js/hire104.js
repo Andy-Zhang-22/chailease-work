@@ -113,7 +113,7 @@
   const deletedOf = (r) => (typeof global.deletedCompany === 'function' ? global.deletedCompany(r.name, r.taxId) : false);
   const isHid = (r) => (typeof global.srcHidden === 'function' ? global.srcHidden(r.taxId) : false);
   // 優先順序（是順序不是門檻）：104 徵才中（都有）→ 資本額 300～6,000 萬 → 有電話 → 我的分公司（遠近）→ 成立 2～7 年；全一樣職缺多的先
-  const DAILY_PRIORITY = ['104 徵才中', '徵財務主管', '資本額 300～6,000 萬', '有電話', '我的分公司', '成立 2～7 年'];
+  const DAILY_PRIORITY = ['104 徵才中', '徵財務主管', '資本額 3,000～60,000 仟', '有電話', '我的分公司', '成立 2～7 年'];
   const dailyChecks = (r) => [true, !r.fin, capRank(r), !!r.tel, branchRank(r), ageRankOf(r)];   // !r.fin：有徵財務主管的 false 排前面（數字越小越前）
   function dailyCompare(a, b) {
     for (let i = 0; i < a._checks.length; i++) {

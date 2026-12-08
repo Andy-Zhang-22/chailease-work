@@ -103,12 +103,12 @@ test('fetch-industry 第三批：新北建照只收起造人像公司、不是�
   assert.equal(t.permitRow({ ...base, house_address: '新北市三重區中正北路100號' }, { now }).address, '新北市三重區中正北路100號', '有門牌用門牌');
   const r = I.toRecord({ 統編: '56789012', 名稱: '己五金股份有限公司', 類別: '新建廠房', 地址: '新北市三重區', 資本額: '20000000', 首見年月: '202610', 建照年月: '202609', 建照用途: '廠房', 建照造價: '12800000', 建照地址: '新北市三重區中正北路100號' }, TODAY, '202610');
   assert.deepEqual(r.permit, { ym: { y: 2026, m: 9 }, use: '廠房', cost: 12800000, months: 3, stage: '建照', address: '新北市三重區中正北路100號' });
-  assert.deepEqual(I.dailyFacts(r).signals, ['正在蓋廠房（造價 1,280 萬）']);
-  assert.match(I.noteFor(r), /^產業名單：新建廠房，2026-09 建照 正在蓋廠房（造價 1,280 萬），蓋在 新北市三重區中正北路100號$/);
+  assert.deepEqual(I.dailyFacts(r).signals, ['正在蓋廠房（造價 12,800 仟）']);
+  assert.match(I.noteFor(r), /^產業名單：新建廠房，2026-09 建照 正在蓋廠房（造價 12,800 仟），蓋在 新北市三重區中正北路100號$/);
   assert.equal(I.kindLabel('新建廠房'), '🏗 新建廠房');
   const done = I.toRecord({ 統編: '56789014', 名稱: '辛工業有限公司', 類別: '新建廠房', 首見年月: '202610', 建照年月: '202606', 建照用途: '廠房', 建照造價: '38020000', 建照種類: '使照' }, TODAY, '202610');
-  assert.deepEqual(I.dailyFacts(done).signals, ['廠房剛蓋好（造價 3,802 萬）'], '使照＝剛蓋好');
-  assert.match(I.noteFor(done), /^產業名單：新建廠房，2026-06 使照 廠房剛蓋好（造價 3,802 萬）$/);
+  assert.deepEqual(I.dailyFacts(done).signals, ['廠房剛蓋好（造價 38,020 仟）'], '使照＝剛蓋好');
+  assert.match(I.noteFor(done), /^產業名單：新建廠房，2026-06 使照 廠房剛蓋好（造價 38,020 仟）$/);
   const noPermit = I.toRecord({ 統編: '56789013', 名稱: '庚公司', 類別: '食品製造業', 首見年月: '202610' }, TODAY, '202610');
   assert.equal(noPermit.permit, null);
 });
@@ -206,14 +206,14 @@ test('fetch-industry 第五批（版本 433）：SBIR 核定名單只收有統�
   const r = I.toRecord({ 統編: '56789016', 名稱: '癸科技股份有限公司', 類別: '研發補助', 地址: '新北市新莊區', 資本額: '20000000', 首見年月: '202610', 補助年月: '202608', 補助金額: '1000000', 補助計畫: '手術器械 AI 視覺辨識' }, TODAY, '202610');
   assert.deepEqual(r.sbir, { ym: { y: 2026, m: 8 }, amount: 1000000, title: '手術器械 AI 視覺辨識', prog: 'SBIR', months: 4 }, '補助來源空白＝SBIR（版本 435 以前的檔）');
   assert.equal(I.kindLabel('研發補助'), '🔬 研發補助');
-  assert.deepEqual(I.dailyFacts(r).signals, ['剛拿到研發補助（補助 100 萬）'], '需求證據 D 層的訊號');
-  assert.match(I.noteFor(r), /^產業名單：研發補助，2026-08 核定 SBIR 研發補助（手術器械 AI 視覺辨識，補助 100 萬）$/);
-  assert.match(I.cardFacts(r).info, /^研發補助（2026\/08 核定 SBIR 研發補助（手術器械 AI 視覺辨識，補助 100 萬））$/);
+  assert.deepEqual(I.dailyFacts(r).signals, ['剛拿到研發補助（補助 1,000 仟）'], '需求證據 D 層的訊號');
+  assert.match(I.noteFor(r), /^產業名單：研發補助，2026-08 核定 SBIR 研發補助（手術器械 AI 視覺辨識，補助 1,000 仟）$/);
+  assert.match(I.cardFacts(r).info, /^研發補助（2026\/08 核定 SBIR 研發補助（手術器械 AI 視覺辨識，補助 1,000 仟））$/);
   assert.equal(I.cardFacts(r).ym, '2026-08');
   const old = I.toRecord({ 統編: '56789017', 名稱: '子科技有限公司', 類別: '研發補助', 首見年月: '202610', 補助年月: '202501', 補助金額: '800000', 補助計畫: 'X' }, TODAY, '202610');
   assert.equal(old.sbir.months, 23);
   const csv = I.toStandardCsv([r, old]);
-  assert.match(csv, /2026-08 核定 SBIR 研發補助/); assert.match(csv, /2025-01 核定 SBIR 研發補助（X，補助 80 萬）/);
+  assert.match(csv, /2026-08 核定 SBIR 研發補助/); assert.match(csv, /2025-01 核定 SBIR 研發補助（X，補助 800 仟）/);
   const none = I.toRecord({ 統編: '56789013', 名稱: '庚公司', 類別: '食品製造業', 首見年月: '202610' }, TODAY, '202610');
   assert.equal(none.sbir, null);
 });
@@ -242,12 +242,12 @@ test('fetch-industry 第六批（版本 435）：臺北市產業發展獎勵補�
   const r = I.toRecord({ 統編: '56789018', 名稱: '丑科技有限公司', 類別: '創業補助', 地址: '臺北市內湖區', 資本額: '5000000', 首見年月: '202610', 補助年月: '202603', 補助金額: '1000000', 補助計畫: '雲端報價平台', 補助來源: '臺北市創業補助' }, TODAY, '202610');
   assert.deepEqual(r.sbir, { ym: { y: 2026, m: 3 }, amount: 1000000, title: '雲端報價平台', prog: '臺北市創業補助', months: 9 });
   assert.equal(I.kindLabel('創業補助'), '🚀 創業補助');
-  assert.deepEqual(I.dailyFacts(r).signals, ['剛拿到創業補助（補助 100 萬）'], '需求證據 D 層的訊號（創業補助）');
-  assert.match(I.noteFor(r), /^產業名單：創業補助，2026-03 核定臺北市創業補助（雲端報價平台，補助 100 萬）$/);
-  assert.match(I.cardFacts(r).info, /^創業補助（2026\/03 核定臺北市創業補助（雲端報價平台，補助 100 萬））$/);
+  assert.deepEqual(I.dailyFacts(r).signals, ['剛拿到創業補助（補助 1,000 仟）'], '需求證據 D 層的訊號（創業補助）');
+  assert.match(I.noteFor(r), /^產業名單：創業補助，2026-03 核定臺北市創業補助（雲端報價平台，補助 1,000 仟）$/);
+  assert.match(I.cardFacts(r).info, /^創業補助（2026\/03 核定臺北市創業補助（雲端報價平台，補助 1,000 仟））$/);
   const rd = I.toRecord({ 統編: '56789019', 名稱: '寅科技有限公司', 類別: '研發補助', 地址: '臺北市大安區', 首見年月: '202610', 補助年月: '202605', 補助金額: '2000000', 補助計畫: 'AI 排程', 補助來源: '臺北市主題式研發' }, TODAY, '202610');
-  assert.deepEqual(I.dailyFacts(rd).signals, ['剛拿到研發補助（補助 200 萬）']);
-  assert.match(I.noteFor(rd), /2026-05 核定臺北市主題式研發（AI 排程，補助 200 萬）/);
+  assert.deepEqual(I.dailyFacts(rd).signals, ['剛拿到研發補助（補助 2,000 仟）']);
+  assert.match(I.noteFor(rd), /2026-05 核定臺北市主題式研發（AI 排程，補助 2,000 仟）/);
 });
 
 test('fetch-industry 第六批補充（版本 445）：臺北市網站每月的核定公告——列表、公告表格兩種格式、核定年月、併進開放資料不重複、快取', async () => {
@@ -311,16 +311,16 @@ test('剛搬進新租辦公室（版本 502）：訊號帶起租年月、坪數�
   const r = I.toRecord({ 統編: '45678901', 名稱: '戊科技有限公司', 類別: '剛搬進新租辦公室', 地址: '臺北市中山區甲路1段100號8樓', 資本額: '10000000', 首見年月: '202612', 遷入年月: '202603', 遷入月租: '150000', 遷入坪數: '82' }, TODAY, '202610');
   assert.deepEqual(r.moveIn.ym, { y: 2026, m: 3 });
   const sig = I.dailyFacts(r).signals;
-  assert.ok(sig.includes('剛搬進新租辦公室（2026/03 起租，約 82 坪，月租 15 萬）'), sig.join('|'));
+  assert.ok(sig.includes('剛搬進新租辦公室（2026/03 起租，約 82 坪，月租 150 仟）'), sig.join('|'));
   assert.ok(!sig.includes('剛搬進新租辦公室'));
-  assert.match(I.cardFacts(r).info, /剛搬進新租辦公室（2026\/03 起租，約 82 坪，月租 15 萬）/);
+  assert.match(I.cardFacts(r).info, /剛搬進新租辦公室（2026\/03 起租，約 82 坪，月租 150 仟）/);
 });
 
 test('剛買辦公室／廠辦（版本 504）：訊號帶交易年月、坪數、總價；類別本身不再重複一個訊號', () => {
   const r = I.toRecord({ 統編: '45678902', 名稱: '己科技有限公司', 類別: '剛買辦公室／廠辦', 地址: '新北市新莊區甲路100號5樓', 資本額: '20000000', 首見年月: '202612', 買入年月: '202602', 買入總價: '52000000', 買入坪數: '120' }, TODAY, '202610');
   assert.deepEqual(r.buyIn.ym, { y: 2026, m: 2 });
   const sig = I.dailyFacts(r).signals;
-  assert.ok(sig.includes('剛買辦公室／廠辦（2026/02 買，約 120 坪，總價 5,200 萬）'), sig.join('|'));
+  assert.ok(sig.includes('剛買辦公室／廠辦（2026/02 買，約 120 坪，總價 52,000 仟）'), sig.join('|'));
   assert.ok(!sig.includes('剛買辦公室／廠辦'));
-  assert.match(I.cardFacts(r).info, /剛買辦公室／廠辦（2026\/02 買，約 120 坪，總價 5,200 萬）/);
+  assert.match(I.cardFacts(r).info, /剛買辦公室／廠辦（2026\/02 買，約 120 坪，總價 52,000 仟）/);
 });
