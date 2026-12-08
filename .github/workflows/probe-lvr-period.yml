@@ -1,0 +1,13 @@
+# 一次性探路（不合併）：實價登錄每 10 天的當期／歷史檔網址與內容。只印網址狀態、檔名、筆數、日期範圍。
+name: 探路：實價登錄當期檔
+on:
+  push:
+    branches: ['claude/probe-lvr-period']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: node tools/probe-lvr-period.mjs
