@@ -134,6 +134,35 @@ test('write：徵財務主管的排最前、備註多一行、只在職缺搜尋
   assert.strictEqual(pool.list.length, 3, '沒有新公司，池子家數不變');
 });
 
+test('write：徵外貿（三角貿易、押匯、信用狀）新進的備註多一行、池子原有的補上，排在財務主管、AI 後面（版本 528）', async () => {
+  const fx = fixture();
+  const res = JSON.parse(fs.readFileSync(path.join(fx.work, 'result.json'), 'utf8'));
+  res.list = res.list.filter((x) => ['甲一精密有限公司'].includes(x.name));
+  res.fin = [{ name: '甲一精密有限公司', area: '新北市新莊區', title: '財務經理' }];
+  res.trade = [{ name: '丙三工程有限公司', area: '新北市板橋區', title: '三角貿易／信用狀' }];   // 丙三只在外貿職缺搜尋出現
+  fs.writeFileSync(path.join(fx.work, 'result.json'), JSON.stringify(res));
+  let r = await run(['--sync', path.join(fx.dir, 'sync.json'), 'write', '--fia', path.join(fx.dir, 'fia.csv')], fx.env);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.match(r.out, /徵外貿（三角貿易、押匯、信用狀）：職缺搜尋 1 家，新進池子的 1 家、池子裡原有的補上 0 家/);
+  assert.doesNotMatch(r.out, /丙三/, '終端機不印公司名');
+  const cells = (row) => { const out = []; let cur = '', q = false; for (const ch of row) { if (q) { if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
+  let pool = JSON.parse(JSON.parse(fs.readFileSync(path.join(fx.dir, 'sync.json'), 'utf8')).settings['hiring-pool-104'].v);
+  const bing = pool.list.find((x) => x.key === '33333333');
+  assert.strictEqual(bing.trade, '三角貿易／信用狀');
+  assert.match(cells(bing.row)[11], /^104 徵才中：1 件（[^）]*查）\n徵外貿：三角貿易／信用狀\n每日新名單，符合：104 徵才中$/);
+  // 下週：甲一這次在外貿、AI 職缺搜尋都出現 → 原有那筆補上，順序 財務主管 → AI → 外貿
+  res.list = []; res.fin = [];
+  res.ai = [{ name: '甲一精密有限公司', area: '新北市新莊區', title: 'AI 工程師' }];
+  res.trade = [{ name: '甲一精密有限公司', area: '新北市新莊區', title: '押匯' }];
+  fs.writeFileSync(path.join(fx.work, 'result.json'), JSON.stringify(res));
+  r = await run(['--sync', path.join(fx.dir, 'sync.json'), 'write', '--fia', path.join(fx.dir, 'fia.csv')], fx.env);
+  assert.strictEqual(r.code, 0, r.out);
+  pool = JSON.parse(JSON.parse(fs.readFileSync(path.join(fx.dir, 'sync.json'), 'utf8')).settings['hiring-pool-104'].v);
+  const jia = pool.list.find((x) => x.key === '11111111');
+  assert.strictEqual(jia.trade, '押匯');
+  assert.match(cells(jia.row)[11], /^104 徵才中：2 件（[^）]*查）\n徵財務主管：財務經理\n徵 AI 人才：AI 工程師\n徵外貿：押匯\n每日新名單，符合：104 徵才中$/);
+});
+
 test('write 第二次：池子跨週累積、同一家跳過、不設上限（版本 411）；同一家再抓到就更新件數歷程、變多就標徵才擴編（版本 430）', async () => {
   const fx = fixture();
   const syncP = path.join(fx.dir, 'sync.json');
