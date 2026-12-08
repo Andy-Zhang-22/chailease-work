@@ -27,8 +27,8 @@ test('抓資料腳本：上市（中文欄位）、上櫃（英文欄位）都�
 });
 
 test('畫面：金額、年數、CSV 一列變卡片資料', () => {
-  assert.equal(L.money(77231817420), '772.3 億');
-  assert.equal(L.money(46443992), '4,644 萬');
+  assert.equal(L.money(77231817420), '77,231,817 仟');
+  assert.equal(L.money(46443992), '46,444 仟');
   assert.equal(L.thousandsToYuan('50,000'), 50000000);
   assert.deepEqual(L.parseYmd('1950/12/29'), { y: 1950, m: 12, d: 29 });
   assert.deepEqual(L.parseYmd('19501229'), { y: 1950, m: 12, d: 29 });

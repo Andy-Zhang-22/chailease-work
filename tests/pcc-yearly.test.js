@@ -74,8 +74,8 @@ test('一家從頭算：只查需要的明細、年份分開、只留今年＋�
   assert.deepEqual(r.y['2025'], { n: 5200000, c: 1, o: 0, x: 800000, xc: 1 });
   assert.equal(r.y['2019'], undefined);
   const L = Y.lines(r);
-  assert.equal(L.main, '📊 近年得標（只算它自己得標的）：2026 到 12/7 2,950 萬（3 件）｜2025 520 萬（1 件）｜2024 0｜2023 0');
-  assert.equal(L.note, '另有變更設計追加（沒算進上面）：2025 80 萬；其中 1,350 萬 是預約／開口契約（金額是上限）');
+  assert.equal(L.main, '📊 近年得標（只算它自己得標的）：2026 到 12/7 29,500 仟（3 件）｜2025 5,200 仟（1 件）｜2024 0｜2023 0');
+  assert.equal(L.note, '另有變更設計追加（沒算進上面）：2025 800 仟；其中 13,500 仟 是預約／開口契約（金額是上限）');
 });
 
 test('任何一次請求失敗就整家不存；一件都沒有講明', async () => {
@@ -83,7 +83,7 @@ test('任何一次請求失敗就整家不存；一件都沒有講明', async ()
   assert.equal(await Y.compute('123', async () => ({}), { gapMs: 0 }), null, '統編不對不查');
   const none = await Y.compute(TAX, async () => ({ total_pages: 1, records: [] }), { gapMs: 0, today: '2026-12-07' });
   assert.equal(Y.lines(none).main, '📊 近年得標：2023 年以來沒有查到它自己得標的政府標案');
-  assert.equal(Y.wan(123456789), '1.2 億');
+  assert.equal(Y.wan(123456789), '123,457 仟');
 });
 
 test('後台算的順序：像新名單會挑的先、又得標的重算、算過還新的跳過', async () => {
