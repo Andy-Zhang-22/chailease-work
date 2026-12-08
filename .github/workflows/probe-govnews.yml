@@ -1,0 +1,23 @@
+name: probe-govnews (探路，不合併)
+on:
+  push:
+    branches: [claude/probe-govnews]
+    paths: [probe_govnews/**, .github/workflows/probe-govnews.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node probe_govnews/probe.mjs
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
+          DAYS: '30'
+      - run: node probe_govnews/probe.mjs
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
+          DAYS: '180'
