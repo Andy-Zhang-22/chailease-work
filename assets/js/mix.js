@@ -239,9 +239,9 @@
     current.slice(0, limit).forEach((it) => host.append(card(it)));
     const multi = current.filter((it) => it.facts.length > 1).length;
     const mineN = current.filter((it) => it.mine).length;
-    const oldN = Number(global.mixOldHidden) || 0;   // 版本 452：成立 10 年以上的不列，寫出藏了幾家
+    const oldN = Number(global.mixOldHidden) || 0;   // 版本 452：成立太老的不列（版本 527 起 15 年），寫出藏了幾家
     const notes = [multi ? `${multi} 家出現在兩份以上的名單` : '', mineN ? `${mineN} 家已在名單` : ''].filter(Boolean);
-    $('#mix-count').innerHTML = `符合 <b>${current.length.toLocaleString()}</b> 家<span class="muted">${notes.length ? `　／ 其中 ${notes.join('、')}` : ''}${oldN ? `　／ 成立 10 年以上的 ${oldN.toLocaleString()} 家不列` : ''}${byDate ? `　／ 照日期從新到舊排${noPhoneLast() ? '，沒電話的排最後' : ''}` : ''}</span>`;
+    $('#mix-count').innerHTML = `符合 <b>${current.length.toLocaleString()}</b> 家<span class="muted">${notes.length ? `　／ 其中 ${notes.join('、')}` : ''}${oldN ? `　／ 成立 ${(global.Rules && global.Rules.AGE_OLD) || 15} 年以上的 ${oldN.toLocaleString()} 家不列` : ''}${byDate ? `　／ 照日期從新到舊排${noPhoneLast() ? '，沒電話的排最後' : ''}` : ''}</span>`;
     $('#mix-more').hidden = current.length <= limit;
     $('#mix-empty').hidden = !!current.length;
     $('#mix-empty').textContent = items.length ? '沒有符合條件的，把篩選放寬試試。' : '各份名單都還沒載好。';

@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-523';
+  const APP_VERSION = '20261208-527';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3797,7 +3797,7 @@
   window.isComboOf = isCombo;   // 測試用
   /*
    * 循環型客戶排最前（版本 477；使用者 2026/12/05 看了「循環借款」「經常得標」兩個標記後：「讓這兩種客戶排在前面」）：
-   * 每日新名單與找名單合併頁都一樣——成立 10 年以上的照舊最後，其餘有這兩個訊號之一的排在所有人前面（比「跟同業借＋成長訊號」還前），
+   * 每日新名單與找名單合併頁都一樣——成立 15 年以上的照舊最後，其餘有這兩個訊號之一的排在所有人前面（比「跟同業借＋成長訊號」還前），
    * 也算需求證據（不會因為「沒有任何需求證據」被剔除）。其他剔除條件（規模、電話、本命區優先）照舊。
    */
   const RECURRING_RE = /^(循環借款|經常得標)/;
@@ -3992,7 +3992,7 @@
       }
     });
     /*
-     * 排序（版本 437）：成立 10 年以上最後（每日新名單會剔除，合併頁還看得到）→ 需求證據 A～F → 同一層有手機的先 → 離新莊近 → 原本在各頁的名次。
+     * 排序（版本 437）：成立 15 年以上最後（每日新名單會剔除，合併頁還看得到）→ 需求證據 A～F → 同一層有手機的先 → 離新莊近 → 原本在各頁的名次。
      * 版本 428 是「有手機的先 → 需求證據」（使用者：「比較有幫助的反而是有手機的名單，可以直接對到老闆」）；結果有證據沒手機的排在沒證據有手機的後面：
      * 合格的 2,170 家裡有證據（A～D 層）的約 300 家只有 46 家有手機，其餘幾個月都輪不到。使用者 11/18「這麼多訊號還找不出我要的客戶目標嗎？」→ 建議證據優先、手機其次 →「好」。
      */
@@ -4070,13 +4070,13 @@
     const lists = await Promise.all(srcs.map((x) => x.mod().dailyCandidates({ withMine: true }).catch((e) => { console.error(e); return []; })));
     const all = mergeFeed(srcs.map((x, i) => ({ key: x.key, mod: x.mod(), list: lists[i] })));
     /*
-     * 成立 10 年以上的不列（版本 452；使用者 11/29：「只要是成立年超過10年的公司都不要出現在找名單的分頁裡」）。
+     * 成立 15 年以上的不列（版本 452 定 10 年、版本 527 放寬到 15 年；使用者 11/29：「只要是成立年超過10年的公司都不要出現在找名單的分頁裡」）。
      * 原本是「排序不是門檻」、排在最後（版本 343）；每日新名單版本 428 起就不挑它們了，合併頁這裡也跟著不列。
-     * 跟每日新名單同一條線（Rules.ageRank 4＝10 年以上）；查不到成立年的照列。已經在名單上的也不列（它們在重點名單看得到）。
+     * 跟每日新名單同一條線（Rules.ageRank 4＝15 年以上）；查不到成立年的照列。已經在名單上的也不列（它們在重點名單看得到）。
      */
     // 例外（版本 484；使用者 12/05 問要不要讓成立 10 年以上的剛買廠房公司也顯示：「顯示出來」）：有「剛買廠房」的照列（排在最後，按這顆籤就照日期排）
     const merged = all.filter((c) => c.ageRank !== 4 || [...c.signals].some((x) => /^剛買廠房/.test(x)));
-    window.mixOldHidden = all.length - merged.length;   // 合併頁底下寫「成立 10 年以上的 N 家不列」
+    window.mixOldHidden = all.length - merged.length;   // 合併頁底下寫「成立 15 年以上的 N 家不列」
     const mineOf = mixMineOf();
     return merged.map((c) => ({
       key: c.key, name: c.name, signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {}, found: c.found || null,
@@ -4182,7 +4182,7 @@
     await exclusionReady();
     const merged = mergeFeed(SRC).filter((c) => feedSizeOk(c) && c.phone && !isRisky(c)).slice(0, want);   // 版本 436：跟每日新名單同一個規模門檻，不會挑的不用去 104 查
     const bzAll = await window.Biz.dailyCandidates().catch(() => []);
-    const bz = bzAll.filter((r) => { const f = window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null; return f && f.phone && Number(r.capital) >= FEED_CAP_MIN && Number(r.capital) < FEED_CAP_MAX && !(Number(r.years) >= 10) && !buried(r.name, r.taxId); }).slice(0, Math.ceil(want / 4));
+    const bz = bzAll.filter((r) => { const f = window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null; return f && f.phone && Number(r.capital) >= FEED_CAP_MIN && Number(r.capital) < FEED_CAP_MAX && !(Number(r.years) >= window.Rules.AGE_OLD) && !buried(r.name, r.taxId); }).slice(0, Math.ceil(want / 4));
     let head = '';
     const rowOf = (mod, r) => { const t = mod.toStandardCsv([r], [HIRING_DAY]).replace(/^\ufeff/, ''); const nl = t.indexOf('\n'); if (!head) head = t.slice(0, nl); return t.slice(nl + 1).replace(/\n$/, ''); };
     const list = [];
@@ -4428,7 +4428,7 @@
       ];
       /*
        * 減法（版本 428；主管建議「改成減法試試，比如我不要成立時間太久的、資本額超過五億的」，使用者 11/17「照你說的改」）：這些不打，直接剔除——
-       *   成立 10 年以上；規模不合（版本 436：資本額未達 1,000 萬或 5 億以上，除非動保上跟別家單件擔保 800 萬以上；查不到資本額的也剔）；沒電話（不再花錢用 Google 地圖、Claude 找：每天 60 次找到 0～1 家）；
+       *   成立 15 年以上；規模不合（版本 436：資本額未達 1,000 萬或 5 億以上，除非動保上跟別家單件擔保 800 萬以上；查不到資本額的也剔）；沒電話（不再花錢用 Google 地圖、Claude 找：每天 60 次找到 0～1 家）；
        *   「不是目標」刪過兩次的行業；營造業（有工地）、本期擴張；104 池子有資料時，沒在徵才「而且」沒任何需求證據的
        *   （有跟同業借、剛得標這種證據的，徵不徵才都打）。已在名單、刪過、藏起來的各頁本來就不列。
        * 剔除幾家記在 summary.excluded，後台印出來。
@@ -4467,9 +4467,9 @@
       const bizKey = (r) => String(r.taxId || '').replace(/\D/g, '') || String(r.name || '').replace(/\s/g, '');
       const bzSeen = new Set();
       let bz = bzAll.filter((r) => { const k = bizKey(r); if (!k || bzSeen.has(k) || mergedKeys.has(k) || !notBuried(r.name, r.taxId)) return false; bzSeen.add(k); return true; });
-      // 商行也一樣：成立 10 年以上的剔除（版本 469；使用者 12/02：「商行的部分如果沒有滿足成立年的條件就不用給我了」）。
+      // 商行也一樣：成立 15 年以上的剔除（版本 469 定 10 年、版本 527 放寬；使用者 12/02：「商行的部分如果沒有滿足成立年的條件就不用給我了」）。
       // 原本只是排最後（版本 345），十年內的挑完就會輪到；跟公司同一條線，查不到成立年的照舊。商行頁自己的四級順序在各級裡照舊
-      const oldBiz = (r) => Number(r.years) >= 10;
+      const oldBiz = (r) => Number(r.years) >= window.Rules.AGE_OLD;   // 版本 527：10 → 15 年
       bz = bz.filter((r) => { if (!oldBiz(r)) return true; excluded.old += 1; return false; });
       const mobileB = (r) => !!((window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null) || {}).mobile;   // 有手機的先（版本 347）
       const fitB = (r) => { const f = (window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null) || {}; return Number(!!(f.capOk && f.mobile)); };   // 規模符合且有手機最前面（版本 374）
@@ -4791,7 +4791,7 @@
         const parts = [...delByOrigin.entries()].filter(([, d]) => d.target).map(([o, d]) => `${o} ${d.target} 家`);
         if (parts.length) host.append(el('p', { className: 'muted', textContent: `最近 90 天刪掉時選「不是目標」的：${parts.join('、')}。只是提醒，不影響排序（版本 356 拿掉排後面那條）。` }));
       }
-      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 10 年以上、資本額未達 500 萬或 5 億以上（版本 487 從 1,000 萬放寬）（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。運輸倉儲、母公司是大企業（外商、上市櫃與它的關係企業）的排最後，其他合格的挑完了才輪到（版本 507）。動保上用負責人個人名義登記的（診所、工作室）一天最多 1 家（版本 511）。商行／企業社一樣要資本額 500 萬以上、成立 10 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
+      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 15 年以上、資本額未達 500 萬或 5 億以上（版本 487 從 1,000 萬放寬）（要找貸放 800～3,000 萬的客戶；動保上跟別家單件擔保 800 萬以上的不受資本額限制；剛拿到補助的放寬到 300 萬）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。運輸倉儲、母公司是大企業（外商、上市櫃與它的關係企業）的排最後，其他合格的挑完了才輪到（版本 507）。動保上用負責人個人名義登記的（診所、工作室）一天最多 1 家（版本 511）。商行／企業社一樣要資本額 500 萬以上、成立 15 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
       const bi = boostRead(todayISO());
       if (bi.themes.length) {
         const offB = el('button', { className: 'btn btn-tiny boost-off', type: 'button', textContent: '不要了' });
@@ -4887,7 +4887,7 @@
     '',
     '## 我的成交輪廓（判斷名單先後就看這個）',
     '- 案件金額多半 1,000 萬上下，利率 8%～14%。',
-    '- 成立 2～7 年優先（使用者定的）；10 年以上排最後。',
+    '- 成立 2～7 年優先（使用者定的）；15 年以上排最後。',
     '- 資本額 500 萬～6,000 萬（一般組範疇）最對；200 萬以下的不挑。',
     '- 成長快的公司：要的是錢，不是便宜的錢。',
     '',
@@ -6168,7 +6168,7 @@
    * 放在行事曆那天的行程底下（今天和之後、有排拜訪的日子），不用多按什麼。候選是找名單裡「剛買廠房、剛租廠房、剛搬進新租辦公室、
    * 剛買辦公室／廠辦」而且公開資料、上網查到的電話都沒有的（新設工廠、產業名單兩頁的 walkIns）。
    * 「附近」沒有門牌座標，用：同一條路 → 同一區 → 鄰區（行政區中心點 6 公里內）；同樣近的，剛買廠房而且現在該打的先，再照買／租的月份新到舊。
-   * 跟每日新名單同一條線：只要北北桃（資料本來就只有北北桃）、成立 10 年以上的不列（剛買廠房照列，跟找名單一樣）、資本額查得到的要 500 萬～未達 5 億、
+   * 跟每日新名單同一條線：只要北北桃（資料本來就只有北北桃）、成立 15 年以上的不列（剛買廠房照列，跟找名單一樣）、資本額查得到的要 500 萬～未達 5 億、
    * ⚠ 拒絕往來／欠薪的不列、名單上禁止推廣或已經有電話的不列。一天最多 5 家，不重複。
    */
   const WALKIN_MAX = 5;
@@ -6214,7 +6214,7 @@
       if (window.foundPhoneOf && window.foundPhoneOf(tax)) return;   // 上網查到電話的，打電話就好
       const v = mine.get(tax);
       if (v && (offLimits(v) || v.outcome === 'blocked' || (v.phones || []).length)) return;
-      if (c.years != null && c.years > 10 && c.kind !== '剛買廠房') return;
+      if (c.years != null && c.years >= window.Rules.AGE_OLD && c.kind !== '剛買廠房') return;
       if (c.capital && (c.capital < 5e6 || c.capital >= 5e8)) return;
       if (window.Exclusion && window.Exclusion.labelsOf(tax).length) return;
       const city = String(c.city || '').replace(/台/g, '臺');

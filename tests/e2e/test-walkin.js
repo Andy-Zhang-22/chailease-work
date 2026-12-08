@@ -1,5 +1,5 @@
 // 順路上門（版本 513）：行事曆那天有排拜訪，底下列拜訪地點附近「沒電話的剛買／剛租」公司（新設工廠＋產業名單），
-// 同一條路 → 同一區 → 鄰區（6 公里內）排、一天最多 5 家；有電話、上網查到電話、成立 10 年以上（剛買廠房除外）、太遠的不列；
+// 同一條路 → 同一區 → 鄰區（6 公里內）排、一天最多 5 家；有電話、上網查到電話、成立 15 年以上（剛買廠房除外）、太遠的不列；
 // 每家帶開場一句、導航（從拜訪那家出發）、加入名單；過去的日子不列
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -60,7 +60,7 @@ const SEED=[ mk('1','今天拜訪甲有限公司','新北市新莊區中正路10
  const names=rows.map(t=>(t.match(/[甲乙丙丁戊己庚辛壬癸]\S*?有限公司/)||[''])[0]);
  const cap=await pg.locator('#paneCal .walkin .cal-cap').textContent().catch(()=>'');
  chk(/順路可以進去（附近沒電話的剛買／剛租，5 家）/.test(cap), `今天有拜訪：底下列順路可以進去的 5 家：${cap}`);
- chk(JSON.stringify(names)==='["甲同路精密有限公司","乙同區塑膠有限公司","辛同區顧問有限公司","壬板橋貿易有限公司","丁泰山食品有限公司"]', `同一條路 → 同一區（剛租廠房在剛搬辦公室前）→ 鄰區照遠近；有電話、成立 10 年以上、太遠（淡水）、超過 5 家（樹林）不列：${JSON.stringify(names)}`);
+ chk(JSON.stringify(names)==='["甲同路精密有限公司","乙同區塑膠有限公司","辛同區顧問有限公司","壬板橋貿易有限公司","丁泰山食品有限公司"]', `同一條路 → 同一區（剛租廠房在剛搬辦公室前）→ 鄰區照遠近；有電話、成立 15 年以上、太遠（淡水）、超過 5 家（樹林）不列：${JSON.stringify(names)}`);
  chk(!rows.some(t=>/癸查到電話/.test(t)), '上網查到電話的不列');
  const r0=pg.locator('#paneCal .walkin-row').first();
  const t0=(await r0.textContent()).replace(/\s+/g,' ');

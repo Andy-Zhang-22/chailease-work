@@ -41,7 +41,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  const names=async()=>pg.$$eval('#mix-cards .mix-card .card-name',a=>a.map(x=>x.textContent.trim()));
  const n=await names();
  chk(n.length===5 && n.includes('老客戶股份有限公司') && n.includes('老廠買房有限公司'), `合併後五家（含成立 10 年以上但剛買廠房的），名單裡已經有的也列：${n.join('|')}`);
- chk(!n.includes('老牌十五年有限公司') && /成立 10 年以上的 1 家不列/.test((await pg.textContent('#mix-count')).replace(/\s+/g,' ')), `版本 452：成立 10 年以上的不列，底下寫藏了幾家：${n.join('|')}／${(await pg.textContent('#mix-count')).replace(/\s+/g,' ')}`);
+ chk(!n.includes('老牌十五年有限公司') && /成立 15 年以上的 1 家不列/.test((await pg.textContent('#mix-count')).replace(/\s+/g,' ')), `版本 452／527：成立 15 年以上的不列，底下寫藏了幾家：${n.join('|')}／${(await pg.textContent('#mix-count')).replace(/\s+/g,' ')}`);
  // 名單裡已經有的跟各頁一樣：標「已在名單　📝 記錄」、沒有加入鈕（使用者：「合併頁跟其他分頁不同，其他分頁我加入名單到重點名單後，在該分頁上還是留在上面」）
  const old=pg.locator('#mix-cards .mix-card:has-text("老客戶")');
  chk((await old.locator('.badge-mine').count())===1 && /已在名單・9\/1 加入・上次 9\/1/.test(await old.locator('.badge-mine').textContent()) && (await old.locator('.mix-add-one').count())===0, `已在名單的標出來、沒有加入鈕：${await old.locator('.badge-mine').textContent().catch(()=>'')}`);
