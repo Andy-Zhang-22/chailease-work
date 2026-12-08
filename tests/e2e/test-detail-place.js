@@ -1,5 +1,5 @@
 // 詳細頁顯示剛買／剛租（版本 520）：名單上的客戶，統編對得到新設工廠（剛買廠房、剛租廠房）或產業名單（剛買辦公室／廠辦、剛搬進新租辦公室）的，
-// 公司名底下那塊寫「🏢 …」，在挑它的原因上面；訪談內容沒寫也看得到（以前加進來的也有）；對不到的不顯示；只有這一句時那塊也要出現
+// 公司名底下那塊寫「🏢 …」，底下帶買／租的那一戶門牌（版本 521，跟登記地址同不同也寫），在挑它的原因上面；訪談內容沒寫也看得到（以前加進來的也有）；對不到的不顯示；只有這一句時那塊也要出現
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
@@ -26,7 +26,7 @@ const mk=(id,company,taxId,extra)=>({id,source:'A.csv',company,aliases:[],taxId,
 const SEED=[
  mk('1','甲精密有限公司','80000001',{capital:'20,000',industry:'其他金屬製品製造',notesRaw:'新公司清冊 115/9 變更登記：遷址\n每日新名單，符合：擴張、有電話、成立 2～7 年'}),
  mk('2','乙塑膠有限公司','80000002'),
- mk('3','丙顧問有限公司','80000011',{capital:'10,000'}),
+ mk('3','丙顧問有限公司','80000011',{capital:'10,000',address:'新北市新莊區思源路88號5樓'}),
  mk('4','丁貿易有限公司','80000012',{capital:'30,000',notesRaw:'新公司清冊 115/9 申登機關變更（遷入，含卷）\n每日新名單，符合：擴張、有電話、成立 2～7 年'}),
  mk('5','戊沒有買租有限公司','80000099',{capital:'10,000'}),
 ];
@@ -52,16 +52,20 @@ const SEED=[
  await open('丁貿易有限公司');
  let b=await brief();
  chk(/🏢 剛買辦公室／廠辦（2025\/12 買，約 34 坪，總價 2,700 萬）/.test(b), `剛買辦公室：買的年月、坪數、總價：${b}`);
+ chk(/📍 這一戶：新北市板橋區文化路1號12樓/.test(b), `剛買辦公室帶那一戶的門牌：${b}`);
  chk(b.indexOf('🏢')>=0 && b.indexOf('🏢')<b.indexOf('挑它的原因'), '放在挑它的原因上面');
  await close();
  await open('甲精密有限公司'); b=await brief();
  chk(/🏢 剛買廠房（2026\/03，4,650 萬，現在該打）/.test(b), `剛買廠房：成交年月、總價、該打時間：${b}`);
+ chk(/📍 這一戶：新北市新莊區中正路200號（跟登記地址不同）/.test(b), `剛買廠房帶那一戶的門牌（工廠地址），跟登記地址不同要寫：${b}`);
+ chk(/maps\/search.*%E4%B8%AD%E6%AD%A3%E8%B7%AF200/.test(await pg.locator('#drawerBody .brief-place-addr a').first().getAttribute('href')), '門牌點了開 Google 地圖');
  await close();
  await open('乙塑膠有限公司'); b=await brief();
  chk(/🏢 剛租廠房（2026\/05，月租 12 萬）/.test(b), `只有這一句（沒資本額、沒挑選原因）那塊也出現：${b}`);
  await close();
  await open('丙顧問有限公司'); b=await brief();
  chk(/🏢 剛搬進新租辦公室（2026\/06 起租，約 60 坪，月租 9 萬）/.test(b), `剛搬進新租辦公室：起租年月、坪數、月租：${b}`);
+ chk(/📍 這一戶：新北市新莊區思源路88號5樓（就是登記地址）/.test(b), `跟登記地址同一戶的寫「就是登記地址」：${b}`);
  await close();
  await open('戊沒有買租有限公司'); await pg.waitForTimeout(300); b=await brief();
  chk(!/🏢/.test(b) && /資本額 10,000 仟元/.test(b), `對不到的不顯示：${b}`);

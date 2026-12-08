@@ -552,8 +552,11 @@
   const buyText = (m) => `${ymLabel(m.ym)} 買${m.area ? `，約 ${Math.round(m.area).toLocaleString()} 坪` : ''}${m.price ? `，總價 ${Math.round(m.price / 1e4).toLocaleString()} 萬` : ''}`;
   // 剛搬進新租辦公室、剛買辦公室／廠辦那兩句：合併頁的籤、詳細頁上方（版本 520）同一句
   const placeSignals = (r) => [...(r.moveIn ? [`${MOVE_KIND}（${moveText(r.moveIn)}）`] : []), ...(r.buyIn ? [`${BUY_KIND}（${buyText(r.buyIn)}）`] : [])];
-  /** 名單上的客戶（詳細頁用）：統編 → 剛買／剛租辦公室的句子，沒有回 [] */
-  const placeOf = (taxId) => { const r = lookup(taxId); return r ? placeSignals(r) : []; };
+  /**
+   * 名單上的客戶（詳細頁用）：統編 → [{ text: 剛買／剛租辦公室那句, address: 那一戶的門牌 }]，沒有回 []。
+   * 實價登錄是跟稅籍營業地址比到同一戶才算，所以那一戶就是這裡的地址（版本 521）。
+   */
+  const placeOf = (taxId) => { const r = lookup(taxId); return r ? placeSignals(r).map((text) => ({ text, address: r.address || '' })) : []; };
   function dailyFacts(r) {
     const signals = [...new Set(r.kinds.filter((k) => k !== '新建廠房' && k !== '正在蓋廠房' && k !== '進駐新商辦' && k !== '研發補助' && k !== '創業補助' && k !== MOVE_KIND && k !== BUY_KIND).map(groupSignal))];
     signals.push(...placeSignals(r));   // 版本 502／504：不在需求證據的層級裡，每日新名單的順序不變
