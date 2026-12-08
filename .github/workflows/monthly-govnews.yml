@@ -1,0 +1,54 @@
+# 每月政府公告（版本 535）：歐噴「全政府公告全文搜尋」近 45 天提到創投媒合、參展補助、園區核准投資的公司，
+# 用公司名對 g0v 商工登記，留北北桃、資本額 500 萬～未達 5 億、成立 15 年內的，寫進 leads/govnews/index.json（只有統編、種類、日期、公告網址）。
+# 要 repo secret OPENFUN_TOKEN（歐噴資料庫金鑰）。記錄只印筆數。
+name: 每月政府公告
+
+on:
+  schedule:
+    - cron: '17 19 15 * *'   # 每月 16 日台灣 03:17（可談外幣之後）
+  workflow_dispatch:
+  # 抓取程式或這份排程改了、合進 main 就跑一次（第一次上線也靠這個把資料抓進來）
+  push:
+    branches: [main]
+    paths:
+      - 'tools/fetch-govnews.mjs'
+      - '.github/workflows/monthly-govnews.yml'
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-govnews
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: 查政府公告
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
+        run: |
+          node tools/fetch-govnews.mjs | tee fetch-govnews.log
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-govnews.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 存回 repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A leads/govnews
+          if git diff --cached --quiet; then echo "沒有變動"; exit 0; fi
+          git commit -m "政府公告：$(date -u +%Y-%m-%d)"
+          git pull --rebase -X theirs origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
