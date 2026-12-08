@@ -110,3 +110,14 @@ test('排程分支只多了 leads/ 資料就叫自動合併，有程式就不動
   assert.equal(W.judgeLeadsMerge({ ahead_by: 3, files: [{ filename: 'leads/11511/a.csv' }, { filename: 'leads/index.json' }] }).state, 'merge');
   assert.equal(W.judgeLeadsMerge({ ahead_by: 2, files: [{ filename: 'leads/index.json' }, { filename: 'tools/x.mjs' }] }).state, 'ok');
 });
+
+test('一個月好幾次的（版本 525）：看今天以前最近的那一次', async () => {
+  const W = await load();
+  const job = { every: 'month', days: [3, 13, 20, 23], due: 13 };
+  assert.equal(W.judge(job, [], at('2026-12-03T10:00:00')).state, 'wait');
+  assert.equal(W.judge(job, [], at('2026-12-03T14:00:00')).state, 'dispatch');
+  assert.equal(W.judge(job, [run('2026-12-03T11:00:00')], at('2026-12-10T09:00:00')).state, 'ok');
+  assert.equal(W.judge(job, [run('2026-12-03T11:00:00')], at('2026-12-13T14:00:00')).state, 'dispatch');
+  assert.equal(W.judge(job, [run('2026-12-13T11:00:00')], at('2026-12-20T09:00:00')).state, 'ok');
+  assert.equal(W.judge(job, [run('2026-12-13T11:00:00')], at('2026-12-20T14:00:00')).state, 'dispatch');
+});
