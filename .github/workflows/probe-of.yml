@@ -1,0 +1,18 @@
+name: probe-of (探路，不合併)
+on:
+  push:
+    branches: [claude/probe-openfun2]
+    paths: [probe_of/**, .github/workflows/probe-of.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: node probe_of/p.mjs
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
