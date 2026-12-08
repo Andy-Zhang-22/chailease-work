@@ -37,7 +37,7 @@ async function main() {
       const s = h._source; orgsHit.add(s.org_name);
       const text = strip(s.title) + ' ' + strip(s.content_text) + ' ' + strip(JSON.stringify(s.attachments || ''));
       for (const m of new Set(text.match(CO) || [])) {
-        const nm = m.replace(/^(?:及|與|和|、|由|為|係|之|等|核定|補助|獲|經|本|該|案|就|對|向|給|予|依)+/, '');
+        let nm = m.replace(/^.*[之的（(、，,：:包括由為與及和】」「]/, '').replace(/^[0-9０-９一二三四五六七八九十（）()]+/, '');
         if (nm.length < 6) continue;
         n++;
         if (!names.has(nm)) names.set(nm, []);
@@ -75,7 +75,7 @@ async function main() {
     const d = info[nm]; if (!d) continue;
     const id = d['統一編號'] || d['統編'] || d.id || d['統編'] || '';
     const addr = d['公司所在地'] || d['地址'] || '';
-    const cap = Number(d['資本總額(元)'] || d['資本額(元)'] || 0);
+    const cap = Number(String(d['資本總額(元)'] || d['資本額(元)'] || 0).replace(/,/g, ''));
     const f = d['核准設立日期'] || {}; const fy = f.year || 0;
     const founded = fy ? new Date(fy, (f.month || 1) - 1, f.day || 1) : null;
     const status = d['登記現況'] || d['現況'] || '';
