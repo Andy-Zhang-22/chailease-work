@@ -113,6 +113,14 @@ function serve() {
 
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const taipeiDate = () => new Date(Date.now() + 8 * 3600000);
+/*
+ * 晚上就挑好明天的（版本 539；使用者 12/08「那要不要等改晚上先挑好名單？」「你查完之後先挑完」）：
+ * --day next（或環境變數 FEED_DAY=next）＝挑「明天」的名單（明天放假就不挑），晚上 21:07 那次排程用；
+ * 清晨 03:17 那次照舊挑今天的，當備援——晚上已經挑滿了它看到排滿就不動。也可以給 YYYY-MM-DD。
+ */
+const FEED_DAY_RAW = String(process.env.FEED_DAY || opt('day', 'today')).trim();
+const FEED_DAY = FEED_DAY_RAW === 'next' ? new Date(Date.now() + 32 * 3600000).toISOString().slice(0, 10)
+  : (/^\d{4}-\d{2}-\d{2}$/.test(FEED_DAY_RAW) ? FEED_DAY_RAW : taipeiDate().toISOString().slice(0, 10));
 
 async function main() {
   const summary = [];
@@ -401,7 +409,7 @@ async function main() {
     await page.evaluate((on) => { window.researchDaily = on; }, CLAUDE_ON && RESEARCH);
     // 3-0. 重挑（版本 428）：今天挑的、還沒打過的（沒結果、沒聯絡日）整批刪掉（不記墓碑，讓它們照新邏輯還有機會被挑回來），打過的留著；再用 force 補滿額度
     if (REDO || REDO_PREVIEW) {
-      const todayTw = taipeiDate().toISOString().slice(0, 10);
+      const todayTw = FEED_DAY;   // 版本 539：晚上挑明天的時候，重挑的也是明天那份
       const rd = await page.evaluate(async ({ d, old, dry }) => {
         const dayOf = (v) => (/^每日新名單-(\d{4}-\d{2}-\d{2})/.exec(String(v.source || '')) || [])[1] || '';
         // 今天挑的；old＝再加上以前挑的、下次聯絡日排在今天以前的（佔著今天額度的那些）
@@ -431,11 +439,11 @@ async function main() {
         await page.evaluate((on) => { window.researchDaily = on; }, CLAUDE_ON && RESEARCH);
       }
     }
-    const res = await page.evaluate(({ more, force }) => window.dailyFeed({ awaitPhones: true, more, force }), { more: COMPARE, force: REDO });
+    const res = await page.evaluate(({ more, force, forDay }) => window.dailyFeed({ awaitPhones: true, more, force, forDay }), { more: COMPARE, force: REDO, forDay: FEED_DAY });
     // 3b. 主力名單從公開資料補電話、補手機（版本 363）：清冊這裡都載好了，整份在後台跑，裝置不用每天下載清冊。只印家數。
     const pp = await page.evaluate(() => (window.publicPhones ? window.publicPhones('') : null)).catch(() => null);
     if (pp && (pp.found || pp.mobiles)) out(`公開資料補到電話：${pp.found} 家填了電話、${pp.mobiles} 家多了手機`);
-    const today = taipeiDate().toISOString().slice(0, 10);
+    const today = FEED_DAY;   // 版本 539：回報寫的是名單那天
     let line;
     if (!res) line = `${today} 後台沒有挑（網站的每日新名單沒跑）`;
     else if (res.off) line = `${today} 網站設定裡「自動挑新名單」是關的，沒挑`;

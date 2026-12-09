@@ -110,6 +110,9 @@ const SEED=[mk('1','主力客戶一有限公司','99999991','02-2222-3333'),mk('
  const off=await pg.evaluate(()=>window.dailyFeed({force:true}));
  chk(off && off.holiday===true && off.picked===0, `放假回 holiday：${JSON.stringify(off)}`);
  await pg.evaluate(()=>{ window.__now=new Date('2026-10-05T09:00:00').getTime(); });
+ // 版本 539：forDay 只有後台能指定；網站自己按的照舊是今天
+ const fd=await pg.evaluate(()=>window.dailyFeed({force:true,forDay:'2026-10-06'}));
+ chk(fd && fd.day!=='2026-10-06', `不是後台模式時 forDay 不生效：${JSON.stringify(fd)}`);
 
  // 找不到電話的再查 Google：戊五收起來（找不到電話），公開資料沒有、Google 查得到 → 只提醒、存進會同步的設定
  await pg.evaluate(async()=>{ await window.Store.deleteRecord('2',{noPhone:true}); });
@@ -189,6 +192,10 @@ const SEED=[mk('1','主力客戶一有限公司','99999991','02-2222-3333'),mk('
  await pg.evaluate(async()=>{ await window.Store.setSetting('feed-drive-summary','10-03 05:40 後台挑了 3 家'); });
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
  chk(/^後台今天還沒跑；最近一次 10-03 05:40 後台挑了 3 家/.test(await pg.textContent('#feedBar .feed-backend').catch(()=>'')), `前天的後台摘要講明今天還沒跑：${await pg.textContent('#feedBar .feed-backend').catch(()=>'')}`);
+ // 版本 539：前一晚就挑好今天的（排在今天），不算「今天還沒跑」
+ await pg.evaluate(async()=>{ await window.Store.setSetting('feed-drive-summary','10-04 21:10 後台挑了 3 家（登記清冊 3），排在 2026-10-05'); });
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
+ chk(/^後台 10-04 21:10 後台挑了 3 家/.test(await pg.textContent('#feedBar .feed-backend').catch(()=>'')), `前一晚挑好今天的：照常顯示：${await pg.textContent('#feedBar .feed-backend').catch(()=>'')}`);
  await pg.evaluate(async()=>{ await window.Store.setSetting('feed-drive-summary','09-20 05:40 後台挑了 3 家'); });
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
  chk((await pg.locator('#feedBar .feed-backend').count())===0, '兩週前的後台摘要不顯示');
