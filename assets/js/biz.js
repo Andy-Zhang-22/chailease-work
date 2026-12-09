@@ -205,8 +205,8 @@
 
   function criteria() {
     return {
-      min: (Number($('#biz-capMin').value) || 0) * 1e3,
-      max: (Number($('#biz-capMax').value) || 0) * 1e3 || Infinity,
+      min: (global.MoneyInput.num($('#biz-capMin')) || 0) * 1e3,
+      max: (global.MoneyInput.num($('#biz-capMax')) || 0) * 1e3 || Infinity,
       terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean),
       cm: customerMap(),
     };
@@ -609,8 +609,8 @@
       group('利率（跟同業借、剛擴張的，比較不在乎利率）', el('div', { className: 'chips', id: 'biz-fRate' })),
       group('電話（貿易署出進口廠商登記對得到的）', el('div', { className: 'chips', id: 'biz-fPhone' })),
       group('資本額（仟元）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'biz-capMin', type: 'number', min: '0', step: '100', placeholder: '下限' }), '～',
-        el('input', { id: 'biz-capMax', type: 'number', min: '0', step: '100', placeholder: '上限' })])),
+        el('input', { id: 'biz-capMin', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '下限' }), '～',
+        el('input', { id: 'biz-capMax', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '上限' })])),
       group('關鍵字', el('input', { id: 'biz-q', type: 'search', placeholder: '名稱、統編、負責人、地址、行業', autocomplete: 'off' }), 'biz-q'),
       group('排序', el('select', { id: 'biz-sort' }, [
         el('option', { value: 'capital', textContent: '資本額（高到低）' }),

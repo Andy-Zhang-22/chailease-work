@@ -147,7 +147,7 @@
   const hide = (r) => { if (taxOfRec(r).length === 8 && typeof global.srcHide === 'function') global.srcHide(taxOfRec(r)); else hidden.add(r.key); };
   const unhide = (r) => { hidden.delete(r.key); if (typeof global.srcUnhide === 'function') global.srcUnhide(taxOfRec(r)); };
 
-  const criteria = () => ({ min: (Number($('#factory-capMin').value) || 0) * 1e3, max: (Number($('#factory-capMax').value) || 0) * 1e3 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
+  const criteria = () => ({ min: (global.MoneyInput.num($('#factory-capMin')) || 0) * 1e3, max: (global.MoneyInput.num($('#factory-capMax')) || 0) * 1e3 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
   function passes(r, c, except) {
     return (except === 'branches' || !f.branches.size || f.branches.has(r.branch.key))
       && (except === 'districts' || !f.districts.size || f.districts.has(r.district))
@@ -390,8 +390,8 @@
       group('電話（對出進口廠商登記來的）', el('div', { className: 'chips', id: 'factory-fPhone' })),
       group('跟我的名單比對', el('div', { className: 'chips', id: 'factory-fMine' })),
       group('資本額（仟元；查商工登記來的）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'factory-capMin', type: 'number', min: '0', step: '100', placeholder: '下限' }), '～',
-        el('input', { id: 'factory-capMax', type: 'number', min: '0', step: '100', placeholder: '上限' })])),
+        el('input', { id: 'factory-capMin', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '下限' }), '～',
+        el('input', { id: 'factory-capMax', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '上限' })])),
       group('關鍵字', el('input', { id: 'factory-q', type: 'search', placeholder: '名稱、統編、地址、行業、主要產品、電話', autocomplete: 'off' }), 'factory-q'),
       group('排序', el('select', { id: 'factory-sort' }, [
         el('option', { value: 'capital', textContent: '資本額（高到低）' }),
@@ -489,7 +489,7 @@
       const defaults = () => {
         Object.values(f).forEach((v) => { if (v instanceof Set) v.clear(); }); f.q = ''; rateDefault().forEach((k) => f.rate.add(k));
         f.org.add('company'); f.branches.add(myBranch());
-        $('#factory-q').value = ''; $('#factory-capMin').value = '3000'; $('#factory-capMax').value = '60000'; $('#factory-sort').value = 'capital'; showHidden = false;
+        $('#factory-q').value = ''; $('#factory-capMin').value = '3,000'; $('#factory-capMax').value = '60,000'; $('#factory-sort').value = 'capital'; showHidden = false;
       };
       $('#factory-reset').onclick = () => { defaults(); rerender(); };
       $('#factory-reset').textContent = '回到預設篩選';

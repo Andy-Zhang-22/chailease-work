@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261208-539';
+  const APP_VERSION = '20261209-540';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1712,8 +1712,8 @@
         textContent: `${filename} 共 ${rows.length - 1} 筆。這種清冊一次幾千筆，`
           + '整份匯進來會把名單淹掉，所以先選要留哪些。' }));
 
-      const minIn = el('input', { type: 'number', value: '5000', min: '0', step: '1000' });
-      const maxIn = el('input', { type: 'number', value: '60000', min: '0', step: '1000' });
+      const minIn = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', value: '5,000' });
+      const maxIn = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', value: '60,000' });
       const citySel = el('select', {}, Object.entries(GOV_CITY_PRESETS)
         .map(([k, v]) => el('option', { value: k, textContent: v.label })));
       const skipHolding = el('input', { type: 'checkbox' });
@@ -1738,8 +1738,8 @@
       host.append(preview);
 
       const opts = () => ({
-        minCapital: (Number(minIn.value) || 0) * 1000,
-        maxCapital: (Number(maxIn.value) || 0) * 1000 || Infinity,
+        minCapital: MoneyInput.num(minIn) * 1000,
+        maxCapital: MoneyInput.num(maxIn) * 1000 || Infinity,
         cities: GOV_CITY_PRESETS[citySel.value].cities(),
         onlyCapitalUp: hasReason && onlyUp.checked,
       });
@@ -7559,13 +7559,14 @@
         // 營業額（版本 479）：電話上問到的年營業額；額度約營業額 1/10，80,000～300,000 仟＝給得起 8,000～30,000 仟。
         // 版本 530（使用者 12/08「系統內的單位都換成仟元」）：畫面上打、看都是仟元，存的照舊是萬（revenueWan），舊資料不用轉、不會差一千倍。
         const fmtK = (k) => Number(k).toLocaleString('en-US', { maximumFractionDigits: 0 });
-        const rev = el('input', { type: 'number', className: 'revenue-wan', min: '0', step: '1000', placeholder: '仟元', value: r.revenueWan ? String(Math.round(r.revenueWan * 10)) : '', style: 'width:8em' });
+        // 版本 540（使用者 12/09「營業額在輸入時請給我仟位元的標註符號」）：打的時候就加千分位（50,000），讀值用 MoneyInput.num 拿掉逗號。
+        const rev = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input revenue-wan', placeholder: '仟元', value: r.revenueWan ? MoneyInput.fmt(Math.round(r.revenueWan * 10)) : '', style: 'width:8em' });
         const revHint = el('span', { className: 'muted revenue-hint' });
-        const syncHint = () => { const k = Number(rev.value) || 0; revHint.textContent = k ? `仟元，可給額度約 ${fmtK(k / 10)} 仟${k < 80000 ? '（小於目標）' : k > 300000 ? '（大於目標）' : '（在目標內）'}` : '仟元（電話上問到就記）'; };
+        const syncHint = () => { const k = MoneyInput.num(rev); revHint.textContent = k ? `仟元，可給額度約 ${fmtK(k / 10)} 仟${k < 80000 ? '（小於目標）' : k > 300000 ? '（大於目標）' : '（在目標內）'}` : '仟元（電話上問到就記）'; };
         syncHint();
         rev.oninput = syncHint;
         rev.onchange = async () => {
-          const k = Math.max(0, Math.round(Number(rev.value) || 0));
+          const k = MoneyInput.num(rev);
           const w = k / 10;   // 存成萬
           if (w === (r.revenueWan || 0)) return;
           try { await saveState(r.id, { revenueWan: w || 0 }); } catch (err) { console.error('營業額存不進去', err); toast(`營業額存不進去：${err && err.message ? err.message : err}`); return; }

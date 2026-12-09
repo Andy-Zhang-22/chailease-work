@@ -152,7 +152,7 @@
   const hide = (r) => { if (taxOfRec(r).length === 8 && typeof global.srcHide === 'function') global.srcHide(taxOfRec(r)); else hidden.add(r.key); };
   const unhide = (r) => { hidden.delete(r.key); if (typeof global.srcUnhide === 'function') global.srcUnhide(taxOfRec(r)); };
 
-  const criteria = () => ({ min: (Number($('#pcc-capMin').value) || 0) * 1e3, max: (Number($('#pcc-capMax').value) || 0) * 1e3 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
+  const criteria = () => ({ min: (global.MoneyInput.num($('#pcc-capMin')) || 0) * 1e3, max: (global.MoneyInput.num($('#pcc-capMax')) || 0) * 1e3 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
   function passes(r, c, except) {
     return (except === 'branches' || !f.branches.size || f.branches.has(r.branch.key))
       && (except === 'districts' || !f.districts.size || f.districts.has(r.district))
@@ -392,8 +392,8 @@
       group('電話（決標公告裡廠商填的）', el('div', { className: 'chips', id: 'pcc-fPhone' })),
       group('跟我的名單比對', el('div', { className: 'chips', id: 'pcc-fMine' })),
       group('資本額（仟元；查商工登記來的）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'pcc-capMin', type: 'number', min: '0', step: '100', placeholder: '下限' }), '～',
-        el('input', { id: 'pcc-capMax', type: 'number', min: '0', step: '100', placeholder: '上限' })])),
+        el('input', { id: 'pcc-capMin', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '下限' }), '～',
+        el('input', { id: 'pcc-capMax', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '上限' })])),
       group('關鍵字', el('input', { id: 'pcc-q', type: 'search', placeholder: '名稱、統編、地址、標案名稱、招標機關、電話', autocomplete: 'off' }), 'pcc-q'),
       group('排序', el('select', { id: 'pcc-sort' }, [
         el('option', { value: 'capital', textContent: '資本額（高到低）' }),
@@ -486,7 +486,7 @@
       const defaults = () => {
         Object.values(f).forEach((v) => { if (v instanceof Set) v.clear(); }); f.q = ''; rateDefault().forEach((k) => f.rate.add(k));
         f.org.add('company'); f.branches.add(myBranch());
-        $('#pcc-q').value = ''; $('#pcc-capMin').value = '3000'; $('#pcc-capMax').value = '60000'; $('#pcc-sort').value = 'capital'; showHidden = false;
+        $('#pcc-q').value = ''; $('#pcc-capMin').value = '3,000'; $('#pcc-capMax').value = '60,000'; $('#pcc-sort').value = 'capital'; showHidden = false;
       };
       $('#pcc-reset').onclick = () => { defaults(); rerender(); };
       $('#pcc-reset').textContent = '回到預設篩選';

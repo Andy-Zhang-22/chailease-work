@@ -165,7 +165,7 @@
   const hide = (r) => { if (taxOfRec(r).length === 8 && typeof global.srcHide === 'function') global.srcHide(taxOfRec(r)); else hidden.add(r.key); };
   const unhide = (r) => { hidden.delete(r.key); if (typeof global.srcUnhide === 'function') global.srcUnhide(taxOfRec(r)); };
 
-  const criteria = () => ({ min: (Number($('#industry-capMin').value) || 0) * 1e3, max: (Number($('#industry-capMax').value) || 0) * 1e3 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
+  const criteria = () => ({ min: (global.MoneyInput.num($('#industry-capMin')) || 0) * 1e3, max: (global.MoneyInput.num($('#industry-capMax')) || 0) * 1e3 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
   function passes(r, c, except) {
     return (except === 'branches' || !f.branches.size || f.branches.has(r.branch.key))
       && (except === 'districts' || !f.districts.size || f.districts.has(r.district))
@@ -421,8 +421,8 @@
       group('電話（對出進口廠商登記來的）', el('div', { className: 'chips', id: 'industry-fPhone' })),
       group('跟我的名單比對', el('div', { className: 'chips', id: 'industry-fMine' })),
       group('資本額（仟元；公司登記的資本總額）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'industry-capMin', type: 'number', min: '0', step: '100', placeholder: '下限' }), '～',
-        el('input', { id: 'industry-capMax', type: 'number', min: '0', step: '100', placeholder: '上限' })])),
+        el('input', { id: 'industry-capMin', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '下限' }), '～',
+        el('input', { id: 'industry-capMax', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '上限' })])),
       group('關鍵字', el('input', { id: 'industry-q', type: 'search', placeholder: '名稱、統編、地址、類別、行業、電話', autocomplete: 'off' }), 'industry-q'),
       group('排序', el('select', { id: 'industry-sort' }, [
         el('option', { value: 'capital', textContent: '資本額（高到低）' }),
@@ -514,7 +514,7 @@
       const defaults = () => {
         Object.values(f).forEach((v) => { if (v instanceof Set) v.clear(); }); f.q = ''; rateDefault().forEach((k) => f.rate.add(k));
         f.branches.add(myBranch());
-        $('#industry-q').value = ''; $('#industry-capMin').value = '3000'; $('#industry-capMax').value = '60000'; $('#industry-sort').value = 'capital'; showHidden = false;
+        $('#industry-q').value = ''; $('#industry-capMin').value = '3,000'; $('#industry-capMax').value = '60,000'; $('#industry-sort').value = 'capital'; showHidden = false;
       };
       $('#industry-reset').onclick = () => { defaults(); rerender(); };
       $('#industry-reset').textContent = '回到預設篩選';
