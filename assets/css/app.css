@@ -992,11 +992,13 @@ body.has-registry-bar .update-bar { bottom: 60px; }
 .leads-group { margin-bottom: 12px; }
 .leads-group > label, .leads-group > .lbl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; letter-spacing: .06em; }
 .leads-group > label:has(input[type="checkbox"]) { color: var(--text); font-size: 13px; }
-.leads-group input[type="search"], .leads-group input[type="number"], .leads-group select {
+.leads-group input[type="search"], .leads-group input[type="number"], .leads-group input.money-input, .leads-group select {
   width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit;
 }
 .leads-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.leads-row input[type="number"] { width: 100px; }
+.leads-row input[type="number"], .leads-row input.money-input { width: 100px; }
+/* 金額框（版本 540）：打的時候加千分位；等寬數字，位數一眼看得出來 */
+input.money-input { font-variant-numeric: tabular-nums; }
 .leads-more { justify-content: center; margin-top: 4px; }
 .leads-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .leads-count { font-size: 15px; color: var(--muted); }

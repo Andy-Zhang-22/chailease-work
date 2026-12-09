@@ -77,6 +77,17 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
  // 版本 479：營業額（萬）記在狀態；摘要檔多「成交從哪裡來」與營業額落在目標的家數（只有家數）
  await pg.locator('#cards .card:has-text("剛成交") .card-name').click(); await pg.waitForSelector('#drawerBody h2');
  await pg.fill('#drawerBody .revenue-wan','120000'); await pg.locator('#drawerBody .revenue-wan').dispatchEvent('input');
+ // 版本 540：打的時候就加千分位；打在中間游標不跳到最後；退格刪到逗號會刪掉它左邊的數字
+ const revBox=pg.locator('#drawerBody .revenue-wan');
+ chk(await revBox.inputValue()==='120,000', `營業額框加千分位：${await revBox.inputValue()}`);
+ chk(await revBox.getAttribute('inputmode')==='numeric', '手機跳數字鍵盤');
+ await revBox.focus(); await revBox.evaluate((n)=>n.setSelectionRange(2,2)); await pg.keyboard.type('5');
+ let cv=await revBox.evaluate((n)=>({v:n.value,c:n.selectionStart}));
+ chk(cv.v==='1,250,000' && cv.c===4, `打在中間：${JSON.stringify(cv)}`);
+ await revBox.evaluate((n)=>n.setSelectionRange(2,2)); await pg.keyboard.press('Backspace');
+ cv=await revBox.evaluate((n)=>({v:n.value,c:n.selectionStart}));
+ chk(cv.v==='250,000' && cv.c===0, `退格刪到逗號：${JSON.stringify(cv)}`);
+ await pg.fill('#drawerBody .revenue-wan','120000');
  chk(/可給額度約 12,000 仟（在目標內）/.test(await pg.textContent('#drawerBody .revenue-hint')), `營業額旁邊算可給額度：${await pg.textContent('#drawerBody .revenue-hint')}`);
  await pg.locator('#drawerBody .revenue-wan').dispatchEvent('change'); await pg.waitForTimeout(400); await closeDrawer();
  const sum=await pg.evaluate(()=>{ const s=window.buildSummary(); return { rev: window.customerViews().find(v=>v.company==='剛成交有限公司').revenueWan, deals: s.deals, won: s.funnel && s.byList.main.won }; });

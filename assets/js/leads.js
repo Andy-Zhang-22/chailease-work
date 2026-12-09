@@ -334,8 +334,8 @@
    */
   function criteria() {
     return {
-      min: (Number($('#leads-capMin').value) || 0) * 1e3,
-      max: (Number($('#leads-capMax').value) || 0) * 1e3 || Infinity,
+      min: (global.MoneyInput.num($('#leads-capMin')) || 0) * 1e3,
+      max: (global.MoneyInput.num($('#leads-capMax')) || 0) * 1e3 || Infinity,
       skipHolding: $('#leads-skipHolding').checked,
       terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean),
       cm: customerMap(),
@@ -727,8 +727,8 @@
       group('利率（跟同業借、剛擴張的，比較不在乎利率）', el('div', { className: 'chips', id: 'leads-fRate' })),
       group('電話（貿易署出進口廠商登記對得到的）', el('div', { className: 'chips', id: 'leads-fPhone' })),
       group('資本額（仟元）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'leads-capMin', type: 'number', min: '0', step: '1000', placeholder: '下限', value: '5000' }), '～',
-        el('input', { id: 'leads-capMax', type: 'number', min: '0', step: '1000', placeholder: '上限', value: '60000' })])),
+        el('input', { id: 'leads-capMin', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '下限', value: '5,000' }), '～',
+        el('input', { id: 'leads-capMax', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '上限', value: '60,000' })])),
       el('div', { className: 'leads-group' }, [el('label', {}, [el('input', { type: 'checkbox', id: 'leads-skipHolding', checked: true }), ' 略過投資／控股類（通常找不到電話）'])]),
       group('關鍵字', el('input', { id: 'leads-q', type: 'search', placeholder: '公司、統編、代表人、地址、營業項目', autocomplete: 'off' }), 'leads-q'),
       group('排序', el('select', { id: 'leads-sort' }, [
@@ -810,7 +810,7 @@
     $('#leads-founded-btn').onclick = toggleHunt;
     $('#leads-reset').onclick = async () => {
       f.types.clear(); f.types.add('change'); f.cities.clear(); f.reasons.clear(); f.reasons.add('up'); f.inds.clear(); f.branches.clear(); f.ages.clear(); f.mine.clear(); f.phone.clear(); f.rate.clear(); rateDefault().forEach((k) => f.rate.add(k)); f.q = ''; showHidden = false;
-      $('#leads-q').value = ''; $('#leads-capMin').value = '3000'; $('#leads-capMax').value = '60000'; $('#leads-skipHolding').checked = true;
+      $('#leads-q').value = ''; $('#leads-capMin').value = '3,000'; $('#leads-capMax').value = '60,000'; $('#leads-skipHolding').checked = true;
       await rerender();
     };
     /*
