@@ -239,8 +239,8 @@
 
   function criteria() {
     return {
-      min: (Number($('#chattel-amtMin').value) || 0) * 1e3,
-      max: (Number($('#chattel-amtMax').value) || 0) * 1e3 || Infinity,
+      min: (global.MoneyInput.num($('#chattel-amtMin')) || 0) * 1e3,
+      max: (global.MoneyInput.num($('#chattel-amtMax')) || 0) * 1e3 || Infinity,
       hideFin: $('#chattel-hideFin').checked,
       terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean),
       cm: customerMap(),
@@ -596,8 +596,8 @@
       group('利率（跟同業借、剛擴張的，比較不在乎利率）', el('div', { className: 'chips', id: 'chattel-fRate' })),
       group('電話（貿易署出進口廠商登記對得到的）', el('div', { className: 'chips', id: 'chattel-fPhone' })),
       group('擔保債權金額（仟元）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'chattel-amtMin', type: 'number', min: '0', step: '1000', placeholder: '下限', value: '1000' }), '～',
-        el('input', { id: 'chattel-amtMax', type: 'number', min: '0', step: '1000', placeholder: '上限' })])),
+        el('input', { id: 'chattel-amtMin', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '下限', value: '1,000' }), '～',
+        el('input', { id: 'chattel-amtMax', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '上限' })])),
       el('div', { className: 'leads-group' }, [el('label', {}, [el('input', { type: 'checkbox', id: 'chattel-hideFin', checked: true }), ' 藏起客戶那一方也是租賃／銀行的案件（同業之間的融資，不是要打的對象）'])]),
       group('關鍵字', el('input', { id: 'chattel-q', type: 'search', placeholder: '公司、統編、金主、地址、登記編號', autocomplete: 'off' }), 'chattel-q'),
       group('排序', el('select', { id: 'chattel-sort' }, [
@@ -721,7 +721,7 @@
     $('#chattel-hidden').onclick = () => { showHidden = !showHidden; rerender(); };
     $('#chattel-reset').onclick = () => {
       f.due = 'all'; f.recent = 'all'; f.lenders.clear(); f.types.clear(); f.branches.clear(); f.districts.clear(); f.mine.clear(); f.ages.clear(); f.phone.clear(); f.rate.clear(); rateDefault().forEach((k) => f.rate.add(k)); f.q = '';
-      $('#chattel-q').value = ''; $('#chattel-amtMin').value = '1000'; $('#chattel-amtMax').value = ''; $('#chattel-hideFin').checked = true; $('#chattel-sort').value = 'start';
+      $('#chattel-q').value = ''; $('#chattel-amtMin').value = '1,000'; $('#chattel-amtMax').value = ''; $('#chattel-hideFin').checked = true; $('#chattel-sort').value = 'start';
       showHidden = false;
       rerender();
     };

@@ -194,8 +194,8 @@
   function criteria() {
     return {
       hideBig: $('#listed-hideBig').checked,
-      min: (Number($('#listed-capMin').value) || 0) * 1e3,
-      max: (Number($('#listed-capMax').value) || 0) * 1e3 || Infinity,
+      min: (global.MoneyInput.num($('#listed-capMin')) || 0) * 1e3,
+      max: (global.MoneyInput.num($('#listed-capMax')) || 0) * 1e3 || Infinity,
       terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean),
       cm: customerMap(),
     };
@@ -471,8 +471,8 @@
       group('上市櫃公司本身跟我的名單比對', el('div', { className: 'chips', id: 'listed-fMine' })),
       el('div', { className: 'leads-group' }, [el('label', {}, [el('input', { type: 'checkbox', id: 'listed-hideBig', checked: true }), ' 剔除實收資本額 5,000,000 仟以上的企業'])]),
       group('實收資本額（仟元）', el('div', { className: 'leads-row' }, [
-        el('input', { id: 'listed-capMin', type: 'number', min: '0', step: '100000', placeholder: '下限' }), '～',
-        el('input', { id: 'listed-capMax', type: 'number', min: '0', step: '100000', placeholder: '上限' })])),
+        el('input', { id: 'listed-capMin', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '下限' }), '～',
+        el('input', { id: 'listed-capMax', type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '上限' })])),
       group('關鍵字', el('input', { id: 'listed-q', type: 'search', placeholder: '公司、代號、統編、董事長、總經理、地址、投資公司名稱', autocomplete: 'off' }), 'listed-q'),
       group('排序', el('select', { id: 'listed-sort' }, [
         // 預設照最新動態（版本 460；使用者 11/30：有時間序的名單預設從最近期到最早。原本是「找名單的分頁預設都照資本額高到低」）
