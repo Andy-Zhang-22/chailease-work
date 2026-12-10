@@ -71,7 +71,7 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
  const ZH={1:'ㄅ',2:'ㄉ',3:'ˇ',4:'ˋ',5:'ㄓ',6:'ˊ',7:'˙',8:'ㄚ',9:'ㄞ',0:'ㄢ'};
  const zhType=async(str)=>{ for(const d of str){ const k=ZH[d]; await cdp.send('Input.dispatchKeyEvent',{type:'keyDown',key:k,code:'Digit'+d,text:k,unmodifiedText:k,windowsVirtualKeyCode:48+ +d}); await cdp.send('Input.dispatchKeyEvent',{type:'keyUp',key:k,code:'Digit'+d,windowsVirtualKeyCode:48+ +d}); } };
  await pg.locator('#drawerBody .deal-won').scrollIntoViewIfNeeded(); const wonBox=await pg.locator('#drawerBody .deal-won').boundingBox();
- await pg.mouse.click(wonBox.x+12, wonBox.y+wonBox.height/2); const typed=await pg.evaluate(()=>new Intl.DateTimeFormat(navigator.language,{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(2026,6,1)).filter(p=>p.type!=='literal').map(p=>p.value).join('')); await zhType(typed); await pg.waitForTimeout(500);
+ await pg.mouse.click(wonBox.x+12, wonBox.y+wonBox.height/2); const typed=await pg.evaluate(()=>new Intl.DateTimeFormat(navigator.language,{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(2026,6,1)).filter(p=>p.type!=='literal').map(p=>p.value).join('')); for (const ch of typed) { await zhType(ch); if (process.env.CI) console.log('DBG', ch, await pg.inputValue('#drawerBody .deal-won'), await pg.evaluate(()=>[navigator.language, document.activeElement && document.activeElement.className])); } await pg.waitForTimeout(500);
  chk(await pg.inputValue('#drawerBody .deal-won')==='2026-07-01', `注音打日期：${await pg.inputValue('#drawerBody .deal-won')}`);
  v=await pg.evaluate(()=>window.customerViews().find(v=>v.company==='剛成交有限公司').dealWon);
  chk(v==='2026-07-01', `成交日存起來：${v}`);
