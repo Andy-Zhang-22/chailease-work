@@ -11,7 +11,16 @@
 (function (global) {
   'use strict';
 
-  const digits = (s) => String(s == null ? '' : s).replace(/[^\d]/g, '');
+  /*
+   * 版本 541（使用者 12/10「系統沒辦法打數字鍵」）：中文輸入法開著打數字會被吃掉。
+   * - 全形數字（０１２…，注音輸入法全形模式）JS 的 \d 認不得，以前直接被當成雜字刪掉；先轉成半形。
+   * - 注音鍵盤沒切英文時，數字鍵打出來是注音符號（1＝ㄅ、2＝ㄉ、3＝ˇ…）：照鍵位換回數字。
+   */
+  const IME_KEYS = { 'ㄅ': '1', 'ㄉ': '2', 'ˇ': '3', 'ˋ': '4', 'ㄓ': '5', 'ˊ': '6', '˙': '7', 'ㄚ': '8', 'ㄞ': '9', 'ㄢ': '0' };
+  const toAscii = (s) => String(s == null ? '' : s)
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFF10 + 48))
+    .replace(/[ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ]/g, (c) => IME_KEYS[c]);
+  const digits = (s) => toAscii(s).replace(/[^\d]/g, '');
   const fmt = (v) => {
     const d = digits(v === 0 ? '0' : v).replace(/^0+(?=\d)/, '');
     return d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '';
@@ -48,20 +57,50 @@
     try { input.setSelectionRange(pos, pos); } catch (_) { /* 有些框不支援 */ }
   }
 
+  const isMoney = (t) => !!(t && t.classList && t.classList.contains('money-input'));
+
   if (global.document && typeof global.document.addEventListener === 'function') {
     global.document.addEventListener('input', (e) => {
       const t = e.target;
-      if (!t || !t.classList || !t.classList.contains('money-input')) return;
+      if (!isMoney(t)) return;
+      // 輸入法組字中（底下有底線那段）不能動框裡的字：一改就把組字打斷，數字整個消失。等組字結束再排。
+      if (e.isComposing || e.inputType === 'insertCompositionText') return;
       if (e.inputType === 'deleteContentBackward' && t.dataset && t.dataset.moneyPrev != null) eatDigitBeforeComma(t, t.dataset.moneyPrev);
       reformat(t);
       if (t.dataset) t.dataset.moneyPrev = t.value;
     }, true);
+    /*
+     * 金額框裡不需要選字：輸入法一開始組字就先把它送出（失焦再對焦會讓輸入法直接上字），
+     * 上的字（ㄅ、全形１）在 compositionend 換回數字。不這樣做，注音會等選字，打 3、4、6、7（聲調鍵）還會跳出國字。
+     */
+    global.document.addEventListener('compositionupdate', (e) => {
+      const t = e.target;
+      // 安卓鍵盤打半形數字也會走組字，那種不用送（失焦會讓鍵盤收起來閃一下），組字結束自然就排好
+      if (!isMoney(t) || t.dataset.moneyFlush || /^[\d,]*$/.test(e.data || '')) return;
+      t.dataset.moneyFlush = '1';
+      // 等這一下組字事件跑完再送，在事件裡面直接失焦有些瀏覽器不理
+      setTimeout(() => { try { t.blur(); t.focus(); } finally { delete t.dataset.moneyFlush; } }, 0);
+    }, true);
+    global.document.addEventListener('compositionend', (e) => {
+      const t = e.target;
+      if (!isMoney(t)) return;
+      // Chrome 在 compositionend 之後才補最後一個 input，Safari 相反；兩邊都排一次，排過的字再排不會變
+      // 換完的字要補一個 input 事件，各頁的 oninput（篩選、營業額提示）才會用新數字重算
+      const run = () => {
+        const before = t.value;
+        reformat(t);
+        if (t.dataset) t.dataset.moneyPrev = t.value;
+        if (t.value !== before) t.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      run();
+      setTimeout(run, 0);
+    }, true);
     // 程式設的值（預設、重設）沒有 input 事件，點進框時補記一次「上一次的字」給退格用
     global.document.addEventListener('focusin', (e) => {
       const t = e.target;
-      if (t && t.classList && t.classList.contains('money-input') && t.dataset) t.dataset.moneyPrev = t.value;
+      if (isMoney(t) && t.dataset) t.dataset.moneyPrev = t.value;
     }, true);
   }
 
-  global.MoneyInput = { fmt, num, digits, reformat };
+  global.MoneyInput = { fmt, num, digits, reformat, toAscii };
 })(window);
