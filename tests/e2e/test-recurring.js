@@ -66,7 +66,13 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
 
  // 詳細頁填成交日：存進狀態；把 8/1 改成 7/1 成交、8/1 之後沒聯絡過 → 10/1 起就該回訪
  await pg.locator('#cards .card:has-text("剛成交") .card-name').click(); await pg.waitForSelector('#drawerBody h2');
- await pg.fill('#drawerBody .deal-won','2026-07-01'); await pg.locator('#drawerBody .deal-won').dispatchEvent('change'); await pg.waitForTimeout(500);
+ // 版本 542：開著注音打日期（數字鍵送來的是 ㄅㄉ…，瀏覽器的日期框不收），點第一格照瀏覽器的格子順序打（臺灣 20260701、英文 07012026）要變成 2026-07-01、照樣送 change 存起來
+ const cdp=await ctx.newCDPSession(pg);
+ const ZH={1:'ㄅ',2:'ㄉ',3:'ˇ',4:'ˋ',5:'ㄓ',6:'ˊ',7:'˙',8:'ㄚ',9:'ㄞ',0:'ㄢ'};
+ const zhType=async(str)=>{ for(const d of str){ const k=ZH[d]; await cdp.send('Input.dispatchKeyEvent',{type:'keyDown',key:k,code:'Digit'+d,text:k,unmodifiedText:k,windowsVirtualKeyCode:48+ +d}); await cdp.send('Input.dispatchKeyEvent',{type:'keyUp',key:k,code:'Digit'+d,windowsVirtualKeyCode:48+ +d}); } };
+ await pg.locator('#drawerBody .deal-won').scrollIntoViewIfNeeded(); const wonBox=await pg.locator('#drawerBody .deal-won').boundingBox();
+ await pg.mouse.click(wonBox.x+12, wonBox.y+wonBox.height/2); const typed=await pg.evaluate(()=>new Intl.DateTimeFormat(navigator.language,{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(2026,6,1)).filter(p=>p.type!=='literal').map(p=>p.value).join('')); await zhType(typed); await pg.waitForTimeout(500);
+ chk(await pg.inputValue('#drawerBody .deal-won')==='2026-07-01', `注音打日期：${await pg.inputValue('#drawerBody .deal-won')}`);
  v=await pg.evaluate(()=>window.customerViews().find(v=>v.company==='剛成交有限公司').dealWon);
  chk(v==='2026-07-01', `成交日存起來：${v}`);
  chk(/2026\/10\/01 起提醒回訪/.test(await pg.textContent('#toast')), `提示講幾時提醒：${await pg.textContent('#toast')}`);
@@ -89,7 +95,6 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
  chk(cv.v==='250,000' && cv.c===0, `退格刪到逗號：${JSON.stringify(cv)}`);
  // 版本 541：注音輸入法沒切英文時，數字鍵打出來是組字中的 ㄅㄉˇ／全形０，要變成數字（以前被當雜字刪掉、按了沒反應）
  await pg.fill('#drawerBody .revenue-wan',''); await revBox.focus();
- const cdp=await ctx.newCDPSession(pg);
  for (const ch of ['ㄅ','ㄉ','ˇ','０']) { await cdp.send('Input.imeSetComposition',{text:ch,selectionStart:1,selectionEnd:1}); await pg.waitForTimeout(80); }
  await pg.keyboard.type('5'); await pg.waitForTimeout(80);
  chk(await revBox.inputValue()==='12,305', `注音組字打數字：${await revBox.inputValue()}`);
