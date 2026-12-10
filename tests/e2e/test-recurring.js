@@ -87,6 +87,13 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
  await revBox.evaluate((n)=>n.setSelectionRange(2,2)); await pg.keyboard.press('Backspace');
  cv=await revBox.evaluate((n)=>({v:n.value,c:n.selectionStart}));
  chk(cv.v==='250,000' && cv.c===0, `退格刪到逗號：${JSON.stringify(cv)}`);
+ // 版本 541：注音輸入法沒切英文時，數字鍵打出來是組字中的 ㄅㄉˇ／全形０，要變成數字（以前被當雜字刪掉、按了沒反應）
+ await pg.fill('#drawerBody .revenue-wan',''); await revBox.focus();
+ const cdp=await ctx.newCDPSession(pg);
+ for (const ch of ['ㄅ','ㄉ','ˇ','０']) { await cdp.send('Input.imeSetComposition',{text:ch,selectionStart:1,selectionEnd:1}); await pg.waitForTimeout(80); }
+ await pg.keyboard.type('5'); await pg.waitForTimeout(80);
+ chk(await revBox.inputValue()==='12,305', `注音組字打數字：${await revBox.inputValue()}`);
+ chk(/可給額度約 1,231 仟/.test(await pg.textContent('#drawerBody .revenue-hint')), `組字打的數字提示跟著算：${await pg.textContent('#drawerBody .revenue-hint')}`);
  await pg.fill('#drawerBody .revenue-wan','120000');
  chk(/可給額度約 12,000 仟（在目標內）/.test(await pg.textContent('#drawerBody .revenue-hint')), `營業額旁邊算可給額度：${await pg.textContent('#drawerBody .revenue-hint')}`);
  await pg.locator('#drawerBody .revenue-wan').dispatchEvent('change'); await pg.waitForTimeout(400); await closeDrawer();
