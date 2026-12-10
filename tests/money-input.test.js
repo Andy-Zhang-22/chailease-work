@@ -24,3 +24,10 @@ test('num 讀框或字串都拿掉逗號，空的算 0', () => {
   assert.equal(MoneyInput.num({ value: '' }), 0);
   assert.equal(MoneyInput.num(null), 0);
 });
+
+test('中文輸入法打出來的全形數字、注音鍵位都換回數字（版本 541）', () => {
+  assert.equal(MoneyInput.fmt('１２３４５'), '12,345');
+  assert.equal(MoneyInput.fmt('ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ'), '1,234,567,890');
+  assert.equal(MoneyInput.num({ value: '５０,０００' }), 50000);
+  assert.equal(MoneyInput.num({ value: 'ㄉㄢㄉˊ' }), 2026);
+});
