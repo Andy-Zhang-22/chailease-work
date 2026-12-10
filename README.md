@@ -7254,3 +7254,13 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 - 只管日期框；時間框（出發、抵達）沒動。
 
 測試：`tests/money-input.test.js` 加 `DateIme.typeDigit` 的格子規則；`test-recurring.js` 成交日改用模擬注音鍵（CDP `Input.dispatchKeyEvent`，key＝ㄅ、code＝Digit1）點年那格打 20260701，要變 2026-07-01 並照樣存起來；舊版同樣操作框不動。`npm test`、四組 e2e。版號 20261210-542。
+
+## 雲端硬碟釘滿 200 個版本，寫回失敗（版本 543）
+
+2026/12/11 清晨每日新名單備援（以及 12/10 晚上那一次）在寫回步驟失敗：雲端硬碟回「A maximum of 200 revisions can be kept forever.」。
+每次寫回同步檔都會把當下版本釘住（keepForever）當備份，累積到 200 個就再也釘不了，整支失敗。商工登記更新、名單放進資料等也用同一個 `pinCurrentRevision`，下一次寫回一樣會失敗。
+
+- `tools/drive-lib.mjs` 的 `pinCurrentRevision`：釘住前先算已釘的有幾個，到 190 個就把最舊的放掉，只留最近 150 個（加上這次最新的）。放掉的版本照雲端硬碟的規則自然過期；最近一百多次寫回的備份照樣留著。
+- 新增純函式 `revisionsToUnpin` 決定要放掉哪些。
+
+測試：`tests/drive-pin.test.js`（沒快滿不動、釘滿放掉最舊 50 個、沒釘的不算也不動）。

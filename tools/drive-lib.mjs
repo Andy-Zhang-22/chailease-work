@@ -39,11 +39,24 @@ export async function findFile(token) {
 }
 export const download = async (token, id) => (await drive(token, `https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`)).json();
 export const modifiedTimeOf = async (token, id) => (await (await drive(token, `https://www.googleapis.com/drive/v3/files/${id}?fields=modifiedTime&supportsAllDrives=true`)).json()).modifiedTime;
+/** 雲端硬碟一個檔最多只能釘住 200 個版本（版本 543：12/10 釘滿，寫回全失敗）。
+ *  快滿（PIN_MAX）時，把最舊的釘選放掉，只留最近 PIN_KEEP 個（不含最新那個），放掉的版本照雲端硬碟的規則自然過期。
+ *  回要放掉的版本 id，舊的在前。 */
+export const PIN_MAX = 190, PIN_KEEP = 150;
+export function revisionsToUnpin(revs, max = PIN_MAX, keep = PIN_KEEP) {
+  const pinned = revs.slice(0, -1).filter((r) => r.keepForever);
+  const total = pinned.length + 1; // 加上這次要釘的最新版本
+  if (total < max) return [];
+  return pinned.slice(0, Math.max(0, pinned.length - keep)).map((r) => r.id);
+}
 export async function pinCurrentRevision(token, id) {
   const res = await drive(token, `https://www.googleapis.com/drive/v3/files/${id}/revisions?fields=revisions(id,modifiedTime,keepForever)&pageSize=1000`);
   const revs = (await res.json()).revisions || [];
   const last = revs[revs.length - 1];
   if (!last) return '';
+  for (const rid of revisionsToUnpin(revs)) {
+    await drive(token, `https://www.googleapis.com/drive/v3/files/${id}/revisions/${rid}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keepForever: false }) });
+  }
   if (!last.keepForever) await drive(token, `https://www.googleapis.com/drive/v3/files/${id}/revisions/${last.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keepForever: true }) });
   return last.id;
 }
