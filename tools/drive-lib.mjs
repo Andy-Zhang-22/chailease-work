@@ -39,12 +39,32 @@ export async function findFile(token) {
 }
 export const download = async (token, id) => (await drive(token, `https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`)).json();
 export const modifiedTimeOf = async (token, id) => (await (await drive(token, `https://www.googleapis.com/drive/v3/files/${id}?fields=modifiedTime&supportsAllDrives=true`)).json()).modifiedTime;
+/*
+ * 雲端硬碟一個檔最多只能「永久保留」200 個版本（2026/12/10 滿了，後台每次寫回都 403 失敗）。
+ * 釘之前先把最舊的釘選放掉，只留最新 PIN_KEEP 個；放掉的舊版本照雲端硬碟的規則過一陣子自動清掉。
+ */
+export const PIN_KEEP = 150;
+export function unpinPlan(revs, keep = PIN_KEEP) {
+  const pinned = (revs || []).slice(0, -1).filter((r) => r && r.keepForever);
+  return pinned.length >= keep ? pinned.slice(0, pinned.length - keep + 1).map((r) => r.id) : [];
+}
 export async function pinCurrentRevision(token, id) {
   const res = await drive(token, `https://www.googleapis.com/drive/v3/files/${id}/revisions?fields=revisions(id,modifiedTime,keepForever)&pageSize=1000`);
   const revs = (await res.json()).revisions || [];
   const last = revs[revs.length - 1];
   if (!last) return '';
-  if (!last.keepForever) await drive(token, `https://www.googleapis.com/drive/v3/files/${id}/revisions/${last.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keepForever: true }) });
+  if (last.keepForever) return last.id;
+  const patch = (rid, keepForever) => drive(token, `https://www.googleapis.com/drive/v3/files/${id}/revisions/${rid}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keepForever }) });
+  const drop = unpinPlan(revs);
+  for (const rid of drop) await patch(rid, false).catch((e) => console.warn(`放掉舊的釘選版本失敗：${e.message}`));
+  if (drop.length) console.log(`版本紀錄的釘選快滿了，放掉最舊的 ${drop.length} 個`);
+  try {
+    await patch(last.id, true);
+  } catch (e) {
+    // 釘不住也照樣寫回：寫回比留備份重要；雲端硬碟本來就會留 30 天內的版本
+    console.warn(`這次沒釘住寫回前的版本：${e.message}`);
+    return '';
+  }
   return last.id;
 }
 export const upload = (token, id, dump) => drive(token, `https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media&supportsAllDrives=true`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dump) });
