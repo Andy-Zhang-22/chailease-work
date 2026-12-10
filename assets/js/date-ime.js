@@ -86,11 +86,16 @@
 
   if (global.document && typeof global.document.addEventListener === 'function') {
     const doc = global.document;
-    doc.addEventListener('focusin', (e) => { if (isDate(e.target)) { const s = stOf(e.target); s.seg = 0; s.buf = ''; } }, true);
+    // 用鍵盤（Tab）進框從第一格開始；用滑鼠點進來的，mousedown 已經記了點在哪一格（它比 focusin 先到），不要蓋掉
+    doc.addEventListener('focusin', (e) => {
+      if (!isDate(e.target)) return;
+      const s = stOf(e.target);
+      if (Date.now() - (s.clickAt || 0) > 500) { s.seg = 0; s.buf = ''; }
+    }, true);
     doc.addEventListener('mousedown', (e) => {
       if (!isDate(e.target)) return;
       const s = stOf(e.target);
-      s.seg = segFromClick(e.target, e.offsetX); s.buf = '';
+      s.seg = segFromClick(e.target, e.offsetX); s.buf = ''; s.clickAt = Date.now();
     }, true);
     doc.addEventListener('keydown', (e) => {
       const t = e.target;
