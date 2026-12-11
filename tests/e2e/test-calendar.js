@@ -70,6 +70,14 @@ const SEED=[
  // 以前去過（上個月）：切到 9 月看
  await pg.evaluate(()=>window.openCalendar('2026-09-20')); await pg.waitForTimeout(300);
  chk(JSON.stringify(await evs('2026-09-20'))==='["✓ 🚗 以前去過有限公司"]', `約的那天過了列成去過：${JSON.stringify(await evs('2026-09-20'))}`);
+ // 去過的也能改期、刪除（版本 545：日期填錯、已經過了的拜訪以前拿不掉）
+ const doneRow=pg.locator('#paneCal .cal-row.is-done').first();
+ chk((await doneRow.locator('button:has-text("改期")').count())===1 && (await doneRow.locator('button:has-text("刪除")').count())===1, `去過的那列有改期、刪除：${(await doneRow.textContent()).replace(/\s+/g,' ')}`);
+ await doneRow.locator('button:has-text("刪除")').click(); await pg.waitForTimeout(300);
+ chk(/把「以前去過有限公司」09\/20 的拜訪從行事曆拿掉/.test(await pg.textContent('.ask-overlay')), '去過的刪除也先問');
+ await pg.click('.ask-overlay .btn-primary'); await pg.waitForTimeout(600);
+ const gone=await pg.evaluate(async()=>{ const l=(await window.Store.allLogs()).find(l=>l.recordId==='10'); return {n:(await window.Store.allLogs()).filter(l=>l.recordId==='10').length, meeting:!!l.meeting}; });
+ chk((await evs('2026-09-20')).length===0 && gone.n===1 && !gone.meeting, `去過的拿掉：9/20 沒了、紀錄留著不勾了：${JSON.stringify(gone)}`);
  await pg.evaluate(()=>window.openCalendar('2026-10-05')); await pg.waitForTimeout(300);
  // 點週三
  await cell('2026-10-07').click(); await pg.waitForTimeout(300);
