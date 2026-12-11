@@ -861,7 +861,7 @@
     return { ok: true, corps: names, ids, foreign, haven: foreign.filter((n) => HAVEN_RE.test(n)) };
   }
 
-  // 版本 550：查一家公司的成立年（每日新名單看「母公司是不是成立 15 年以上的老公司」）。g0v 的核准設立日期是 { year, month, day }，也收字串
+  // 版本 551：查一家公司的成立年（每日新名單看「母公司是不是成立 15 年以上的老公司」）。g0v 的核准設立日期是 { year, month, day }，也收字串
   async function corpFounded(taxId) {
     const id = String(taxId || '').replace(/\D/g, '');
     if (!/^\d{8}$/.test(id)) return { ok: false, reason: '沒有統編' };

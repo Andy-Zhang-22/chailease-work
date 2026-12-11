@@ -17,7 +17,7 @@ const mk=(i)=>({id:`r${String(i).padStart(2,'0')}`,source:'A.csv',company:`主�
  const pg=await ctx.newPage({viewport:{width:1300,height:1100}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
  await pg.goto('http://localhost:9522/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
  // 今天排了 18 家主力（上限 15）：r01 固定、r02 約到拜訪今天 → 不動；其餘 16 家裡留 13 家
- await pg.evaluate(async(recs)=>{ await window.Store.saveRecords(recs); localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('leads-hunt','0'); localStorage.setItem('main-cap','15');
+ await pg.evaluate(async(recs)=>{ await window.Store.saveRecords(recs); localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('leads-hunt','0'); localStorage.setItem('main-cap','15'); localStorage.setItem('main-cap-rev','550');
    const now=Date.now();
    for (const r of recs) await window.Store.setState({recordId:r.id,outcome:'contacted',lastDate:'2026-09-01',nextDate:'2026-10-05',pinDate:r.id==='r01',updatedAt:now});
    await window.Store.addLog({recordId:'r02',date:'2026-10-01',text:'約好週一過去',outcome:'contacted',meeting:true,meetingDate:'2026-10-05',createdAt:now-1e6});
