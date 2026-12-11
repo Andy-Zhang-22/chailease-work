@@ -195,12 +195,16 @@
     ? el('a', { href: global.Normalize.findbizUrl(taxId, text), target: '_blank', rel: 'noopener', textContent: text, title: '商工登記公示資料（開新分頁）' })
     : el('span', { textContent: text }));
   const copyName = (name) => (typeof global.copyDot === 'function' ? global.copyDot(name, '複製公司名稱', `已複製：${name}`) : '');
+  const whyOf = (it) => (global.Why ? global.Why.of(it.signals) : { line: '', lead: '', layer: '', layers: [], rest: it.signals.filter((s) => !/^⚠ /.test(s)) });
   function card(it) {
     const d = it.d;
+    const why = whyOf(it);
     const isHidden = isHid(it);
     const top = el('div', { className: 'card-top' }, [
       el('span', { className: 'card-name' }, [findbiz(d.taxId, it.name), copyName(it.name)]),
-      ...it.signals.map((s) => el('span', { className: /^⚠ /.test(s) ? 'badge badge-risk' : 'badge badge-up', textContent: s })),
+      // 版本 547：只寫一句「為什麼打」（Why.of 挑最有力的那個訊號），⚠ 照舊標；其他籤收進底下「其他 N 個訊號」
+      ...(why.line ? [el('span', { className: `badge badge-up badge-why${why.layer ? '' : ' is-bg'}`, textContent: `為什麼打：${why.line}`, title: why.layer ? `需求證據：${why.layers.map((k) => global.Why.labelOf(k)).join('、')}` : '沒有缺錢的證據，只有描述公司的標籤' })] : []),
+      ...it.signals.filter((s) => /^⚠ /.test(s)).map((s) => el('span', { className: 'badge badge-risk', textContent: s })),
       it.topic ? el('span', { className: 'badge badge-up badge-topic', textContent: `時事（${it.topic}）` }) : '',
       d.branchKey ? el('span', { className: 'badge badge-branch', textContent: d.branchKey }) : '',
       !it.mine ? '' : it.mine.declined
@@ -230,12 +234,17 @@
       try { await it.facts[0].add(); } finally { add.disabled = false; }
       await reload();
       // 加入時勾著哪些籤（版本 533）：記在那一家，覆盤算每顆籤加了幾家、約到幾場
-      if (typeof global.noteAddChips === 'function') await global.noteAddChips(it.key, it.name, chipLabels());
+      if (typeof global.noteAddChips === 'function') await global.noteAddChips(it.key, it.name, chipLabels(), it.signals);
     };
     const actions = el('div', { className: 'card-actions' }, [it.mine ? '' : add,
       isHidden ? el('button', { className: 'btn btn-tiny', type: 'button', textContent: '放回來', onclick: () => { unhide(it); render(); } })
         : el('button', { className: 'btn btn-tiny mix-hide', type: 'button', textContent: '這家不用了', onclick: () => { hide(it); render(); toast('藏起來了（七份名單一起藏）'); } })]);
-    return el('article', { className: `card leads-card mix-card${it.mine ? ' is-mine' : d.branchKey === myBranch() ? ' is-up' : ''}${isHidden ? ' is-hidden' : ''}`, 'data-key': it.key }, [top, phone, meta, srcs, actions]);
+    // 按了訊號籤、而那顆籤收在底下時自動打開，看得到為什麼它在篩選結果裡
+    const more = why.rest.length ? el('details', { className: 'mix-more', open: why.rest.some((s) => f.sig.has(sigKey(s))) }, [
+      el('summary', { textContent: `其他 ${why.rest.length} 個訊號` }),
+      el('div', { className: 'mix-more-list' }, why.rest.map((s) => el('span', { className: 'badge badge-up', textContent: s }))),
+    ]) : '';
+    return el('article', { className: `card leads-card mix-card${it.mine ? ' is-mine' : d.branchKey === myBranch() ? ' is-up' : ''}${isHidden ? ' is-hidden' : ''}`, 'data-key': it.key }, [top, more, phone, meta, srcs, actions]);
   }
 
   let current = [];

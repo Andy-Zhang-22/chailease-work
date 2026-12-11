@@ -77,6 +77,9 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  // 版本 490：照該打的時間排——丙三買後 7 個月（現在該打）排在老廠（買後 4 個月，2026/12 起該打）前面，雖然老廠買得比較晚
  chk(JSON.stringify(await names())===JSON.stringify(['丙三工業有限公司','老廠買房有限公司']) && (await pg.locator('#mix-cards .mix-card:has-text("丙三") .badge:has-text("剛買廠房（2026/03，46,500 仟，現在該打）")').count())===1
    && (await pg.locator('#mix-cards .mix-card:has-text("老廠") .badge:has-text("2026/12 起該打")').count())===1, `剛買廠房籤：${(await names()).join('|')}`);
+ // 版本 547：卡片只有一句「為什麼打」，其他籤收進「其他 N 個訊號」（按了收起來的那顆籤時自動打開）
+ const whyOk=await pg.$$eval('#mix-cards .mix-card',a=>a.every(x=>x.querySelectorAll('.card-top .badge-why').length===1 && x.querySelectorAll('.card-top .badge-up:not(.badge-why):not(.badge-topic)').length===0));
+ chk(whyOk && /^為什麼打：剛買廠房（2026\/03/.test(await pg.locator('#mix-cards .mix-card:has-text("丙三") .badge-why').textContent()), `每張卡片一句為什麼打、其他籤不擠在上面：${await pg.locator('#mix-cards .mix-card:has-text("丙三") .badge-why').textContent().catch(()=>'')}`);
  await pg.locator('#mix-fSig .chip:has-text("剛買廠房")').click(); await pg.waitForTimeout(300);
  // 版本 424：訊號是「且」——按「剛開始請人」剩 3 家，籤「剛登記工廠」旁寫 1（再加這個會剩 1 家）；再按「剛登記工廠」只剩名祿
  await pg.locator('#mix-fSig .chip:has-text("剛開始請人")').click(); await pg.waitForTimeout(300);
