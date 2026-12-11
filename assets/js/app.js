@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261211-545';
+  const APP_VERSION = '20261211-546';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6709,6 +6709,155 @@
     }
     return p;
   }
+  /*
+   * 拒絕小抄（版本 546；使用者 2026/12/11 想培養「第二層思考」：客戶拒絕時不直接回，先想他為什麼這樣說、我回了他會怎麼接 →「好你試看看」）。
+   * 第一通電話最常聽到的四句，各三行：他可能在想什麼／直接回答他會怎麼接／建議先反問的一句。
+   * 內容寫死在這裡當第一版；使用者在詳細頁按「改這張」改過的存在同步設定 objection-tips（電腦、手機一樣），不叫 AI。
+   * 記錄欄可以選「他說了哪一句」＋「我回了什麼」（log.objection、log.reply，都可以不填）；
+   * 有沒有約到從「🚗 約到拜訪」自己接：同一通就勾了、或之後 OBJ_MEET_DAYS 天內那家（含同老闆的）有勾的都算。
+   */
+  const OBJECTIONS = {
+    rate: { label: '利率太高',
+      think: '拿銀行的利率在比，還沒想過「銀行不給的時候怎麼辦」；也可能只是順口擋一下。',
+      direct: '你解釋利率、說其實不貴 → 變成在比價，他一句「再看看」就掛了。',
+      ask: '了解。請問您現在銀行那邊的額度，大概用到幾成了？' },
+    nofund: { label: '不缺錢',
+      think: '現在帳上夠用，不想被推銷；或是不想跟陌生人談公司的錢。',
+      direct: '你說「沒關係先認識一下」→ 他覺得你在硬推，客氣地結束。',
+      ask: '那很好，代表生意穩。接大單或旺季要備料的時候，資金通常怎麼調？' },
+    bank: { label: '銀行額度還很多',
+      think: '覺得銀行便宜又正規，借不到才會找租賃；不覺得自己需要第二條路。',
+      direct: '你說「我們撥款比較快」→ 他說「銀行也很快」，變成比誰好，你比不贏。',
+      ask: '那很好。銀行之外，您有沒有留一個備用額度，旺季或銀行緊縮的時候用？' },
+    send: { label: '資料寄來我看看',
+      think: '多半是客氣的拒絕，寄了也不會看；也可能有興趣，只是現在不方便講。',
+      direct: '你說「好，寄給您」→ 寄出去就沒下文，下次打來他也忘了。',
+      ask: '好的。資料種類比較多，我直接帶過去花十分鐘說明，您看週二還是週四方便？' },
+  };
+  const OBJ_OTHER = '其他';
+  const OBJ_FIELDS = [['think', '他可能在想'], ['direct', '你直接回答，他會'], ['ask', '先反問這一句']];
+  const OBJ_MEET_DAYS = 60;
+  /** 小抄現在的內容：使用者改過的蓋過預設 */
+  function objTips() {
+    let mine = {};
+    try { mine = JSON.parse(registryPref('objection-tips') || '{}') || {}; } catch (e) { mine = {}; }
+    const out = {};
+    Object.entries(OBJECTIONS).forEach(([k, d]) => {
+      const m = mine[k] && typeof mine[k] === 'object' ? mine[k] : {};
+      out[k] = { label: d.label, edited: OBJ_FIELDS.some(([f]) => typeof m[f] === 'string' && m[f].trim() && m[f].trim() !== d[f]) };
+      OBJ_FIELDS.forEach(([f]) => { out[k][f] = typeof m[f] === 'string' && m[f].trim() ? m[f].trim().slice(0, 200) : d[f]; });
+    });
+    return out;
+  }
+  window.objTips = objTips;   // 測試用
+  const objLabel = (k) => (OBJECTIONS[k] ? OBJECTIONS[k].label : k === 'other' ? OBJ_OTHER : '');
+  /**
+   * 每一則記了拒絕的紀錄，後來有沒有約到：同一通就勾約到拜訪、或之後 OBJ_MEET_DAYS 天內同一家（含同老闆）有勾。
+   * 回傳 [{ log, met, same }]，由舊到新。
+   */
+  function objOutcomes() {
+    const groupOf = new Map();
+    allViews().forEach((v) => groupOf.set(v.id, v.group || v.id));
+    const meetsBy = new Map();
+    state.logs.forEach((l) => {
+      if (!l.meeting) return;
+      const g = groupOf.get(l.recordId) || l.recordId;
+      if (!meetsBy.has(g)) meetsBy.set(g, []);
+      meetsBy.get(g).push(l);
+    });
+    const list = state.logs.filter((l) => l.objection).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).map((l) => {
+      if (l.meeting) return { log: l, met: true, same: true };
+      const g = groupOf.get(l.recordId) || l.recordId;
+      const until = (l.createdAt || 0) + OBJ_MEET_DAYS * 864e5;
+      const met = (meetsBy.get(g) || []).some((m) => (m.createdAt || 0) > (l.createdAt || 0) && (m.createdAt || 0) <= until);
+      return { log: l, met, same: false };
+    });
+    return list;
+  }
+  /** 各句被說過幾次、後來約到幾次，與當場就約到的回法（最新的在前） */
+  function objStats() {
+    const out = {};
+    objOutcomes().forEach(({ log, met, same }) => {
+      const k = log.objection;
+      const o = out[k] || (out[k] = { n: 0, met: 0, wins: [] });
+      o.n += 1;
+      if (met) o.met += 1;
+      if (same && log.reply) o.wins.unshift(String(log.reply));   // 同一通就約到的回法才算「這樣回有效」
+    });
+    return out;
+  }
+  window.objStats = objStats;   // 測試用
+  /**
+   * 詳細頁最上面的提醒：這家（含同老闆）最近一則記了拒絕的紀錄，之後還沒約到，就寫「上次他說…，這次先問…」。
+   */
+  function objRecall(r, members) {
+    const ids = new Set([r.id, ...members.map((m) => m.id)]);
+    const mine = state.logs.filter((l) => ids.has(l.recordId));
+    const last = mine.filter((l) => l.objection && !l.meeting).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+    if (!last) return '';
+    if (mine.some((l) => l.meeting && (l.createdAt || 0) > (last.createdAt || 0))) return '';
+    const tip = objTips()[last.objection];
+    const said = last.objection === 'other' ? (last.reply ? '（其他）' : '') : `「${tip ? tip.label : ''}」`;
+    if (!said) return '';
+    return el('div', { className: 'obj-recall' }, [
+      el('p', {}, [el('strong', { textContent: `🗣 上次（${dateLabel(last.date)}）他說${said}` }),
+        tip ? document.createTextNode(`，這次先問：「${tip.ask}」`) : '']),
+      last.reply ? el('p', { className: 'muted', textContent: `你上次回：${last.reply}` }) : '',
+    ].filter(Boolean));
+  }
+  /** 詳細頁的拒絕小抄：四顆按鈕，點開三行＋這句你記過幾次、後來約到幾次；可以就地改內容 */
+  function objCheatSheet() {
+    const box = el('div', { className: 'obj-sheet' });
+    let open = '';
+    let editing = false;
+    const paint = () => {
+      box.textContent = '';
+      const tips = objTips();
+      const stats = objStats();
+      const row = el('div', { className: 'obj-btns' }, [el('span', { className: 'muted obj-cap', textContent: '🧠 被拒絕時' })]);
+      Object.entries(tips).forEach(([k, t]) => {
+        row.append(el('button', { className: `btn btn-tiny obj-btn${open === k ? ' is-on' : ''}`, type: 'button', textContent: t.label,
+          onclick: () => { open = open === k ? '' : k; editing = false; paint(); } }));
+      });
+      box.append(row);
+      if (!open) return;
+      const t = tips[open];
+      const s = stats[open];
+      const card = el('div', { className: 'obj-card' });
+      if (!editing) {
+        OBJ_FIELDS.forEach(([f, cap]) => card.append(el('p', { className: `obj-line obj-l-${f}` }, [el('b', { textContent: `${cap}：` }), document.createTextNode(t[f])])));
+        const foot = el('div', { className: 'obj-foot' }, [
+          el('span', { className: 'muted', textContent: s ? `你記過 ${s.n} 次，後來約到 ${s.met} 次` : '記錄時選了這句，這裡會算後來約到幾次' }),
+          el('button', { className: 'link-btn obj-edit', type: 'button', textContent: '改這張', onclick: () => { editing = true; paint(); } }),
+        ]);
+        card.append(foot);
+        if (s && s.wins.length) card.append(el('p', { className: 'muted obj-wins', textContent: `這樣回當場約到過：${s.wins.slice(0, 2).map((w) => `「${w}」`).join('、')}` }));
+      } else {
+        const ins = {};
+        OBJ_FIELDS.forEach(([f, cap]) => {
+          ins[f] = el('textarea', { className: `obj-in obj-in-${f}`, rows: 2, value: t[f] });
+          card.append(el('label', { className: 'obj-edit-field' }, [el('span', { className: 'muted', textContent: cap }), ins[f]]));
+        });
+        const write = (val) => {
+          let mine = {};
+          try { mine = JSON.parse(registryPref('objection-tips') || '{}') || {}; } catch (e) { mine = {}; }
+          if (val) mine[open] = val; else delete mine[open];
+          registryPref('objection-tips', Object.keys(mine).length ? JSON.stringify(mine) : '');
+        };
+        const save = el('button', { className: 'btn btn-tiny btn-primary', type: 'button', textContent: '存', onclick: () => {
+          const val = {};
+          OBJ_FIELDS.forEach(([f]) => { val[f] = ins[f].value.trim().slice(0, 200); });
+          write(val); editing = false; paint(); toast(`「${t.label}」的小抄改好了`);
+        } });
+        const reset = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '還原第一版', onclick: () => { write(null); editing = false; paint(); toast('已還原第一版'); } });
+        const cancel = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '取消', onclick: () => { editing = false; paint(); } });
+        card.append(el('div', { className: 'row' }, [save, cancel, t.edited ? reset : ''].filter(Boolean)));
+      }
+      box.append(card);
+    };
+    paint();
+    return box;
+  }
   function openDetail(id, opts) {
     const raw = state.records.find((r) => r.id === id);
     if (!raw) return;
@@ -6816,6 +6965,10 @@
         el('strong', { textContent: `⛔ 同老闆的「${r.groupBlockedFrom}」已標禁止推廣 — 請勿撥打${r.groupBlockedAt ? `（${dateLabel(r.groupBlockedAt)} 標記）` : ''}` }),
         el('p', { textContent: '這家自己沒有被標記，但是同一個老闆，所以不再排進今天要打，名單上也跟著隱藏。要分開看，按下面「修改連結」把連結拿掉。' }),
       ]));
+    } else {
+      // 上次他用哪句拒絕、還沒約到（版本 546）：撥號前先看到，這次先問那句反問
+      const recall = objRecall(r, groupMembers(r));
+      if (recall) body.append(recall);
     }
 
     if (r.phones.length) {
@@ -6912,6 +7065,8 @@
       ]));
       if (w.opener) body.append(el('p', { className: 'web-line' }, [document.createTextNode(`💬 開場：${w.opener}`)]));
     }
+    // 拒絕小抄（版本 546）：開場白下面，被拒絕時點一下看三行
+    if (!r.blocked && !r.groupBlocked) body.append(objCheatSheet());
     if (r.phoneSource && r.phoneSource.kind === 'trade' && r.phones.length) {
       body.append(el('p', { className: 'muted phone-source', textContent: `電話來自貿易署出進口廠商登記${r.phoneSource.issued ? `（核發 ${r.phoneSource.issued}）` : ''}` }));
     } else if (r.phoneSource && r.phoneSource.kind === 'public' && r.phones.length) {
@@ -7283,6 +7438,27 @@
     });
     refRow.append(...refBtns);
     /*
+     * 他用哪句拒絕、我回了什麼（版本 546）：都可以不填。選了一句才出現「我回了什麼」那格；
+     * 有沒有約到不用另外記，從「🚗 約到拜訪」自己接。選「沒成的原因：銀行還借得到」又沒選這排，就當他說了「銀行額度還很多」，不用選兩次。
+     */
+    let objection = '';
+    const replyIn = el('input', { type: 'text', className: 'obj-reply', maxLength: 80, placeholder: '我回了什麼（一句就好，可不填）', hidden: true });
+    const objRow = el('div', { className: 'row obj-ask' }, [el('span', { className: 'muted', textContent: '🗣 他說' })]);
+    const objBtns = [...Object.entries(OBJECTIONS).map(([k, d]) => [k, d.label]), ['other', OBJ_OTHER]].map(([k, label]) => {
+      const b = el('button', { className: 'btn btn-tiny', type: 'button', textContent: label });
+      b.dataset.k = k;
+      b.onclick = () => { setObjection(objection === k ? '' : k); writeDraft(); if (objection) replyIn.focus(); };
+      return b;
+    });
+    const setObjection = (k) => {
+      objection = k;
+      objBtns.forEach((x) => x.classList.toggle('is-on', x.dataset.k === objection));
+      replyIn.hidden = !objection;
+      if (objection && outcomeSel.value === 'noanswer') outcomeSel.value = 'contacted';
+    };
+    objRow.append(...objBtns, replyIn);
+    longSel.addEventListener('change', () => { if (longSel.value === 'bank' && !objection) { setObjection('bank'); writeDraft(); } });
+    /*
      * 打到一半的草稿保存在這台裝置（每家各一份）。
      *
      * 打字打到一半接到另一通、關掉視窗、按了提醒或連結讓詳細頁重畫，字就不見了。
@@ -7304,8 +7480,8 @@
       return logDrafts.get(r.id) || null;
     };
     const writeDraft = () => {
-      const d = { text: memo.value, outcome: outcomeSel.value, nextDate: nextInput.value, meet: meet.checked, depart: departInput.value, arrive: arriveInput.value, pin: pin.checked, at: Date.now() };
-      const keep = d.text.trim() || d.nextDate !== (r.nextDate || '') || d.meet || d.pin !== !!r.pinDate;
+      const d = { text: memo.value, outcome: outcomeSel.value, nextDate: nextInput.value, meet: meet.checked, depart: departInput.value, arrive: arriveInput.value, pin: pin.checked, objection, reply: replyIn.value, at: Date.now() };
+      const keep = d.text.trim() || d.nextDate !== (r.nextDate || '') || d.meet || d.pin !== !!r.pinDate || !!d.objection;
       if (keep) logDrafts.set(r.id, d); else logDrafts.delete(r.id);
       try {
         if (keep) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -7321,19 +7497,21 @@
     // 存檔失敗的原因要留在畫面上，不能只靠兩秒就消失的 toast
     const saveErr = el('p', { className: 'save-err', hidden: true });
     const draft = readDraft();
-    if (draft && (draft.text || draft.nextDate || draft.meet)) {
+    if (draft && (draft.text || draft.nextDate || draft.meet || draft.objection)) {
       memo.value = draft.text || '';
+      if (draft.objection && (OBJECTIONS[draft.objection] || draft.objection === 'other')) { setObjection(draft.objection); replyIn.value = draft.reply || ''; }
       if (draft.outcome) outcomeSel.value = draft.outcome;
       if (draft.nextDate) nextInput.value = draft.nextDate;
       meet.checked = !!draft.meet;
       departInput.value = draft.depart || ''; arriveInput.value = draft.arrive || ''; syncMeetTimes();
       if (draft.pin !== undefined) pin.checked = !!draft.pin;
-      draftNote.hidden = !memo.value.trim();
+      draftNote.hidden = !memo.value.trim() && !objection;
       const discard = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '丟掉草稿' });
-      discard.onclick = () => { memo.value = ''; nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); clearDraft(); draftNote.hidden = true; };
+      discard.onclick = () => { memo.value = ''; replyIn.value = ''; setObjection(''); nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); clearDraft(); draftNote.hidden = true; };
       draftNote.append(document.createTextNode(`還沒送出的草稿已填回來（${whenLabel(draft.at || Date.now())}）　`), discard);
     }
     memo.addEventListener('input', writeDraft);
+    replyIn.addEventListener('input', writeDraft);
     outcomeSel.addEventListener('change', writeDraft);
     nextInput.addEventListener('change', writeDraft);
     meet.addEventListener('change', () => {
@@ -7370,7 +7548,7 @@
       const text = memo.value.trim();
       // 禁止推廣不需要內容或下次聯絡日：判定了就是判定了，之後也不會再打
       const blocking = outcomeSel.value === 'blocked';
-      if (!text && !nextInput.value && !blocking) { toast('請至少填寫內容或下次聯絡日'); return; }
+      if (!text && !nextInput.value && !blocking && !objection) { toast('請至少填寫內容或下次聯絡日'); return; }
       // 勾了約到拜訪就要有日期：行事曆是靠「約的那天」標 🚗 的，沒日期等於沒約
       if (meet.checked && !nextInput.value) { toast('勾了「約到拜訪」要填下次聯絡日：哪天去？'); nextInput.focus(); return; }
       const today = todayISO();
@@ -7464,6 +7642,7 @@
         await window.Store.addLog({
           recordId: logTarget, date: today, text, outcome: outcomeSel.value, createdAt,
           ...(askRef ? { askRef } : {}),
+          ...(objection ? { objection, ...(replyIn.value.trim() ? { reply: replyIn.value.trim().slice(0, 80) } : {}) } : {}),
           // 約到見面：記在這則紀錄上，本週節奏算「約到幾個」、週三列拜訪名單用
           ...(meet.checked ? { meeting: true, meetingDate: picked || '', meetingDepart: departInput.value || '', meetingArrive: arriveInput.value || '' } : {}),
         });
@@ -7518,6 +7697,7 @@
       el('span', { className: 'muted', textContent: '下次聯絡' }), withDateHint(nextInput, true), meetLabel, meetTimes, pinLabel, save,
     ]));
     form.append(quick);
+    form.append(objRow);
     form.append(el('div', { className: 'row long-row' }, [el('span', { className: 'muted', textContent: '⏳ 沒成的原因' }), longSel,
       el('span', { className: 'muted', textContent: r.longTrack ? `長期追蹤中（${dateLabel(r.longTrack.since)} 起）` : '被拒絕、送件沒過就選，到期自動排回來' })]));
     form.append(refRow);
@@ -7636,7 +7816,7 @@
     const bundle = notesBundle(r);
     const mineLogs = bundle.logs
       // uid 也要帶：logId 同步過後會重新編號，改／刪時要靠 uid 才找得回那一則
-      .map((l) => ({ date: l.date, time: l.createdAt ? timeLabel(l.createdAt) : '', text: l.text || `（${window.Normalize.outcomeLabel(l.outcome)}）`, mine: true, kind: l.kind || '', logId: l.logId, uid: l.uid, company: l.company, own: !l.company }));
+      .map((l) => ({ date: l.date, time: l.createdAt ? timeLabel(l.createdAt) : '', text: l.text || `（${window.Normalize.outcomeLabel(l.outcome)}）`, mine: true, kind: l.kind || '', logId: l.logId, uid: l.uid, company: l.company, own: !l.company, objection: l.objection || '', reply: l.reply || '' }));
     // 同組其他家名單檔裡的訪談內容也列進來，標出是哪一家的
     const peerEntries = bundle.peers.flatMap((id) => {
       const x = state.records.find((y) => y.id === id);
@@ -7657,6 +7837,8 @@
           textContent: `${e.date ? dateLabel(e.date) : (e.dateRaw || '日期未標示')}${e.time ? `  ${e.time}` : ''}${e.mine ? (e.kind === 'visit' ? ' · 我的拜訪' : ' · 我的紀錄') : ''}${e.company ? ` · ${e.company}` : ''}`,
         }));
         li.append(el('p', { textContent: e.text }));
+        // 那通他用哪句拒絕、我怎麼回（版本 546）
+        if (e.objection) li.append(el('p', { className: 'muted obj-log', textContent: `🗣 他說：${objLabel(e.objection)}${e.reply ? `｜我回：${e.reply}` : ''}` }));
         if (e.mine && e.own) {
           /*
            * 自己記的紀錄要能改，不能只有刪除。
@@ -8312,6 +8494,8 @@ export default {
     'auto-rebalance', 'auto-rebalance-on',
     // 拜訪目標（版本 509）：每週、每月幾場
     'visit-goal',
+    // 拒絕小抄改過的內容（版本 546）：電腦改，手機一樣
+    'objection-tips',
     // 順路上門按了「找不到電話，收起來」的統編（版本 526），兩台都收
     'walkin-parked',
     // Claude 分身專案的網址：電腦設好，手機也能直接開
@@ -10132,6 +10316,14 @@ export default {
       const o = askRefByMonth[mo] || (askRefByMonth[mo] = { no: 0, asked: 0, gave: 0 });
       if (o[l.askRef] != null) o[l.askRef] += 1;
     });
+    // 拒絕小抄（版本 546）：各句被說過幾次、後來約到幾次（同一通就約到的另計），每月幾則。不帶回法原文與公司名
+    const objections = { byKey: {}, byMonth: {} };
+    objOutcomes().forEach(({ log, met, same }) => {
+      const k = objLabel(log.objection) || '其他';
+      const o = objections.byKey[k] || (objections.byKey[k] = { n: 0, met: 0, sameCall: 0, replied: 0 });
+      o.n += 1; if (met) o.met += 1; if (same) o.sameCall += 1; if (log.reply) o.replied += 1;
+      const mo = month(log.date); if (mo) objections.byMonth[mo] = (objections.byMonth[mo] || 0) + 1;
+    });
     // 每顆籤加進來的成效（版本 533）：只有從合併頁加、有 addChips 的；沒勾任何籤加的算「（沒按籤）」
     const byChip = {};
     views.forEach((v) => {
@@ -10152,7 +10344,7 @@ export default {
     return {
       generatedAt: new Date().toISOString(), version: APP_VERSION, device: deviceLabel(),
       customers: views.length, settings: { mainCap: mainCap(), newQuota: newQuota() },
-      funnel: f, deals, channels, longTrack, deletes: delStats, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), byList, meetByMonth: recent(meetByMonth),
+      funnel: f, deals, channels, longTrack, objections: { byKey: objections.byKey, byMonth: recent(objections.byMonth) }, deletes: delStats, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), byList, meetByMonth: recent(meetByMonth),
       byChip, chipsByDay: chipLogLoad(),
       usage: Object.fromEntries(Object.entries(usageLoad()).map(([m, o]) => [m, Object.fromEntries(Object.entries(o).filter(([k]) => usageKeyOk(k)))])),
     };
