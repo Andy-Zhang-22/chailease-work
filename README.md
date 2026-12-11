@@ -7265,3 +7265,13 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 - 萬一還是釘不住，只印警告、照樣寫回（回報不會寫「已釘在版本紀錄」）；寫回比留備份重要。
 
 測試：`tests/drive-pin.test.js`（沒滿不放、滿了放最舊的、最新那個不算）；`npm test`。版號 20261210-543。
+
+## 健保新投保單位：Actions 抓不到時改由 Mac 抓（版本 544）
+
+2026/12/10～11 Actions 連健保署下載網址（info.nhi.gov.tw）四次都被對方斷線（ECONNRESET），10/12 也發生過一次。使用者 12/11「好，你重試看看」→ 重試仍斷線，比照登記清冊、工廠清冊加一條 Mac 的路。
+
+- 新增 `tools/nhi-monthly.sh`：每月 10 日起，`leads/nhi/index.json` 這個月還沒更新就在 Mac 跑 `fetch-nhi.mjs`，推上排程分支；一天最多試 3 次、間隔 2 小時，記錄在 `~/Library/Logs/chailease-work/nhi.log`。
+- `tools/pcc-daily.sh` 開頭順便叫它（launchd 每半小時）。
+- `monthly-nhi.yml` 多一個 push 觸發（`leads/nhi/nhi.csv`），被 Mac 的推送叫起來時不重抓、只補資本額與成立日；看門狗看到這次成功就不再補跑。
+
+測試：`bash -n`（tools-syntax 測試）。實際下載要在 Mac 跑。`npm test`。版號 20261211-544。
