@@ -154,6 +154,9 @@ const SEED=[mk('1','主力客戶一有限公司','99999991'), mk('2','主力客�
  chk(many && many.tier===3 && buy && buy.tier===2, `需求證據分層：多訊號無設備（增資＝D）${many&&many.tier}、買設備兩訊號（買設備＝C；跟同業借版本 451 起是 E）${buy&&buy.tier}`);
  const peerOnly=await pg.evaluate(()=>{ const t=(sig)=>window.needTierOf({signals:new Set(sig)}); return [t(['跟同業借（和潤）']),t(['剛做進出口']),t(['利率不敏感（剛開電子發票）']),t(['剛拿到研發補助（補助 80 萬）']),t(['104 徵才中（3 件）'])]; });
  chk(JSON.stringify(peerOnly)==='[4,4,0,0,5]', `版本 451 的分層：只有跟同業借＝E（跟剛做進出口同層）、利率不敏感與補助照舊 A、只有 104 徵才中＝沒有證據：${JSON.stringify(peerOnly)}`);
+ // 版本 547：實價登錄四籤算需求證據（跟剛有新廠同一層）
+ const place=await pg.evaluate(()=>{ const t=(sig)=>window.needTierOf({signals:new Set(sig)}); return [t(['剛買廠房（2025/07，30,000 仟，現在該打）']),t(['剛租廠房（2025/08，月租 120 仟）']),t(['剛搬進新租辦公室（2026/03 起租，約 82 坪，月租 150 仟）']),t(['剛買辦公室／廠辦（2026/02 買，約 120 坪，總價 52,000 仟）']),t(['剛有新廠'])]; });
+ chk(JSON.stringify(place)==='[3,3,3,3,3]', `版本 547：剛買／租廠房、新租辦公室、買辦公室都算需求證據（D 層）：${JSON.stringify(place)}`);
  // 104 徵才中：版本 428 起只是「活著」的證據，不再排第一層；有需求證據的在前面
  await pg.evaluate(async()=>{ const head='公司名稱,統編,分級,成立,資本額,電話,負責人,KEYMAN,產業別,下次聯絡日,最近聯絡日,訪談內容,地址,名單新增日期,國家';
    const row='徵才中有限公司,24908677,,2019,"20,000",02-2222-3333,,,機械製造業,__DAY__,,"104 徵才中：6 件（11/7 查）",新北市新莊區中正路107號,2026-11-07,';

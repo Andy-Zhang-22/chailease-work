@@ -1266,3 +1266,36 @@ input.money-input { font-variant-numeric: tabular-nums; }
   .visit-goal { padding: 10px 12px 8px; }
   .vg-count b { font-size: 24px; }
 }
+/* 拒絕小抄、上次他說了什麼、記錄欄「他說」（版本 546） */
+.obj-sheet { margin: 8px 0; }
+.obj-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.obj-cap { font-size: 13px; margin-right: 2px; }
+.obj-btns .btn.is-on, .obj-ask .btn.is-on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.obj-card { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: 8px; background: var(--surface-2); }
+.obj-line { margin: 0 0 6px; line-height: 1.55; }
+.obj-line b { font-weight: 600; }
+.obj-line.obj-l-ask { font-size: 16px; }
+.obj-line.obj-l-ask b { color: var(--primary); }
+.obj-foot { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.obj-edit { margin-left: auto; background: none; border: 0; padding: 0; color: var(--primary); cursor: pointer; font-size: 13px; }
+.obj-wins { font-size: 13px; margin: 6px 0 0; }
+.obj-edit-field { display: block; margin-bottom: 6px; }
+.obj-edit-field span { display: block; font-size: 13px; }
+.obj-edit-field textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.obj-recall { margin: 8px 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.obj-recall p { margin: 2px 0; line-height: 1.5; }
+.obj-ask { flex-wrap: wrap; gap: 6px; }
+.obj-ask .obj-reply { flex: 1 1 220px; min-width: 0; }
+.obj-log { font-size: 13px; margin: 2px 0 0; }
+@media (max-width: 520px) {
+  .obj-btns .btn, .obj-ask .btn { padding: 6px 9px; font-size: 13.5px; }
+  .obj-ask .obj-reply { flex-basis: 100%; }
+}
+/* 版本 547：一句「為什麼打」——找名單卡片只留這一句，其他籤收進「其他 N 個訊號」；詳細頁同一句，全部原因收起來 */
+.badge.badge-why { font-weight: 600; white-space: normal; text-align: left; }
+.badge.badge-why.is-bg { font-weight: 400; opacity: .8; }
+.mix-more { margin: 2px 0 4px; font-size: 12px; }
+.mix-more > summary { cursor: pointer; color: var(--muted); list-style-position: inside; }
+.mix-more-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.detail-brief .brief-why-line { color: var(--text, inherit); font-size: 14px; font-weight: 600; }
+.detail-brief details.brief-all > summary { cursor: pointer; }

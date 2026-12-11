@@ -6,6 +6,9 @@ name: 每月健保新投保單位
 on:
   schedule:
     - cron: '47 19 9 * *'   # 每月 10 日台灣 03:47
+  push:   # Mac 抓好推上來（tools/nhi-monthly.sh，版本 544：Actions 連健保署被斷線時的備援）→ 不重抓、只補資本額與成立日
+    branches: ['claude/telemarketing-website-hf2uwj']
+    paths: ['leads/nhi/nhi.csv']
   workflow_dispatch:
     inputs:
       cities:
@@ -50,7 +53,7 @@ jobs:
           node-version: '22'
 
       - name: 抓健保新成立投保單位
-        if: inputs.skip_fetch != true
+        if: inputs.skip_fetch != true && github.event_name != 'push'
         env:
           CITIES: ${{ inputs.cities || '新北市,臺北市' }}
           MONTHS: ${{ inputs.months || '6' }}
