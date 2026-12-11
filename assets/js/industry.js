@@ -560,7 +560,7 @@
   const placeOf = (taxId) => { const r = lookup(taxId); return r ? placeSignals(r).map((text) => ({ text, address: r.address || '' })) : []; };
   function dailyFacts(r) {
     const signals = [...new Set(r.kinds.filter((k) => k !== '新建廠房' && k !== '正在蓋廠房' && k !== '進駐新商辦' && k !== '研發補助' && k !== '創業補助' && k !== MOVE_KIND && k !== BUY_KIND).map(groupSignal))];
-    signals.push(...placeSignals(r));   // 版本 502／504：不在需求證據的層級裡，每日新名單的順序不變
+    signals.push(...placeSignals(r));   // 版本 502／504；版本 547 起算需求證據（app.js NEED_TIERS）
     if (r.permit) signals.push(r.permit.stage === '進駐' ? '進駐新商辦' : permitText(r));   // 「正在蓋廠房（造價 1,280 萬）」（版本 365）；進駐的訊號不帶地址（版本 426）
     if (r.sbir) signals.push(`剛拿到${grantWord(r)}補助${r.sbir.amount ? `（補助 ${money(r.sbir.amount)}）` : ''}`);   // 需求證據 D 層（版本 433；排在建照後面，版本 434；臺北市創業補助，版本 435）
     if (isFresh(r)) signals.push(r.kinds.some((k) => VEHICLE.test(k)) ? '剛做車輛業' : '剛出現在產業名單');

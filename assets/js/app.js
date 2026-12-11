@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261211-546';
+  const APP_VERSION = '20261211-547';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1396,6 +1396,8 @@
     out.dealWon = (mine && mine.dealWon) || '';
     // 從找名單合併頁加入時勾著的籤（版本 533）：{ date, chips }
     out.addChips = (mine && mine.addChips && Array.isArray(mine.addChips.chips)) ? mine.addChips : null;
+    // 從找名單加入時，這家是因為哪一類被挑進來的（版本 547）：{ date, layer, layers, line }
+    out.pickWhy = (mine && mine.pickWhy && mine.pickWhy.line) ? mine.pickWhy : null;
     // 營業額（萬，版本 479）：電話上問到的，詳細頁「往來情形」自己填；摘要檔拿來比對哪些公開線索最準
     out.revenueWan = Number(mine && mine.revenueWan) || 0;
     /*
@@ -3793,7 +3795,12 @@
   // 版本 442（使用者 11/18：「請幫我調整到第一層」）：剛拿到研發／創業補助從 D 層調到 A 層——還在拿補助的多半是新創，容易成為客戶，額度要趁小培養
   // 版本 451（使用者 11/29 問明年怎麼培養新客戶，看了 11/20 的成效表「照你說的做看看」）：「跟同業借」打過 24 家只約到 1 家（4%），從 A 層挪到 E 層跟剛做進出口（8%）一起；
   // 同一層裡成立 2～7 年的先（16 家約到 3 家）。樣本都小，12 月再照成效表看一次
-  const NEED_TIERS = [/^(利率不敏感|剛拿到(研發|創業)補助)/, /^剛得標/, /^(最近買設備|半年內增資)/, /^(本期增資|剛有新|進駐新商辦|正在蓋|辦公室剛蓋好|廠房剛蓋好|新建物剛蓋好|104 徵財務主管|徵才擴編)/, /^(剛做進出口|跟同業借)/];
+  /*
+   * 版本 547（使用者 12/11 看了訊號籤盤點「合併」）：實價登錄四籤（剛買廠房、剛租廠房、剛搬進新租辦公室、剛買辦公室／廠辦）也算需求證據，
+   * 放在剛有新廠、進駐新商辦同一層（D）。以前只有成立 2～7 年的剛買廠房算，北北桃有電話的 93 家只有約 18 家進得了每日新名單；
+   * 四籤打過 30 家約到 3 場、禁推 0 家。其他排序（循環型、跟同業借、目標行業那幾群）不動。
+   */
+  const NEED_TIERS = [/^(利率不敏感|剛拿到(研發|創業)補助)/, /^剛得標/, /^(最近買設備|半年內增資)/, /^(本期增資|剛有新|進駐新商辦|正在蓋|辦公室剛蓋好|廠房剛蓋好|新建物剛蓋好|104 徵財務主管|徵才擴編|剛買廠房|剛租廠房|剛搬進新租辦公室|剛買辦公室)/, /^(剛做進出口|跟同業借)/];
   const needTier = (c) => { const sigs = [...c.signals]; for (let i = 0; i < NEED_TIERS.length; i += 1) if (sigs.some((x) => NEED_TIERS[i].test(x))) return i; return NEED_TIERS.length; };
   window.needTierOf = needTier;   // 測試用（版本 451）
   /*
@@ -6649,19 +6656,38 @@
    * 使用者 11/19：「開 google 是看該公司做的業務跟值不值得撥打」——一個月按 Google 139 次；產業別原本收在下面的資料表、挑它的原因埋在訪談內容裡。
    * 只把已經有的資料搬到公司名底下，不另外查；沒資料的那段就不顯示。
    */
+  /*
+   * 這家是因為哪一類被挑進來的（版本 547；使用者 12/11 看了訊號籤盤點「合併」）：
+   * 從找名單加入時記在 pickWhy { date, layer, layers, line }（noteAddChips）；每日新名單挑的看訪談內容「符合：」那串（挑的當下寫的）。
+   * 摘要檔的 byLayer 照這個算各類幾家、打過、約到，一個月後就能照當時的類別看成績。
+   */
+  function pickWhyOf(v) {
+    if (v && v.pickWhy && v.pickWhy.line) return v.pickWhy;
+    if (!window.Why) return null;
+    const m = String((v && v.notesRaw) || '').match(/每日新名單，符合：([^；\n]+)/);
+    if (!m) return null;
+    const w = window.Why.of(m[1].split('、'));
+    return w.line ? { date: v.addedDate || '', layer: w.layer, layers: w.layers, line: w.line, from: 'feed' } : null;
+  }
+  window.pickWhyOf = pickWhyOf;   // 測試用
   function detailBrief(r) {
     const years = /^\d{4}$/.test(String(r.founded || '')) ? new Date().getFullYear() - Number(r.founded) : null;
     const what = [r.industry ? `做 ${r.industry}` : '', r.capital ? `資本額 ${kComma(r.capital)} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : '',
       years != null && years >= 0 ? `成立 ${years} 年` : ''].filter(Boolean).join('・');
     const why = (String(r.notesRaw || '').match(/每日新名單，符合：([^\n]+)/) || [])[1] || '';
     const place = detailPlace(r);
-    if (!what && !why && !place) return '';
+    // 版本 547：先寫一句「為什麼打這家」（加入時記下的 pickWhy，或從挑它的原因算），全部原因收在底下
+    const pw = pickWhyOf(r);
+    if (!what && !why && !place && !pw) return '';
     const box = el('div', { className: 'detail-brief' }, [
       what ? el('p', { className: 'brief-what', textContent: what }) : '',
       place || '',
-      why ? el('p', { className: 'brief-why', textContent: `挑它的原因：${why}` }) : '',
+      pw && pw.line ? el('p', { className: 'brief-why brief-why-line', textContent: `為什麼打這家：${pw.line}` }) : '',
+      why ? (pw && pw.line
+        ? el('details', { className: 'brief-why brief-all' }, [el('summary', { textContent: '全部訊號' }), el('span', { textContent: `挑它的原因：${why}` })])
+        : el('p', { className: 'brief-why', textContent: `挑它的原因：${why}` })) : '',
     ].filter(Boolean));
-    if (!what && !why && place.hidden) { box.hidden = true; place.addEventListener('place-ready', () => { box.hidden = false; }); }
+    if (!what && !why && !pw && place.hidden) { box.hidden = true; place.addEventListener('place-ready', () => { box.hidden = false; }); }
     return box;
   }
   /*
@@ -10121,11 +10147,15 @@ export default {
    * 從找名單合併頁按「加入客戶名單」時，當下勾著哪些籤（版本 533）：記在那一家的 addChips { date, chips }，跟著同步檔走，
    * 摘要檔的 byChip 再算每顆籤加了幾家、打過、接通、約到、成交。mix.js 加完、重新比對後呼叫。
    */
-  window.noteAddChips = async (key, name, chips) => {
+  window.noteAddChips = async (key, name, chips, signals) => {
     try {
       const m = mixMineOf()({ key: String(key || ''), name: String(name || '') });
       if (!m) return;
-      await saveState(m.id, { addChips: { date: todayISO(), chips: (chips || []).map(String).slice(0, 20) } });
+      const patch = { addChips: { date: todayISO(), chips: (chips || []).map(String).slice(0, 20) } };
+      // 版本 547：加入當下那一句「為什麼打」與類別，之後照當時的類別算成績
+      const w = window.Why && Array.isArray(signals) ? window.Why.of(signals) : null;
+      if (w && w.line) patch.pickWhy = { date: todayISO(), layer: w.layer, layers: w.layers, line: w.line.slice(0, 200) };
+      await saveState(m.id, patch);
     } catch (err) { console.warn('加入時的籤記不下來', err); }
   };
   function countUsage(e) {
@@ -10340,12 +10370,34 @@ export default {
         if (v.dealWon) t.won += 1;
       });
     });
+    /*
+     * 照挑進來當時的類別算（版本 547）：每家算在那一句的主類（A～D，背景另算），也另外算「中了幾類」。
+     * 每個月一份，一個月後覆盤看得到哪一類真的約得到。只有家數，沒有公司名。
+     */
+    const byLayer = {};
+    views.forEach((v) => {
+      const w = pickWhyOf(v);
+      if (!w) return;
+      const mo = month(w.date) || '日期不明';
+      const keys = [w.layer ? `${w.layer} ${window.Why.labelOf(w.layer)}` : '背景', `中 ${(w.layers || []).length >= 2 ? '2 類以上' : `${(w.layers || []).length} 類`}`];
+      const bucket = byLayer[mo] || (byLayer[mo] = {});
+      keys.forEach((k) => {
+        const t = bucket[k] || (bucket[k] = { ...blank(), won: 0 });
+        t.n += 1;
+        if (v.blocked || (v.outcome && v.outcome !== 'new')) t.called += 1;
+        if (v.outcome === 'contacted') t.reached += 1;
+        if (v.chance === 'yes') t.chance += 1;
+        if (v.blocked) t.blocked += 1;
+        if (met.has(v.id)) t.meetings += 1;
+        if (v.dealWon) t.won += 1;
+      });
+    });
     const recent = (o) => Object.fromEntries(Object.keys(o).sort().slice(-6).map((k) => [k, o[k]]));
     return {
       generatedAt: new Date().toISOString(), version: APP_VERSION, device: deviceLabel(),
       customers: views.length, settings: { mainCap: mainCap(), newQuota: newQuota() },
       funnel: f, deals, channels, longTrack, objections: { byKey: objections.byKey, byMonth: recent(objections.byMonth) }, deletes: delStats, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), byList, meetByMonth: recent(meetByMonth),
-      byChip, chipsByDay: chipLogLoad(),
+      byChip, chipsByDay: chipLogLoad(), byLayer: recent(byLayer),
       usage: Object.fromEntries(Object.entries(usageLoad()).map(([m, o]) => [m, Object.fromEntries(Object.entries(o).filter(([k]) => usageKeyOk(k)))])),
     };
   }
