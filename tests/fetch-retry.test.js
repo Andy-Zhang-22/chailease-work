@@ -12,6 +12,15 @@ const { ROOT } = require('./load');
 const listedUrl = pathToFileURL(path.join(ROOT, 'tools/fetch-listed.mjs')).href;
 const industryUrl = pathToFileURL(path.join(ROOT, 'tools/fetch-industry.mjs')).href;
 
+/*
+ * 重試時程式會 console.log「下載失敗…」。node --test 的子行程用 stdout 回傳測試結果，
+ * 這些字跟結果交錯時偶爾會讓整支檔案變成「Unable to deserialize cloned data」失敗（PR #496 的 CI 遇過一次），
+ * 所以這支測試裡先把 console.log 關掉。
+ */
+const realLog = console.log;
+test.beforeEach(() => { console.log = () => {}; });
+test.afterEach(() => { console.log = realLog; });
+
 function fakeFetch(answers) {
   const calls = [];
   const f = async (url) => {
