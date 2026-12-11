@@ -19,7 +19,7 @@ const ids=['r01','r02','r03','r04','r05','r06','r07','r08','r09','r10'];
  const pg=await ctx.newPage({viewport:{width:1300,height:1100}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
  await pg.goto('http://localhost:9705/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
  const recs=ids.map((id)=>mk(id,'2026-07-01')).concat([mk('w1','2026-09-28')]);
- await pg.evaluate(async(recs)=>{ await window.Store.saveRecords(recs); localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('leads-hunt','0'); localStorage.setItem('main-cap','15');
+ await pg.evaluate(async(recs)=>{ await window.Store.saveRecords(recs); localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('leads-hunt','0'); localStorage.setItem('main-cap','15'); localStorage.setItem('main-cap-rev','550');
    const now=Date.now();
    for (const r of recs) await window.Store.setState({recordId:r.id,outcome:'contacted',lastDate:r.lastDate,nextDate:'2026-10-05',chance:r.id==='r09'?'yes':'',updatedAt:now});
    await window.Store.addLog({recordId:'r10',date:'2026-07-01',text:'約好過去看看',outcome:'contacted',meeting:true,meetingDate:'2026-07-03',createdAt:now-9e9});

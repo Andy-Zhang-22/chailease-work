@@ -20,7 +20,7 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
  const recs=longIds.map((id)=>mk(id,`${id}長追有限公司`))
    .concat([mk('V1','拜訪對象有限公司',{lastDate:'2026-09-30'}), mk('N1','剛談完有限公司',{nextDate:'',lastDate:'2026-09-01'}),
      mk('K1','介紹來的有限公司',{outcome:'new',lastDate:null}), mk('S1','每日挑的有限公司',{source:'每日新名單-2026-10-01-10家.csv',outcome:'new',lastDate:null,nextDate:'2026-10-20'})]);
- await pg.evaluate(async(a)=>{ const [recs,longIds]=a; await window.Store.saveRecords(recs); localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('leads-hunt','0'); localStorage.setItem('main-cap','15');
+ await pg.evaluate(async(a)=>{ const [recs,longIds]=a; await window.Store.saveRecords(recs); localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('leads-hunt','0'); localStorage.setItem('main-cap','15'); localStorage.setItem('main-cap-rev','550');
    const now=Date.now();
    for (const id of longIds) await window.Store.setState({recordId:id,outcome:'contacted',lastDate:'2026-07-01',nextDate:'2026-10-05',longTrack:{reason:'rejected',since:'2026-04-01'},updatedAt:now});
    await window.Store.setState({recordId:'K1',outcome:'new',nextDate:'2026-10-05',referredBy:{id:'V1',company:'拜訪對象有限公司'},updatedAt:now});
