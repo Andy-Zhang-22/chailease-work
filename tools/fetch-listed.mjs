@@ -115,12 +115,29 @@ function mergeChanges(existing, fresh, today, keepDays) {
   return [...map.values()].sort((a, b) => b.d.localeCompare(a.d) || a.code.localeCompare(b.code));
 }
 
-async function getJson(url) {
-  const res = await fetchLikeBrowser(url, { headers: { Accept: 'application/json' } });
-  const text = await res.text();
-  if (!res.ok) throw new Error(`HTTP ${res.status} ${text.slice(0, 80)}`);
-  const j = JSON.parse(text);
-  return Array.isArray(j) ? j : [];
+// 證交所／櫃買的開放資料偶爾斷線（2026/10/20、11/02 terminated，11/14 HTTP 525，11/24 fetch failed），
+// 以前一次就放棄，那天的基本資料、異動、董事長名下公司都沒更新。斷線、逾時或 5xx／429 就等一下再試，
+// 最多 4 次、前後約 3.5 分鐘（版本 549）。404 之類的不重試（重試也一樣）。
+const RETRY_WAITS = [30, 60, 120];
+function retryable(err) {
+  const s = Number(err && err.status);
+  if (!s) return !(err instanceof SyntaxError);   // 沒有 HTTP 狀態＝連線斷掉、逾時；JSON 壞掉不算
+  return s >= 500 || s === 429;
+}
+async function getJson(url, waits = RETRY_WAITS) {
+  for (let i = 0; ; i += 1) {
+    try {
+      const res = await fetchLikeBrowser(url, { headers: { Accept: 'application/json' } });
+      const text = await res.text();
+      if (!res.ok) { const e = new Error(`HTTP ${res.status} ${text.slice(0, 80)}`); e.status = res.status; throw e; }
+      const j = JSON.parse(text);
+      return Array.isArray(j) ? j : [];
+    } catch (err) {
+      if (i >= waits.length || !retryable(err)) throw err;
+      console.log(`  下載失敗（${String(err.message).slice(0, 60)}），${waits[i]} 秒後第 ${i + 2} 次`);
+      await nap(waits[i] * 1000);
+    }
+  }
 }
 
 function normalize(row, src) {
@@ -326,7 +343,7 @@ async function main() {
   console.log(stopped ? `\n沒查完：${stopped}，下次接著查。` : '\n完成');
 }
 
-export { normalize, sameSpot, INDUSTRY, INVEST_RE, HEAD, parseCsv, diffCompanies, mergeChanges };
+export { normalize, sameSpot, INDUSTRY, INVEST_RE, HEAD, parseCsv, diffCompanies, mergeChanges, getJson, retryable };
 if (process.argv[1] && /fetch-listed\.mjs$/.test(process.argv[1])) {
   main().catch((err) => { console.error(`✗ ${err.message}`); process.exit(1); });
 }
