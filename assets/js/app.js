@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261211-550';
+  const APP_VERSION = '20261211-551';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -924,6 +924,11 @@
   }
   window.fillTodayIntel = fillTodayIntel;   // 後台、測試用
 
+  /** 13:00～15:00（版本 550）。測試可以用 window.__quietHourNow 指定小時。 */
+  const inQuietHours = () => {
+    const h = Number.isFinite(window.__quietHourNow) ? window.__quietHourNow : new Date().getHours();
+    return h >= 13 && h < 15;
+  };
   function renderRemindBar() {
     renderVisitGoal();
     renderFeedBar();
@@ -942,6 +947,8 @@
     // 固定展開：以前可以收起來，使用次數顯示三天內展開／收合點了一百多次，等於每次都要先點開才看得到（版本 314 拿掉）
     const title = el('strong', { className: 'remind-title', textContent: dueCount ? `該回撥了（${dueCount}）` : `今天要打（${items.length}）` });
     const head = el('div', { className: 'remind-head' }, [title]);
+    // 13:00～15:00 先做功課（版本 550）：2026/10/1～12/11 這段打了 141 通、一場都沒約到；15～18 點每 100 通約到 7 場
+    if (inQuietHours()) head.append(el('span', { className: 'muted remind-quiet', textContent: '13～15 點先查本餘、整理名單，15 點再打' }));
     // 「開通知」按鈕版本 325 拿掉（一週用 1 次）；以前已經允許通知的裝置照樣會跳。
     // 「只看今天到期」版本 495 拿掉（10 月 7 次、11 月 0 次；這一條本來就只列今天的，存完會自動開下一家）
     bar.append(head);
@@ -3408,6 +3415,11 @@
   const COOL_AFTER = 3;
   const COOL_DAYS = 14;
   const COLD_AFTER = 5;
+  /* 打到第 PARK_AFTER 通還沒約到過，下次排到 PARK_MONTHS 個月後（版本 550，存紀錄時那段有說明） */
+  const PARK_AFTER = 4;
+  const PARK_MONTHS = 3;
+  /* 查本餘、履保金那類筆記不算一通（分析時也扣掉了） */
+  const PARK_NOTE_RE = /本餘|履保金|確認.{0,8}再撥|^供型|^微企/;
   const newQuota = () => {
     const raw = registryPref('new-quota');
     if (raw === '' || raw == null) return NEW_QUOTA_DEFAULT;   // 沒設過＝預設；設 0 是真的不要
@@ -3426,6 +3438,14 @@
   /** 「完全新的名單」：從新公司、動產擔保或商行／企業社加進來、還沒打過。 */
   const FRESH_SOURCE_RE = /^(登記清冊|動產擔保名單|商行企業社|出進口廠商|剛開始請人|剛開電子發票|每日新名單)/;
   const isFreshLead = (v) => !v.lastDate && FRESH_SOURCE_RE.test(String(v.source || ''));
+  /*
+   * 自己從各分頁按「加入」的（版本 550）：來源檔名是「來源-日期-1家.csv」（同一天第二次是 -1家-2.csv）。
+   * 2026/10/1～12/11 的紀錄：這些公司每 100 通約到 9.3 場，主力名單 2.4 場、每日新名單 4.5 場。
+   * 主力額度降到 10 家之後，同一天裡排在趁熱回撥後面、其他主力前面，空出來的位子先給它們。
+   */
+  const SELF_ADDED_RE = /-1家(-\d+)?\.csv$/;
+  const selfAdded = (v) => SELF_ADDED_RE.test(String((v && v.source) || ''));
+  window.selfAdded = (id) => selfAdded(allViews().find((v) => v.id === id));   // 測試用
 
   /** 從今天起算的上班日（今天放假就從下一個上班日開始）。 */
   function workdaysFromToday(count) {
@@ -3637,7 +3657,8 @@
       days.forEach((d) => {
         const here = byDay.get(d) || [];
         // 趁熱回撥的排最前（不管有沒有被擠過）；例行回訪一天最多 ROUTINE_CAP 家，其餘往後（版本 494）
-        const sortedMain = carryMain.concat(here.filter((m) => !m.fresh)).sort((a, b) => (Number(warmRecall(b.v)) - Number(warmRecall(a.v))) || callPriority(a, b));
+        // 自己加入的排在趁熱回撥之後、其他主力之前（版本 550）
+        const sortedMain = carryMain.concat(here.filter((m) => !m.fresh)).sort((a, b) => (Number(warmRecall(b.v)) - Number(warmRecall(a.v))) || (Number(selfAdded(b.v)) - Number(selfAdded(a.v))) || callPriority(a, b));
         let routineLeft = ROUTINE_CAP;
         let longLeft = LONG_CAP;
         const routineOver = [];
@@ -3932,7 +3953,7 @@
     return wc && wc.ok === true ? 0 : 1;
   };
   window.webUnfound = webUnfound;   // 測試用
-  // 版本 550：母公司是大企業／老公司的，就算晚上查得到也排在所有人後面（不然查得到的先挑會把它又挑回來）
+  // 版本 551：母公司是大企業／老公司的，就算晚上查得到也排在所有人後面（不然查得到的先挑會把它又挑回來）
   const parentLater = (why) => Number(/^母公司/.test(String(why || '')));
   const ENG_PER_DAY = 3;
   const ENG_NOTE_RE = /目標行業（工程）|營造業（有工地）/;
@@ -3971,7 +3992,7 @@
     if (tax && bigGroup && (bigGroup.listed.has(tax) || bigGroup.group.has(tax))) return '母公司是大企業';
     if (tax && bigGroup && window.Chattel && window.Chattel.casesOf
       && window.Chattel.casesOf(tax).some((x) => x.lender && bigGroup.listed.has(String(x.lender.id || '')) && !FIN_NAME_RE.test(String(x.lender.name || '')))) return '母公司是大企業';
-    // 版本 550：每晚上網查的時候查到母公司是上市櫃（parent: listed）或成立 15 年以上的老公司（parent: old）
+    // 版本 551：每晚上網查的時候查到母公司是上市櫃（parent: listed）或成立 15 年以上的老公司（parent: old）
     const wc = tax ? webCheckOf(tax) : null;
     if (wc && wc.parent === 'listed') return '母公司是大企業';
     if (wc && wc.parent === 'old') return '母公司是老公司';
@@ -4351,6 +4372,22 @@
       scheduleSync();
     } catch (err) { console.error('新名單額度改 10 家', err); }
   }
+  /**
+   * 主力名單一天 25 → 10 家（版本 550；使用者 2026/12/11 看了約訪率分析「照你說的做」）：
+   * 10/1～12/11 主力名單每 100 通約到 2.4 場，是各名單最低的。只在還超過 10 家的時候改一次，記號跟著雲端同步；
+   * 之後使用者在「每天打得完幾家」自己改成多少都不再動。
+   */
+  async function mainCapRev550() {
+    if (registryPref('main-cap-rev') === '550') return;
+    // 這台還沒有額度設定（新裝的、雲端還沒同步下來）：先不記，不然記號同步出去，別台就不會改了
+    if (!registryPref('main-cap') && !registryPref('daily-cap')) return;
+    try {
+      if (mainCap() > 10) await window.Store.setSetting('main-cap', '10');
+      await window.Store.setSetting('main-cap-rev', '550');
+      scheduleSync();
+    } catch (err) { console.error('主力名單額度改 10 家', err); }
+  }
+  window.mainCapRev550 = mainCapRev550;   // 測試用
   /*
    * 時事名單（版本 455）。使用者 11/29：GTA6 上市後問有什麼生意可以服務，整理了一份電玩周邊通路的名單 →
    * 「先不要填入，這幾間名單請幫我在接下來的每天挑進來給我」。
@@ -4418,6 +4455,7 @@
   window.topicInfo = topicInfo;   // 測試用
   async function dailyFeed(opts) {
     await quotaRev451();
+    await mainCapRev550();
     const { force = false, more = false, awaitPhones = false, forDay = '' } = opts || {};
     if (feeding) return { picked: 0, busy: true };
     if (!force && !more && !dailyFeedOn()) return { picked: 0, off: true };
@@ -4661,7 +4699,7 @@
        */
       // 只在後台（每天自動挑那支）查：使用者自己按「再補」不等這一步；連續兩家連不上就不查了，照挑
       /*
-       * 版本 550（使用者 12/11 看了刪除原因檢視「好」：他自己寫「母公司資力雄厚」「母公司是 1990 的老廠，難有機會合作」刪了兩家）：
+       * 版本 551（使用者 12/11 看了刪除原因檢視「好」：他自己寫「母公司資力雄厚」「母公司是 1990 的老廠，難有機會合作」刪了兩家）：
        * 董監事代表的公司（沒上市櫃的）再查它的成立日期，成立 15 年以上（Rules.AGE_OLD）的也排到最後、換下一家，訪談內容寫「非必要：母公司是老公司」。
        */
       if ((BACKEND_RUN || window.__feedGroupCheck) && window.Registry && window.Registry.corpHolders && picks.length) {
@@ -4919,7 +4957,7 @@
         const parts = [...delByOrigin.entries()].filter(([, d]) => d.target).map(([o, d]) => `${o} ${d.target} 家`);
         if (parts.length) host.append(el('p', { className: 'muted', textContent: `最近 90 天刪掉時選「不是目標」的：${parts.join('、')}。只是提醒，不影響排序（版本 356 拿掉排後面那條）。` }));
       }
-      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 15 年以上、資本額未達 5,000 仟或 500,000 仟以上（版本 487 從 10,000 仟放寬）（要找貸放 8,000～30,000 仟的客戶；動保上跟別家單件擔保 8,000 仟以上的不受資本額限制；剛拿到補助的放寬到 3,000 仟）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。運輸倉儲、母公司是大企業（外商、上市櫃與它的關係企業）的排最後，其他合格的挑完了才輪到（版本 507）。動保上用負責人個人名義登記的（診所、工作室）一天最多 1 家（版本 511）。工程、營造、裝潢類一天最多 3 家；挑之前查董監事，代表上市櫃或外國公司的換掉（版本 534）；董監事代表的公司成立 15 年以上、或晚上上網查到母公司是上市櫃／老公司的，也排最後（版本 550）。商行／企業社一樣要資本額 5,000 仟以上、成立 15 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
+      host.append(el('label', { className: 'cap-auto' }, [autoBox, ` 每個上班日自動挑 ${quota} 家進名單：公司約 2/3、商行／企業社約 1/3（版本 451 起固定給商行），哪邊不夠另一邊補。連續未接 ${COOL_AFTER} 次、記錄時沒填日期的自動排到 ${COOL_DAYS} 天後，${COLD_AFTER} 次移到冷名單。挑法（版本 428，減法）：九頁（登記清冊、動產擔保、出進口廠商、剛開始請人、剛開電子發票、新設工廠、產業名單、政府標案得標、104 徵才中）揉在一起，同一家依統編合成一家；先剔除——成立 15 年以上、資本額未達 5,000 仟或 500,000 仟以上（版本 487 從 10,000 仟放寬）（要找貸放 8,000～30,000 仟的客戶；動保上跟別家單件擔保 8,000 仟以上的不受資本額限制；剛拿到補助的放寬到 3,000 仟）、沒電話、沒東西可擔保的行業（顧問、投資等；「不是目標」版本 489 起不再整個行業剔除；目標行業不受影響）、本期擴張（營造業有工地的版本 491 放回）、沒有任何需求證據的（版本 451：只是在 104 徵才的不算證據）；登記在北北桃以外的（版本 487）；剩下的先挑我的分公司行銷區的、不夠才補鄰近分公司的、再不夠才是其他（版本 470），同一區裡照順序取：循環借款／經常得標最前 → 跟租賃同業借過而且有成長訊號的（只跟同業借的版本 489 退回後面）→ 目標行業（工程、做進出口的貿易商、AI 硬體；看稅籍主行業，版本 491）而且有需求證據的 → 成立 2～7 年且在擴張的（版本 487：銀行不好借的先）→ 需求證據（剛拿到研發／創業補助 → 剛得標 → 一年內買設備 → 剛增資／新廠／新工地／進駐新商辦／徵財務主管 → 剛做進出口、跟租賃同業借過）→ 同一層成立 2～7 年的先 → 有手機的先 → 離新莊近。順序照約訪率排（版本 451）。運輸倉儲、母公司是大企業（外商、上市櫃與它的關係企業）的排最後，其他合格的挑完了才輪到（版本 507）。動保上用負責人個人名義登記的（診所、工作室）一天最多 1 家（版本 511）。工程、營造、裝潢類一天最多 3 家；挑之前查董監事，代表上市櫃或外國公司的換掉（版本 534）；董監事代表的公司成立 15 年以上、或晚上上網查到母公司是上市櫃／老公司的，也排最後（版本 551）。商行／企業社一樣要資本額 5,000 仟以上、成立 15 年內（版本 469），照自己的順序另外挑，不開統一發票的、零售／餐飲／美容美髮／典當／住宿／娛樂這些收現金的行業剔除。名單裡有的、藏起來的不挑`, feedNow]));
       const bi = boostRead(todayISO());
       if (bi.themes.length) {
         const offB = el('button', { className: 'btn btn-tiny boost-off', type: 'button', textContent: '不要了' });
@@ -7643,6 +7681,21 @@
        * 依分級建議下次聯絡日（版本 475）：談過（已聯絡）卻沒排下次、內容裡也沒寫日期，而這家有分級——
        * 問一聲要不要照分級排（S、A 一個月，B 三個月，C 半年）。按「不排」就照舊空著。未接、禁止推廣不問。
        */
+      /*
+       * 打到第 4 通還沒約到，下次排到三個月後（版本 550；使用者 2026/12/11 看了約訪率分析「照你說的做」）。
+       * 2026/10/1～12/11：同一家第 5 通以後 58 通 0 場，第 1～4 通每 100 通 4～8 場。
+       * 只改下次聯絡日，不改狀態、分級。這幾種不動：自己填了日期（日期欄或內容裡寫的）、勾了約到拜訪、
+       * 禁止推廣、連續未接的降溫（照原本規則）、約過拜訪、中租往來、標了有機會、有案子、成交過、固定日期、約好回撥時間的。
+       */
+      let parked = '';
+      const parkTries = state.logs.filter((l) => l.recordId === r.id && l.outcome !== 'blocked' && !PARK_NOTE_RE.test(String(l.text || ''))).length + 1;
+      const parkStreak = outcomeSel.value === 'noanswer' && streak >= COOL_AFTER;
+      if (!userPicked && !auto && !meet.checked && !blocking && !parkStreak && parkTries >= PARK_AFTER && !everMet(r.id)
+        && !r.pinDate && !(r.remindAt && r.remindAt > Date.now()) && r.dealingKind !== 'active' && r.chance !== 'yes' && !(r.opp && r.opp.length) && !r.dealWon) {
+        const want = addMonths(today, PARK_MONTHS);
+        picked = window.Holidays ? window.Holidays.nextWorkday(want).iso : want;
+        parked = picked;
+      }
       const gm = gradeMonths(r.grade);
       if (!picked && gm && outcomeSel.value === 'contacted') {
         const got = window.Holidays ? window.Holidays.nextWorkday(addMonths(today, gm)) : { iso: addMonths(today, gm) };
@@ -7741,7 +7794,8 @@
         ? `已儲存${extra}，並依${auto.grade ? `分級 ${auto.grade} ` : '內容'}把下次聯絡日設為 ${dateLabel(auto.iso)}`
           + (auto.movedFrom ? `（${dateLabel(auto.movedFrom)} 是${auto.reason}，順延了）` : '')
         : '';
-      const coolNote = cooled === 'cold' ? `；連續未接 ${streak} 次，移到冷名單、不再排日期（打通一次就解除）` : cooled === 'cool' ? `；連續未接 ${streak} 次，自動排到兩週後 ${dateLabel(picked)}` : '';
+      const coolNote = cooled === 'cold' ? `；連續未接 ${streak} 次，移到冷名單、不再排日期（打通一次就解除）` : cooled === 'cool' ? `；連續未接 ${streak} 次，自動排到兩週後 ${dateLabel(picked)}`
+        : parked ? `；這家打了 ${parkTries} 次還沒約到，下次排到三個月後 ${dateLabel(parked)}（要早點打就改日期）` : '';
       toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : `已儲存通話紀錄${extra}`) + coolNote + (meet.checked ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的拜訪：` : '約到 '}${dateLabel(picked)} 拜訪 🚗${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
       // 存完直接回到名單（版本 315；使用次數顯示每存一次就要再按一次關閉）。要設回撥提醒的再點開那一家
       // 版本 447：這一家是今天要打的 → 直接開下一家，不用回名單再點
@@ -8545,7 +8599,7 @@ export default {
     // 一天打得完幾家：在電腦上設好，手機打開要是同一個數字
     'registry-fields-rev', 'registry-drive-report', 'my-branch', 'my-unit', 'daily-cap', 'main-cap',
     // 新名單的額度、今天挑過了沒、要不要自動挑：手機電腦要一致，不然各挑一次
-    'new-quota', 'new-quota-rev', 'daily-feed-on', 'daily-feed-auto',
+    'new-quota', 'new-quota-rev', 'main-cap-rev', 'daily-feed-on', 'daily-feed-auto',
     // 後台每月用 Google 地圖幫「找不到電話」的再查一次的結果：各台裝置都要看得到
     'phone-back-google',
     // Google 地圖本月查了幾次（版本 349）：各台加總
