@@ -53,6 +53,8 @@ const SEED=[
  await open('甲範例');
  const brief=(await pg.textContent('#drawerBody .detail-brief')).replace(/\s+/g,' ');
  chk(/做 其他金屬製品製造/.test(brief) && /資本額 20,000 仟元/.test(brief) && /成立 6 年/.test(brief) && /挑它的原因：跟同業借（和潤）、剛得標/.test(brief) && !/動保：/.test(brief), `公司名底下第一眼：${brief}`);
+ // 版本 547：先一句「為什麼打這家」，全部原因收在「全部訊號」底下
+ chk(/為什麼打這家：跟同業借（和潤）；也接了標案/.test(brief) && (await pg.locator('#drawerBody .detail-brief details.brief-all').count())===1 && !(await pg.$eval('#drawerBody .detail-brief details.brief-all',e=>e.open)), `一句為什麼打、全部原因收起來：${brief}`);
  // 5. 「用 Google 地圖找電話」拿掉了；搜尋連結照留
  chk((await pg.locator('#drawerBody button:has-text("用 Google 地圖找電話")').count())===0, '有電話的詳細頁沒有「用 Google 地圖找電話」');
  // 2a. 沒動過的：有「不是目標」

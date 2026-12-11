@@ -1291,3 +1291,11 @@ input.money-input { font-variant-numeric: tabular-nums; }
   .obj-btns .btn, .obj-ask .btn { padding: 6px 9px; font-size: 13.5px; }
   .obj-ask .obj-reply { flex-basis: 100%; }
 }
+/* 版本 547：一句「為什麼打」——找名單卡片只留這一句，其他籤收進「其他 N 個訊號」；詳細頁同一句，全部原因收起來 */
+.badge.badge-why { font-weight: 600; white-space: normal; text-align: left; }
+.badge.badge-why.is-bg { font-weight: 400; opacity: .8; }
+.mix-more { margin: 2px 0 4px; font-size: 12px; }
+.mix-more > summary { cursor: pointer; color: var(--muted); list-style-position: inside; }
+.mix-more-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.detail-brief .brief-why-line { color: var(--text, inherit); font-size: 14px; font-weight: 600; }
+.detail-brief details.brief-all > summary { cursor: pointer; }
