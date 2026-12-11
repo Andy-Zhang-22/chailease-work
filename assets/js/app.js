@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261211-544';
+  const APP_VERSION = '20261211-545';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6522,6 +6522,10 @@
         timesBadge(x),
         x.note ? el('span', { className: 'muted', textContent: x.note.slice(0, 60) }) : '',
         openBtn(x.v),
+        // 去過的也能改期、刪除（版本 545；使用者 12/11：「上面的統台拜訪我誤植了」「為甚麼我不能手動刪除」）：
+        // 日期填錯、約的那天已經過了就掉到這裡，以前只有「打開」，拿不掉也改不了，本週／本月拜訪場數會多算
+        el('button', { className: 'btn btn-tiny cal-move', type: 'button', textContent: '改期', title: '日期填錯了：改哪天去、出發／抵達時間', onclick: () => scheduleVisit(iso, x) }),
+        el('button', { className: 'btn btn-tiny cal-del', type: 'button', textContent: '刪除', title: '誤植的拜訪：從行事曆拿掉（取消約到拜訪，紀錄留著，不算拜訪場數）', onclick: () => cancelVisit(x) }),
       ])));
     }
     if (!list.length) box.append(el('p', { className: 'muted', textContent: '這天沒排拜訪。按「＋ 排拜訪」挑客戶直接排，或到那家「記錄這通電話」勾「🚗 約到拜訪」。' }));
