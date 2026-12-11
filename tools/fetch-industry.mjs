@@ -552,8 +552,13 @@ async function csvUrlOf(id) {
   return d.resourceDownloadUrl || d.downloadURL;
 }
 
-/** 整份下載（連內容一起讀完）失敗就重來：食藥署的伺服器常在傳到一半斷線 */
-async function fetchRetry(url, read, ms = 10 * 60000, tries = 4) {
+/**
+ * 整份下載（連內容一起讀完）失敗就重來：食藥署的伺服器常在傳到一半斷線。
+ * 版本 549：2026/11/14 排程在商工登記的汽車貨運業檔連 4 次 HTTP 504（前後才 30 秒）就整支失敗、那個月的產業名單 11/19 才補跑出來。
+ * 預設改 6 次，前三次照舊 4、8、16 秒，後面等 60、120 秒（全部約 3.5 分鐘），給對方伺服器時間恢復。
+ */
+export function retryWaitSec(i) { return i <= 3 ? 2 * 2 ** i : 60 * 2 ** (i - 4); }
+async function fetchRetry(url, read, ms = 10 * 60000, tries = 6) {
   for (let i = 1; ; i++) {
     try {
       const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(ms), redirect: 'follow' });
@@ -561,8 +566,8 @@ async function fetchRetry(url, read, ms = 10 * 60000, tries = 4) {
       return await read(r);
     } catch (e) {
       if (i >= tries) throw e;
-      console.log(`  下載失敗（${e.message}），${2 * 2 ** i} 秒後第 ${i + 1} 次`);
-      await new Promise((ok) => setTimeout(ok, 2000 * 2 ** i));
+      console.log(`  下載失敗（${e.message}），${retryWaitSec(i)} 秒後第 ${i + 1} 次`);
+      await new Promise((ok) => setTimeout(ok, retryWaitSec(i) * 1000));
     }
   }
 }
