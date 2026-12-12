@@ -24,7 +24,7 @@ test('釘選沒滿就不放掉', async () => {
 
 test('釘選滿了放掉最舊的，留下 keep-1 個再加這次的', async () => {
   const { unpinPlan, PIN_KEEP } = await lib();
-  assert.equal(PIN_KEEP, 150);
+  assert.equal(PIN_KEEP, 30);
   const drop = unpinPlan(revs(200, 3), 150);
   assert.equal(drop.length, 51);
   assert.equal(drop[0], 'p0');
@@ -37,4 +37,12 @@ test('最新那個本來就釘著的不算在要放掉的裡', async () => {
   const list = revs(149);
   list[list.length - 1].keepForever = true;
   assert.deepEqual(unpinPlan(list, 150), []);
+});
+
+test('預設留 30 個：現在 150 個釘選，第一次放掉最舊的 121 個（加上這次剛好 30）', async () => {
+  const { unpinPlan } = await lib();
+  const drop = unpinPlan(revs(150, 2));
+  assert.equal(drop.length, 121);
+  assert.equal(drop[0], 'p0');
+  assert.equal(drop[120], 'p120');
 });
