@@ -42,8 +42,10 @@ export const modifiedTimeOf = async (token, id) => (await (await drive(token, `h
 /*
  * 雲端硬碟一個檔最多只能「永久保留」200 個版本（2026/12/10 滿了，後台每次寫回都 403 失敗）。
  * 釘之前先把最舊的釘選放掉，只留最新 PIN_KEEP 個；放掉的舊版本照雲端硬碟的規則過一陣子自動清掉。
+ * 版本 552（使用者 2026/12/12「兩件都做」）：150 → 30。同步檔已經 8.6 MB、一天釘四次以上，留 150 個佔到 1 GB 上下
+ * （10/17 雲端硬碟滿過一次、後台寫回 403）；30 個約一週內都退得回去。第一次跑會放掉最舊的約 120 個。
  */
-export const PIN_KEEP = 150;
+export const PIN_KEEP = 30;
 export function unpinPlan(revs, keep = PIN_KEEP) {
   const pinned = (revs || []).slice(0, -1).filter((r) => r && r.keepForever);
   return pinned.length >= keep ? pinned.slice(0, pinned.length - keep + 1).map((r) => r.id) : [];
