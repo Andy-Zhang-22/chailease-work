@@ -67,7 +67,7 @@ const SET_QUOTA = /^\d{1,3}$/.test(SET_QUOTA_RAW) ? Math.min(100, Number(SET_QUO
 const FOUND_PHONES = opt('found-phones', '');
 // 版本 493：使用者給的成交客戶補記成交日。檔案是 [{ taxId, dealWon: 'YYYY-MM-DD', note?（版本 497：來源與用途，寫進訪談內容）}]
 const DEALS = opt('deals', '');
-const WEB_CHECK = opt('web-check', '');   // 版本 496：新名單上網查到在做什麼 [{ taxId, ok, what, opener, src }]
+const WEB_CHECK = opt('web-check', '');   // 版本 496：新名單上網查到在做什麼 [{ taxId, ok, what, opener, src, parent }]
 const POOL_INDUSTRIES = opt('pool-industries', 'no') === 'yes';
 const QUEUE_REPLACE = opt('queue-replace', 'no') === 'yes';   // 預設把新的排在前面、舊的還沒帶完的接在後面；yes＝整份換掉
 const QUEUE_LIMIT = Math.max(1, Math.min(1000, Number(opt('queue-limit', '1000')) || 1000));   // 這次最多放幾家（檔裡的順序，前面的先）
@@ -252,7 +252,7 @@ async function main() {
     // 2-0000. 新名單上網查到在做什麼（版本 496）：併進設定 web-check 就寫回，其他都不跑。只印家數，不印公司
     if (WEB_CHECK) {
       const list = JSON.parse(fs.readFileSync(WEB_CHECK, 'utf8'));
-      if (!Array.isArray(list)) throw new Error('--web-check 的檔案要是陣列 [{ taxId, ok, what, opener, src }]');
+      if (!Array.isArray(list)) throw new Error('--web-check 的檔案要是陣列 [{ taxId, ok, what, opener, src, parent }]');
       const res = await page.evaluate(async ({ rows }) => {
         let by = {};
         try { const j = JSON.parse(localStorage.getItem('web-check') || 'null'); if (j && j.by && typeof j.by === 'object') by = { ...j.by }; } catch (e) { by = {}; }
@@ -263,7 +263,7 @@ async function main() {
           const tax = String((r && r.taxId) || '').replace(/\D/g, '');
           if (tax.length !== 8 || typeof r.ok !== 'boolean') { bad += 1; continue; }
           const src = (Array.isArray(r.src) ? r.src : [r.src]).map((u) => String(u || '').trim()).filter((u) => /^https:\/\/[^\s"'<>]+$/.test(u)).slice(0, 3);
-          by[tax] = { ok: r.ok, what: String(r.what || '').slice(0, 80), opener: r.ok ? String(r.opener || '').slice(0, 120) : '', src, at: now, ...(r.ok ? {} : { why: ['沒資料', '讀不到', '分不清'].includes(r.why) ? r.why : '沒資料' }) };   // why：查不到的原因（網路上沒資料／網站讀不進去／同名分不清），之後統計要不要接別的抓網頁工具
+          by[tax] = { ok: r.ok, what: String(r.what || '').slice(0, 80), opener: r.ok ? String(r.opener || '').slice(0, 120) : '', src, at: now, ...(r.ok && ['listed', 'old'].includes(r.parent) ? { parent: r.parent } : {}), ...(r.ok ? {} : { why: ['沒資料', '讀不到', '分不清'].includes(r.why) ? r.why : '沒資料' }) };   // why：查不到的原因（網路上沒資料／網站讀不進去／同名分不清），之後統計要不要接別的抓網頁工具
           set += 1; if (r.ok) ok += 1; else no += 1;
         }
         // 半年前查的拿掉（公司會變，過一陣子可以再查）
@@ -459,7 +459,7 @@ async function main() {
       const ph = res.phones || {};
       line = `${today} 後台挑了 ${res.picked} 家（${src}${res.biz ? `；商行／企業社 ${res.biz}` : ''}${res.hiringPicked != null ? `；其中 104 徵才中 ${res.hiringPicked} 家` : ''}${res.area ? `；本命區 ${res.area[0]}、鄰近分公司 ${res.area[1]}、其他 ${res.area[2]}` : ''}${res.topic ? `；時事名單 ${res.topic.n} 家（${res.topic.name}，還剩 ${res.topic.left} 家）` : ''}${res.boost ? `；時事優先 ${res.boost.n} 家（${res.boost.names || '今天沒挑到'}；找名單裡對到 ${res.boost.matched} 家）` : ''}），排在 ${res.day}`
         + `${res.excluded ? `；剔除：成立 10 年以上 ${res.excluded.old}、規模不合 ${res.excluded.capital}、沒電話 ${res.excluded.phone}、不是目標的行業 ${res.excluded.industry}、營造／擴張 ${res.excluded.signal}、沒有需求證據 ${res.excluded.hiring}、收現金的商行 ${res.excluded.cash || 0}、拒絕往來／欠薪 ${res.excluded.risk || 0}、北北桃以外 ${res.excluded.area || 0}、網路查不到在做什麼 ${res.excluded.web || 0}` : ''}`
-        + `${res.later ? `；排最後（非必要不給）：運輸倉儲 ${res.later.logistics}、母公司是大企業 ${res.later.group}${res.later.person ? `、個人／診所名義第 2 家起 ${res.later.person}` : ''}${res.later.eng ? `、工程類第 4 家起 ${res.later.eng}` : ''}${res.later.web ? `、網路大概查不到 ${res.later.web}` : ''}${res.later.groupReg ? `；查董監事換掉 ${res.later.groupReg} 家（母公司是上市櫃或外商）` : ''}` : ''}`
+        + `${res.later ? `；排最後（非必要不給）：運輸倉儲 ${res.later.logistics}、母公司是大企業 ${res.later.group}${res.later.person ? `、個人／診所名義第 2 家起 ${res.later.person}` : ''}${res.later.eng ? `、工程類第 4 家起 ${res.later.eng}` : ''}${res.later.web ? `、網路大概查不到 ${res.later.web}` : ''}${res.later.oldParent ? `、母公司是老公司 ${res.later.oldParent}` : ''}${res.later.groupReg ? `；查董監事換掉 ${res.later.groupReg} 家（母公司是上市櫃或外商）` : ''}${res.later.groupOld ? `；查董監事換掉 ${res.later.groupOld} 家（母公司成立 15 年以上）` : ''}` : ''}`
         + `${res.lost > 0 ? `；${res.lost} 家匯入時比對到已在名單上，略過` : ''}`
         + `${ph.trade ? `；出進口電話表對到 ${ph.trade.found}/${ph.trade.tried}` : ''}${ph.google ? `，Google 地圖找到 ${ph.google.found}/${ph.google.tried}` : ''}`
         + `${res.gate ? `；挑的時候 Google 地圖查了 ${res.gate.tried} 家、查到 ${res.gate.found} 家${res.gate.error ? `（第一個錯：${res.gate.error}）` : ''}` : ''}`

@@ -861,6 +861,25 @@
     return { ok: true, corps: names, ids, foreign, haven: foreign.filter((n) => HAVEN_RE.test(n)) };
   }
 
+  // 版本 551：查一家公司的成立年（每日新名單看「母公司是不是成立 15 年以上的老公司」）。g0v 的核准設立日期是 { year, month, day }，也收字串
+  async function corpFounded(taxId) {
+    const id = String(taxId || '').replace(/\D/g, '');
+    if (!/^\d{8}$/.test(id)) return { ok: false, reason: '沒有統編' };
+    let res;
+    try { res = await fetch(`https://company.g0v.ronny.tw/api/show/${id}`, typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : {}); }
+    catch (err) { return { ok: false, reason: `連不上：${err && err.message ? err.message : err}` }; }
+    if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
+    let json = null;
+    try { json = await res.json(); } catch (e) { return { ok: false, reason: '回應不是 JSON' }; }
+    const d = (json && json.data) || {};
+    const raw = d['核准設立日期'];
+    let year = null;
+    if (raw && typeof raw === 'object') year = Number(raw.year) || null;
+    else if (raw) { const m = String(raw).match(/^(\d{2,4})/); if (m) { const n = Number(m[1]); year = n < 1000 ? n + 1911 : n; } }
+    if (!year || year < 1900) return { ok: false, reason: '查不到成立日期' };
+    return { ok: true, year };
+  }
+
   /*
    * 用負責人姓名查名下公司（使用者：「還有什麼能讓我做的嗎」→ 選「同一個老闆的其他公司」、「6也做」）。
    * 官方資料集 4B61A0F1 可以用 Responsible_Name 篩（2026/10 用 Actions 實測：林百里查得到廣達、雲達等 6 家），
@@ -889,7 +908,7 @@
   }
 
   global.Registry = {
-    corpHolders, isForeignCorp, companiesByOwner, maskedName,
+    corpHolders, corpFounded, isForeignCorp, companiesByOwner, maskedName,
     lookupByTaxId, lookupByName, lookupByKeyword, companyStem, lookupCompany, lookupBusiness, mapRow, toThousands, tidyDate,
     FULL_TAXID_BASE, LEGACY_TAXID_BASE,
     SOURCES, activeSources, getProxy, setProxy, checkProxy, probeDataset, probeNameQuery, probeBaseWithTaxId, PROBE_NAME, nameVariants,
