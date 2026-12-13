@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-06T08:48:06.723Z",
+ "generatedAt": "2026-12-13T08:13:47.813Z",
  "source": "https://data.gov.tw/dataset/6569",
  "file": "https://serv.gcis.nat.gov.tw/RDownLoad/Data/statistical/%E7%94%9F%E7%94%A2%E4%B8%AD%E5%B7%A5%E5%BB%A0%E6%B8%85%E5%86%8A.zip",
  "period": "11510",
@@ -8,14 +8,13 @@
   "臺北市"
  ],
  "months": 12,
- "inCity": 19524,
+ "inCity": 19528,
  "total": 948,
- "withPhone": 553,
- "bought": 179,
+ "withPhone": 558,
+ "bought": 180,
  "boughtMonths": 36,
- "rented": 164,
+ "rented": 166,
  "rentedMonths": 36,
- "registryOnly": true,
  "latestYm": "2026/11",
  "byYm": {
   "202403": 4,
@@ -82,6 +81,5 @@
    "path": "factory.csv",
    "rows": 948
   }
- ],
- "foundedAt": "2026-12-06T08:48:06.723Z"
+ ]
 }
