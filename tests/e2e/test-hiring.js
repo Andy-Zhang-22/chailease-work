@@ -25,7 +25,7 @@ const mk=(i)=>({id:`r${i}`,source:'A.csv',company:`主力${i}有限公司`,alias
  await ctx.route('**/leads/pcc/pcc.csv*',r=>r.fulfill({status:200,contentType:'text/csv',body:PCC}));
  const pg=await ctx.newPage({viewport:{width:1300,height:1100}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
  await pg.goto('http://localhost:9616/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
- await pg.evaluate(async({recs,head,rows})=>{ await window.Store.saveRecords(recs); ['registry-auto','daily-feed-auto','leads-hunt','auto-rebalance'].forEach(k=>localStorage.setItem(k,'0'));
+ await pg.evaluate(async({recs,head,rows})=>{ await window.Store.saveRecords(recs); ['registry-auto','daily-feed-auto','leads-hunt','auto-rebalance','feed-pause'].forEach(k=>localStorage.setItem(k,'0'));
    await window.Store.setSetting('hiring-candidates', JSON.stringify({day:'2026-10-27',at:Date.now(),head,list:[
      {key:'20000011',name:'甲一精密有限公司',src:'新設工廠',row:rows[0]},
      {key:'20000012',name:'乙二機械股份有限公司',src:'登記清冊',row:rows[1]},

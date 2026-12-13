@@ -1,4 +1,4 @@
-// 版本 551（使用者 12/11 看了刪除原因檢視「好」）：
+// 版本 554（使用者 12/11 看了刪除原因檢視「好」）：
 //   1. 董監事代表的公司成立 15 年以上（母公司是老公司）的排最後、換下一家
 //   2. 每晚上網查到母公司是上市櫃（web-check parent=listed）的排最後
 const { chromium } = require('playwright');
@@ -28,7 +28,7 @@ const G0V={'89000021':{'公司名稱':'某公司','董監事名單':[{'所代表
  const ctx=await br.newContext({viewport:{width:1300,height:1100},serviceWorkers:'block'});
  await ctx.addInitScript(`{ const real=Date; window.__now=new real('${TODAY}T09:00:00').getTime();
    class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; }`);
- await ctx.addInitScript(()=>{try{localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('leads-hunt','0'); localStorage.setItem('rate-filter-default','0'); localStorage.setItem('new-quota-rev','451');
+ await ctx.addInitScript(()=>{try{localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('leads-hunt','0'); localStorage.setItem('rate-filter-default','0'); localStorage.setItem('new-quota-rev','451'); localStorage.setItem('feed-pause','0');
    localStorage.setItem('web-check',JSON.stringify({at:1,by:{'89000023':{ok:true,what:'某上櫃公司的子公司',opener:'',src:[],parent:'listed',at:1}}}));}catch(e){} window.__feedGroupCheck=true;});
  await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
  await ctx.route('**/leads/pcc/index.json*',r=>r.fulfill({status:200,contentType:'application/json',body:IDX}));
