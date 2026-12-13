@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261211-550';
+  const APP_VERSION = '20261213-553';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3953,6 +3953,31 @@
     return wc && wc.ok === true ? 0 : 1;
   };
   window.webUnfound = webUnfound;   // 測試用
+  /*
+   * 學使用者手挑的（版本 553；使用者 12/13 看了約訪效率——系統挑的 203 家約到 11 家（5.4%）、他自己從找名單加的 91 家約到 12 家（13.2%）——
+   * 顧問會議建議「讓系統照你手挑的挑」「先主推剛做進出口、剛拿到補助，四種沒效的訊號先暫停」→「好」「照你說的做」）：
+   *   主推：剛做進出口（系統挑的打 40 家約到 5 家）、剛拿到研發／創業補助（打 11 家約到 2 家）排在同一區的最前面。
+   *   先暫停：有「剛得標」（打 25 家約 0）、「跟同業借」（打 30 家約 1）、「營造業」（打 12 家約 0）、「104 徵才中」（打 21 家約 0）這四種籤的先不挑，
+   *     除非同時是主推的，或是循環型（循環借款、經常得標——使用者 12/05 指定排前面，樣本太少看不出好壞，照留）。
+   *     是暫停不是刪掉：要恢復，把 FEED_PAUSED 裡那一條拿掉就好。找名單合併頁的籤、順序都沒動（mergeFeed 不改）。
+   *   資本額 10,000 仟以下的先：他手挑約到的 12 家對回去，看得出來的共同點只有這個——查得到資本額的 10 家全部在 10,000 仟以下；
+   *     兩群合起來，10,000 仟以下打 153 家約到 18 家，超過的打 86 家約到 2 家。行業、成立年、訊號都看不出一致的共同點，沒有硬加規則。
+   * 順序：本命區 → 上網查得到的 → 主推 → 資本額 10,000 仟以下 → 原本的順序（循環型 → 目標行業 → 成立 2～7 年且擴張 → 其他）。
+   * 上線後四週不動順序，用來源「每日新名單-日期」分上線前後比約訪率。
+   */
+  const FEED_PUSH_RE = /^(剛做進出口|剛拿到(研發|創業)補助)/;
+  const FEED_PAUSED = [/^剛得標/, /^跟同業借/, /^營造業/, /^104 徵才中/];
+  const FEED_SMALL_CAP = 10000000;
+  const isFeedPush = (c) => [...(c.signals || [])].some((x) => FEED_PUSH_RE.test(x));
+  // feed-pause＝'0' 整個關掉暫停（舊測試用剛得標當假資料；要全部恢復也可以用這個）
+  const feedPauseOn = () => { try { return localStorage.getItem('feed-pause') !== '0'; } catch (e) { return true; } };
+  const feedPausedOf = (c) => {
+    if (!feedPauseOn() || isFeedPush(c) || isRecurring(c)) return '';
+    const hit = [...(c.signals || [])].find((x) => FEED_PAUSED.some((re) => re.test(x)));
+    return hit ? String(hit).replace(/（.*$/, '') : '';
+  };
+  const feedSmallCap = (capital) => { const n = Number(capital) || 0; return n > 0 && n <= FEED_SMALL_CAP; };
+  window.isFeedPush = isFeedPush; window.feedPausedOf = feedPausedOf; window.feedSmallCap = feedSmallCap;   // 測試用
   const ENG_PER_DAY = 3;
   const ENG_NOTE_RE = /目標行業（工程）|營造業（有工地）/;
   const ENG_NAME_RE = /營造|裝潢|裝修/;   // 稅籍行業不是 41～43、名稱卻是營造廠、裝修公司的也算
@@ -4533,7 +4558,7 @@
        * 剔除幾家記在 summary.excluded，後台印出來。
        */
       const poolReady = !!(window.Hire104 && window.Hire104.poolInfo && window.Hire104.poolInfo().n > 0);
-      const excluded = { old: 0, capital: 0, phone: 0, industry: 0, signal: 0, hiring: 0, cash: 0, risk: 0, area: 0, web: 0 };
+      const excluded = { old: 0, capital: 0, phone: 0, industry: 0, signal: 0, hiring: 0, cash: 0, risk: 0, area: 0, web: 0, paused: 0 };
       const feedAddrOf = (c) => { for (const x of SRC) { const rec = c.recs[x.key]; if (rec && x.mod.cardFacts) { const f = x.mod.cardFacts(rec); if (f && f.address) return f.address; } } return ''; };
       // 後台 research=yes 時上網查訊號會順便看到官網、徵才頁的電話（版本 322）：那時沒電話的先留著，查完再決定
       const researchOn = typeof window.backendResearch === 'function' && window.researchDaily !== false;
@@ -4548,6 +4573,7 @@
         if (isRisky(c)) { excluded.risk += 1; return false; }   // 版本 481：拒絕往來廠商、欠薪
         if (!inNbt(feedAddrOf(c))) { excluded.area += 1; return false; }   // 版本 487：只給北北桃
         { const wc = webCheckOf(c.key); if (wc && wc.ok === false) { excluded.web += 1; return false; } }   // 版本 496：網路上查不到在做什麼的不給
+        if (feedPausedOf(c)) { excluded.paused += 1; return false; }   // 版本 553：剛得標、跟同業借、營造業、104 徵才中先暫停
         // 版本 451：沒有任何需求證據的不挑，不再因為「104 徵才中」放行（只靠徵才挑進來的打過 13 家 0 約訪）；徵財務主管、徵才擴編照舊算證據
         if (needTier(c) >= NEED_TIERS.length && !c.topic && !isRecurring(c) && !isYoungGrow(c)) { excluded.hiring += 1; return false; }   // 版本 458：對得上時事的算有證據
         return true;
@@ -4561,6 +4587,8 @@
       const areaRank = (n) => (n <= 1 ? 0 : n < 8 ? 1 : 2);
       const areaM = (c) => areaRank(c.branchRank);
       const areaB = (r) => areaRank(((window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null) || {}).branchRank);
+      // 版本 553：主推的先、資本額 10,000 仟以下的先，其他照原本的順序（下面再照本命區分群，群裡就是這個順序）
+      merged = merged.map((c, i) => [c, i]).sort((a, b) => Number(isFeedPush(b[0])) - Number(isFeedPush(a[0])) || Number(feedSmallCap(b[0].capital)) - Number(feedSmallCap(a[0].capital)) || a[1] - b[1]).map(([c]) => c);
       merged = merged.map((c, i) => [c, i]).sort((a, b) => areaM(a[0]) - areaM(b[0]) || a[1] - b[1]).map(([c]) => c);
       const mergedKeys = new Set(merged.map((c) => c.key));
       const bizKey = (r) => String(r.taxId || '').replace(/\D/g, '') || String(r.name || '').replace(/\s/g, '');
@@ -4583,7 +4611,7 @@
       if (window.Exclusion) bz = bz.filter((r) => { if (!window.Exclusion.lookup(r.taxId)) return true; excluded.risk += 1; return false; });
       bz = bz.filter((r) => { const wc = webCheckOf(r.taxId); if (!(wc && wc.ok === false)) return true; excluded.web += 1; return false; });   // 版本 496
       bz = bz.filter((r) => { if (r.invoice === false || CASH_CODE_RE.test(String(r.code || ''))) { excluded.cash += 1; return false; } return true; });
-      bz = bz.map((r, i) => [r, i]).sort((a, b) => areaB(a[0]) - areaB(b[0]) || fitB(b[0]) - fitB(a[0]) || Number(mobileB(b[0])) - Number(mobileB(a[0])) || a[1] - b[1]).map(([r]) => r);
+      bz = bz.map((r, i) => [r, i]).sort((a, b) => areaB(a[0]) - areaB(b[0]) || Number(feedSmallCap(b[0].capital)) - Number(feedSmallCap(a[0].capital)) || fitB(b[0]) - fitB(a[0]) || Number(mobileB(b[0])) - Number(mobileB(a[0])) || a[1] - b[1]).map(([r]) => r);
       const googleHits = new Map();   // 版本 428 起挑名單前不查 Google 地圖了；只剩上網查訊號時順便看到的電話（kind 'web'）會放進來
       const addrOf = (c) => { for (const x of SRC) { const rec = c.recs[x.key]; if (rec && x.mod.cardFacts) { const f = x.mod.cardFacts(rec); if (f && f.address) return f.address; } } return ''; };
       /*
@@ -4789,7 +4817,7 @@
       const multi = picks.filter(({ c }) => c.signals.size >= 2).length;
       const bySrcText = SRC.map((x) => (bySrc.get(x.key).length ? `${x.label} ${bySrc.get(x.key).length}` : '')).filter(Boolean).join('、');
       toast(`${more ? '再補了' : '今天挑了'} ${picked} 家（五頁揉合 ${picks.length} 家${multi ? `，其中 ${multi} 家同時有兩個以上訊號` : ''}${bySrcText ? `：${bySrcText}` : ''}${pickB.length ? `；商行／企業社 ${pickB.length} 家` : ''}${topic.rows.length ? `；時事名單 ${topic.rows.length} 家` : ''}），都排在${day === today ? '今天' : `下一個上班日 ${dateLabel(day)}`}${lost > 0 ? `；其中 ${lost} 家匯入時比對到已在名單上（同名），略過` : ''}${have > 0 && !more ? `；今天已有 ${have} 家排好，補到 ${newQuota()} 家` : ''}${skippedNoPhone ? `；沒電話的跳過 ${skippedNoPhone} 家` : ''}`);
-      const summary = { picked, got, lost, skippedNoPhone, excluded, later, hiringPicked: poolReady ? picks.filter((p) => isHiring(p.c)).length : null, tiers: picks.map((p) => needTier(p.c)), area: [0, 1, 2].map((g) => picks.filter((p) => areaM(p.c) === g).length + pickB.filter((r) => areaB(r) === g).length), day, have, quota: newQuota(), name, biz: pickB.length, topic: topic.rows.length ? { n: topic.rows.length, name: String(topic.q.topic || '時事'), left: topic.keep.length } : null,
+      const summary = { picked, got, lost, skippedNoPhone, excluded, later, push: { picked: picks.filter((p) => isFeedPush(p.c)).length, pool: merged.filter((c) => isFeedPush(c) && !c.later).length, small: picks.filter((p) => feedSmallCap(p.c.capital)).length + pickB.filter((r) => feedSmallCap(r.capital)).length, poolArea: [0, 1, 2].map((g) => merged.filter((c) => isFeedPush(c) && !c.later && areaM(c) === g).length), rest: merged.filter((c) => !isFeedPush(c) && !c.later).length, restArea: [0, 1, 2].map((g) => merged.filter((c) => !isFeedPush(c) && !c.later && areaM(c) === g).length) }, hiringPicked: poolReady ? picks.filter((p) => isHiring(p.c)).length : null, tiers: picks.map((p) => needTier(p.c)), area: [0, 1, 2].map((g) => picks.filter((p) => areaM(p.c) === g).length + pickB.filter((r) => areaB(r) === g).length), day, have, quota: newQuota(), name, biz: pickB.length, topic: topic.rows.length ? { n: topic.rows.length, name: String(topic.q.topic || '時事'), left: topic.keep.length } : null,
         boost: boost.themes.length ? { n: picks.filter((p) => p.c.topic).length, matched: boostMatched, names: [...new Set(picks.filter((p) => p.c.topic).map((p) => p.c.topic))].join('、') } : null, research, gate, hunt,
         bySrc: Object.fromEntries(SRC.map((x) => [x.label, bySrc.get(x.key).length]).filter(([, n]) => n)) };
       if (awaitPhones) summary.phones = await phonesDone;
