@@ -5219,7 +5219,7 @@
   const dealingDue = (r) => { const t = todayISO(); return !!r.nextDate && r.nextDate <= t && r.dueDoneOn !== t; };
   /** 這筆有沒有通過目前的條件；skip 指定「不算哪一組」，算該組晶片家數時用。 */
   function passesFilters(r, skip, terms) {
-    // 搜尋欄有字就只看字對不對得上，篩選、隱藏禁止推廣／中租往來全部不算（版本 554，使用者：「當我在搜尋欄找公司時，請忽略篩選的所有條件」）
+    // 搜尋欄有字就只看字對不對得上，篩選、隱藏禁止推廣／中租往來全部不算（版本 555，使用者：「當我在搜尋欄找公司時，請忽略篩選的所有條件」）
     // 篩選的設定沒動，字清掉就照原本的條件
     if (terms && terms.length) return terms.every((t) => r.blob.includes(t));
     const f = state.filters;
