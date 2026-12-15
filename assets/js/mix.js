@@ -86,6 +86,15 @@
       it.d.telFound = f || null;
     });
   }
+  /*
+   * 名單上刪掉的公司不列（版本 557；使用者 12/15：「我先加進主力名單後又刪除掉，怎麼會在找名單頁面中仍存在?」）：
+   * 合併好的那一份是快取，只有重新合併（重新整理、按「這家不用了」）才會把刪過的濾掉，所以加進名單又刪掉的那一家還留在畫面上、
+   * 還變回「加入客戶名單」。跟時事、電話一樣，每次切到這一頁、每次名單重畫都重標一次（app.js 的 deletedCompany，讀的是已排除的公司）。
+   */
+  function markDeleted() {
+    const of = typeof global.deletedCompany === 'function' ? global.deletedCompany : null;
+    items.forEach((it) => { it.del = !!(of && of(it.name, it.d.taxId)); });
+  }
   const COND = [
     ['branch', '我的分公司', (it) => it.d.branchKey === myBranch()],
     ['age', '成立 2～7 年', (it) => it.d.years != null && it.d.years >= 2 && it.d.years <= 7],
@@ -99,6 +108,7 @@
   const phoneKinds = (it) => (it.d.tel ? (isMobile(it.d.tel) ? ['Y', 'M'] : ['Y']) : ['N']);
   const PHONE = [['Y', '有電話'], ['M', '有手機'], ['N', '沒電話']];
   function passes(it, except) {
+    if (it.del) return false;   // 名單上刪過的（版本 557）
     if (!showHidden && isHid(it)) return false;
     if (except !== 'topic' && f.topic.size && !f.topic.has(it.topic)) return false;   // 時事：按了幾個主題就列這幾個主題對得上的（或）
     if (except !== 'src' && f.src.size && !it.facts.some((x) => f.src.has(x.key))) return false;
@@ -294,7 +304,7 @@
       items = got.map((it) => { const d = digest(it); return { ...it, d, blob: [it.name, d.taxId, d.address, d.tel, ...it.signals, ...it.facts.map((x) => `${x.label} ${x.info || ''}`)].join(' ').toLowerCase() }; });
     } catch (err) { console.error(err); toast(`新名單合併失敗：${err.message}`); items = []; }
     $('#mix-loading').hidden = true;
-    markTopics(); markFound();
+    markTopics(); markFound(); markDeleted();
     render();
   }
 
@@ -348,6 +358,7 @@
       return;
     }
     if ((global.srcHiddenVersion || 0) !== seenVersion) { loading = reload(); return; }
+    markDeleted();   // 名單上剛刪掉的不列（版本 557）
     markTopics(); markFound();   // 時事主題、上網查到的電話可能剛同步進來（版本 460、473）
     if (items && typeof global.mixMine === 'function') global.mixMine(items);   // 名單變了（別的分頁加的、同步拉的）重新比對（版本 336）
     render();
