@@ -1,4 +1,4 @@
-// 搜尋欄有字就不套篩選（版本 554，使用者：「當我在搜尋欄找公司時，請忽略篩選的所有條件」）：隱藏中租往來、隱藏禁止推廣、更多篩選裡的條件都不算；字清掉就照原本的條件
+// 搜尋欄有字就不套篩選（版本 555，使用者：「當我在搜尋欄找公司時，請忽略篩選的所有條件」）：隱藏中租往來、隱藏禁止推廣、更多篩選裡的條件都不算；字清掉就照原本的條件
 const { chromium } = require('playwright');
 const openFilters=async(p)=>p.evaluate(()=>{const f=document.querySelector('#filters');if(f&&!f.classList.contains('is-open'))document.querySelector('#btnFilters').click();});
 const http=require('http'),fs=require('fs'),path=require('path');
