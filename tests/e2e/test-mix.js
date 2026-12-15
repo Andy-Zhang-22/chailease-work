@@ -117,7 +117,12 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  await pg.evaluate(async()=>{ await window.Store.deleteRecord('x9'); await window.reloadRecords(); });
  await pg.evaluate(()=>window.switchTab('biz')); await pg.waitForTimeout(300);   // 版本 416：商行頁沒按鈕了，程式切過去當「別的地方」
  await pg.click('#subtabs .subtab[data-tab="mix"]'); await pg.waitForTimeout(800);
- chk((await ml.locator('.mix-add-one').count())===1, '從名單拿掉又變回可以加入');
+ // 版本 557：名單上刪掉的不列（以前留在畫面上、變回「加入客戶名單」）；收回排除才回來、可以再加入
+ chk((await ml.count())===0, '從名單刪掉的不再列');
+ await pg.evaluate(()=>window.liftCompany('名祿實業有限公司',''));
+ await pg.evaluate(()=>window.switchTab('biz')); await pg.waitForTimeout(300);
+ await pg.click('#subtabs .subtab[data-tab="mix"]'); await pg.waitForTimeout(800);
+ chk((await ml.locator('.mix-add-one').count())===1, '收回排除後又變回可以加入');
  // 跟我的名單比對：只看名單裡沒有的
  await pg.locator('#mix-fMine .chip:has-text("名單裡沒有")').click(); await pg.waitForTimeout(300);
  chk(JSON.stringify((await names()).sort())==='["名祿實業有限公司","老廠買房有限公司"]', `篩名單裡沒有：${(await names()).join('|')}`);
