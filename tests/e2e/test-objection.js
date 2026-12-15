@@ -1,5 +1,5 @@
 // 拒絕小抄（版本 546；使用者 2026/12/11 想培養「第二層思考」→「好你試看看」）：
-// 詳細頁四顆按鈕點開三行、可以就地改（同步設定 objection-tips）；記錄欄選「他說了哪一句」＋「我回了什麼」；
+// 詳細頁五顆按鈕點開三行、可以就地改（同步設定 objection-tips）；記錄欄選「他說了哪一句」＋「我回了什麼」；
 // 下次打開最上面提醒上次他說什麼、這次先問什麼；約到後提醒消失、小抄算得出記過幾次約到幾次；選「銀行還借得到」自動帶那句。
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -32,11 +32,15 @@ const SHOT=process.env.OBJ_SHOT||'';
    throw new Error(`打不開 ${name}`);
  };
 
- // 小抄：四顆，點開三行；再點一次收起來
+ // 小抄：五顆，點開三行；再點一次收起來
  await open('甲範例有限公司');
  const btns=await pg.locator('#drawerBody .obj-btns .obj-btn').allTextContents();
- chk(btns.join('|')==='利率太高|不缺錢|銀行額度還很多|資料寄來我看看', `四顆小抄按鈕：${btns.join('|')}`);
+ chk(btns.join('|')==='利率太高|不缺錢|銀行額度還很多|資料寄來我看看|老闆不在', `五顆小抄按鈕：${btns.join('|')}`);
  chk(!(await pg.isVisible('#drawerBody .obj-recall')), '沒記過拒絕的，最上面沒有提醒');
+ await pg.click('#drawerBody .obj-btn:has-text("老闆不在")');
+ const away=await pg.textContent('#drawerBody .obj-card');
+ chk(/他可能在想.*總機/.test(away) && /先反問這一句.*怎麼稱呼/.test(away), `老闆不在那張：${away.slice(0,120)}`);
+ if (SHOT) await pg.locator('#drawerBody .obj-sheet').screenshot({ path: `${SHOT}/6-電腦-老闆不在.png` });
  await pg.click('#drawerBody .obj-btn:has-text("利率太高")');
  const card=await pg.textContent('#drawerBody .obj-card');
  chk(/他可能在想/.test(card) && /你直接回答，他會/.test(card) && /先反問這一句.*用到幾成/.test(card), `點開三行：${card.slice(0,160)}`);
