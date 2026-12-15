@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261215-557';
+  const APP_VERSION = '20261215-558';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6436,6 +6436,9 @@
       const tax = String(c.taxId || '').replace(/\D/g, '');
       if (window.foundPhoneOf && window.foundPhoneOf(tax)) return;   // 上網查到電話的，打電話就好
       if (parked.has(tax || c.name)) return;   // 找不到電話、收起來的（版本 526）
+      // 名單上刪掉的不列（版本 558；使用者 12/15：「我加進主力名單後，撥打判斷後要刪除，但這邊仍留著」）：
+      // 候選池只載一次（walkInPool），載的時候濾過刪掉的，之後才刪的要在這裡再問一次，不然要重新整理才會消失
+      if (window.deletedCompany && window.deletedCompany(c.name, tax)) return;
       const v = mine.get(tax);
       if (v && (offLimits(v) || v.outcome === 'blocked' || (v.phones || []).length)) return;
       if (c.years != null && c.years >= window.Rules.AGE_OLD && c.kind !== '剛買廠房') return;
