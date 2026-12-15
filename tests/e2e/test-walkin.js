@@ -98,6 +98,16 @@ const SEED=[ mk('1','今天拜訪甲有限公司','新北市新莊區中正路10
  await r0.locator('button:has-text("加入名單")').click(); await pg.waitForTimeout(1200);
  const added = await pg.evaluate(()=> (window.customerViews ? window.customerViews() : []).some(v=>v.company==='甲同路精密有限公司'));
  chk(added, '加入名單後名單裡有這家');
+ // 版本 558：加進名單、打完判斷後刪掉 → 順路清單馬上不列（以前候選池是暫存的，要重新整理才會消失）
+ const addedId = await pg.evaluate(()=>window.customerViews().find(v=>v.company==='甲同路精密有限公司').id);
+ if (await pg.locator('#importer').isVisible()) { await pg.evaluate(()=>document.querySelector('#importer .drawer-close').click()); await pg.waitForTimeout(300); }
+ if (!(await pg.locator('#drawer').isVisible())) { await pg.evaluate((i)=>window.openCustomer(i),addedId); }
+ await pg.waitForSelector('#drawerBody h2');
+ await pg.locator('#drawerBody button:has-text("刪除這筆")').click(); await pg.waitForTimeout(300); await pg.click('.ask-overlay .btn:has-text("不是目標")'); await pg.waitForTimeout(1000);
+ chk(await pg.evaluate(()=>window.deletedCompany('甲同路精密有限公司','') && !window.customerViews().some(v=>v.company==='甲同路精密有限公司')), '名單上刪掉了、記成排除');
+ await pg.evaluate((d)=>window.openCalendar(d),TODAY); await pg.waitForTimeout(600);
+ nm=(await pg.locator('#paneCal .walkin-row .walkin-name').allTextContents()).join('|');
+ chk(nm.length>0 && !/甲同路/.test(nm), `加進名單又刪掉的，順路清單不再列：${nm}`);
  // 過去的日子不列
  await pg.evaluate(()=>window.openCalendar('2026-09-30')); await pg.waitForTimeout(500);
  chk((await pg.locator('#paneCal .walkin-row').count())===0, '過去的日子（去過的）不列順路上門');
