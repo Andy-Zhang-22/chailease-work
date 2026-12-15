@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261215-555';
+  const APP_VERSION = '20261215-556';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -5219,6 +5219,9 @@
   const dealingDue = (r) => { const t = todayISO(); return !!r.nextDate && r.nextDate <= t && r.dueDoneOn !== t; };
   /** 這筆有沒有通過目前的條件；skip 指定「不算哪一組」，算該組晶片家數時用。 */
   function passesFilters(r, skip, terms) {
+    // 搜尋欄有字就只看字對不對得上，篩選、隱藏禁止推廣／中租往來全部不算（版本 555，使用者：「當我在搜尋欄找公司時，請忽略篩選的所有條件」）
+    // 篩選的設定沒動，字清掉就照原本的條件
+    if (terms && terms.length) return terms.every((t) => r.blob.includes(t));
     const f = state.filters;
     // 「隱藏禁止推廣」對洽談狀態那組不算：禁打的家數還是要看得到，才知道藏了幾筆
     if (state.hideBlocked && r.blocked && skip !== 'outcome') return false;
@@ -5753,7 +5756,8 @@
     host.textContent = '';
     list.slice(0, state.limit).forEach((r) => host.append(card(r)));
 
-    $('#listSummary').textContent = `顯示 ${Math.min(state.limit, list.length)} / ${list.length} 筆`;
+    const searching = searchTerms().length > 0;
+    $('#listSummary').textContent = `顯示 ${Math.min(state.limit, list.length)} / ${list.length} 筆${searching ? '（搜尋全部名單，沒套篩選）' : ''}`;
     $('#btnMore').hidden = list.length <= state.limit;
     const empty = $('#emptyState');
     if (list.length) {
@@ -5767,7 +5771,11 @@
           el('p', { textContent: '按右上角「匯入 PDF」，選擇雲端硬碟裡的電話推廣名單 PDF。' })
         );
       } else {
-        empty.append(
+        if (searching) empty.append(
+          el('strong', { textContent: '名單裡找不到這幾個字' }),
+          el('p', { textContent: '已經找過全部名單（沒套篩選）。還沒加進名單的公司，到「找名單」分頁找。' })
+        );
+        else empty.append(
           el('strong', { textContent: '沒有符合條件的客戶' }),
           el('p', { textContent: '試著放寬篩選條件或清除搜尋。' })
         );
