@@ -549,7 +549,7 @@
     const cm = customerMap();
     const tel = (r) => (foundOf(r) ? foundOf(r).tel : '') || typed.get(r.key) || (global.Trade && global.Trade.telOf ? global.Trade.telOf(r.taxId) : '') || '';
     return rows.filter((r) => r.district === district && !mineOf(r, cm) && !isHid(r) && !deletedOf(r.name, r.taxId))
-      .map((r) => ({ kind: '商行', name: r.name, taxId: r.taxId, address: r.address, tel: tel(r), note: [r.inds[0] || '', r.owner ? `負責人 ${r.owner}` : ''].filter(Boolean).join('・'), add: () => addToList([r]) }))
+      .map((r) => ({ kind: '商行', name: r.name, taxId: r.taxId, address: r.address, tel: tel(r), capital: r.capital || 0, years: r.years, industry: (r.inds || []).filter(Boolean).join('、'), note: [r.inds[0] || '', r.owner ? `負責人 ${r.owner}` : ''].filter(Boolean).join('・'), add: () => addToList([r]) }))
       .sort((a, b) => Number(!!b.tel) - Number(!!a.tel))
       .slice(0, limit || 50);
   }
