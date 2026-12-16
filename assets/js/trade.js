@@ -400,7 +400,7 @@
     const cm = customerMap();
     return rows.filter((r) => r.district === district && r.tel && !mineOf(r, cm) && !isHid(r) && !deletedOf(r.name, r.taxId))
       .slice(0, limit || 50)
-      .map((r) => ({ kind: '出進口廠商', name: r.name, taxId: r.taxId, address: r.address, tel: r.tel, note: r.rep ? `代表人 ${r.rep}` : '', add: () => addToList([r]) }));
+      .map((r) => ({ kind: '出進口廠商', name: r.name, taxId: r.taxId, address: r.address, tel: r.tel, capital: r.capital || 0, years: r.years, note: r.rep ? `代表人 ${r.rep}` : '', add: () => addToList([r]) }));
   }
   /** 電話表載好之後，同步拿這個統編的電話（商行分頁「附近」用） */
   const telOf = (taxId) => { const tax = String(taxId || '').replace(/\D/g, ''); const p = phones && tax.length === 8 ? phones.get(tax) : null; return p ? p.tel : ''; };
