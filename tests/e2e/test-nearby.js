@@ -103,8 +103,21 @@ const SEED=[
  chk(await lr.locator('.copy-dot').count()===2, `公司名稱、電話各一顆複製鈕：${await lr.locator('.copy-dot').count()}`);
  await lr.locator('.tel-group .copy-dot').click(); await pg.waitForTimeout(200);
  chk(/已複製 0229901234/.test(await pg.textContent('#toast')) && (await pg.evaluate(()=>window.__copied.pop()))==='0229901234', `複製電話（純數字）：${await pg.textContent('#toast')}`);
- await lr.locator('b + .copy-dot').click(); await pg.waitForTimeout(200);
+ await lr.locator('.walkin-name + .copy-dot').click(); await pg.waitForTimeout(200);
  chk(/已複製：晨光貿易有限公司/.test(await pg.textContent('#toast')) && (await pg.evaluate(()=>window.__copied.pop()))==='晨光貿易有限公司', `複製公司名稱：${await pg.textContent('#toast')}`);
+ // 版本 560（使用者 12/16：「我想點公司名字就能看到資本額那些」）：點公司名在那一列底下展開資料，不用先加入名單
+ const info=lr.locator('.walkin-info');
+ chk(await info.isHidden() && /晨光貿易有限公司 ▸/.test(await lr.locator('.walkin-name').textContent()), '公司名是可以點的，資料先收著');
+ await lr.locator('.walkin-name').click(); await pg.waitForTimeout(600);
+ const it=(await info.textContent()).replace(/\s+/g,' ');
+ chk(await info.isVisible() && /統編70000001/.test(it) && /資本額12,000 仟/.test(it) && /成立7 年/.test(it) && /新北市新莊區中正路300號/.test(it) && /Google 搜尋/.test(it) && /地圖／街景/.test(it), `點公司名展開：統編、資本額（仟元）、成立幾年、地址、搜尋連結：${it}`);
+ chk(!(await pg.evaluate(()=>window.customerViews().some(v=>v.company==='晨光貿易有限公司'))), '只是看，沒有加進名單');
+ const lr2=det2.locator('.nearby-leads .nearby-row').nth(1);
+ await lr2.locator('.walkin-name').click(); await pg.waitForTimeout(600);
+ const it2=(await lr2.locator('.walkin-info').textContent()).replace(/\s+/g,' ');
+ chk(/統編91712817/.test(it2) && /資本額1,000 仟/.test(it2) && /成立3 年/.test(it2) && /做什麼室內裝潢工程/.test(it2), `商行也一樣，多一行做什麼：${it2}`);
+ await lr.locator('.walkin-name').click(); await pg.waitForTimeout(200);
+ chk(await info.isHidden() && /▸/.test(await lr.locator('.walkin-name').textContent()), '再點一次收起來');
  await det2.locator('.nearby-leads .nearby-row').first().locator('button:has-text("加入名單")').click(); await pg.waitForTimeout(1500);
  chk(await pg.evaluate(()=>window.customerViews().some(v=>v.company==='晨光貿易有限公司' && v.phoneRaw==='02-2990-1234')), '加入名單帶電話');
  chk((await pg.evaluate(()=>localStorage.getItem('nearby-leads')))==='1', '勾選記住');
