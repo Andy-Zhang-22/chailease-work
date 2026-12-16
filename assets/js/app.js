@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261215-560';
+  const APP_VERSION = '20261216-561';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6479,7 +6479,7 @@
    */
   const walkInReg = new Map();   // 統編 → 商工登記查詢的 Promise（同一頁面不重查）
   function toggleWalkInInfo(btn, c) {
-    const row = btn.closest('.walkin-row');
+    const row = btn.closest('.walkin-row, .nearby-row');   // 版本 560：詳細頁「連找名單的也列」那幾家也用這個
     const box = row && row.querySelector('.walkin-info');
     if (!box) return;
     const open = box.hidden;
@@ -6500,7 +6500,7 @@
       line('資本額', capSpan),
       line('成立', el('span', { textContent: c.years != null ? `${c.years} 年` : '—' })),
       c.industry ? line('做什麼', el('span', { textContent: c.industry })) : '',
-      c.what ? line(c.kinds.join('、'), el('span', { textContent: c.what })) : '',
+      c.what ? line((c.kinds || []).join('、'), el('span', { textContent: c.what })) : '',
       line('地址', el('span', { textContent: c.address || '—' })),
       el('div', { className: 'walkin-links' }, [
         el('a', { className: 'btn btn-tiny', href: `https://www.google.com/search?q=${q}`, target: '_blank', rel: 'noopener', textContent: 'Google 搜尋', title: '搜這家公司（官網、做什麼）' }),
@@ -6739,13 +6739,18 @@
       }
       const road = roadOf(origin);
       got.forEach((x) => { x.sameRoad = !!road && roadOf(x.address) === road; });
+      // 出進口廠商的清冊沒有行業，用統編對稅籍主行業補「做什麼」（載不到就不顯示那一行）
+      if (window.TaxInd && window.TaxInd.ensureData) { try { await window.TaxInd.ensureData(); } catch (e) { /* 沒稅籍檔就不補 */ } }
+      got.forEach((x) => { if (!x.industry && window.TaxInd && window.TaxInd.codeOf && /^\d{8}$/.test(String(x.taxId || ''))) { const code = window.TaxInd.codeOf(x.taxId); if (code) x.industry = window.TaxInd.nameOf(code) || ''; } });
       got.sort((a, b) => Number(b.sameRoad) - Number(a.sameRoad) || Number(!!b.tel) - Number(!!a.tel) || a.name.localeCompare(b.name, 'zh-Hant'));
       leadsHost.textContent = '';
       if (!got.length) { leadsHost.append(el('p', { className: 'muted', textContent: `找名單裡沒有在${r.district}、還不在名單上的。` })); return; }
       got.forEach((x) => {
         leadsHost.append(el('div', { className: 'nearby-row' }, [
           el('span', { className: 'badge badge-ind', textContent: x.kind }),
-          el('b', { textContent: x.name }),
+          // 版本 560（使用者 12/16：「我想點公司名字就能看到資本額那些」）：跟行事曆「順路可以進去」一樣，點公司名在這一列底下展開
+          // 統編、負責人（當場查商工登記）、資本額、成立幾年、做什麼、地址、Google 搜尋／地圖；只是看，不用先加入名單
+          el('button', { className: 'link-btn walkin-name', type: 'button', textContent: `${x.name} ▸`, 'aria-expanded': 'false', title: '看這家的資料（負責人、資本額、成立幾年…）', onclick: (e) => toggleWalkInInfo(e.currentTarget, x) }),
           // 複製鈕（使用者：「幫我新增複製鈕」）：公司名稱、電話各一顆，跟名單卡片一樣
           copyDot(x.name, `複製公司名稱 ${x.name}`, `已複製：${x.name}`),
           x.sameRoad ? el('span', { className: 'badge badge-up', textContent: '同一條路' }) : '',
@@ -6754,6 +6759,7 @@
             copyDot(x.tel.replace(/[^\d#]/g, ''), `複製電話 ${x.tel}`, `已複製 ${x.tel.replace(/[^\d#]/g, '')}`)]) : el('span', { className: 'muted', textContent: '沒電話' }),
           navLink(origin, x.address),
           el('button', { className: 'btn btn-tiny', type: 'button', textContent: '加入名單', onclick: async (e) => { e.target.disabled = true; try { await x.add(); } finally { e.target.textContent = '已加入'; } } }),
+          el('div', { className: 'walkin-info', hidden: true }),
         ]));
       });
     };
