@@ -858,7 +858,10 @@
     // 版本 534：法人代表的統編也帶回來（每日新名單拿去對上市櫃名單）；沒有統編的是 0
     const ids = [...new Set(list.map((x) => x && x['所代表法人']).filter(Array.isArray).map((x) => String(x[0] || '').replace(/\D/g, '')).filter((x) => /^\d{8}$/.test(x)))];
     const foreign = names.filter(isForeignCorp);
-    return { ok: true, corps: names, ids, foreign, haven: foreign.filter((n) => HAVEN_RE.test(n)) };
+    // 版本 565：統編跟名稱配成一對（自己加入的公司要提醒「母公司是誰」）
+    const holders = []; const seenH = new Set();
+    list.map((x) => x && x['所代表法人']).filter(Array.isArray).forEach((x) => { const hid = String(x[0] || '').replace(/\D/g, ''); if (/^\d{8}$/.test(hid) && !seenH.has(hid)) { seenH.add(hid); holders.push({ id: hid, name: String(x[1] || '').trim() }); } });
+    return { ok: true, corps: names, ids, holders, foreign, haven: foreign.filter((n) => HAVEN_RE.test(n)) };
   }
 
   // 版本 554：查一家公司的成立年（每日新名單看「母公司是不是成立 15 年以上的老公司」）。g0v 的核准設立日期是 { year, month, day }，也收字串
