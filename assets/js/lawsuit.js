@@ -96,7 +96,10 @@
     const note = (n) => { const k = nameKey(n); return big.get(k) === 'G' ? '（公家）' : big.get(k) === 'L' ? '（上市櫃）' : freq.has(k) ? `（近一年被 ${freq.get(k)} 家告）` : ''; };
     const line = (r, side) => {
       const who = r.others.length ? `${r.others.slice(0, 2).map((n) => n + (side === 'p' ? note(n) : '')).join('、')}${r.others.length > 2 ? ` 等 ${r.others.length} 家` : ''}` : (side === 'p' ? '對方不是公司或沒寫' : '原告不是公司');
-      return { date: r.date, text: `⚖ ${r.date.replace(/-/g, '/')} ${COURT[r.court] || r.court} ${r.no}（${KIND[r.kind] || ''}）：${side === 'p' ? `告 ${who} 要${TYPE[r.type]}` : `被 ${who} 告要${TYPE[r.type]}`}${r.amt ? `，${r.kind === 'J' ? '判給' : '請求'} ${money(r.amt)}` : ''}` };
+      // 這份文件本身沒寫金額（移轉管轄、命補正的裁定常這樣）：同一個對方、同一種款項的其他文件有寫就拿來用；都沒有就明講
+      const same = r.amt || !r.others.length ? 0 : maxAmt(x[side].filter((y) => y !== r && y.type === r.type && y.others.join('、') === r.others.join('、')));
+      const amt = r.amt ? `，${r.kind === 'J' ? '判給' : '請求'} ${money(r.amt)}` : same ? `，請求 ${money(same)}（同案另一份文件寫的）` : '，這份裁定沒寫金額';
+      return { date: r.date, text: `⚖ ${r.date.replace(/-/g, '/')} ${COURT[r.court] || r.court} ${r.no}（${KIND[r.kind] || ''}）：${side === 'p' ? `告 ${who} 要${TYPE[r.type]}` : `被 ${who} 告要${TYPE[r.type]}`}${amt}` };
     };
     const all = [...x.p.map((r) => line(r, 'p')), ...x.d.map((r) => line(r, 'd'))].sort((a, b) => (a.date < b.date ? 1 : -1));
     const out = all.slice(0, max).map((r) => r.text);
