@@ -48,7 +48,9 @@ test('變更歷程：近兩年增資幾次（同月算一次）、一年內遷�
       { db_updated_at: sec('2026-11-01'), old_value: [{ 姓名: '甲' }, { 姓名: '乙' }], new_value: [{ 姓名: '甲' }, { 姓名: '丙' }] },
     ],
   };
-  assert.deepEqual(changesOf(logs, now), { up: 2, upAt: '2026-03', move: '2026-09', board: '2026-11' });
+  // 版本 563：最近一次增資從多少到多少也記（實收資本額優先）
+  assert.deepEqual(changesOf(logs, now), { up: 2, upAt: '2026-03', cap: [10000000, 20000000], capAt: '2026-03', move: '2026-09', board: '2026-11' });
+  assert.deepEqual(changesOf({ '資本總額(元)': [{ db_updated_at: sec('2026-05-02'), old_value: '8,000,000', new_value: '12,000,000' }] }, now), { up: 1, upAt: '2026-05', cap: [8000000, 12000000], capAt: '2026-05' });
   // 董監只換持股、人沒變的不算；第一次登記（舊值空）的遷址不算
   const quiet = {
     董監事名單: [{ db_updated_at: sec('2026-11-01'), old_value: [{ 姓名: '甲', 出資額: 1 }], new_value: [{ 姓名: '甲', 出資額: 2 }] }],
@@ -78,4 +80,26 @@ test('網站的籤：⚠ 開頭的剔除類、其他是籤；臺北新北那份�
   assert.deepEqual(OpenFun.labelsOf('88000006'), ['近兩年增資（2 次，最近 2026/3）', '剛遷址（2026/9）', '剛換董監（2026/11）']);
   assert.deepEqual(OpenFun.labelsOf('88000007'), []);
   assert.deepEqual(OpenFun.eventsOf('88000006').map((x) => x.label), ['增資', '遷址']);
+});
+
+// 版本 563：營造廠可能升等（名稱有「營造」、近兩年增資跨過甲等 22,500 仟／乙等 12,000 仟的門檻）
+test('營造廠可能升等：跨過甲等、乙等門檻才標；補足修法差額、不是營造廠、沒跨過的不標', () => {
+  const { OpenFun } = loadModules(['exclusion', 'openfun']);
+  OpenFun._set(null, { ch: {
+    88000001: { up: 1, upAt: '2026-09', cap: [12000000, 22500000], capAt: '2026-09' },   // 乙 → 甲
+    88000002: { up: 1, upAt: '2026-05', cap: [5000000, 12000000], capAt: '2026-05' },    // 丙 → 乙
+    88000003: { up: 1, upAt: '2026-05', cap: [10000000, 12000000], capAt: '2026-05' },   // 補足差額（本來就是乙等）
+    88000004: { up: 1, upAt: '2026-05', cap: [30000000, 50000000], capAt: '2026-05' },   // 本來就超過甲等
+    88000005: { up: 1, upAt: '2026-05', cap: [12000000, 22500000], capAt: '2026-05' },   // 不是營造廠
+    88000006: { up: 1, upAt: '2026-05' },                                               // 舊資料沒有金額
+  } });
+  assert.deepEqual(OpenFun.gradeLabelsOf('88000001', '假甲營造股份有限公司'), ['營造廠可能升等（增資到甲等門檻・2026/9・12,000 → 22,500 仟）']);
+  assert.deepEqual(OpenFun.gradeLabelsOf('88000002', '假乙營造有限公司'), ['營造廠可能升等（增資到乙等門檻・2026/5・5,000 → 12,000 仟）']);
+  assert.deepEqual(OpenFun.gradeLabelsOf('88000003', '假丙營造有限公司'), []);
+  assert.deepEqual(OpenFun.gradeLabelsOf('88000004', '假丁營造有限公司'), []);
+  assert.deepEqual(OpenFun.gradeLabelsOf('88000005', '假戊科技有限公司'), []);
+  assert.deepEqual(OpenFun.gradeLabelsOf('88000006', '假己營造有限公司'), []);
+  // 合併頁的籤：有給名稱才多這一顆，沒給名稱跟以前一樣
+  assert.deepEqual(OpenFun.labelsOf('88000001', '假甲營造股份有限公司'), ['近兩年增資（1 次，最近 2026/9）', '營造廠可能升等（增資到甲等門檻・2026/9・12,000 → 22,500 仟）']);
+  assert.deepEqual(OpenFun.labelsOf('88000001'), ['近兩年增資（1 次，最近 2026/9）']);
 });
