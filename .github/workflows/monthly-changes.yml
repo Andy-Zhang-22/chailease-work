@@ -6,6 +6,10 @@ on:
   schedule:
     - cron: '7 19 17 * *'   # 每月 18 日台灣 03:07
   workflow_dispatch:
+    inputs:
+      all:
+        description: 'yes＝不管上次什麼時候查的，全部重查一次（版本 563 多記了增資前後的資本額）'
+        default: 'no'
   # 抓取程式或這份排程改了、合進 main 就跑一次（第一次上線也靠這個把資料抓進來）
   push:
     branches: [main]
@@ -36,8 +40,13 @@ jobs:
           node-version: '22'
 
       - name: 查變更歷程
+        env:
+          ALL_INPUT: ${{ inputs.all || 'no' }}
         run: |
-          node tools/fetch-changes.mjs --minutes 200 | tee fetch-changes.log
+          ALL=""
+          # 版本 563：多記了「最近一次增資從多少到多少」。舊資料沒有這一欄的時候（第一次上線）全部重查一次
+          if [ "$ALL_INPUT" = "yes" ] || ! grep -q '"cap":' leads/changes/index.json 2>/dev/null; then ALL="--all"; fi
+          node tools/fetch-changes.mjs --minutes 200 $ALL | tee fetch-changes.log
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-changes.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: 存回 repo

@@ -579,6 +579,28 @@
     if (a && fresh) return String(fresh.at) > String(a.at) ? fresh : a;
     return a || fresh || null;
   }
+  /*
+   * 得標變多（版本 563）：後台算好的小檔 leads/pcc/surge.json { by: { 統編: [年, 今年金額, 前兩年平均] } }，規則在 pcc-yearly.js surgeOf。
+   * 找名單合併頁、名單卡片標「得標變多（2026 年 71,660 仟・前兩年平均的 2.5 倍）」；只是參考用的籤，不改排序、不算需求證據。
+   */
+  let surge = null; let surgeLoading = null;
+  function ensureSurge() {
+    if (surge) return Promise.resolve(surge);
+    if (surgeLoading) return surgeLoading;
+    surgeLoading = fetch(`${DATA_BASE}surge.json?t=${Math.floor(Date.now() / 3600000)}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null)).catch(() => null)
+      .then((j) => { if (j && j.by) surge = j.by; return surge || {}; });
+    surgeLoading.finally(() => { surgeLoading = null; });
+    return surgeLoading;
+  }
+  /** 統編 → ['得標變多（…）'] 或 [] */
+  function surgeLabelsOf(taxId) {
+    const t = String(taxId || '').replace(/\D/g, '');
+    const a = surge && Object.prototype.hasOwnProperty.call(surge, t) ? surge[t] : null;
+    if (!a || !global.PccYearly) return [];
+    const prev = Number(a[2]) || 0; const amount = Number(a[1]) || 0;
+    return [global.PccYearly.surgeLabel({ year: a[0], amount, prev, times: prev ? Math.floor((amount / prev) * 10) / 10 : 0, first: !prev })];
+  }
   const liveRuns = new Map();
   /** 現算一家（同一家同時只算一次）；成功存進這台裝置，回 { at, y }；失敗回 null */
   function yearlyLive(taxId) {
@@ -601,5 +623,5 @@
     run.finally(() => liveRuns.delete(t));
     return run;
   }
-  global.Pcc = { ensureYearly, yearlyOf, yearlyLive, bigAward, show, ensureData, lookup, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, orgOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY };
+  global.Pcc = { ensureSurge, surgeLabelsOf, _setSurge: (by) => { surge = by || null; }, ensureYearly, yearlyOf, yearlyLive, bigAward, show, ensureData, lookup, dailyFacts, cardFacts, factsOf, toRecord, parseYm, monthsSinceYm, whenOf, ageOf, orgOf, toStandardCsv, noteFor, dailyCandidates, DAILY_PRIORITY };
 })(window);

@@ -77,6 +77,16 @@ export function plan(rows, by, today) {
   return out.sort((a, b) => a.tier - b.tier || b.n - a.n || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0));
 }
 
+/** 已算好的每年得標 → { 統編: [年, 今年金額(元), 前兩年平均(元；0＝前兩年沒得標)] }（純函式；規則在 pcc-yearly.js 的 surgeOf） */
+export function surgeTable(by, capOf, today) {
+  const out = {};
+  Object.keys(by).sort().forEach((t) => {
+    const x = PY.surgeOf(by[t], { today, capital: capOf.get(t) || 0 });
+    if (x) out[t] = [x.year, x.amount, x.prev];
+  });
+  return out;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
@@ -123,9 +133,14 @@ async function main() {
     return null;
   };
 
+  // 版本 563：得標變多（今年得標是前兩年平均的 2 倍以上）另外存一份小檔 surge.json，找名單與名單卡片只讀這份（yearly.json 近 1 MB，只有詳細頁才讀）
+  const capOf = new Map(rows.map((o) => [String(o['統編'] || '').replace(/\D/g, ''), Number(String(o['資本額'] || '').replace(/\D/g, '')) || 0]));
   const save = async () => {
     store = { generatedAt: new Date().toISOString(), source: `${PY.BASE}（用統編查得標的標案；規則見 assets/js/pcc-yearly.js）`, years: PY.KEEP_YEARS, by };
     await fs.writeFile(file, `${JSON.stringify(store)}\n`);
+    const surge = surgeTable(by, capOf, today);
+    await fs.writeFile(path.join(DIR, 'surge.json'), `${JSON.stringify({ generatedAt: store.generatedAt, by: surge })}\n`);
+    return Object.keys(surge).length;
   };
 
   let done = 0; let failed = 0; let streak = 0; let stopWhy = '';
@@ -144,10 +159,10 @@ async function main() {
     if (done % 50 === 0) { await save(); console.log(`  …算好 ${done} 家（請求 ${calls} 次）`); }
     await new Promise((res) => setTimeout(res, gap));
   }
-  await save();
+  const surgeN = await save();
   helper.stdin.end();
   const left = todo.length - done;
-  console.log(`→ 算好 ${done} 家、失敗 ${failed} 家、請求 ${calls} 次；拿掉過期 ${dropped} 家；還剩 ${Math.max(0, left)} 家${stopWhy ? `（${stopWhy}）` : ''}。yearly.json 共 ${Object.keys(by).length} 家`);
+  console.log(`→ 算好 ${done} 家、失敗 ${failed} 家、請求 ${calls} 次；拿掉過期 ${dropped} 家；還剩 ${Math.max(0, left)} 家${stopWhy ? `（${stopWhy}）` : ''}。yearly.json 共 ${Object.keys(by).length} 家；得標變多 ${surgeN} 家`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { console.error(e.message); process.exit(1); });
