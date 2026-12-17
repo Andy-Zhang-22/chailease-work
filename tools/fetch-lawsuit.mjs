@@ -12,6 +12,11 @@
  * 只留當事人是「公司」的（公司名稱全國不重複，網站用名稱對；自然人、行號、機關不留——repo 是公開的，不放個人姓名）。
  * 輸出：{ generatedAt, from, to, counts, cases: [[法院, 日期, 案號, 階段 F｜J｜O, 請求金額(元), [原告公司…], [被告公司…]]] }
  *   F＝剛起訴（補費／審查裁定）、J＝判決、O＝其他裁定。舊檔裡有的不重抓（用 法院|案號|日期 認），超過 KEEP_DAYS 的丟掉。
+ * 版本 564（使用者 12/17 看了還能加哪些訊號「好，照你說的做」「全部都做」）：
+ *   - 案由多抓「給付貨款」「給付承攬報酬」（貿易、製造、裝潢版的應收款卡住）；每筆最後多一格種類 E 工程款｜G 貨款｜C 承攬報酬（舊資料沒有＝E）。
+ *     新加的案由第一次自動補一整年（index.titles 記抓過哪些）。地院的通常案件本來就是 50 萬以上，不另設金額門檻。
+ *   - 當事人多留公家機關（政府、公所、部會局處、學校…；不是個人）；index.big＝{ 名稱: G 公家或公營｜L 上市櫃興櫃 }，
+ *     上市櫃用 leads/listed/companies.csv 的公司名稱對。告的對象是這兩種＝錢收得回來只是慢。
  * 用法：node tools/fetch-lawsuit.mjs [--days 45] [--probe]      --probe 只查一個月、印筆數，不寫檔
  */
 import fs from 'node:fs/promises';
@@ -22,7 +27,9 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 const BASE = 'https://judgment.judicial.gov.tw/FJUD/';
 const OUT = path.resolve('leads/lawsuit');
 export const COURTS = { TPD: '臺北', SLD: '士林', PCD: '新北', TYD: '桃園' };
-export const TITLE = '給付工程款';
+export const TITLES = { E: '給付工程款', G: '給付貨款', C: '給付承攬報酬' };
+export const FULL_DAYS = 380;
+const PARTIES = 3;   // 讀法的版本（改了就整份重抓）：1 只有公司、2 多留公家機關、3 金額多兩種寫法
 export const KEEP_DAYS = 400;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -67,6 +74,25 @@ export function companyOf(name) {
   if (/^(份|股份|有限)/.test(n)) return '';   // 斷行剩下的尾巴
   return /公司$/.test(n) && n.length >= 4 && n.length <= 30 ? n.replace(/台/g, '臺') : '';
 }
+const AGENCY_RE = /(政府|公所|國防部|交通部|經濟部|內政部|教育部|財政部|法務部|農業部|衛生福利部|環境部|文化部|數位發展部|勞動部|外交部|委員會|管理局|工程局|水利署|國營|國立|市立|縣立|公立|大學$|學校$|國民小學$|國民中學$|高級中學$|醫院$|工程處$|管理處$|養護工程分局$|分署$|機關$|司令部$|指揮部$|工程營產中心$)/;
+const STATE_RE = /^(臺灣電力|臺灣中油|臺灣自來水|臺灣糖業|中華郵政|臺灣港務|桃園國際機場|國營臺灣鐵路|臺灣鐵路|臺北大眾捷運|桃園大眾捷運|新北大眾捷運|臺灣高速鐵路)/;
+/** 公家機關的名稱（不是公司、不是個人）；不是回空字串 */
+export function agencyOf(name) {
+  const n = String(name || '').replace(/[\s\u3000]+/g, '').replace(/[（(].*$/, '').replace(/台/g, '臺');
+  if (n.length < 4 || n.length > 30 || /[）)]/.test(n) || /即|公司$|商行$|工程行$|企業社$|管理委員會$/.test(n)) return '';
+  return AGENCY_RE.test(n) ? n : '';
+}
+/** 當事人名稱 → 公司或公家機關；個人、行號回空字串 */
+export const partyOf = (name) => companyOf(name) || agencyOf(name);
+/** 所有當事人 → { 名稱: G｜L }：公家機關與公營事業 G、上市櫃興櫃 L（listedNames 是整理過的公司名稱 Set） */
+export function bigMap(cases, listedNames) {
+  const out = {};
+  new Set(cases.flatMap((c) => [...c[5], ...c[6]])).forEach((n) => {
+    if (agencyOf(n) || STATE_RE.test(n)) out[n] = 'G';
+    else if (listedNames && listedNames.has(n)) out[n] = 'L';
+  });
+  return out;
+}
 /** 純文字全文 → { p: [原告公司], q: [被告公司], amt: 請求金額(元) } */
 export function parseDoc(text) {
   const x = String(text || '');
@@ -80,15 +106,18 @@ export function parseDoc(text) {
     if (!name || !cur) continue;
     name = name.replace(/^即(反訴被告|反訴原告|被告|原告|附帶上訴人|附帶被上訴人|上訴人|被上訴人)/, '');
     if (/^(上訴人|被上訴人)/.test(name)) continue;
-    const c = companyOf(name);
+    const c = partyOf(name);
     if (c) (cur === '原告' ? P : D).push(c);
   }
   const z = x.replace(/[\s\u3000]+/g, '');
   // 補費裁定的抬頭只有原告，被告寫在「上列原告與被告○○間」
-  if (!D.length) { const m = z.match(/上列(?:原告|當事人)?與被告(.{2,60}?)(?:等)?間/); if (m) m[1].split(/[、，,]/).forEach((s) => { const c = companyOf(s); if (c) D.push(c); }); }
+  if (!D.length) { const m = z.match(/上列(?:原告|當事人)?與被告(.{2,60}?)(?:等)?間/); if (m) m[1].split(/[、，,]/).forEach((s) => { const c = partyOf(s); if (c) D.push(c); }); }
   const a = (z.match(new RegExp(`訴訟標的(?:金額|價額)[^。]{0,60}?新[臺台]幣[（(]?(?:下同)?[）)]?([${NUM_CH}]+)元`)) || [])[1];
   const b = (z.match(new RegExp(`主文[^。]{0,80}?應(?:連帶)?給付原告[^。]{0,40}?新[臺台]幣([${NUM_CH}]+)元`)) || [])[1];
-  const amt = Math.max(cnNum(a), cnNum(b));
+  // 版本 564（使用者 12/17「金額是多少怎麼沒有寫出來」）：沒寫訴訟標的金額的裁定，再找「起訴請求被告給付新臺幣…元」「上訴利益為新臺幣…元」
+  const c = (z.match(new RegExp(`(?:起訴|聲明|訴請|請求)[^。]{0,60}?給付[^。]{0,40}?新[臺台]幣[（(]?(?:下同)?[）)]?([${NUM_CH}]+)元`)) || [])[1];
+  const d = (z.match(new RegExp(`上訴利益[^。]{0,30}?新[臺台]幣[（(]?(?:下同)?[）)]?([${NUM_CH}]+)元`)) || [])[1];
+  const amt = Math.max(cnNum(a), cnNum(b)) || Math.max(cnNum(c), cnNum(d));
   return { p: [...new Set(P)], q: [...new Set(D)], amt: amt >= 10000 ? amt : 0 };   // 一萬以下多半是抓到裁判費
 }
 
@@ -149,13 +178,13 @@ async function req(url, opt = {}) {
   }
 }
 const hidden = (html, name) => (html.match(new RegExp(`name="${name.replace(/\$/g, '\\$')}"[^>]*value="([^"]*)"`)) || [])[1] || '';
-async function query(court, d1, d2) {
+async function query(court, title, d1, d2) {
   const form = await req(`${BASE}Default_AD.aspx`);
   const p = new URLSearchParams();
   ['__VIEWSTATE', '__VIEWSTATEGENERATOR', '__VIEWSTATEENCRYPTED', '__EVENTVALIDATION'].forEach((n) => p.set(n, hidden(form, n)));
   if (!p.get('__VIEWSTATE')) throw new Error('查詢頁沒有 __VIEWSTATE（網站改版或被擋）');
   Object.entries({ jud_court: court, jud_sys: 'V', jud_year: '', sel_judword: '常用字別', jud_case: '', jud_no: '', jud_no_end: '',
-    dy1: d1[0], dm1: d1[1], dd1: d1[2], dy2: d2[0], dm2: d2[1], dd2: d2[2], jud_title: TITLE, jud_jmain: '', jud_kw: '', KbStart: '', KbEnd: '',
+    dy1: d1[0], dm1: d1[1], dd1: d1[2], dy2: d2[0], dm2: d2[1], dd2: d2[2], jud_title: title, jud_jmain: '', jud_kw: '', KbStart: '', KbEnd: '',
     judtype: 'JUDBOOK', whosub: '1', 'ctl00$cp_content$btnQry': '送出查詢' }).forEach(([k, v]) => p.set(k, v));
   const html = await req(`${BASE}Default_AD.aspx`, { method: 'POST', body: p.toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: `${BASE}Default_AD.aspx` } });
   const q = (html.match(/qryresultlst\.aspx\?ty=JUDBOOK&(?:amp;)?q=([0-9a-f]+)/) || [])[1];
@@ -180,41 +209,54 @@ async function main() {
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - days * 86400e3).toISOString().slice(0, 10);
   if (probe) {
     const w = monthWindows(from, today).slice(-1)[0];
-    const rows = await query('TPD', w[0], w[1]);
-    console.log(`探路：臺北地院 ${w[0].join('.')}～${w[1].join('.')} 清單 ${rows.length} 筆`);
-    if (rows[0]) { const t = textOf(await req(`${BASE}data.aspx?ty=JD&id=${encodeURIComponent(rows[0].id)}`)); const d = parseDoc(t); console.log(`第一筆全文 ${t.length} 字、原告公司 ${d.p.length}、被告公司 ${d.q.length}、有金額 ${d.amt ? '是' : '否'}`); }
+    for (const [k, title] of Object.entries(TITLES)) {
+      const rows = await query('PCD', title, w[0], w[1]);
+      console.log(`探路：新北地院 ${w[0].join('.')}～${w[1].join('.')}「${title}」（${k}）清單 ${rows.length} 筆`);
+    }
     return;
   }
   let old = { cases: [] };
   try { old = JSON.parse(await fs.readFile(path.join(OUT, 'index.json'), 'utf8')); } catch (e) { /* 第一次 */ }
+  if (old.parties !== PARTIES) old = { cases: [] };   // 當事人的留法改過（版本 564 多留公家機關）：整份重抓
+  const had = new Set(old.titles || ((old.cases || []).length ? ['E'] : []));
+  const fullFrom = new Date(Date.parse(`${today}T00:00:00Z`) - FULL_DAYS * 86400e3).toISOString().slice(0, 10);
   const seen = new Set((old.cases || []).map(keyOf));
   const fresh = []; let listed = 0; let fetched = 0; let failed = 0;
-  for (const court of Object.keys(COURTS)) {
-    for (const [d1, d2] of monthWindows(from, today)) {
-      const rows = await query(court, d1, d2);
-      listed += rows.length;
-      for (const r of rows) {
-        const cs = caseOf(r.title);
-        if (!cs || seen.has(`${court}|${cs.no}|${r.date}`)) continue;
-        seen.add(`${court}|${cs.no}|${r.date}`);
-        try {
-          const d = parseDoc(textOf(await req(`${BASE}data.aspx?ty=JD&id=${encodeURIComponent(r.id)}`)));
-          fetched += 1;
-          if (d.p.length || d.q.length) fresh.push([court, r.date, cs.no, cs.kind, d.amt, d.p, d.q]);
-          else fresh.push([court, r.date, cs.no, cs.kind, 0, [], []]);   // 沒有公司當事人：留空殼，下次不重抓
-        } catch (e) { failed += 1; }
-        await sleep(350);
+  for (const [type, title] of Object.entries(TITLES)) {
+    const start = had.has(type) ? from : fullFrom;   // 新加的案由：補一整年
+    for (const court of Object.keys(COURTS)) {
+      for (const [d1, d2] of monthWindows(start, today)) {
+        const rows = await query(court, title, d1, d2);
+        listed += rows.length;
+        for (const r of rows) {
+          const cs = caseOf(r.title);
+          if (!cs || seen.has(`${court}|${cs.no}|${r.date}`)) continue;
+          seen.add(`${court}|${cs.no}|${r.date}`);
+          try {
+            const d = parseDoc(textOf(await req(`${BASE}data.aspx?ty=JD&id=${encodeURIComponent(r.id)}`)));
+            fetched += 1;
+            fresh.push([court, r.date, cs.no, cs.kind, d.p.length || d.q.length ? d.amt : 0, d.p, d.q, type]);   // 沒有當事人的留空殼，下次不重抓
+          } catch (e) { failed += 1; }
+          await sleep(350);
+        }
+        await sleep(400);
       }
-      await sleep(400);
     }
   }
   const cases = mergeCases(old.cases, fresh, today);
+  let listedNames = null;
+  try {
+    const csv = await fs.readFile(path.resolve('leads/listed/companies.csv'), 'utf8');
+    listedNames = new Set(csv.split(/\r?\n/).slice(1).map((l) => companyOf(l.split(',')[2])).filter(Boolean));
+  } catch (e) { /* 沒有上市櫃名單就只標公家 */ }
+  const big = bigMap(cases, listedNames);
   const names = (i) => new Set(cases.flatMap((c) => c[i])).size;
-  const index = { generatedAt: new Date().toISOString(), title: TITLE, courts: COURTS, from: cases.length ? cases[cases.length - 1][1] : from, to: cases.length ? cases[0][1] : today,
-    counts: { docs: cases.length, plaintiffs: names(5), defendants: names(6) }, cases };
-  console.log(`工程款訴訟：清單 ${listed} 筆、新抓全文 ${fetched}、失敗 ${failed}；合計 ${cases.length} 份（原告公司 ${index.counts.plaintiffs}、被告公司 ${index.counts.defendants}），最新 ${index.to}`);
+  const byType = {}; cases.forEach((c) => { const t = c[7] || 'E'; byType[t] = (byType[t] || 0) + 1; });
+  const index = { generatedAt: new Date().toISOString(), parties: PARTIES, titles: Object.keys(TITLES), courts: COURTS, from: cases.length ? cases[cases.length - 1][1] : from, to: cases.length ? cases[0][1] : today,
+    counts: { docs: cases.length, plaintiffs: names(5), defendants: names(6), byType, big: Object.keys(big).length }, big, cases };
+  console.log(`法院訴訟：清單 ${listed} 筆、新抓全文 ${fetched}、失敗 ${failed}；合計 ${cases.length} 份（${Object.entries(byType).map(([k, v]) => `${TITLES[k]} ${v}`).join('、')}；原告 ${index.counts.plaintiffs}、被告 ${index.counts.defendants}、公家或上市櫃 ${index.counts.big}），最新 ${index.to}`);
   if (failed > Math.max(5, fetched / 5)) throw new Error('失敗太多，不寫檔');
-  if (!fresh.length && (old.cases || []).length === cases.length) { console.log('沒有新的，不寫檔'); return; }
+  if (!fresh.length && old.big && (old.cases || []).length === cases.length && JSON.stringify(old.big) === JSON.stringify(big)) { console.log('沒有新的，不寫檔'); return; }
   await fs.mkdir(OUT, { recursive: true });
   await fs.writeFile(path.join(OUT, 'index.json'), `${JSON.stringify(index)}\n`);
 }

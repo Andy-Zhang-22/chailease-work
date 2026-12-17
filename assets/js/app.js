@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261217-563';
+  const APP_VERSION = '20261217-564';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1388,7 +1388,7 @@
     out.riskTitle = out.risk.length ? window.Exclusion.titleOf(out.taxId) : '';
     // 版本 536：歐噴的全國欠薪、重大欠稅、破產／清算、金管會裁罰也標
     if (window.OpenFun) { const more = window.OpenFun.labelsOf(out.taxId).filter((x) => /^⚠ /.test(x)); if (more.length) { out.risk = out.risk.concat(more); out.riskTitle = [out.riskTitle, more.map((x) => x.slice(2)).join('、')].filter(Boolean).join('；'); } }
-    // 版本 562：工程款訴訟（司法院裁判書，用公司全名對）——當原告＝有工程款卡在別人那裡、當被告＝被人討工程款；只標出來給使用者參考
+    // 版本 562：工程款訴訟（司法院裁判書，用公司全名對）——當原告＝有工程款卡在別人那裡、當被告＝被人討工程款；只標出來給使用者參考（版本 564：加貨款、承攬報酬、告公家或上市櫃、常被告）
     out.suits = window.Lawsuit ? window.Lawsuit.labelsOf(out.company) : [];
     // 版本 563（使用者 12/17「全部都做」）：得標變多（今年得標是前兩年平均的 2 倍以上）、營造廠可能升等（增資跨過甲等／乙等門檻）；一樣只標出來給使用者參考
     out.refs = [...(window.Pcc && window.Pcc.surgeLabelsOf ? window.Pcc.surgeLabelsOf(out.taxId) : []), ...(window.OpenFun && window.OpenFun.gradeLabelsOf ? window.OpenFun.gradeLabelsOf(out.taxId, out.company) : [])];
