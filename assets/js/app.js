@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261217-561';
+  const APP_VERSION = '20261217-562';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1388,7 +1388,7 @@
     out.riskTitle = out.risk.length ? window.Exclusion.titleOf(out.taxId) : '';
     // 版本 536：歐噴的全國欠薪、重大欠稅、破產／清算、金管會裁罰也標
     if (window.OpenFun) { const more = window.OpenFun.labelsOf(out.taxId).filter((x) => /^⚠ /.test(x)); if (more.length) { out.risk = out.risk.concat(more); out.riskTitle = [out.riskTitle, more.map((x) => x.slice(2)).join('、')].filter(Boolean).join('；'); } }
-    // 版本 561：工程款訴訟（司法院裁判書，用公司全名對）——當原告＝有工程款卡在別人那裡、當被告＝被人討工程款；只標出來給使用者參考
+    // 版本 562：工程款訴訟（司法院裁判書，用公司全名對）——當原告＝有工程款卡在別人那裡、當被告＝被人討工程款；只標出來給使用者參考
     out.suits = window.Lawsuit ? window.Lawsuit.labelsOf(out.company) : [];
     out.chattelKinds = out.chattel.length
       ? ['has', out.chattelNext && out.chattelNext.days <= 92 ? 'm3' : '', out.chattelNext && out.chattelNext.days <= 366 ? 'm12' : ''].filter(Boolean)
@@ -3889,7 +3889,7 @@
     window.Fx ? window.Fx.ensureData().catch(() => null) : null,   // 版本 523：可談外幣
     window.GovNews ? window.GovNews.ensureData().catch(() => null) : null,   // 版本 535：政府公告
     window.OpenFun ? window.OpenFun.ensureData().catch(() => null) : null,   // 版本 536：歐噴其他資料、公司變更歷程
-    window.Lawsuit ? window.Lawsuit.ensureData().catch(() => null) : null,   // 版本 561：工程款訴訟
+    window.Lawsuit ? window.Lawsuit.ensureData().catch(() => null) : null,   // 版本 562：工程款訴訟
   ]);
   /*
    * 每日新名單的規模門檻（版本 436；使用者 11/18：「你自動挑選的名單都是小企業居多」「我基本上要找可以貸放的額度是800-3000萬的客戶」「請以這樣的基準給我相對應的客戶名單」）：
@@ -4080,7 +4080,7 @@
       if (tax && window.GovNews) window.GovNews.labelsOf(tax).forEach((s) => c.signals.add(s));
       // 版本 536（使用者 12/08「都做」）：近兩年增資、剛遷址、剛換董監、剛推預售屋、縣市補助（只是籤）；⚠ 全國欠薪、重大欠稅、破產清算、金管會裁罰（每日新名單剔除）
       if (tax && window.OpenFun) window.OpenFun.labelsOf(tax).forEach((s) => c.signals.add(s));
-      // 版本 561（使用者 12/17「作為一個訊號讓我參考」）：工程款訴訟的原告／被告標「討工程款（…）」「被討工程款（…）」；只是籤，不改排序、不算需求證據、不剔除
+      // 版本 562（使用者 12/17「作為一個訊號讓我參考」）：工程款訴訟的原告／被告標「討工程款（…）」「被討工程款（…）」；只是籤，不改排序、不算需求證據、不剔除
       if (window.Lawsuit) window.Lawsuit.labelsOf(c.name).forEach((s) => c.signals.add(s));
       // 版本 491：稅籍主行業補上（動保、標案、進出口、登記清冊本來沒有或只有大類），對得上目標行業的標「目標行業（工程／貿易／AI 硬體）」
       c.indCode = tax && window.TaxInd ? window.TaxInd.codeOf(tax) : '';
@@ -7181,7 +7181,7 @@
       // 近三件（版本 425；使用者：「能查到他歷史決標的案件有哪些嗎」→「近期三個標案就好」）：第一件就是上面那行，再列第二、三件
       (a.recent || []).slice(1).forEach((x) => body.append(el('p', { className: 'muted award-prev', textContent: `　↳ ${awardDateLabel(x)}：${[x.agency, x.tender ? `「${x.tender}」` : ''].filter(Boolean).join('')}${x.amount ? `，決標 ${wanLabel(x.amount)}` : ''}` })));
     }
-    // 工程款訴訟（版本 561；使用者 12/17「作為一個訊號讓我參考」）：近一年北北桃四個地院，一份文件一行，最新的在前
+    // 工程款訴訟（版本 562；使用者 12/17「作為一個訊號讓我參考」）：近一年北北桃四個地院，一份文件一行，最新的在前
     if (window.Lawsuit) window.Lawsuit.linesOf(r.company).forEach((t) => body.append(el('p', { className: 'muted suit-line', textContent: t })));
     // 近年每年得標金額（版本 508；使用者 2026/12/07「好，你試試」）：只算它自己得標的、變更設計另列、預約／開口契約講明是上限。
     // 後台算好的直接顯示；剛得標、後台還沒輪到的，打開時當場算（約 10 秒，存在這台裝置）。不是得標廠商的不查。
@@ -11129,7 +11129,7 @@ export default {
     }
     // 排除訊號（版本 481）：名單上的客戶是拒絕往來廠商、欠薪的，卡片標 ⚠
     if (window.Exclusion) window.Exclusion.ensureData().then(() => { chattelVersion += 1; render(); }).catch(() => {});
-    // 工程款訴訟（版本 561）：名單上的客戶有告人或被告要工程款的，卡片標 ⚖
+    // 工程款訴訟（版本 562）：名單上的客戶有告人或被告要工程款的，卡片標 ⚖
     if (window.Lawsuit) window.Lawsuit.ensureData().then(() => { chattelVersion += 1; render(); }).catch(() => {});
     // 版本 461：產業名單（補助、新商辦）、出進口、104 池子也在背景載——名單上的老客戶之後有新動靜才標得出「📈 有新變化」。晚幾秒再載，不擋開場
     setTimeout(() => {
