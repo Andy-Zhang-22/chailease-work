@@ -41,8 +41,31 @@
     return Object.values(x).some(Boolean) ? x : null;
   }
   const ym = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})/); return m ? `${m[1]}/${+m[2]}` : ''; };
-  /** 合併頁、卡片的訊號字 */
-  function labelsOf(taxId) {
+  /*
+   * 營造廠可能要升等（版本 563；使用者 12/17「全部都做」第 7 項：營造業升等＝準備接更大的案子，銀行額度常跟不上）。
+   * 營造業的等級名冊（國土署營造業資訊系統）程式連不到，沒有逐家的升等公告；改用看得到的：營造業法施行細則第 4 條的資本額門檻
+   * （甲等 22,500 仟、乙等 12,000 仟），名稱有「營造」的公司近兩年增資「跨過」門檻＝多半是在準備升等。
+   *   乙等：從未達 10,000 仟增到 12,000 仟以上（10,000～12,000 之間增上來的是 107 年修法後補足差額，不算）；甲等：從未達 22,500 仟增到以上。
+   * 只是推測（要升等還要年資、業績、評鑑），籤上寫「可能」。回 { grade: '甲等'|'乙等', at, from, to } 或 null。
+   */
+  const GRADE_A = 22500000; const GRADE_B = 12000000; const GRADE_B_OLD = 10000000;
+  function gradeUpOf(taxId, name) {
+    if (!/營造/.test(String(name || ''))) return null;
+    const ch = pick(data.ch && data.ch.ch, clean(taxId));
+    const cap = ch && Array.isArray(ch.cap) ? ch.cap : null;
+    if (!cap) return null;
+    const from = Number(cap[0]) || 0; const to = Number(cap[1]) || 0;
+    const grade = from < GRADE_A && to >= GRADE_A ? '甲等' : from < GRADE_B_OLD && to >= GRADE_B ? '乙等' : '';
+    return grade ? { grade, at: ch.capAt || ch.upAt || '', from, to } : null;
+  }
+  const qian = (yuan) => Math.round(yuan / 1000).toLocaleString('en-US');
+  /** 「營造廠可能升等（增資到甲等門檻・2026/9・12,000 → 22,500 仟）」 */
+  function gradeLabelsOf(taxId, name) {
+    const g = gradeUpOf(taxId, name);
+    return g ? [`營造廠可能升等（增資到${g.grade}門檻${ym(g.at) ? `・${ym(g.at)}` : ''}・${qian(g.from)} → ${qian(g.to)} 仟）`] : [];
+  }
+  /** 合併頁、卡片的訊號字（name 有給才看營造廠升等） */
+  function labelsOf(taxId, name) {
     const x = lookup(taxId);
     if (!x) return [];
     const exWage = global.Exclusion && global.Exclusion.lookup ? (global.Exclusion.lookup(taxId) || {}).wage : null;   // 臺北、新北那份已經標了就不重複
@@ -52,6 +75,7 @@
       x.court ? `⚠ 破產／清算（${ym(x.court.d)}）` : '',
       x.fsc ? `⚠ 金管會裁罰（${ym(x.fsc.d)}）` : '',
       x.ch && x.ch.up ? `近兩年增資（${x.ch.up} 次，最近 ${ym(x.ch.upAt)}）` : '',
+      ...(name ? gradeLabelsOf(taxId, name) : []),
       x.ch && x.ch.move ? `剛遷址（${ym(x.ch.move)}）` : '',
       x.ch && x.ch.board ? `剛換董監（${ym(x.ch.board)}）` : '',
       x.presale ? `剛推預售屋（${x.presale.name ? `${x.presale.name} ` : ''}${ym(x.presale.d)}）` : '',
@@ -70,5 +94,5 @@
   }
   const info = () => ({ of: data.of ? { at: data.of.generatedAt, counts: data.of.counts || {} } : null, ch: data.ch ? { at: data.ch.generatedAt, counts: data.ch.counts || {} } : null });
   const _set = (of, ch) => { data.of = of || null; data.ch = ch || null; loading = null; };   // 測試用
-  global.OpenFun = { ensureData, lookup, labelsOf, eventsOf, info, _set };
+  global.OpenFun = { ensureData, lookup, labelsOf, gradeUpOf, gradeLabelsOf, eventsOf, info, _set };
 })(window);

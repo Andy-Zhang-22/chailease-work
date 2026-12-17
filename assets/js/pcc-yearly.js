@@ -172,7 +172,41 @@
     return { main: `📊 近年得標（只算它自己得標的）：${years.map(part).join('｜')}`, note: notes.join('；') };
   }
 
-  const api = { BASE, KEEP_YEARS, parseAmount, wonCases, amountFromDetail, summarize, compute, lines, wan };
+  /*
+   * 得標變多（版本 563；使用者 12/17 問還有什麼訊號 →「好，照你說的做」「全部都做」第 4 項：手上的案子突然變多，要先墊材料和保證金）。
+   * 用上面算好的每年得標金額：今年自己得標的新合約（扣掉預約／開口契約，那是上限不是要先墊的錢；變更設計不算）
+   *   ≥ 5,000 仟，而且是前兩年平均的 2 倍以上；前兩年完全沒得標的另外講「前兩年沒得標」。
+   *   知道資本額時，還要今年得標 ≥ 資本額（對它自己的規模來說才算多）。
+   * 上半年今年的數字還小，今年不符合就看去年整年（對再前兩年）。只是參考用的籤：不改排序、不算需求證據。
+   * 回 { year, amount, prev, times, first } 或 null。
+   */
+  const SURGE_TIMES = 2; const SURGE_FLOOR = 5000000;
+  function surgeOf(s, opts) {
+    if (!s || !s.y) return null;
+    const o = opts || {};
+    const today = String(o.today || s.at || '');
+    const thisYear = Number(today.slice(0, 4)) || new Date().getFullYear();
+    const month = Number(today.slice(5, 7)) || 12;
+    const cap = Number(o.capital) || 0;
+    const firm = (yr) => { const b = s.y[yr]; return b ? Math.max(0, (b.n || 0) - (b.o || 0)) : 0; };
+    const any = (yr) => { const b = s.y[yr]; return !!(b && (b.n || b.c)); };
+    const tryYear = (yr) => {
+      const cur = firm(yr);
+      if (cur < SURGE_FLOOR || (cap && cur < cap)) return null;
+      const prev = (firm(yr - 1) + firm(yr - 2)) / 2;
+      if (!prev) return any(yr - 1) || any(yr - 2) ? null : { year: yr, amount: cur, prev: 0, times: 0, first: true };   // 前兩年只有開口契約的比不出來，不標
+      if (cur < SURGE_TIMES * prev) return null;
+      return { year: yr, amount: cur, prev: Math.round(prev), times: Math.floor((cur / prev) * 10) / 10, first: false };
+    };
+    return tryYear(thisYear) || (month <= 6 ? tryYear(thisYear - 1) : null);
+  }
+  /** 籤的字：「得標變多（2026 年 71,660 仟・前兩年平均的 2.5 倍）」「得標變多（2026 年 12,000 仟・前兩年沒得標）」 */
+  function surgeLabel(x) {
+    if (!x) return '';
+    return `得標變多（${x.year} 年 ${wan(x.amount)}・${x.first ? '前兩年沒得標' : `前兩年平均的 ${x.times.toLocaleString('en-US')} 倍`}）`;
+  }
+
+  const api = { BASE, KEEP_YEARS, parseAmount, wonCases, amountFromDetail, summarize, compute, lines, wan, surgeOf, surgeLabel };
   global.PccYearly = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
