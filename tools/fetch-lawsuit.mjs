@@ -29,6 +29,7 @@ const OUT = path.resolve('leads/lawsuit');
 export const COURTS = { TPD: '臺北', SLD: '士林', PCD: '新北', TYD: '桃園' };
 export const TITLES = { E: '給付工程款', G: '給付貨款', C: '給付承攬報酬' };
 export const FULL_DAYS = 380;
+const PARTIES = 2;   // 當事人留法的版本：1 只有公司、2 多留公家機關
 export const KEEP_DAYS = 400;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -213,6 +214,7 @@ async function main() {
   }
   let old = { cases: [] };
   try { old = JSON.parse(await fs.readFile(path.join(OUT, 'index.json'), 'utf8')); } catch (e) { /* 第一次 */ }
+  if (old.parties !== PARTIES) old = { cases: [] };   // 當事人的留法改過（版本 563 多留公家機關）：整份重抓
   const had = new Set(old.titles || ((old.cases || []).length ? ['E'] : []));
   const fullFrom = new Date(Date.parse(`${today}T00:00:00Z`) - FULL_DAYS * 86400e3).toISOString().slice(0, 10);
   const seen = new Set((old.cases || []).map(keyOf));
@@ -247,7 +249,7 @@ async function main() {
   const big = bigMap(cases, listedNames);
   const names = (i) => new Set(cases.flatMap((c) => c[i])).size;
   const byType = {}; cases.forEach((c) => { const t = c[7] || 'E'; byType[t] = (byType[t] || 0) + 1; });
-  const index = { generatedAt: new Date().toISOString(), titles: Object.keys(TITLES), courts: COURTS, from: cases.length ? cases[cases.length - 1][1] : from, to: cases.length ? cases[0][1] : today,
+  const index = { generatedAt: new Date().toISOString(), parties: PARTIES, titles: Object.keys(TITLES), courts: COURTS, from: cases.length ? cases[cases.length - 1][1] : from, to: cases.length ? cases[0][1] : today,
     counts: { docs: cases.length, plaintiffs: names(5), defendants: names(6), byType, big: Object.keys(big).length }, big, cases };
   console.log(`法院訴訟：清單 ${listed} 筆、新抓全文 ${fetched}、失敗 ${failed}；合計 ${cases.length} 份（${Object.entries(byType).map(([k, v]) => `${TITLES[k]} ${v}`).join('、')}；原告 ${index.counts.plaintiffs}、被告 ${index.counts.defendants}、公家或上市櫃 ${index.counts.big}），最新 ${index.to}`);
   if (failed > Math.max(5, fetched / 5)) throw new Error('失敗太多，不寫檔');
