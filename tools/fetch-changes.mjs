@@ -6,9 +6,9 @@
  *   _change_logs：{ 欄位: [{ db_updated_at（秒）, old_value, new_value }] }，12/08 在 Actions 探路確認；時間是 g0v 抓到變更的時間（通常晚幾天）。
  *   以前的「剛增資」只看留著的幾期變更清冊（leads/1xxxx）；這裡看得到更久以前的。
  * 候選跟可談外幣同一份（tools/fetch-fx.mjs buildPool：北北桃、資本額 500 萬～未達 5 億、成立 15 年內）；每家 30 天重查一次，時間到就停、下次接著查。
- * 寫 { generatedAt, counts, checked: { 統編: 'YYYY-MM-DD' }, ch: { 統編: { up, upAt, move, board } } }（只有統編、次數、年月；記錄只印筆數）。
+ * 寫 { generatedAt, counts, checked: { 統編: 'YYYY-MM-DD' }, ch: { 統編: { up, upAt, cap: [最近一次增資前, 後]（元，版本 563）, capAt, move, board } } }（只有統編、次數、年月；記錄只印筆數）。
  *
- * 用法：node tools/fetch-changes.mjs [--out leads] [--minutes 200] [--concurrency 4] [--limit N] [--dry]
+ * 用法：node tools/fetch-changes.mjs [--out leads] [--minutes 200] [--concurrency 4] [--limit N] [--dry] [--all]
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -20,6 +20,7 @@ const MINUTES = Number(opt('minutes', '200')) || 200;
 const CONC = Math.max(1, Math.min(8, Number(opt('concurrency', '4')) || 4));
 const LIMIT = Number(opt('limit', '0')) || 0;
 const DRY = args.includes('--dry');
+const ALL = args.includes('--all');   // 版本 563：不管上次什麼時候查的，全部重查一次（多記了欄位時用）
 const FILE = path.join(OUT, 'changes', 'index.json');
 const RECHECK_DAYS = 30;
 const DEADLINE = Date.now() + MINUTES * 60000;
@@ -48,9 +49,18 @@ export function changesOf(logs, now = Date.now()) {
   const ev = (k) => (Array.isArray(logs[k]) ? logs[k] : []).filter((e) => e && Number(e.db_updated_at) > 0);
   // 增資：實收資本額或資本總額變大，同一個月算一次
   const upMonths = new Set();
+  // 版本 563：最近一次增資從多少到多少（元）也記下來——營造廠增資跨過乙等／甲等的資本額門檻＝可能要升等（openfun.js gradeUpOf）。
+  // 股份有限公司看實收資本額，沒有才看資本總額。
+  const lastUp = {};
   for (const k of ['實收資本額(元)', '資本總額(元)']) {
-    ev(k).forEach((e) => { const t = Number(e.db_updated_at); if (t >= y2 && num(e.new_value) > num(e.old_value) && num(e.old_value) > 0) upMonths.add(ymOf(t)); });
+    ev(k).forEach((e) => {
+      const t = Number(e.db_updated_at);
+      if (!(t >= y2 && num(e.new_value) > num(e.old_value) && num(e.old_value) > 0)) return;
+      upMonths.add(ymOf(t));
+      if (!lastUp[k] || t > lastUp[k].t) lastUp[k] = { t, from: num(e.old_value), to: num(e.new_value) };
+    });
   }
+  const capUp = lastUp['實收資本額(元)'] || lastUp['資本總額(元)'] || null;
   const latest = (list) => list.reduce((m, e) => (Number(e.db_updated_at) > m ? Number(e.db_updated_at) : m), 0);
   const moves = ev('公司所在地').filter((e) => Number(e.db_updated_at) >= y1 && String(e.old_value || '').trim() && String(e.old_value).trim() !== String(e.new_value || '').trim());
   const boards = ev('董監事名單').filter((e) => {
@@ -61,6 +71,7 @@ export function changesOf(logs, now = Date.now()) {
   });
   const out = {};
   if (upMonths.size) { out.up = upMonths.size; out.upAt = [...upMonths].sort().pop(); }
+  if (capUp) { out.cap = [capUp.from, capUp.to]; out.capAt = ymOf(capUp.t); }
   if (moves.length) out.move = ymOf(latest(moves));
   if (boards.length) out.board = ymOf(latest(boards));
   return Object.keys(out).length ? out : null;
@@ -88,7 +99,7 @@ async function main() {
   const ch = prev.ch || {};
   const today = new Date().toISOString().slice(0, 10);
   const stale = (d) => !d || (Date.now() - Date.parse(d)) / 86400000 > RECHECK_DAYS;
-  let todo = [...pool.keys()].filter((t) => stale(checked[t]));
+  let todo = [...pool.keys()].filter((t) => ALL || stale(checked[t]));
   if (LIMIT) todo = todo.slice(0, LIMIT);
   console.log(`候選 ${pool.size} 家；這次要查 ${todo.length} 家`);
   let i = 0; let done = 0; let fail = 0; let timeUp = false;
