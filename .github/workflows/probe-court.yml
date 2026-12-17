@@ -1,0 +1,37 @@
+# 一次性：在分支上先抓第一份貨款／承攬報酬資料，合併前刪掉。記錄只印筆數。
+name: 一次性法院資料
+on:
+  push:
+    branches: [claude/court-signals]
+    paths: ['.github/workflows/probe-court.yml']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node tools/fetch-lawsuit.mjs --days 45
+      - run: |
+          node -e "
+          const d=JSON.parse(require('fs').readFileSync('leads/lawsuit/index.json','utf8'));
+          const g=Object.values(d.big).filter(v=>v==='G').length, l=Object.values(d.big).filter(v=>v==='L').length;
+          const by={}; d.cases.forEach(c=>{const t=c[7]||'E'; by[t]=by[t]||{docs:0,F:0,p:new Set(),q:new Set(),amts:[]}; by[t].docs++; if(c[3]==='F')by[t].F++; c[5].forEach(n=>by[t].p.add(n)); c[6].forEach(n=>by[t].q.add(n)); if(c[4])by[t].amts.push(c[4]);});
+          for(const [t,x] of Object.entries(by)){x.amts.sort((a,b)=>a-b); console.log(t,'文件',x.docs,'剛起訴',x.F,'原告',x.p.size,'被告',x.q.size,'金額中位數(仟)',Math.round((x.amts[x.amts.length>>1]||0)/1000),'未達500仟',x.amts.filter(a=>a<500000).length);}
+          const sued=new Map(); d.cases.forEach(c=>c[6].forEach(q=>{if(d.big[q])return; if(!sued.has(q))sued.set(q,new Set()); c[5].forEach(p=>sued.get(q).add(p));}));
+          const f=[...sued.values()].filter(s=>s.size>=3); console.log('公家',g,'上市櫃',l,'常被告(3家以上)',f.length,'其中5家以上',f.filter(s=>s.size>=5).length);
+          const pl=new Set(); d.cases.forEach(c=>{ if(c[6].some(q=>d.big[q])) c[5].forEach(p=>pl.add(p)); }); console.log('告公家或上市櫃的原告',pl.size);
+          const pf=new Set(); d.cases.forEach(c=>{ if(c[6].some(q=>!d.big[q]&&sued.get(q)&&sued.get(q).size>=3)) c[5].forEach(p=>pf.add(p)); }); console.log('告常被告業主的原告',pf.size);
+          "
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A leads/lawsuit
+          git diff --cached --quiet && exit 0
+          git commit -m "法院訴訟：第一份貨款、承攬報酬資料"
+          git pull --rebase -X theirs origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
