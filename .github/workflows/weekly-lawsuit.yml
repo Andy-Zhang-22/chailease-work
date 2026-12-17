@@ -1,5 +1,6 @@
 # 每週抓工程款訴訟（版本 562）：司法院裁判書查詢系統，臺北／士林／新北／桃園地院案由「給付工程款」的民事裁判，
 # 寫成 leads/lawsuit/index.json（只有公司當事人、日期、案號、請求金額）。名單卡片、詳細頁、找名單合併頁標出來給使用者參考。記錄只印筆數。
+# 版本 563：多抓案由「給付貨款」「給付承攬報酬」（新加的案由第一次自動補一整年），當事人多留公家機關，另存公家／上市櫃對照表。
 name: 每週工程款訴訟
 
 on:
@@ -31,7 +32,7 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
 
