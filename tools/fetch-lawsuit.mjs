@@ -1,10 +1,10 @@
 /**
- * 工程款訴訟（版本 561）：司法院裁判書查詢系統，北北桃四個地院案由「給付工程款」的民事裁判 → leads/lawsuit/index.json。
+ * 工程款訴訟（版本 562）：司法院裁判書查詢系統，北北桃四個地院案由「給付工程款」的民事裁判 → leads/lawsuit/index.json。
  *
  * 使用者 12/17：「客戶如果告他的合作廠商，跟工程款有關係的，是不是也是個明確的訊號」→ 試算後
  * 「你先全抓下來，作為一個訊號讓我參考」「我這樣更能精準判斷客戶是否有這些東西」。
  *
- * 探路（12/17，README 版本 561）：
+ * 探路（12/17，README 版本 562）：
  *   - 進階查詢 https://judgment.judicial.gov.tw/FJUD/Default_AD.aspx：帶 __VIEWSTATE 等隱藏欄位 POST，回來的頁面有
  *     <iframe src="qryresultlst.aspx?ty=JUDBOOK&q=…">，清單一頁 20 筆（&page=N），一次查詢最多列 500 筆 → 一個法院一個月查一次。
  *   - 全文 data.aspx?ty=JD&id=…：<div class="htmlcontent"> 開頭幾行是當事人（原告、被告、法定代理人…）。

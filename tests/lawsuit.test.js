@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 工程款訴訟（版本 561）：抓資料腳本的金額、當事人、清單整理，跟網站的 lawsuit.js 查詢。全部假資料。
+ * 工程款訴訟（版本 562）：抓資料腳本的金額、當事人、清單整理，跟網站的 lawsuit.js 查詢。全部假資料。
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
