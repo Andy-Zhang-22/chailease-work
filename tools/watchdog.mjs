@@ -26,6 +26,7 @@ export const JOBS = [
   { file: 'fetch-pcc.yml', name: '政府標案', every: 'day', due: 12, inputs: {} },
   { file: 'daily-listed.yml', name: '上市櫃動態', every: 'day', due: 13, inputs: {} },
   { file: 'weekly-registry-check.yml', name: '商工登記健檢', every: 'week', due: 0, inputs: {} },
+  { file: 'weekly-lawsuit.yml', name: '工程款訴訟', every: 'week', due: 0, inputs: {} },
   { file: 'monthly-biz.yml', name: '商行／企業社', every: 'month', day: 8, due: 13, inputs: {} },
   { file: 'monthly-leads.yml', name: '新公司清冊（補成立年）', every: 'month', day: 8, due: 18, inputs: {} },
   { file: 'monthly-trade.yml', name: '出進口廠商', every: 'month', day: 9, due: 13, inputs: {} },
