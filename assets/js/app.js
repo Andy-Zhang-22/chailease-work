@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261217-564';
+  const APP_VERSION = '20261217-565';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1425,6 +1425,8 @@
     out.foreignCorps = (mine && mine.corps && mine.corps.foreign) || [];
     out.havenCorps = (mine && mine.corps && mine.corps.haven) || [];
     out.corpsAt = (mine && mine.corps && mine.corps.at) || 0;
+    // 版本 565：自己從找名單加入的公司，母公司是上市櫃／成立 12 年以上的提醒 { kind: 'listed'｜'old', name, year }
+    out.parentHint = (mine && mine.corps && mine.corps.parent && /^(listed|old)$/.test(String(mine.corps.parent.kind || ''))) ? mine.corps.parent : null;
     // 電話是從 Google 地圖找來的話，詳細頁要標明來源
     out.phoneSource = (mine && mine.phoneSource) || null;
     out.mobileSource = (mine && mine.mobileSource) || null;   // 公開資料加進來的手機（版本 363）
@@ -5717,6 +5719,7 @@
       r.referredBy ? el('span', { className: 'badge badge-opp badge-referred', textContent: `🤝 ${r.referredBy.company}介紹`, title: '轉介紹來的：有人背書，先打' }) : '',
       r.longTrack ? el('span', { className: 'badge badge-long', textContent: `⏳ ${LONG_REASONS[r.longTrack.reason][0]}`, title: `${r.longTrack.since ? `${dateLabel(r.longTrack.since)} ` : ''}記的沒成原因，長期追蹤中：照下次聯絡日排回來，有增資、遷址、得標等新動靜會提早提醒` }) : '',
       (r.opp || []).includes('referral') ? el('span', { className: 'badge badge-opp', textContent: '🤝 成交回訪', title: `${oppText(r, 'referral')}，滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游` }) : '',
+      r.parentHint ? el('span', { className: 'badge badge-foreign', textContent: parentHintLabel(r.parentHint), title: `董監事代表的公司：${r.parentHint.name || ''}（商工登記）。只是提醒，要不要打你決定` }) : '',
       r.foreignCorps.length ? el('span', { className: 'badge badge-foreign', textContent: r.havenCorps.length ? '🌏 境外控股' : '🌏 外國法人股東', title: `董監事裡的法人：${r.foreignCorps.join('、')}（商工登記）` }) : '',
       r.remindAt ? el('span', { className: `badge badge-remind ${r.remindAt <= Date.now() ? 'is-due' : ''}`, textContent: `⏰ ${whenLabel(r.remindAt)} 回撥` }) : '',
       r.pinDate ? el('span', { className: 'badge badge-pin', textContent: `📌 固定 ${dateLabel(r.nextDate).slice(5)}`, title: '這天一定要打：重排、挪日、移到下週都不會動到' }) : '',
@@ -7281,6 +7284,7 @@
     const rows = [
       ['統一編號', r.taxId, r.taxId], ['負責人', r.owner],
       ['境外法人股東', r.foreignCorps.length ? `🌏 ${r.foreignCorps.join('、')}` : ''],
+      ['母公司', r.parentHint ? `${parentHintLabel(r.parentHint)}${r.parentHint.name ? `：${r.parentHint.name}` : ''}` : ''],
       ['KEYMAN', r.keyman ? `${r.keyman}${r.keymanFrom === 'notes' ? `　（${r.keymanInfo.reason}：「${r.keymanInfo.snippet}」）` : r.keymanFrom === 'owner' ? '　（訪談看不出 KEYMAN，先填負責人）' : ''}` : ''],
       ['產業別', r.industry], ['成立年', r.founded],
       ['資本總額', r.capital ? `${kComma(r.capital)} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : ''],
@@ -7312,6 +7316,7 @@
     if (corpsAuto() && corpsStale(r)) {
       refreshCorps([r], 1, { quiet: true }).then((got) => {
         const f = got.get(r.id);
+        if (dl.isConnected) { const now = allViews().find((x) => x.id === r.id); if (now && now.parentHint && ![...dl.children].some((n) => n.tagName === 'DT' && n.textContent.trim() === '母公司')) { const o = [...dl.children].find((n) => n.tagName === 'DT' && n.textContent.trim() === '負責人'); const pr = [el('dt', { textContent: '母公司' }), el('dd', { textContent: `${parentHintLabel(now.parentHint)}${now.parentHint.name ? `：${now.parentHint.name}` : ''}` })]; if (o && o.nextElementSibling) o.nextElementSibling.after(...pr); else dl.prepend(...pr); } }
         if (!f || !f.length || !dl.isConnected) return;
         const owner = [...dl.children].find((n) => n.tagName === 'DT' && n.textContent.trim() === '負責人');
         const pair = [el('dt', { textContent: '境外法人股東' }), el('dd', { textContent: `🌏 ${f.join('、')}` })];
@@ -8977,6 +8982,36 @@ export default {
    * 詳細頁打開時查那一家；每天的商工登記更新跑完後，順便補還沒查過的（一次最多 60 家，慢慢補，不擠爆 g0v）。
    */
   const CORPS_TTL = 90 * 864e5;
+  /*
+   * 自己從找名單按「加入」的公司，母公司是上市櫃／老公司的提醒（版本 565；使用者 12/17 自己寫原因刪了 8 家，6 家是「母公司成立時間久」
+   * 「母公司是上櫃公司」這一類，而且都是自己加的——母公司檢查原本只在系統每天挑名單時跑 →「好」）：
+   * 加入後馬上查董監事（跟境外法人同一次查詢），董監事代表的公司是上市櫃（leads/listed）或成立 PARENT_AGE_OLD 年以上的，
+   * 卡片與詳細頁標「🏢 母公司…」。只是提醒：不刪、不改狀態、不改排序。只看自己加入的（selfAdded），其他名單不標。
+   */
+  const parentHintLabel = (p) => (p.kind === 'listed' ? '🏢 母公司是上市櫃' : `🏢 母公司成立 ${p.year ? `${new Date().getFullYear() - p.year} 年` : '很久'}`);
+  async function parentHintOf(v, res) {
+    const self = String(v.taxId || '').replace(/\D/g, '');
+    const holders = (res.holders || []).filter((h) => h.id !== self);
+    if (!holders.length) return null;
+    const big = await bigGroupReady().catch(() => null);
+    const listed = holders.find((h) => big && big.listed.has(h.id));
+    if (listed) return { kind: 'listed', name: listed.name.slice(0, 40) };
+    if (!window.Registry.corpFounded) return null;
+    for (const h of holders.slice(0, 2)) {
+      let r = null;
+      try { r = await window.Registry.corpFounded(h.id); } catch (e) { r = null; }
+      if (r && r.ok && new Date().getFullYear() - r.year >= PARENT_AGE_OLD) return { kind: 'old', name: h.name.slice(0, 40), year: r.year };
+    }
+    return null;
+  }
+  // 匯入（各分頁的「加入」也走匯入）完成後：自己加入、還沒查過的馬上查，一次最多 5 家
+  function parentHintAfterImport() {
+    if (!(corpsAuto() || window.__parentHint) || corpsBusy) return Promise.resolve();
+    const list = allViews().filter((v) => selfAdded(v) && corpsStale(v));
+    if (!list.length) return Promise.resolve();
+    corpsBusy = true;
+    return refreshCorps(list, 5).catch(() => {}).finally(() => { corpsBusy = false; });
+  }
   const corpsStale = (v) => /^\d{8}$/.test(String(v.taxId || '').replace(/\D/g, '')) && Date.now() - (v.corpsAt || 0) > CORPS_TTL;
   let corpsBusy = false;
   // 跟「商工登記自動更新」同一個開關：關掉就不自動查（測試也靠這個不去打外面的網站）
@@ -8985,19 +9020,20 @@ export default {
     const got = new Map();
     if (!window.Registry || !window.Registry.corpHolders) return got;
     const todo = list.filter(corpsStale).slice(0, cap);
-    let saved = 0;
+    let saved = 0; let hinted = false;
     for (const v of todo) {
       const res = await window.Registry.corpHolders(v.taxId);
       // 連不上的不記，下次再查；查得到（或確定查不到這家）的記下時間，90 天內不重查
       if (res.ok || res.reason === '查不到這家' || /^HTTP 404/.test(res.reason || '')) {
         const corps = { at: Date.now(), foreign: res.foreign || [], haven: res.haven || [], n: (res.corps || []).length };
+        if (res.ok && selfAdded(v)) { const ph = await parentHintOf(v, res); if (ph) { corps.parent = ph; hinted = true; } }
         try { await saveState(v.id, { corps }); saved += 1; got.set(v.id, corps.foreign); } catch (e) { /* 存不進去下次再查 */ }
       }
       if (todo.length > 1) await new Promise((r) => setTimeout(r, 250));
     }
     // saveState 已經更新記憶體；只有真的查到外國／境外法人才重畫一次名單（多半沒有，不打擾）。
     // quiet：詳細頁那一家，結果直接補在畫面上，不整頁重畫（打字打到一半不會被打斷）
-    if (!quiet && [...got.values()].some((f) => f.length)) render();
+    if (!quiet && (hinted || [...got.values()].some((f) => f.length))) render();
     if (saved) scheduleSync();
     return got;
   }
@@ -9882,6 +9918,11 @@ export default {
   }
 
   async function importFiles(files) {
+    const out = await importFilesInner(files);
+    if (!BACKEND_RUN) parentHintAfterImport();   // 版本 565：不等它，查到了再重畫
+    return out;
+  }
+  async function importFilesInner(files) {
     const isImage = (f) => /^image\//.test(f.type) || /\.(png|jpe?g|webp|heic)$/i.test(f.name);
     const shots = [...files].filter(isImage);
     const wanted = [...files].filter((f) => !isImage(f) && (/\.(pdf|csv|xlsx|xls)$/i.test(f.name)
