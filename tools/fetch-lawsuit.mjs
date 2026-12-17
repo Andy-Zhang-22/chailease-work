@@ -79,7 +79,7 @@ const STATE_RE = /^(臺灣電力|臺灣中油|臺灣自來水|臺灣糖業|中�
 /** 公家機關的名稱（不是公司、不是個人）；不是回空字串 */
 export function agencyOf(name) {
   const n = String(name || '').replace(/[\s\u3000]+/g, '').replace(/[（(].*$/, '').replace(/台/g, '臺');
-  if (n.length < 4 || n.length > 30 || /即|公司$|商行$|工程行$|企業社$|管理委員會$/.test(n)) return '';
+  if (n.length < 4 || n.length > 30 || /[）)]/.test(n) || /即|公司$|商行$|工程行$|企業社$|管理委員會$/.test(n)) return '';
   return AGENCY_RE.test(n) ? n : '';
 }
 /** 當事人名稱 → 公司或公家機關；個人、行號回空字串 */
