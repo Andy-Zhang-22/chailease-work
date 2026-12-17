@@ -212,23 +212,28 @@ async function main() {
     }
     return;
   }
-  if (process.argv.includes('--probe-amt')) {   // 一次性探路：沒抓到金額的審查庭裁定，金額前面是什麼字（只印統計）
-    const cnt = {}; let n = 0; let none = 0; const lens = [];
-    for (const court of ['TYD', 'PCD']) for (const [d1, d2] of monthWindows(from, today)) {
-      for (const r of await query(court, TITLES.E, d1, d2)) {
-        const cs = caseOf(r.title); if (!cs || !/審訴|審建|審重訴/.test(cs.no)) continue;
-        const t = textOf(await req(`${BASE}data.aspx?ty=JD&id=${encodeURIComponent(r.id)}`)); await sleep(350);
+  if (process.argv.includes('--probe-amt')) {   // 一次性探路：沒抓到金額的裁定，金額是怎麼寫的（只印統計）
+    const cnt = {}; const byW = {}; const shapes = {}; let n = 0; let tot = 0; let none = 0;
+    for (const court of Object.keys(COURTS)) for (const title of Object.values(TITLES)) for (const [d1, d2] of monthWindows(from, today)) {
+      for (const r of await query(court, title, d1, d2)) {
+        const cs = caseOf(r.title); if (!cs || cs.kind === 'J') continue;
+        const t = textOf(await req(`${BASE}data.aspx?ty=JD&id=${encodeURIComponent(r.id)}`)); await sleep(300);
+        const w = cs.no.replace(/^\d+/, '').replace(/\d+$/, ''); byW[w] = byW[w] || [0, 0]; byW[w][0] += 1; tot += 1;
         if (parseDoc(t).amt) continue;
-        n += 1; lens.push(t.length);
+        n += 1; byW[w][1] += 1;
         const z = t.replace(/[\s\u3000]+/g, '');
-        const ms = [...z.matchAll(/(.{8})新[臺台]幣/g)].map((m) => m[1].replace(/.*(公司|[，。、：])/, ''));
-        if (!ms.length) none += 1;
-        ms.forEach((k) => { cnt[k] = (cnt[k] || 0) + 1; });
-        ['移送', '管轄', '調解', '補正', '裁判費', '訴訟標的', '起訴狀'].forEach((k) => { if (z.includes(k)) cnt[`#${k}`] = (cnt[`#${k}`] || 0) + 1; });
+        const flags = ['移送', '調解', '補正', '裁判費', '訴訟標的', '合併', '駁回', '撤回', '假扣押', '更正', '停止'].filter((k) => z.includes(k));
+        const has = /新[臺台]幣/.test(z);
+        if (!has) none += 1;
+        const key = `${has ? '有幣' : '無幣'}｜${flags.join('+')}`; cnt[key] = (cnt[key] || 0) + 1;
+        if (court === 'TYD' && cs.no === '115審訴4039') console.log(`那一件：${key}、${z.length} 字`);
+        [...z.matchAll(/(.{10})新[臺台]幣(.{14})/g)].forEach((m) => { if (/公司|即|○/.test(m[0])) return; const k = `${m[1].replace(/.*[，。、：]/, '')}＄${m[2].replace(/[0-9０-９,，]+/g, '9').replace(/[一二三四五六七八九十百千萬億壹貳參肆伍陸柒捌玖拾佰仟零〇]+/g, '九')}`; shapes[k] = (shapes[k] || 0) + 1; });
       }
     }
-    console.log(`沒金額 ${n} 份、全文沒有「新臺幣」${none} 份、字數中位數 ${lens.sort((a, b) => a - b)[lens.length >> 1]}`);
-    console.log(Object.entries(cnt).filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => `${k}:${v}`).join('  '));
+    console.log(`裁定 ${tot} 份、沒金額 ${n} 份、其中全文沒有「新臺幣」${none} 份`);
+    console.log(`各字別 [份數, 沒金額]：${JSON.stringify(byW)}`);
+    console.log(Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => `${k}:${v}`).join('  '));
+    console.log(Object.entries(shapes).filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => `${k}:${v}`).join('\n'));
     return;
   }
   let old = { cases: [] };

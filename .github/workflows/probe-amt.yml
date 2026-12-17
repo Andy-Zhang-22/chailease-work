@@ -1,4 +1,4 @@
-# 一次性探路：審查庭裁定沒抓到金額的原因，只印統計。看完就刪。
+# 一次性探路：審查庭裁定沒抓到金額的原因，只印統計（第二次）。看完就刪。
 name: 一次性金額探路
 on:
   push:
@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - run: node tools/fetch-lawsuit.mjs --days 60 --probe-amt
+      - run: node tools/fetch-lawsuit.mjs --days 100 --probe-amt
