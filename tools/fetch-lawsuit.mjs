@@ -12,7 +12,7 @@
  * 只留當事人是「公司」的（公司名稱全國不重複，網站用名稱對；自然人、行號、機關不留——repo 是公開的，不放個人姓名）。
  * 輸出：{ generatedAt, from, to, counts, cases: [[法院, 日期, 案號, 階段 F｜J｜O, 請求金額(元), [原告公司…], [被告公司…]]] }
  *   F＝剛起訴（補費／審查裁定）、J＝判決、O＝其他裁定。舊檔裡有的不重抓（用 法院|案號|日期 認），超過 KEEP_DAYS 的丟掉。
- * 版本 563（使用者 12/17 看了還能加哪些訊號「好，照你說的做」「全部都做」）：
+ * 版本 564（使用者 12/17 看了還能加哪些訊號「好，照你說的做」「全部都做」）：
  *   - 案由多抓「給付貨款」「給付承攬報酬」（貿易、製造、裝潢版的應收款卡住）；每筆最後多一格種類 E 工程款｜G 貨款｜C 承攬報酬（舊資料沒有＝E）。
  *     新加的案由第一次自動補一整年（index.titles 記抓過哪些）。地院的通常案件本來就是 50 萬以上，不另設金額門檻。
  *   - 當事人多留公家機關（政府、公所、部會局處、學校…；不是個人）；index.big＝{ 名稱: G 公家或公營｜L 上市櫃興櫃 }，
@@ -114,7 +114,7 @@ export function parseDoc(text) {
   if (!D.length) { const m = z.match(/上列(?:原告|當事人)?與被告(.{2,60}?)(?:等)?間/); if (m) m[1].split(/[、，,]/).forEach((s) => { const c = partyOf(s); if (c) D.push(c); }); }
   const a = (z.match(new RegExp(`訴訟標的(?:金額|價額)[^。]{0,60}?新[臺台]幣[（(]?(?:下同)?[）)]?([${NUM_CH}]+)元`)) || [])[1];
   const b = (z.match(new RegExp(`主文[^。]{0,80}?應(?:連帶)?給付原告[^。]{0,40}?新[臺台]幣([${NUM_CH}]+)元`)) || [])[1];
-  // 版本 563（使用者 12/17「金額是多少怎麼沒有寫出來」）：沒寫訴訟標的金額的裁定，再找「起訴請求被告給付新臺幣…元」「上訴利益為新臺幣…元」
+  // 版本 564（使用者 12/17「金額是多少怎麼沒有寫出來」）：沒寫訴訟標的金額的裁定，再找「起訴請求被告給付新臺幣…元」「上訴利益為新臺幣…元」
   const c = (z.match(new RegExp(`(?:起訴|聲明|訴請|請求)[^。]{0,60}?給付[^。]{0,40}?新[臺台]幣[（(]?(?:下同)?[）)]?([${NUM_CH}]+)元`)) || [])[1];
   const d = (z.match(new RegExp(`上訴利益[^。]{0,30}?新[臺台]幣[（(]?(?:下同)?[）)]?([${NUM_CH}]+)元`)) || [])[1];
   const amt = Math.max(cnNum(a), cnNum(b)) || Math.max(cnNum(c), cnNum(d));
@@ -217,7 +217,7 @@ async function main() {
   }
   let old = { cases: [] };
   try { old = JSON.parse(await fs.readFile(path.join(OUT, 'index.json'), 'utf8')); } catch (e) { /* 第一次 */ }
-  if (old.parties !== PARTIES) old = { cases: [] };   // 當事人的留法改過（版本 563 多留公家機關）：整份重抓
+  if (old.parties !== PARTIES) old = { cases: [] };   // 當事人的留法改過（版本 564 多留公家機關）：整份重抓
   const had = new Set(old.titles || ((old.cases || []).length ? ['E'] : []));
   const fullFrom = new Date(Date.parse(`${today}T00:00:00Z`) - FULL_DAYS * 86400e3).toISOString().slice(0, 10);
   const seen = new Set((old.cases || []).map(keyOf));
