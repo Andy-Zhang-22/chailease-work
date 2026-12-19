@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261219-573';
+  const APP_VERSION = '20261219-574';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -540,7 +540,7 @@
     const bar = $('#feedBar');
     if (!bar) return;
     bar.textContent = '';
-    if (!state.records.length) { bar.hidden = true; return; }
+    if (!state.records.length) { bar.hidden = true; const d0 = $('#feedDiag'); if (d0) d0.hidden = true; return; }
     const today = todayISO();
     // 今天的新名單：排在今天的，加上今天已經打過（記了通話）的——打完不能從「今天的新名單」裡消失
     const fresh = allViews().filter((v) => FRESH_SOURCE_RE.test(String(v.source || '')) && (v.nextDate === today || v.lastDate === today));
@@ -588,6 +588,12 @@
      * 後台每天清晨跑完留的一句（版本 324；使用者：「把後台的三行摘要直接顯示在首頁頂端，你早上一開就知道今天有多少名單」）：
      * 原本收在「每天打得完幾家」視窗裡，搬到這條下面。三天前的就不顯示（後台沒跑也看得出來）。
      */
+    // 版本 574（使用者：「這個資訊我不會去看請隱藏」）：下面三行（後台挑了幾家、104／標案今天跑了沒、Google 次數）搬到名單頁最底下、
+    // 預設收起來的「後台紀錄」（#feedDiag）；內容與計算照舊，查問題時點開看
+    const diag = $('#feedDiag');
+    const diagBox = el('div', { className: 'feed-diag-body' });
+    const diagShow = () => { if (diag) diag.hidden = ![...diagBox.children].some((c) => !c.hidden); };
+    if (diag) { diag.textContent = ''; diag.append(el('summary', { textContent: '後台紀錄' }), diagBox); }
     const stamp = registryPref('feed-drive-summary');
     const m = /^(\d{2})-(\d{2}) /.exec(stamp || '');
     if (m) {
@@ -596,7 +602,7 @@
       const days = Math.round((Date.parse(today) - Date.parse(iso > today ? `${y - 1}-${m[1]}-${m[2]}` : iso)) / 86400000);
       // 不是今天的就講明（版本 360；使用者：「為什麼日期還是怪怪的」——後台兩天沒寫成，那行停在 10-17 看起來像今天的）
       const forToday = String(stamp).includes(`排在 ${today}`);   // 版本 539：前一晚就挑好今天的，不算「還沒跑」
-      if (days >= 0 && days <= 3) bar.append(el('div', { className: 'feed-backend muted', textContent: days && !forToday ? `後台今天還沒跑；最近一次 ${stamp}` : `後台 ${stamp}` }));
+      if (days >= 0 && days <= 3) diagBox.append(el('div', { className: 'feed-backend muted', textContent: days && !forToday ? `後台今天還沒跑；最近一次 ${stamp}` : `後台 ${stamp}` }));
     }
     /*
      * 本機今天跑了沒（版本 401；使用者：「我現在有mac跟公司電腦可以在本機上使用，有什麼建議讓我增強我的系統」→「1、2都做」）：
@@ -604,11 +610,12 @@
      * 兩個都是非同步讀，先放一格空的，讀到再填字；沒有跑過的（還沒設定 Mac）就整行不顯示。
      */
     const dev = el('div', { className: 'feed-devices muted', hidden: true });
-    bar.append(dev);
-    deviceStatus(today).then((t) => { if (t) { dev.textContent = t; dev.hidden = false; } }).catch(() => {});
+    diagBox.append(dev);
+    deviceStatus(today).then((t) => { if (t) { dev.textContent = t; dev.hidden = false; diagShow(); } }).catch(() => {});
     // Google 地圖本月查了幾次（版本 349）：免費 1,000 次，超過每次約 NT$1
     const gm = googleMonth();
-    if (gm.n > 0) bar.append(el('div', { className: 'feed-google muted', textContent: `Google 地圖本月查了 ${gm.n}／1,000 次（免費額度，超過每次約 NT$1）` }));
+    if (gm.n > 0) diagBox.append(el('div', { className: 'feed-google muted', textContent: `Google 地圖本月查了 ${gm.n}／1,000 次（免費額度，超過每次約 NT$1）` }));
+    diagShow();
     bar.hidden = false;
   }
 

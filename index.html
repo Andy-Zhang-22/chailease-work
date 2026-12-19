@@ -17,10 +17,10 @@
 <!-- 中文字型：只有沒有蘋方的裝置（Windows）會真的下載（見 app.css 的字型說明） -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..700&display=swap">
-<link rel="stylesheet" href="assets/css/app.css?v=20261219-573">
+<link rel="stylesheet" href="assets/css/app.css?v=20261219-574">
 <!-- 密碼鎖要在畫面畫出來之前就生效，不然會先閃一下內容 -->
 <style>html[data-locked] body > *:not(.lock-gate) { display: none !important; }</style>
-<script src="assets/js/lock.js?v=20261219-573"></script>
+<script src="assets/js/lock.js?v=20261219-574"></script>
 </head>
 <body data-theme="auto">
 
@@ -213,6 +213,8 @@
       <div id="cards" class="cards"></div>
       <div id="emptyState" class="empty" hidden></div>
       <button id="btnMore" class="btn btn-block" hidden>載入更多</button>
+      <!-- 後台紀錄（版本 574）：後台挑了幾家、104／標案跑了沒、Google 次數；預設收起來（app.js renderFeedBar） -->
+      <details id="feedDiag" class="feed-diag" hidden></details>
     </div>
 
     <!-- 行事曆：畫面由 app.js renderCal 長出來 -->
@@ -391,40 +393,40 @@
 })();
 </script>
 
-<script src="assets/vendor/pdfjs/pdf.min.js?v=20261219-573"></script>
-<script src="assets/vendor/xlsx/xlsx.min.js?v=20261219-573"></script>
+<script src="assets/vendor/pdfjs/pdf.min.js?v=20261219-574"></script>
+<script src="assets/vendor/xlsx/xlsx.min.js?v=20261219-574"></script>
 <script src="assets/vendor/tesseract/tesseract.min.js"></script>
-<script src="assets/js/pdf-table.js?v=20261219-573"></script>
-<script src="assets/js/normalize.js?v=20261219-573"></script>
-<script src="assets/js/money-input.js?v=20261219-573"></script>
-<script src="assets/js/date-ime.js?v=20261219-573"></script>
-<script src="assets/js/holidays.js?v=20261219-573"></script>
-<script src="assets/js/registry.js?v=20261219-573"></script>
-<script src="assets/js/ocr.js?v=20261219-573"></script>
-<script src="assets/js/rules.js?v=20261219-573"></script>
-<script src="assets/js/store.js?v=20261219-573"></script>
-<script src="assets/js/sync.js?v=20261219-573"></script>
-<script src="assets/js/leads.js?v=20261219-573"></script>
-<script src="assets/js/chattel.js?v=20261219-573"></script>
-<script src="assets/js/listed.js?v=20261219-573"></script>
-<script src="assets/js/biz.js?v=20261219-573"></script>
-<script src="assets/js/trade.js?v=20261219-573"></script>
-<script src="assets/js/nhi.js?v=20261219-573"></script>
-<script src="assets/js/einv.js?v=20261219-573"></script>
-<script src="assets/js/factory.js?v=20261219-573"></script>
-<script src="assets/js/industry.js?v=20261219-573"></script>
-<script src="assets/js/pcc-yearly.js?v=20261219-573"></script>
-<script src="assets/js/pcc.js?v=20261219-573"></script>
-<script src="assets/js/hire104.js?v=20261219-573"></script>
-<script src="assets/js/exclusion.js?v=20261219-573"></script>
-<script src="assets/js/fx.js?v=20261219-573"></script>
-<script src="assets/js/govnews.js?v=20261219-573"></script>
-<script src="assets/js/openfun.js?v=20261219-573"></script>
-<script src="assets/js/lawsuit.js?v=20261219-573"></script>
-<script src="assets/js/taxind.js?v=20261219-573"></script>
-<script src="assets/js/why.js?v=20261219-573"></script>
-<script src="assets/js/mix.js?v=20261219-573"></script>
-<script src="assets/js/hud-art.js?v=20261219-573"></script>
-<script src="assets/js/app.js?v=20261219-573"></script>
+<script src="assets/js/pdf-table.js?v=20261219-574"></script>
+<script src="assets/js/normalize.js?v=20261219-574"></script>
+<script src="assets/js/money-input.js?v=20261219-574"></script>
+<script src="assets/js/date-ime.js?v=20261219-574"></script>
+<script src="assets/js/holidays.js?v=20261219-574"></script>
+<script src="assets/js/registry.js?v=20261219-574"></script>
+<script src="assets/js/ocr.js?v=20261219-574"></script>
+<script src="assets/js/rules.js?v=20261219-574"></script>
+<script src="assets/js/store.js?v=20261219-574"></script>
+<script src="assets/js/sync.js?v=20261219-574"></script>
+<script src="assets/js/leads.js?v=20261219-574"></script>
+<script src="assets/js/chattel.js?v=20261219-574"></script>
+<script src="assets/js/listed.js?v=20261219-574"></script>
+<script src="assets/js/biz.js?v=20261219-574"></script>
+<script src="assets/js/trade.js?v=20261219-574"></script>
+<script src="assets/js/nhi.js?v=20261219-574"></script>
+<script src="assets/js/einv.js?v=20261219-574"></script>
+<script src="assets/js/factory.js?v=20261219-574"></script>
+<script src="assets/js/industry.js?v=20261219-574"></script>
+<script src="assets/js/pcc-yearly.js?v=20261219-574"></script>
+<script src="assets/js/pcc.js?v=20261219-574"></script>
+<script src="assets/js/hire104.js?v=20261219-574"></script>
+<script src="assets/js/exclusion.js?v=20261219-574"></script>
+<script src="assets/js/fx.js?v=20261219-574"></script>
+<script src="assets/js/govnews.js?v=20261219-574"></script>
+<script src="assets/js/openfun.js?v=20261219-574"></script>
+<script src="assets/js/lawsuit.js?v=20261219-574"></script>
+<script src="assets/js/taxind.js?v=20261219-574"></script>
+<script src="assets/js/why.js?v=20261219-574"></script>
+<script src="assets/js/mix.js?v=20261219-574"></script>
+<script src="assets/js/hud-art.js?v=20261219-574"></script>
+<script src="assets/js/app.js?v=20261219-574"></script>
 </body>
 </html>
