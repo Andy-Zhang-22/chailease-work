@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>電話推廣名單系統</title>
 <meta name="description" content="把電話推廣名單 PDF 轉成可搜尋、可撥號、可追蹤的工作台。資料只存在本機瀏覽器。">
-<meta name="theme-color" content="#2f4b5e">
+<meta name="theme-color" content="#a3167a">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📞</text></svg>">
 <!-- 加到主畫面（PWA）：圖示、App 名稱、離線快取在 sw.js -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -188,8 +188,10 @@
 
   <section class="content">
     <div id="paneList">
-      <!-- 本週拜訪進度（版本 509）：本週已約幾場／目標、本月累計；目標可改（app.js renderVisitGoal） -->
-      <div id="visitGoalBar" class="visit-goal"></div>
+      <!-- 三格海報（版本 569）：今天要打、下一場拜訪、本週拜訪（星星）；插畫在 hud-art.js，數字在 app.js renderHud -->
+      <div id="hudBar" class="hud"></div>
+      <!-- 本週拜訪進度（版本 509）：本週已約幾場／目標、本月累計；目標可改（app.js renderVisitGoal）。版本 569 起點海報第三格才展開 -->
+      <div id="visitGoalBar" class="visit-goal" hidden></div>
       <!-- 今天要打：版本 383 起是名單頁最上面的主標（app.js renderRemindBar） -->
       <div id="remindBar" class="remind-bar" hidden></div>
       <div id="feedBar" class="feed-bar" hidden></div>
@@ -422,6 +424,7 @@
 <script src="assets/js/taxind.js?v=20261219-569"></script>
 <script src="assets/js/why.js?v=20261219-569"></script>
 <script src="assets/js/mix.js?v=20261219-569"></script>
+<script src="assets/js/hud-art.js?v=20261219-569"></script>
 <script src="assets/js/app.js?v=20261219-569"></script>
 </body>
 </html>
