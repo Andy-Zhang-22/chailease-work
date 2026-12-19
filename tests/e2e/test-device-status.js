@@ -18,10 +18,10 @@ const mk=(i,src)=>({id:`r${i}`,source:src||'A.csv',company:`主力${i}有限公�
  const pg=await ctx.newPage({viewport:{width:1300,height:1100}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
  await pg.goto('http://localhost:9641/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
  await pg.evaluate(async({recs})=>{ await window.Store.saveRecords(recs); ['registry-auto','daily-feed-auto','leads-hunt','auto-rebalance'].forEach(k=>localStorage.setItem(k,'0')); },{recs:[1,2].map((i)=>mk(i))});
- const line=async()=>{ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(1200); return pg.evaluate(()=>{ const d=document.querySelector('#feedBar .feed-devices'); return d?d.textContent:''; }); };
+ const line=async()=>{ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(1200); return pg.evaluate(()=>{ const d=document.querySelector('#feedDiag .feed-devices'); return d?d.textContent:''; }); };
  // 1. 從來沒查過 104、沒標案資料：整行不顯示
  const t0=await line();
- chk(t0==='' && (await pg.locator('#feedBar .feed-devices[hidden]').count())===1, `沒跑過就不顯示：「${t0}」`);
+ chk(t0==='' && (await pg.locator('#feedDiag .feed-devices[hidden]').count())===1, `沒跑過就不顯示：「${t0}」`);
  // 2. 今天 13:50 查了 3 家、2 家有徵才、加進 1 家；標案今天 09:29 抓的、資料到 10/26
  const at=new Date(`${TODAY}T13:50:00+08:00`).getTime();
  pcc={generatedAt:`${TODAY}T01:29:48.403Z`,cities:['新北市'],days:180,total:1466,withPhone:1466,latestDate:'2026-10-26',files:[{path:'pcc.csv',rows:1466}]};
