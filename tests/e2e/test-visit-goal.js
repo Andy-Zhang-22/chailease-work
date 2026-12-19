@@ -46,6 +46,15 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  chk(hud.first && hud.next==='visitGoalBar' && hud.cells===3 && hud.art===3 && await bar.isHidden(), `三格海報在名單頁最上面、各有一幅插畫，原本那張進度先收著：${JSON.stringify(hud)}`);
  chk(hud.c==='4/5 場・本月 6/18' && hud.done===2 && hud.booked===2 && hud.left===1, `第三格：去過 2 顆實心、已排 2 顆、還差 1 顆，數字跟進度一樣：${JSON.stringify(hud)}`);
  chk(!!hud.nv && hud.nv.date==='2026-10-08', `第二格：下一場拜訪是週四那場：${JSON.stringify(hud.nv)}`);
+ // 版本 575：底下小字分兩段（手機上一段一行，不會被切掉）；其他區塊的插畫都是背景圖，不多放元素
+ const art=await pg.evaluate(()=>{ const cs=getComputedStyle(document.documentElement); const bg=(q)=>{ const e=document.querySelector(q); return e ? getComputedStyle(e).backgroundImage : ''; };
+   return { parts:[...document.querySelectorAll('#hudBar .hud-c .hud-sub > span')].map(e=>e.textContent), vars:['day','rest','sun','island','drink','top','tabs','strip','footer','pattern'].filter(k=>/^url\("data:image\/svg\+xml,/.test(cs.getPropertyValue('--art-'+k).trim())).length,
+     top:/svg/.test(bg('.topbar')), tabs:/svg/.test(bg('.tabs')), head:!document.querySelector('.remind-head') || /svg/.test(bg('.remind-head')), foot:/svg/.test(getComputedStyle(document.querySelector('.content'),'::after').backgroundImage) }; });
+ chk(art.parts.join('|')==='4/5 場|本月 6/18' && art.vars===10 && art.top && art.tabs && art.head && art.foot, `小字分兩段、十張插畫都有、頁首／分頁列／今天要打／頁尾都掛上：${JSON.stringify(art)}`);
+ await pg.setViewportSize({ width:390, height:844 }); await pg.waitForTimeout(150);
+ const cut=await pg.evaluate(()=>[...document.querySelectorAll('#hudBar .hud-sub > span')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent));
+ chk(cut.length===0, `手機寬度三格的小字都沒被切掉：${JSON.stringify(cut)}`);
+ await pg.setViewportSize({ width:1280, height:900 }); await pg.waitForTimeout(150);
  await pg.click('#hudBar .hud-c'); await pg.waitForTimeout(150);
  chk(await bar.isVisible() && await pg.locator('#hudBar .hud-c').getAttribute('aria-expanded')==='true', '點第三格展開原本那張進度');
  const txt=(await bar.textContent()).replace(/\s+/g,' ');
