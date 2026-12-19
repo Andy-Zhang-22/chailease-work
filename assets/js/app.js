@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261219-574';
+  const APP_VERSION = '20261219-575';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -816,6 +816,8 @@
       b.append(bg, el('span', { className: 'hud-txt' }, kids));
       return b;
     };
+    // 底下那行小字分兩段（版本 575）：電腦上用「・」接成一行，手機上一段一行，才不會被切掉
+    const sub = (s1, s2) => el('span', { className: 'hud-sub' }, s1 ? [el('span', { textContent: s1 }), el('i', { textContent: '・' }), el('span', { textContent: s2 })] : [el('span', { textContent: s2 })]);
     // 一、今天要打
     const items = remindItems();
     const dueCount = items.filter((x) => x.due).length;
@@ -826,7 +828,7 @@
     }, [
       el('small', { textContent: '今天要打' }),
       el('b', { textContent: String(items.length) }), el('em', { textContent: '家' }),
-      el('span', { className: 'hud-sub', textContent: `${dueCount ? `⏰ 該回撥 ${dueCount}・` : ''}今天已打 ${called} 家` }),
+      sub(dueCount ? `⏰ 該回撥 ${dueCount}` : '', `今天已打 ${called} 家`),
     ]);
     // 二、下一場拜訪
     const nv = nextVisit();
@@ -835,7 +837,7 @@
     const b2 = cell('hud-b', art.night, nv ? `下一場拜訪：${dayLabel(nv.date)} ${when} ${nv.x.v.company}` : '還沒有排拜訪', () => openCalendar(nv ? nv.date : today), nv ? [
       el('small', { textContent: '下一場拜訪' }),
       el('b', { className: 'hud-time', textContent: when || dayLabel(nv.date) }),
-      el('span', { className: 'hud-sub', textContent: `${when ? `${dayLabel(nv.date)}・` : ''}${shortCo(nv.x.v.company)}` }),
+      sub(when ? dayLabel(nv.date) : '', shortCo(nv.x.v.company)),
     ] : [
       el('small', { textContent: '下一場拜訪' }),
       el('b', { className: 'hud-time', textContent: '—' }),
@@ -855,7 +857,7 @@
     const c = cell('hud-c', art.beach, `本週拜訪 ${p.week} / ${p.goalWeek} 場，本月 ${p.month} / ${p.goalMonth} 場`, () => { visitGoalOpen = !visitGoalOpen; renderVisitGoal(); }, [
       el('small', { textContent: p.week >= p.goalWeek ? '本週拜訪・達標' : '本週拜訪' }),
       stars,
-      el('span', { className: 'hud-sub', textContent: `${p.week}/${p.goalWeek} 場・本月 ${p.month}/${p.goalMonth}` }),
+      sub(`${p.week}/${p.goalWeek} 場`, `本月 ${p.month}/${p.goalMonth}`),
     ]);
     c.setAttribute('aria-expanded', String(visitGoalOpen));
     bar.append(a, b2, c);
