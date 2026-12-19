@@ -220,6 +220,27 @@ test('prepare：這週抓過就不抓；--force 照樣開接收器', async () =>
   try { process.kill(pid); } catch (e) { /* 已經結束 */ }
 });
 
+test('prepare：接收器還活著（有一輪正在抓）就不重開、暗號不換；--force 才重來（版本 567）', async () => {
+  const fx = fixture();
+  const syncP = path.join(fx.dir, 'sync.json');
+  const r1 = await run(['--sync', syncP, 'prepare'], fx.env);
+  assert.match(r1.out, /接收器開好了/);
+  const js1 = fs.readFileSync(path.join(fx.work, 'snippet.js'), 'utf8');
+  const pid1 = Number(fs.readFileSync(path.join(fx.work, 'receiver.pid'), 'utf8'));
+  try {
+    const r2 = await run(['--sync', syncP, 'prepare'], fx.env);
+    assert.match(r2.out, /有一輪正在抓（接收器 pid \d+ 還開著/);
+    assert.doesNotMatch(r2.out, /接收器開好了/);
+    assert.strictEqual(fs.readFileSync(path.join(fx.work, 'snippet.js'), 'utf8'), js1, '第一輪的暗號不能被換掉');
+    assert.strictEqual(Number(fs.readFileSync(path.join(fx.work, 'receiver.pid'), 'utf8')), pid1);
+    const r3 = await run(['--sync', syncP, 'prepare', '--force'], fx.env);
+    assert.match(r3.out, /接收器開好了/);
+    assert.notStrictEqual(fs.readFileSync(path.join(fx.work, 'snippet.js'), 'utf8'), js1);
+  } finally {
+    for (const p of [pid1, Number(fs.readFileSync(path.join(fx.work, 'receiver.pid'), 'utf8'))]) { try { process.kill(p); } catch (e) { /* 已經結束 */ } }
+  }
+});
+
 function post(headers, body) {
   return new Promise((resolve) => {
     const rq = http.request({ host: '127.0.0.1', port: PORT, path: '/', method: 'POST', headers: { 'Content-Type': 'application/json', ...headers } }, (rs) => { rs.resume(); rs.on('end', () => resolve(rs.statusCode)); });
