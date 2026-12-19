@@ -21,7 +21,7 @@
   104 的內容只留職缺數；公司名稱、地址、資本額、設立年都用政府的稅籍登記，電話用 repo leads/ 的公開名單。不存 104 的電話、介紹。
 
 用法：
-  python3 tools/hire104-weekly.py prepare [--force]   # 這週抓過就不抓；寫 /tmp/hire104/snippet.js、開本機接收器
+  python3 tools/hire104-weekly.py prepare [--force]   # 這週抓過就不抓、接收器還開著（有一輪正在抓）也不重開；寫 /tmp/hire104/snippet.js、開本機接收器
   python3 tools/hire104-weekly.py write               # 讀接收器收到的結果，對稅籍檔、組候選池、寫回同步檔（只印筆數）
   python3 tools/hire104-weekly.py status              # 看同步檔裡的候選池（只印筆數；含徵財務主管、徵 AI 人才幾家）
   選項：--sync <路徑>；write --result <檔> --fia <BGMOPEN1.csv>（測試用）
@@ -491,6 +491,11 @@ def cmd_prepare(a):
         return 0
     os.makedirs(WORK, exist_ok=True)
     old = receiver_alive()
+    if old and not a.force:
+        # 版本 567：接收器還活著＝有一輪正在抓（抓到一半還沒 write，池子看不出來）。12/19 排程任務跟使用者手動補跑撞在一起，
+        # 兩輪同時打 104、而且第二個 prepare 把第一輪的暗號換掉，結果送不回來。所以正在抓就直接停，不重開；真的要重來加 --force。
+        print(f'有一輪正在抓（接收器 pid {old} 還開著，{SNIPPET} 是它的）。別再開第二輪，等它跑完再 write；要硬重來加 --force')
+        return 0
     if old:
         try: os.kill(old, 15)
         except OSError: pass
