@@ -1489,3 +1489,24 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 @keyframes fx-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @media print { .fx-stamp, .fx-canvas, .fx-streak, .topbar::before { display: none; } }
 @media (max-width: 600px) { .fx-stamp span { font-size: 30px; padding: 6px 18px; border-width: 4px; } .fx-stamp.is-visit span { font-size: 36px; } }
+
+/* 更多會動的小物件（版本 577，使用者 2026/12/19「我覺得小動態的物件有點少，能在加一些嗎」）
+ * 三格海報多了飛鳥、閃爍的星星、流星、月暈、飄的雲、小螃蟹；當背景圖的貼紙與場景的動態寫在 hud-art.js 每張 SVG 自己的 <style> 裡。 */
+.hud-art .fx-bird { animation: fx-bird 19s linear infinite; }
+@keyframes fx-bird { from { transform: translate(-110px, 6px); } to { transform: translate(470px, -22px); } }
+.hud-art .fx-stars circle { animation: fx-tw 1.7s ease-in-out infinite alternate; }
+.hud-art .fx-stars circle:nth-child(2n) { animation-duration: 2.3s; animation-delay: -.8s; }
+.hud-art .fx-stars circle:nth-child(3n) { animation-duration: 1.2s; animation-delay: -.4s; }
+@keyframes fx-tw { from { opacity: 1; } to { opacity: .15; } }
+.hud-art .fx-glow { transform-box: fill-box; transform-origin: center; animation: fx-glow 3.4s ease-in-out infinite alternate; }
+@keyframes fx-glow { from { transform: scale(.82); opacity: .16; } to { transform: scale(1.12); opacity: .36; } }
+.hud-art .fx-shoot { opacity: 0; animation: fx-shoot 9s linear infinite; }
+@keyframes fx-shoot { 0%, 84% { opacity: 0; transform: translate(70px, -28px); } 86% { opacity: 1; } 96% { opacity: 0; transform: translate(-110px, 44px); } 100% { opacity: 0; transform: translate(-110px, 44px); } }
+.hud-art .fx-cloud { animation: fx-cloud 17s ease-in-out infinite alternate; }
+@keyframes fx-cloud { from { transform: translateX(-26px); } to { transform: translateX(34px); } }
+.hud-art .fx-crab { animation: fx-crab 8s ease-in-out infinite alternate; }
+@keyframes fx-crab { from { transform: translateX(-34px); } to { transform: translateX(40px); } }
+.hud-art .fx-crab-hop { animation: fx-car .28s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .hud-art .fx-bird, .hud-art .fx-stars circle, .hud-art .fx-glow, .hud-art .fx-shoot, .hud-art .fx-cloud, .hud-art .fx-crab, .hud-art .fx-crab-hop { animation: none; } }
+/* 自動化的瀏覽器（後台無頭瀏覽器、CI）不放持續的動態（hud-art.js 會加 .no-motion） */
+.no-motion .hud-art *, .no-motion .fx-streak svg { animation: none !important; }
