@@ -1289,6 +1289,12 @@ input.money-input { font-variant-numeric: tabular-nums; }
 .obj-recall { margin: 8px 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
 .obj-recall p { margin: 2px 0; line-height: 1.5; }
 .obj-ask { flex-wrap: wrap; gap: 6px; }
+/* 版本 570：記錄欄最上面「誰接的」「結果」兩排，樣式沿用上面那排按鈕 */
+.tap-ask { flex-wrap: wrap; gap: 6px; }
+.tap-ask .btn.is-on { background: var(--primary); color: #fff; border-color: var(--primary); }
+@media (max-width: 640px) { .tap-ask .btn { padding: 6px 9px; font-size: 13.5px; } }
+.logform .who-ask { margin-top: 0; }
+.logform .res-ask { margin-bottom: 10px; }
 .obj-ask .obj-reply { flex: 1 1 220px; min-width: 0; }
 .obj-log { font-size: 13px; margin: 2px 0 0; }
 @media (max-width: 520px) {
