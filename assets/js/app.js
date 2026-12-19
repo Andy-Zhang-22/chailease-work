@@ -1310,7 +1310,7 @@
   let lastLogMap = new Map();
   /** 這家最近連續未接幾次（從最新一則往回數，碰到不是未接的就停） */
   function missedStreak(recordId) {
-    const logs = state.logs.filter((l) => l.recordId === recordId && l.kind !== 'visit').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const logs = state.logs.filter((l) => l.recordId === recordId && l.kind !== 'visit' && l.kind !== 'note').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     let n = 0;
     for (const l of logs) { if (window.Normalize.normalizeOutcome(l.outcome) === 'noanswer') n += 1; else break; }
     return n;
@@ -1359,11 +1359,11 @@
       ...base,
       addedDate: base.addedDate || fromSource || fromImport || null,
       nextDate: (mine && mine.nextDate) || (talked || (mine && mine.watch && mine.watch.since) ? null : fileNext),   // 版本 572：盯時機的不照檔案帶的日期排，等新事件
-      lastDate: (mine && mine.lastDate) || (lastLog && lastLog.date) || base.lastDate,
+      lastDate: (mine && mine.lastDate) || (lastLog && lastLog.kind !== 'note' && lastLog.date) || base.lastDate,
       // 洽談狀態每次都從訪談內容重新判讀，不用匯入時存下來的那份：
       // 判讀規則會改（例如「最上面沒日期＝未撥打」），改了要對已經在名單上的
       // 客戶也生效，不能只對之後匯入的有效。使用者自己記的結果照樣優先。
-      outcome: window.Normalize.normalizeOutcome((mine && mine.outcome) || (lastLog && lastLog.outcome) || window.Normalize.guessOutcome(base.notesRaw || '')),
+      outcome: window.Normalize.normalizeOutcome((mine && mine.outcome) || (lastLog && lastLog.kind !== 'note' && lastLog.outcome) || window.Normalize.guessOutcome(base.notesRaw || '')),
       starred: !!(mine && mine.starred),
       chance: (mine && mine.chance) || '',
       chanceAt: (mine && mine.chanceAt) || 0,
@@ -7163,6 +7163,57 @@
   }
   window.objTips = objTips;   // 測試用
   const objLabel = (k) => (OBJECTIONS[k] ? OBJECTIONS[k].label : k === 'other' ? OBJ_OTHER : '');
+  /*
+   * 打完電話一按就記（版本 570；使用者 2026/12/19 看了「系統還有什麼可以精進」的三項建議：「照你說的做」「三點都做」）。
+   * 以前紀錄上沒有「對方是誰」，要知道跟老闆講到幾通只能逐則讀文字；沒接常被記成已聯絡；待辦、查餘額那種備註也算成一通。
+   * 記錄欄最上面多兩排按鈕，都可以不按：
+   *   - 誰接的（log.who）：boss 老闆／決策者、fin 財務／會計、desk 總機／其他人、none 沒接；「不是通話」存成 log.kind='note'（待辦、查餘額）。
+   *   - 結果（log.result）：meet 約到拜訪（就是勾「🚗 約到拜訪」）、again 再打、no 拒絕（原因用下面「🗣 他說」那排）。
+   * 按了「沒接」結果自動變未接通、按了有人接的自動變已聯絡；只按按鈕不打字也能存。
+   * 「不是通話」的那則不改洽談狀態、最近聯絡日，不算連續未接、不算打了第幾通。
+   * 以前的紀錄不補猜（沒有 who 就是空的）；統計時另外估「看起來是備註／沒接」的則數，跟按出來的分開放。
+   */
+  const WHO = { boss: '老闆／決策者', fin: '財務／會計', desk: '總機／其他人', none: '沒接' };
+  const WHO_NOTE = '不是通話';
+  const CALL_RESULT = { meet: '約到拜訪', again: '再打', no: '拒絕' };
+  const isNoteLog = (l) => !!l && l.kind === 'note';
+  /* 以前沒按鈕時寫的：整則就是待辦、查餘額那類（只拿來估，不改紀錄） */
+  const NOTE_LIKE_RE = /本餘|履保金|待辦|查餘額|查一下|聯絡看看|確認.{0,8}再撥|^供型|^微企/;
+  const MISS_LIKE_RE = /未接|沒接|沒人接|無人接|語音信箱|忙線|沒人聽/;
+  const whoLine = (l) => (isNoteLog(l) ? `📝 ${WHO_NOTE}` : [WHO[l.who] ? `📞 ${WHO[l.who]}` : '', CALL_RESULT[l.result] ? `結果：${CALL_RESULT[l.result]}` : ''].filter(Boolean).join('・'));
+  /**
+   * 一批紀錄分幾類（只有則數）：
+   *   logs 全部、notes 不是通話、dials 撥出（logs − notes）、noAnswer 沒接、talked 有人接、
+   *   boss／fin／desk 按了是誰的、whoUnknown 有人接但沒按是誰（多半是以前的紀錄）、
+   *   tagged 有按按鈕的、meetings 約到拜訪、again／refused 按了再打／拒絕、
+   *   guessNote／guessMiss：沒按按鈕、被算在「有人接」裡、但文字看起來是備註／沒接的（估的）。
+   */
+  function callStats(logs) {
+    const t = { logs: 0, notes: 0, dials: 0, noAnswer: 0, talked: 0, boss: 0, fin: 0, desk: 0, whoUnknown: 0, tagged: 0, meetings: 0, again: 0, refused: 0, guessNote: 0, guessMiss: 0 };
+    (logs || []).forEach((l) => {
+      t.logs += 1;
+      if (l.meeting) t.meetings += 1;
+      if (isNoteLog(l)) { t.notes += 1; t.tagged += 1; return; }
+      t.dials += 1;
+      if (l.result === 'again') t.again += 1;
+      if (l.result === 'no') t.refused += 1;
+      if (WHO[l.who]) {
+        t.tagged += 1;
+        if (l.who === 'none') { t.noAnswer += 1; return; }
+        t.talked += 1; t[l.who] += 1;
+        return;
+      }
+      if (window.Normalize.normalizeOutcome(l.outcome) === 'noanswer') { t.noAnswer += 1; return; }
+      t.talked += 1; t.whoUnknown += 1;
+      const text = String(l.text || '');
+      if (!l.meeting && !l.objection && window.Normalize.normalizeOutcome(l.outcome) !== 'blocked') {
+        if (NOTE_LIKE_RE.test(text)) t.guessNote += 1;
+        else if (MISS_LIKE_RE.test(text) && text.length <= 15) t.guessMiss += 1;
+      }
+    });
+    return t;
+  }
+  window.callStats = callStats;   // 測試用
   /**
    * 每一則記了拒絕的紀錄，後來有沒有約到：同一通就勾約到拜訪、或之後 OBJ_MEET_DAYS 天內同一家（含同老闆）有勾。
    * 回傳 [{ log, met, same }]，由舊到新。
@@ -7885,8 +7936,51 @@
       objBtns.forEach((x) => x.classList.toggle('is-on', x.dataset.k === objection));
       replyIn.hidden = !objection;
       if (objection && outcomeSel.value === 'noanswer') outcomeSel.value = 'contacted';
+      if (objection && !result) setResult('no');
     };
     objRow.append(...objBtns, replyIn);
+    /*
+     * 誰接的＋結果（版本 570）：兩排按鈕，都可以不按。說明在 WHO 那段。
+     * 「約到拜訪」跟「🚗 約到拜訪」那個勾是同一件事，按哪邊都一樣；選了「🗣 他說」哪一句又沒按結果，就當拒絕。
+     */
+    let who = '';      // boss｜fin｜desk｜none｜note
+    let result = '';   // meet｜again｜no
+    const whoRow = el('div', { className: 'row tap-ask who-ask' }, [el('span', { className: 'muted', textContent: '📞 誰接的' })]);
+    const whoBtns = [...Object.entries(WHO), ['note', `📝 ${WHO_NOTE}`]].map(([k, label]) => {
+      const b = el('button', { className: 'btn btn-tiny', type: 'button', textContent: label, title: k === 'note' ? '待辦、查餘額這類不是打電話的備註：不算一通、不改洽談狀態' : '' });
+      b.dataset.k = k;
+      b.onclick = () => { setWho(who === k ? '' : k); writeDraft(); };
+      return b;
+    });
+    const resRow = el('div', { className: 'row tap-ask res-ask' }, [el('span', { className: 'muted', textContent: '結果' })]);
+    const resBtns = Object.entries(CALL_RESULT).map(([k, label]) => {
+      const b = el('button', { className: 'btn btn-tiny', type: 'button', textContent: k === 'meet' ? `🚗 ${label}` : label });
+      b.dataset.k = k;
+      b.onclick = () => { setResult(result === k ? '' : k, true); writeDraft(); };
+      return b;
+    });
+    const paintWho = () => {
+      whoBtns.forEach((x) => x.classList.toggle('is-on', x.dataset.k === who));
+      resBtns.forEach((x) => x.classList.toggle('is-on', x.dataset.k === result));
+    };
+    const setWho = (k) => {
+      who = k;
+      if (k === 'none' || k === 'note') { if (result) setResult('', true); }
+      if (k === 'none' && outcomeSel.value !== 'blocked') outcomeSel.value = 'noanswer';
+      if (WHO[k] && k !== 'none' && outcomeSel.value === 'noanswer') outcomeSel.value = 'contacted';
+      paintWho();
+    };
+    // fromBtn：按按鈕來的才去動那個勾；勾自己變的時候只跟著換顏色
+    const setResult = (k, fromBtn) => {
+      const was = result;
+      result = k;
+      if (k && (who === 'none' || who === 'note')) who = '';
+      if (k && outcomeSel.value === 'noanswer') outcomeSel.value = 'contacted';
+      if (fromBtn && (k === 'meet') !== meet.checked && (k === 'meet' || was === 'meet')) { meet.checked = k === 'meet'; meet.dispatchEvent(new Event('change')); }
+      paintWho();
+    };
+    whoRow.append(...whoBtns);
+    resRow.append(...resBtns);
     longSel.addEventListener('change', () => { if (longSel.value === 'bank' && !objection) { setObjection('bank'); writeDraft(); } });
     /*
      * 打到一半的草稿保存在這台裝置（每家各一份）。
@@ -7910,8 +8004,8 @@
       return logDrafts.get(r.id) || null;
     };
     const writeDraft = () => {
-      const d = { text: memo.value, outcome: outcomeSel.value, nextDate: nextInput.value, meet: meet.checked, depart: departInput.value, arrive: arriveInput.value, pin: pin.checked, objection, reply: replyIn.value, at: Date.now() };
-      const keep = d.text.trim() || d.nextDate !== (r.nextDate || '') || d.meet || d.pin !== !!r.pinDate || !!d.objection;
+      const d = { text: memo.value, outcome: outcomeSel.value, nextDate: nextInput.value, meet: meet.checked, depart: departInput.value, arrive: arriveInput.value, pin: pin.checked, objection, reply: replyIn.value, who, result, at: Date.now() };
+      const keep = d.text.trim() || d.nextDate !== (r.nextDate || '') || d.meet || d.pin !== !!r.pinDate || !!d.objection || !!d.who || !!d.result;
       if (keep) logDrafts.set(r.id, d); else logDrafts.delete(r.id);
       try {
         if (keep) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -7927,7 +8021,7 @@
     // 存檔失敗的原因要留在畫面上，不能只靠兩秒就消失的 toast
     const saveErr = el('p', { className: 'save-err', hidden: true });
     const draft = readDraft();
-    if (draft && (draft.text || draft.nextDate || draft.meet || draft.objection)) {
+    if (draft && (draft.text || draft.nextDate || draft.meet || draft.objection || draft.who || draft.result)) {
       memo.value = draft.text || '';
       if (draft.objection && (OBJECTIONS[draft.objection] || draft.objection === 'other')) { setObjection(draft.objection); replyIn.value = draft.reply || ''; }
       if (draft.outcome) outcomeSel.value = draft.outcome;
@@ -7935,9 +8029,13 @@
       meet.checked = !!draft.meet;
       departInput.value = draft.depart || ''; arriveInput.value = draft.arrive || ''; syncMeetTimes();
       if (draft.pin !== undefined) pin.checked = !!draft.pin;
+      if (CALL_RESULT[draft.result]) result = draft.result;
+      if (WHO[draft.who] || draft.who === 'note') who = draft.who;
+      if (meet.checked) result = 'meet';
+      paintWho();
       draftNote.hidden = !memo.value.trim() && !objection;
       const discard = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '丟掉草稿' });
-      discard.onclick = () => { memo.value = ''; replyIn.value = ''; setObjection(''); nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); clearDraft(); draftNote.hidden = true; };
+      discard.onclick = () => { memo.value = ''; replyIn.value = ''; setObjection(''); who = ''; result = ''; paintWho(); nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); clearDraft(); draftNote.hidden = true; };
       draftNote.append(document.createTextNode(`還沒送出的草稿已填回來（${whenLabel(draft.at || Date.now())}）　`), discard);
     }
     memo.addEventListener('input', writeDraft);
@@ -7946,6 +8044,7 @@
     nextInput.addEventListener('change', writeDraft);
     meet.addEventListener('change', () => {
       if (meet.checked && outcomeSel.value === 'noanswer') outcomeSel.value = 'contacted';
+      if (meet.checked) setResult('meet'); else if (result === 'meet') setResult('');
       // 整組已經約了：先帶入原本約的日期與時間，要改哪個改哪個（版本 397）
       if (meet.checked && groupVisit) {
         if (!departInput.value) departInput.value = groupVisit.log.meetingDepart || '';
@@ -7978,7 +8077,10 @@
       const text = memo.value.trim();
       // 禁止推廣不需要內容或下次聯絡日：判定了就是判定了，之後也不會再打
       const blocking = outcomeSel.value === 'blocked';
-      if (!text && !nextInput.value && !blocking && !objection) { toast('請至少填寫內容或下次聯絡日'); return; }
+      // 「不是通話」：只是備註，不算一通、不改洽談狀態（選了禁止推廣就照禁止推廣）
+      const noteOnly = who === 'note' && !blocking && !meet.checked;
+      if (!text && !nextInput.value && !blocking && !objection && !who && !result) { toast('請至少填寫內容或下次聯絡日'); return; }
+      if (noteOnly && !text) { toast('「不是通話」是記備註用的：寫一下要記什麼'); memo.focus(); return; }
       // 勾了約到拜訪就要有日期：行事曆是靠「約的那天」標 🚗 的，沒日期等於沒約
       if (meet.checked && !nextInput.value) { toast('勾了「約到拜訪」要填下次聯絡日：哪天去？'); nextInput.focus(); return; }
       const today = todayISO();
@@ -8006,7 +8108,7 @@
        * 沒接幾次自動降溫：連續未接（含這一通）滿 COLD_AFTER 次、沒自己填日期 → 冷名單，不排日期；
        * 滿 COOL_AFTER 次、沒自己填日期 → 排到 COOL_DAYS 天後。自己填了日期一律尊重。不是未接就把冷名單清掉。
        */
-      const streak = outcomeSel.value === 'noanswer' ? missedStreak(r.id) + 1 : 0;
+      const streak = outcomeSel.value === 'noanswer' && !noteOnly ? missedStreak(r.id) + 1 : 0;
       // 日期欄預設帶著原本的下次聯絡日，那不算「自己填的」；跟原本不一樣才是
       const userPicked = !!nextInput.value && nextInput.value !== (r.nextDate || '');
       /*
@@ -8020,16 +8122,16 @@
        * 禁止推廣、連續未接的降溫（照原本規則）、約過拜訪、中租往來、標了有機會、有案子、成交過、固定日期、約好回撥時間的。
        */
       let parked = '';
-      const parkTries = state.logs.filter((l) => l.recordId === r.id && l.outcome !== 'blocked' && !PARK_NOTE_RE.test(String(l.text || ''))).length + 1;
+      const parkTries = state.logs.filter((l) => l.recordId === r.id && l.outcome !== 'blocked' && l.kind !== 'note' && !PARK_NOTE_RE.test(String(l.text || ''))).length + 1;
       const parkStreak = outcomeSel.value === 'noanswer' && streak >= COOL_AFTER;
-      if (!userPicked && !auto && !meet.checked && !blocking && !parkStreak && parkTries >= PARK_AFTER && !everMet(r.id)
+      if (!noteOnly && !userPicked && !auto && !meet.checked && !blocking && !parkStreak && parkTries >= PARK_AFTER && !everMet(r.id)
         && !r.pinDate && !(r.remindAt && r.remindAt > Date.now()) && r.dealingKind !== 'active' && r.chance !== 'yes' && !(r.opp && r.opp.length) && !r.dealWon) {
         const want = addMonths(today, PARK_MONTHS);
         picked = window.Holidays ? window.Holidays.nextWorkday(want).iso : want;
         parked = picked;
       }
       const gm = gradeMonths(r.grade);
-      if (!picked && gm && outcomeSel.value === 'contacted') {
+      if (!picked && gm && outcomeSel.value === 'contacted' && !noteOnly) {
         const got = window.Holidays ? window.Holidays.nextWorkday(addMonths(today, gm)) : { iso: addMonths(today, gm) };
         const g = String(r.grade).trim().toUpperCase().charAt(0);
         if (await askConfirm(`沒排下次聯絡日。\n\n這家是 ${g} 級（${GRADE_EVERY[gm]}聯絡），排在 ${dateLabel(got.iso)}（${gm} 個月後）？`, { okText: `排 ${dateLabel(got.iso)}`, cancelText: '不排' })) {
@@ -8085,7 +8187,9 @@
         // 勾了約到拜訪、而同老闆的另一家已經約了：改的是那次拜訪，記在約的那家（版本 397）
         logTarget = meet.checked && groupVisit && groupVisit.owner !== r.id ? groupVisit.owner : r.id;
         await window.Store.addLog({
-          recordId: logTarget, date: today, text, outcome: outcomeSel.value, createdAt,
+          recordId: logTarget, date: today, text, outcome: noteOnly ? '' : outcomeSel.value, createdAt,
+          ...(noteOnly ? { kind: 'note' } : WHO[who] ? { who } : {}),
+          ...(!noteOnly && CALL_RESULT[result] ? { result } : {}),
           ...(askRef ? { askRef } : {}),
           ...(objection ? { objection, ...(replyIn.value.trim() ? { reply: replyIn.value.trim().slice(0, 80) } : {}) } : {}),
           // 約到見面：記在這則紀錄上，本週節奏算「約到幾個」、週三列拜訪名單用
@@ -8106,11 +8210,11 @@
         // 拜訪記在約的那家：那家的下次聯絡日跟著改到約的那天，行事曆才對得上
         if (logTarget !== r.id) await saveState(logTarget, { outcome: outcomeSel.value, nextDate: picked || null, lastDate: today });
         await saveState(r.id, {
-          outcome: outcomeSel.value,
+          // 備註不是聯絡：洽談狀態、最近聯絡日不動，只記今天處理過了（今天要打的那一列才會收起來）
+          ...(noteOnly ? { dueDoneOn: today } : { outcome: outcomeSel.value, lastDate: today }),
           nextDate: picked || null,
-          lastDate: today,
           pinDate: !!(pin.checked && picked),
-          ...(cooled === 'cold' ? { cold: today } : outcomeSel.value !== 'noanswer' ? { cold: '' } : {}),
+          ...(noteOnly ? {} : cooled === 'cold' ? { cold: today } : outcomeSel.value !== 'noanswer' ? { cold: '' } : {}),
           ...(longSel.value === 'off' ? { longTrack: null }
             : LONG_REASONS[longSel.value] && (!r.longTrack || r.longTrack.reason !== longSel.value) ? { longTrack: { reason: longSel.value, since: today } } : {}),
           ...watchSeenPatch(r),   // 版本 572：盯時機的記了通話＝這些事件看過了
@@ -8129,7 +8233,7 @@
         : '';
       const coolNote = cooled === 'cold' ? `；連續未接 ${streak} 次，移到冷名單、不再排日期（打通一次就解除）` : cooled === 'cool' ? `；連續未接 ${streak} 次，自動排到兩週後 ${dateLabel(picked)}`
         : parked ? `；這家打了 ${parkTries} 次還沒約到，下次排到三個月後 ${dateLabel(parked)}（要早點打就改日期）` : '';
-      toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : `已儲存通話紀錄${extra}`) + coolNote + (meet.checked ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的拜訪：` : '約到 '}${dateLabel(picked)} 拜訪 🚗${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
+      toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : noteOnly ? `已記下備註（不算一通）${extra}` : `已儲存通話紀錄${extra}`) + coolNote + (meet.checked ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的拜訪：` : '約到 '}${dateLabel(picked)} 拜訪 🚗${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
       // 存完直接回到名單（版本 315；使用次數顯示每存一次就要再按一次關閉）。要設回撥提醒的再點開那一家
       // 版本 447：這一家是今天要打的 → 直接開下一家，不用回名單再點
       render();
@@ -8139,8 +8243,8 @@
       scheduleSync();
     };
     // 「讓 AI 整理」「訊息草稿」拿掉了（使用者：「把詳細頁裡的訊息草稿跟讓ai整理刪掉，我用不到」）
-    form.append(memo, draftNote, saveErr, el('div', { className: 'row' }, [
-      el('span', { className: 'muted', textContent: '結果' }), outcomeSel,
+    form.append(whoRow, resRow, memo, draftNote, saveErr, el('div', { className: 'row' }, [
+      el('span', { className: 'muted', textContent: '狀態' }), outcomeSel,
       el('span', { className: 'muted', textContent: '下次聯絡' }), withDateHint(nextInput, true), meetLabel, meetTimes, pinLabel, save,
     ]));
     form.append(quick);
@@ -8263,7 +8367,7 @@
     const bundle = notesBundle(r);
     const mineLogs = bundle.logs
       // uid 也要帶：logId 同步過後會重新編號，改／刪時要靠 uid 才找得回那一則
-      .map((l) => ({ date: l.date, time: l.createdAt ? timeLabel(l.createdAt) : '', text: l.text || `（${window.Normalize.outcomeLabel(l.outcome)}）`, mine: true, kind: l.kind || '', logId: l.logId, uid: l.uid, company: l.company, own: !l.company, objection: l.objection || '', reply: l.reply || '' }));
+      .map((l) => ({ date: l.date, time: l.createdAt ? timeLabel(l.createdAt) : '', text: l.text || `（${isNoteLog(l) ? WHO_NOTE : window.Normalize.outcomeLabel(l.outcome)}）`, mine: true, kind: l.kind || '', who: l.who || '', whoLine: whoLine(l), logId: l.logId, uid: l.uid, company: l.company, own: !l.company, objection: l.objection || '', reply: l.reply || '' }));
     // 同組其他家名單檔裡的訪談內容也列進來，標出是哪一家的
     const peerEntries = bundle.peers.flatMap((id) => {
       const x = state.records.find((y) => y.id === id);
@@ -8281,9 +8385,10 @@
         const li = el('li', { className: e.kind === 'visit' ? 'is-visit' : '' });
         li.append(el('time', {
           className: e.mine ? 'is-mine' : '',
-          textContent: `${e.date ? dateLabel(e.date) : (e.dateRaw || '日期未標示')}${e.time ? `  ${e.time}` : ''}${e.mine ? (e.kind === 'visit' ? ' · 我的拜訪' : ' · 我的紀錄') : ''}${e.company ? ` · ${e.company}` : ''}`,
+          textContent: `${e.date ? dateLabel(e.date) : (e.dateRaw || '日期未標示')}${e.time ? `  ${e.time}` : ''}${e.mine ? (e.kind === 'visit' ? ' · 我的拜訪' : e.kind === 'note' ? ' · 我的備註' : ' · 我的紀錄') : ''}${e.company ? ` · ${e.company}` : ''}`,
         }));
         li.append(el('p', { textContent: e.text }));
+        if (e.whoLine) li.append(el('p', { className: 'muted obj-log who-log', textContent: e.whoLine }));
         // 那通他用哪句拒絕、我怎麼回（版本 546）
         if (e.objection) li.append(el('p', { className: 'muted obj-log', textContent: `🗣 他說：${objLabel(e.objection)}${e.reply ? `｜我回：${e.reply}` : ''}` }));
         if (e.mine && e.own) {
@@ -8304,8 +8409,14 @@
             const nextEdit = el('input', { type: 'date', value: r.nextDate || '' });
             const ok = el('button', { className: 'btn btn-primary btn-tiny', type: 'button', textContent: '儲存' });
             const cancel = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '取消' });
+            // 誰接的可以事後補、按錯可以改（版本 570）；拜訪那種舊紀錄不給改
+            const whoEdit = el('select', { className: 'who-edit', title: '誰接的' });
+            [['', '誰接的：—'], ...Object.entries(WHO), ['note', WHO_NOTE]].forEach(([k, label]) => whoEdit.append(el('option', { value: k, textContent: label })));
+            whoEdit.value = e.kind === 'note' ? 'note' : (WHO[e.who] ? e.who : '');
+            whoEdit.hidden = e.kind === 'visit';
             const editor = el('div', {}, [box,
               el('div', { className: 'row' }, [
+                whoEdit,
                 el('span', { className: 'muted', textContent: '紀錄日期' }), withDateHint(when),
                 el('span', { className: 'muted', textContent: '下次聯絡' }), withDateHint(nextEdit, true),
                 ok, cancel]),
@@ -8318,7 +8429,10 @@
               // 跟新增一樣：存不進去要講出來，不要靜悄悄地把修改吃掉
               try {
                 // uid 一起傳：logId 同步過後會重新編號，對不到就靠 uid 找
-                await window.Store.updateLog(e.logId, { text, date: when.value || e.date }, e.uid);
+                const was = e.kind === 'note' ? 'note' : (WHO[e.who] ? e.who : '');
+                const whoPatch = e.kind === 'visit' || whoEdit.value === was ? {}
+                  : whoEdit.value === 'note' ? { kind: 'note', who: '' } : { who: whoEdit.value, ...(e.kind === 'note' ? { kind: '' } : {}) };
+                await window.Store.updateLog(e.logId, { text, date: when.value || e.date, ...whoPatch }, e.uid);
                 state.logs = await window.Store.allLogs();
               } catch (err) {
                 console.error('修改通話紀錄失敗', err);
@@ -10368,7 +10482,7 @@ export default {
       const bundle = notesBundle(r);
       const lines = bundle.logs
         .map((l) => `${l.date ? rocSlash(l.date) : ''}${l.createdAt ? ` ${timeLabel(l.createdAt)}` : ''}`
-          + ` [${window.Normalize.outcomeLabel(l.outcome)}]${l.company ? `（${l.company}）` : ''} ${l.text}`.replace(/\s+$/, ''))
+          + ` [${isNoteLog(l) ? '備註' : window.Normalize.outcomeLabel(l.outcome)}]${l.company ? `（${l.company}）` : ''} ${l.text}`.replace(/\s+$/, ''))
         .filter((line) => line.replace(/^[\d/:\s]*\[[^\]]*\]\s*/, '').trim());
       const peerNotes = bundle.peers
         .map((id) => state.records.find((x) => x.id === id))
@@ -10447,8 +10561,8 @@ export default {
     if (pick !== a) { exportXlsx(); return; }
     exportXlsx(todays, `電推日報_${today}.xlsx`);
     const logs = state.logs.filter((l) => l.date === today);
-    const reached = logs.filter((l) => l.outcome === 'contacted' || l.outcome === 'blocked').length;
-    toast(`已匯出今天的日報：${todays.length} 家、${logs.length} 通（接通 ${reached}、約到拜訪 ${logs.filter((l) => l.meeting).length}）`);
+    const cs = callStats(logs);
+    toast(`已匯出今天的日報：${todays.length} 家、${cs.dials} 通（接通 ${cs.talked}${cs.boss ? `、講到老闆 ${cs.boss}` : ''}、約到拜訪 ${cs.meetings}）${cs.notes ? `，另有備註 ${cs.notes} 則` : ''}`);
   }
   window.exportMenu = exportMenu;
 
@@ -10730,6 +10844,21 @@ export default {
       const t = logsByMonth[m] || (logsByMonth[m] = { calls: 0, contacted: 0, meetings: 0 });
       t.calls += 1; if (l.outcome === 'contacted') t.contacted += 1; if (l.meeting) t.meetings += 1;
     });
+    /*
+     * 版本 570：每月的紀錄分開算（callStats）——撥出、沒接、有人接、講到老闆／財務／總機、不是通話的備註；
+     * 再分每日新名單與其他名單。logsByMonth 照舊留著（以前的覆盤信拿它比），新的覆盤改看這份。只有則數。
+     */
+    const callsByMonth = {};
+    {
+      const buckets = {};
+      const freshIds = new Set(views.filter(isFresh).map((v) => v.id));
+      state.logs.forEach((l) => {
+        const m = month(l.date); if (!m) return;
+        const b = buckets[m] || (buckets[m] = { all: [], fresh: [], main: [] });
+        b.all.push(l); (freshIds.has(l.recordId) ? b.fresh : b.main).push(l);
+      });
+      Object.keys(buckets).forEach((m) => { callsByMonth[m] = { ...callStats(buckets[m].all), fresh: callStats(buckets[m].fresh), main: callStats(buckets[m].main) }; });
+    }
     const freshByMonth = {};
     views.filter((v) => /^每日新名單/.test(String(v.source || ''))).forEach((v) => {
       const m = month(v.addedDate); if (!m) return;
@@ -10854,7 +10983,7 @@ export default {
     return {
       generatedAt: new Date().toISOString(), version: APP_VERSION, device: deviceLabel(),
       customers: views.length, settings: { mainCap: mainCap(), newQuota: newQuota() },
-      funnel: f, deals, channels, longTrack, watching, objections: { byKey: objections.byKey, byMonth: recent(objections.byMonth) }, deletes: delStats, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), byList, meetByMonth: recent(meetByMonth),
+      funnel: f, deals, channels, longTrack, watching, objections: { byKey: objections.byKey, byMonth: recent(objections.byMonth) }, deletes: delStats, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), callsByMonth: recent(callsByMonth), byList, meetByMonth: recent(meetByMonth),
       byChip, chipsByDay: chipLogLoad(), byLayer: recent(byLayer),
       usage: Object.fromEntries(Object.entries(usageLoad()).map(([m, o]) => [m, Object.fromEntries(Object.entries(o).filter(([k]) => usageKeyOk(k)))])),
     };
