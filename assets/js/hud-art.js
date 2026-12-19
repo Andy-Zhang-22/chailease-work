@@ -177,6 +177,43 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
   }
   // 沿著「今天要打」外框上緣開的小車
   const mini = box(46, 22, `<style>${AUTO ? '*{animation:none!important}' : ''}.w{animation:mw .5s linear infinite}@keyframes mw{to{transform:rotate(360deg)}}.c{animation:mc .25s ease-in-out infinite alternate}@keyframes mc{to{transform:translateY(-1px)}}</style><g class="c" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"><path d="M2,16 L8,9 L20,7 L25,2 L37,2 L36,7 L43,9 L45,16Z" fill="#ff5c98"/><path d="M26,3.500 L35,3.500 L34,7 L22,7Z" fill="#c9ecff"/></g><g class="w" style="transform-origin:12px 17px"><circle cx="12" cy="17" r="4" fill="${INK}"/><path d="M9,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g><g class="w" style="transform-origin:35px 17px"><circle cx="35" cy="17" r="4" fill="${INK}"/><path d="M32,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g>`);
+  /*
+   * 節日佈景（版本 581，使用者 2026/12/19「我想再加特效跟外觀」→ 七項「其他做」）：接近聖誕節、跨年、農曆過年時，
+   * 頁首下緣掛一整排應景的垂飾（燈串與星星、三角旗、燈籠與梅花），一樣亮底、自己畫的。日期到了自動換、過了自動收。
+   */
+  const LNY = ['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23', '2032-02-11'];   // 農曆初一
+  function seasonOf(d) {
+    const m = d.getMonth() + 1; const day = d.getDate();
+    if (m === 12 && day >= 10 && day <= 26) return 'xmas';
+    if ((m === 12 && day >= 27) || (m === 1 && day <= 3)) return 'newyear';
+    const t = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    for (const x of LNY) {
+      const n = Math.round((t - new Date(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10)).getTime()) / 86400000);
+      if (n >= -10 && n <= 5) return 'lunar';
+    }
+    return '';
+  }
+  // 每一種是一小段可以左右接起來的垂飾（寬 120、高 26），掛在頁首下緣一整排
+  const wire = `<path d="M0,3 Q30,15 60,3 T120,3" fill="none" stroke="${INK}" stroke-width="1.6"/>`;
+  const SEASON = {
+    xmas: () => {
+      const cols = ['#ff5c98', '#ffd978', '#22bdb6', '#7a45d6'];
+      const bulbs = [[12, 7.500], [30, 9], [48, 7.500], [72, 7.500], [90, 9], [108, 7.500]].map(([x, y], i) => `<g class="a-tw" style="animation-delay:${-(i % 3) * 0.5}s"><rect x="${x - 1.500}" y="${y - 2}" width="3" height="3" fill="${INK}"/><ellipse cx="${x}" cy="${y + 5}" rx="3.600" ry="4.600" fill="${cols[i % 4]}" stroke="${INK}" stroke-width="1.4"/></g>`).join('');
+      const star = `<path d="M60,5 l2.200,4.600 l5,0.600 l-3.700,3.400 l1,5 l-4.500,-2.500 l-4.500,2.500 l1,-5 l-3.700,-3.400 l5,-0.600Z" fill="#ffd978" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`;
+      return `${wire}${bulbs}${star}`;
+    },
+    newyear: () => {
+      const cols = ['#ff5c98', '#ffd978', '#22bdb6', '#fff', '#7a45d6', '#ff8a3c'];
+      const flags = [[10, 6.500], [30, 9], [50, 6.500], [70, 6.500], [90, 9], [110, 6.500]].map(([x, y], i) => `<path d="M${x - 7},${y - 1} h14 l-7,13Z" fill="${cols[i]}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`).join('');
+      return `${wire}${flags}`;
+    },
+    lunar: () => {
+      const lantern = (x, y) => `<g stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"><path d="M${x},${y - 7} v-4"/><ellipse cx="${x}" cy="${y}" rx="6.500" ry="6" fill="#ff4d5e"/><rect x="${x - 3.500}" y="${y - 7.500}" width="7" height="2.200" fill="#ffd978"/><rect x="${x - 3.500}" y="${y + 5.300}" width="7" height="2.200" fill="#ffd978"/><path d="M${x},${y + 7.500} v5" stroke="#f0a020" stroke-width="1.6"/></g>`;
+      const plum = (x, y) => `<g fill="#ffb3cf" stroke="${INK}" stroke-width=".9">${[0, 72, 144, 216, 288].map((a2) => `<circle cx="${(x + Math.cos(a2 / 57.3) * 3.2).toFixed(1)}" cy="${(y + Math.sin(a2 / 57.3) * 3.2).toFixed(1)}" r="2.300"/>`).join('')}<circle cx="${x}" cy="${y}" r="1.400" fill="#ffd978"/></g>`;
+      return `${wire}${lantern(30, 18)}${lantern(90, 18)}${plum(60, 7)}${plum(8, 8)}${plum(112, 8)}`;
+    },
+  };
+  const seasonKey = typeof window !== 'undefined' && window.__season !== undefined ? window.__season : seasonOf(new Date());
   const uri = (s) => `url("data:image/svg+xml,${encodeURIComponent(s.replace(/\n/g, ''))}")`;
   try {
     const st = document.documentElement.style;
@@ -191,6 +228,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     st.setProperty('--art-strip', uri(strip));
     st.setProperty('--art-footer', uri(footer));
     st.setProperty('--art-pattern', uri(pattern));
+    if (SEASON[seasonKey]) { st.setProperty('--art-season', uri(box(120, 28, SEASON[seasonKey]()))); document.documentElement.dataset.season = seasonKey; }
     st.setProperty('--art-card1', uri(card1));
     st.setProperty('--art-card2', uri(card2));
     st.setProperty('--art-card3', uri(card3));
@@ -215,5 +253,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     night: svg('430 0 390 220', night),
     beach: svg('800 0 400 220', beach),
     stickers: Object.keys(STICKERS),
+    sticker: (k) => (STICKERS[k] ? `data:image/svg+xml,${encodeURIComponent(sv(64, 64, STICKERS[k]))}` : ''),   // 貼紙簿用：不會動的那張
+    seasonOf, season: seasonKey,
   };
 })();
