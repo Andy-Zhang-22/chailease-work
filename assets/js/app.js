@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261219-573';
+  const APP_VERSION = '20261219-574';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -507,10 +507,14 @@
     allViews().forEach((r) => { if (r.watchHits && r.watchHits.length && !seen.has(r.id)) items.push({ r, kind: 'watch', at: 0, due: false }); });
     // 到期的排最前，再來有時間的照時間，最後是只有日期的
     const hiringOf = (x) => Number((x.r.hiring && x.r.hiring.count) || 0);   // 104 有徵才的排前面、職缺多的先（版本 387）
-    // 版本 494：只有日期的裡面，14 天內談過的（趁熱回撥）先、例行回訪最後
-    // 版本 496：轉介紹來、還沒打過的排最前；長期追蹤到期的排在一般之後、例行回訪之前
-    const heat = (x) => (x.kind === 'watch' ? -2 : x.r.referredBy && x.r.outcome === 'new' ? -1 : warmRecall(x.r) ? 0 : routineRecall(x.r) ? 3 : longRecall(x.r) ? 2 : 1);
-    items.sort((x, y) => (Number(y.due) - Number(x.due)) || ((x.at || Infinity) - (y.at || Infinity)) || (heat(x) - heat(y)) || (hiringOf(y) - hiringOf(x)) || x.r.company.localeCompare(y.r.company, 'zh-Hant'));
+    /*
+     * 只有日期的照「時機」排（版本 573；使用者 2026/12/19 問「哪些值得打你會怎麼做」，看了順序說「合併」）：
+     *   轉介紹來、還沒打過的（版本 496，照舊最前）→ 14 天內談過、該回撥的（快滿 14 天的先）→ 盯時機有新事件的（要用錢的事先，訴訟、遷址、換負責人後）
+     *   → 自己加進來、還沒講到話的 → 系統挑的每日新名單、還沒講到話的 → 其他 → 長期追蹤到期（版本 496）→ 例行回訪（版本 494）。
+     * 只動提醒列顯示的先後：誰排在今天、下次聯絡日、每日新名單怎麼挑都不動。
+     */
+    items.forEach((x) => { const t = todayTier(x); x.tier = t[0]; x.sub = t[1]; });
+    items.sort((x, y) => (Number(y.due) - Number(x.due)) || ((x.at || Infinity) - (y.at || Infinity)) || (x.tier - y.tier) || (x.sub - y.sub) || (hiringOf(y) - hiringOf(x)) || x.r.company.localeCompare(y.r.company, 'zh-Hant'));
     /*
      * 同老闆連結的關係企業只列一家（使用者：「同個連結的公司，撥打提醒都只顯示一間就好」）：
      * 一通電話談的是整組。排最前的那家代表整組，其他家收在它底下寫「＋N 家關係企業」，
@@ -584,7 +588,7 @@
      * 後台每天清晨跑完留的一句（版本 324；使用者：「把後台的三行摘要直接顯示在首頁頂端，你早上一開就知道今天有多少名單」）：
      * 原本收在「每天打得完幾家」視窗裡，搬到這條下面。三天前的就不顯示（後台沒跑也看得出來）。
      */
-    // 版本 573（使用者：「這個資訊我不會去看請隱藏」）：下面三行（後台挑了幾家、104／標案今天跑了沒、Google 次數）搬到名單頁最底下、
+    // 版本 574（使用者：「這個資訊我不會去看請隱藏」）：下面三行（後台挑了幾家、104／標案今天跑了沒、Google 次數）搬到名單頁最底下、
     // 預設收起來的「後台紀錄」（#feedDiag）；內容與計算照舊，查問題時點開看
     const diag = $('#feedDiag');
     const diagBox = el('div', { className: 'feed-diag-body' });
@@ -3890,6 +3894,44 @@
   function longRecall(v) {
     return !!(v && v.longTrack && !v.dealWon && !isFreshLead(v));
   }
+  /*
+   * 今天要打的先後（版本 573）。「談過」盡量用真的有講到話的紀錄：不是通話的備註（log.kind='note'）、按了「沒接」（log.who='none'）、
+   * 狀態是未接通的都不算；所以上週談過、昨天再打沒接的，照舊算 14 天內談過。完全沒有紀錄的（狀態是匯入帶的）照原本的 warmRecall。
+   */
+  const isTalkLog = (l) => !!l && l.kind !== 'note' && l.who !== 'none' && !!l.date && window.Normalize.normalizeOutcome(l.outcome) !== 'noanswer';
+  let talkKey = ''; let talkMap = new Map(); let loggedIds = new Set();
+  /** 這家最近一次講到話是哪一天（'YYYY-MM-DD'）；沒有紀錄的看狀態，沒講到過回 '' */
+  function lastTalkDate(v) {
+    const key = String(dataVersion);
+    if (talkKey !== key) {
+      talkKey = key; talkMap = new Map(); loggedIds = new Set();
+      state.logs.forEach((l) => {
+        if (l.kind !== 'note') loggedIds.add(l.recordId);
+        if (isTalkLog(l) && String(l.date) > (talkMap.get(l.recordId) || '')) talkMap.set(l.recordId, String(l.date));
+      });
+    }
+    if (!v) return '';
+    if (talkMap.has(v.id)) return talkMap.get(v.id);
+    return !loggedIds.has(v.id) && v.outcome === 'contacted' && v.lastDate ? v.lastDate : '';
+  }
+  /** 盯時機的新事件裡有沒有「要用錢的事」：訴訟、遷址、換負責人、同董事長上市櫃公司的基本資料異動以外的都算 */
+  const WATCH_LATE_RE = /^(訴訟\||母公司異動\|)/;
+  const watchMoneyHit = (e) => !!e && !WATCH_LATE_RE.test(e.key) && !(/^登記\|/.test(e.key) && !/capitalUp/.test(e.key)) && !/^(遷址|變更登記地址|負責人異動)$/.test(e.label);
+  /** 提醒列一列的 [層, 同層裡的先後]，都是小的先 */
+  function todayTier(x) {
+    const v = x.r;
+    if (v.referredBy && v.outcome === 'new') return [0, 0];
+    const talk = lastTalkDate(v);
+    const ago = talk ? -dayDiff(talk) : -1;
+    if (ago >= 0 && ago <= WARM_DAYS) return [1, -ago];
+    if (v.watchHits && v.watchHits.length) return [2, v.watchHits.some(watchMoneyHit) ? 0 : 1];
+    if (!talk && (v.outcome === 'new' || v.outcome === 'noanswer')) {
+      if (/^每日新名單/.test(String(v.source || ''))) return [4, 0];
+      if (selfAdded(v) || v.source === '手動新增') return [3, 0];
+    }
+    return [longRecall(v) ? 6 : routineRecall(v) ? 7 : 5, 0];
+  }
+  window.todayOrder = () => remindItems().map((x) => ({ id: x.r.id, kind: x.kind, tier: x.tier }));   // 測試用
   window.longRecall = (id) => longRecall(allViews().find((v) => v.id === id));   // 測試用
   window.warmRecall = (id) => warmRecall(allViews().find((v) => v.id === id));   // 測試用
   window.routineRecall = (id) => routineRecall(allViews().find((v) => v.id === id));   // 測試用
