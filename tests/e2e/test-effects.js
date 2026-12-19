@@ -34,6 +34,11 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  chk(/rgb\(18, 116, 184\)/.test(s.bg) && !/rgb\(0, 0, 0\)/.test(s.bg), `頁首換成早晨的漸層、沒有黑：${s.bg.slice(-150)}`);
  chk(s.streak==='2' && s.badge==='2天' && s.flame===1, `連續 2 個上班日打到 10 通（9 通＋備註那天不算）→ 第一格有火焰「2天」：${JSON.stringify([s.streak,s.badge,s.flame])}`);
  chk(s.sun==='0' && s.sway===3 && s.wave===1, `今天還沒打，太陽在最低；三格裡的樹與海浪有掛動態：${JSON.stringify([s.sun,s.sway,s.wave])}`);
+ // 版本 577：更多會動的小物件——三格裡的飛鳥、星星、流星、雲、螃蟹；當背景圖的插畫自己帶動態，減少動態效果時不動
+ const mv=await pg.evaluate(()=>{ const q=(c)=>document.querySelectorAll('#hudBar .hud-art '+c).length; const cs=getComputedStyle(document.documentElement); const dec=(k)=>decodeURIComponent(cs.getPropertyValue('--art-'+k));
+   return { bird:q('.fx-bird'), stars:q('.fx-stars circle'), shoot:q('.fx-shoot'), cloud:q('.fx-cloud'), crab:q('.fx-crab'), run:getComputedStyle(document.querySelector('#hudBar .hud-art .fx-crab')).animationName,
+     arts:['day','rest','sun','island','drink','top','tabs','strip','footer'].filter(k=>/@keyframes/.test(dec(k)) && /prefers-reduced-motion:reduce/.test(dec(k))).length, sail:/class="a-sail"/.test(dec('footer')), fly:/class="a-fly"/.test(dec('top')) }; });
+ chk(mv.bird===1 && mv.stars===9 && mv.shoot===1 && mv.cloud===1 && mv.crab===1 && mv.run==='fx-crab' && mv.arts===9 && mv.sail && mv.fly, `三格多了飛鳥、9 顆星星、流星、雲、螃蟹；九張背景插畫都自己帶動態（含減少動態效果的開關）：${JSON.stringify(mv)}`);
  // 打完一通：蓋「第 1 通」，不擋點擊；太陽升一點；今天已打跳一下
  const open=async(name)=>{ await pg.locator(`#cards .card:has-text("${name}") .card-name`).click(); await pg.waitForSelector('#drawerBody h2'); };
  await open('甲一'); await pg.fill('#drawerBody .logform textarea','會計接的，老闆不在');

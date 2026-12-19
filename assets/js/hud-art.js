@@ -24,6 +24,7 @@
 <circle cx="215" cy="170" r="74" fill="#ffd978" stroke="${INK}" stroke-width="4"/><rect x="130" y="128" width="170" height="6" fill="#ffa24a"/><rect x="130" y="144" width="170" height="8" fill="#ffa24a"/><rect x="130" y="160" width="170" height="10" fill="#ffa24a"/>
 <path d="M0,172 L60,150 L110,172 L170,140 L230,172Z" fill="#8a3aa0" stroke="${INK}" stroke-width="3"/>
 <rect x="0" y="170" width="480" height="50" fill="#5a3a8c" stroke="${INK}" stroke-width="4"/><g fill="#ffd978"><rect x="20" y="194" width="46" height="5"/><rect x="110" y="194" width="46" height="5"/><rect x="200" y="194" width="46" height="5"/><rect x="290" y="194" width="46" height="5"/><rect x="380" y="194" width="46" height="5"/></g>
+<g class="fx-bird" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"><path d="M40,36 q6,-7 12,0 q6,-7 12,0"/><path d="M78,56 q5,-6 10,0 q5,-6 10,0"/><path d="M12,62 q4,-5 8,0 q4,-5 8,0"/></g>
 ${palm(58, 176, 120, 22, 1, '#17a08f')}${palm(392, 176, 96, -18, 0.85, '#17a08f')}
 <g class="fx-car" stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M236,186 L250,170 L282,166 L296,152 L330,152 L326,166 L352,170 L360,186Z" fill="#ff5c98"/><path d="M298,154 L324,154 L321,166 L288,166Z" fill="#c9ecff"/><circle cx="262" cy="188" r="10" fill="${INK}"/><circle cx="262" cy="188" r="4" fill="#e6dff5" stroke-width="0"/><circle cx="336" cy="188" r="10" fill="${INK}"/><circle cx="336" cy="188" r="4" fill="#e6dff5" stroke-width="0"/></g>`;
   // 第二格：入夜的霓虹街（深紫藍的天，不是黑）
@@ -34,16 +35,17 @@ ${palm(58, 176, 120, 22, 1, '#17a08f')}${palm(392, 176, 96, -18, 0.85, '#17a08f'
     for (let yy = y + 10; yy < 170; yy += 16) for (let xx = x + 8; xx < x + w - 8; xx += 13) if ((xx * 7 + yy * 3 + i) % 5 < 3) wins += `<rect x="${xx}" y="${yy}" width="6" height="8" fill="${WC[(xx + yy + i) % 4]}"/>`;
   });
   const night = `<rect x="420" y="0" width="420" height="80" fill="#4a35b0"/><rect x="420" y="80" width="420" height="60" fill="#7a3fc0"/><rect x="420" y="140" width="420" height="50" fill="#c9409a"/>
-<circle cx="770" cy="38" r="20" fill="#fff3c4" stroke="${INK}" stroke-width="3"/><g fill="#fff"><circle cx="470" cy="24" r="2"/><circle cx="540" cy="40" r="1.6"/><circle cx="660" cy="20" r="2"/><circle cx="720" cy="52" r="1.6"/><circle cx="610" cy="14" r="1.4"/></g>
+<circle class="fx-glow" cx="770" cy="38" r="30" fill="#fff3c4" opacity=".28"/><circle cx="770" cy="38" r="20" fill="#fff3c4" stroke="${INK}" stroke-width="3"/><path class="fx-shoot" d="M716,8 l-40,16" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><g class="fx-stars" fill="#fff"><circle cx="500" cy="52" r="1.8"/><circle cx="578" cy="26" r="2.2"/><circle cx="690" cy="34" r="1.8"/><circle cx="808" cy="18" r="2"/><circle cx="470" cy="24" r="2"/><circle cx="540" cy="40" r="1.6"/><circle cx="660" cy="20" r="2"/><circle cx="720" cy="52" r="1.6"/><circle cx="610" cy="14" r="1.4"/></g>
 ${blocks}${wins}
 <g class="fx-neon" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="596" y="52" width="40" height="30" rx="3" stroke="#ff7fbb" stroke-width="7" opacity=".4"/><rect x="596" y="52" width="40" height="30" rx="3" stroke="#ffc1e0" stroke-width="3"/><path d="M606,74 q-4,-12 8,-14 m6,14 q4,-12 -8,-14" stroke="#9ffbec" stroke-width="3"/></g>
 <rect x="420" y="188" width="420" height="32" fill="#4a2f8f" stroke="${INK}" stroke-width="4"/><g stroke-width="4" stroke-linecap="round"><path d="M470,200 h60" stroke="#ff7fbb"/><path d="M560,208 h80" stroke="#5fe8d6"/><path d="M670,200 h50" stroke="#ffd978"/><path d="M740,209 h50" stroke="#ff7fbb"/></g>`;
   // 第三格：白天的海灘
   const beach = `<rect x="780" y="0" width="420" height="124" fill="#8adcf2"/><circle cx="900" cy="44" r="24" fill="#ffd978" stroke="${INK}" stroke-width="4"/>
-<path d="M990,58 q8,-22 30,-12 q18,-16 34,2 q22,-2 20,16 h-92 q-6,-4 8,-6Z" fill="#fff" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+<path class="fx-cloud" d="M990,58 q8,-22 30,-12 q18,-16 34,2 q22,-2 20,16 h-92 q-6,-4 8,-6Z" fill="#fff" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
 <rect x="780" y="120" width="420" height="44" fill="#22bdb6" stroke="${INK}" stroke-width="4"/><g class="fx-wave" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"><path d="M830,136 q12,-8 24,0 t24,0"/><path d="M940,148 q12,-8 24,0 t24,0"/><path d="M1060,136 q12,-8 24,0 t24,0"/></g>
 <path d="M780,160 q120,-14 240,0 t200,-2 V220 H780Z" fill="#ffe6b3" stroke="${INK}" stroke-width="4"/>
 <g stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M930,196 L946,128" fill="none"/><path d="M890,138 A58,48 0 0 1 1002,132Z" fill="#ff5c98"/><path d="M925,134 A58,48 0 0 1 966,130 L946,128Z" fill="#fff"/><rect x="960" y="186" width="56" height="12" rx="3" fill="#ffa24a" transform="rotate(-8 988 192)"/></g>
+<g class="fx-crab"><g class="fx-crab-hop" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1034,204 l-7,5 M1037,207 l-5,7 M1058,204 l7,5 M1055,207 l5,7 M1036,198 l-7,-6 M1056,198 l7,-6" fill="none"/><circle cx="1027" cy="190" r="3.5" fill="#ff5c98"/><circle cx="1065" cy="190" r="3.5" fill="#ff5c98"/><ellipse cx="1046" cy="202" rx="12" ry="8" fill="#ff5c98"/><path d="M1042,194 v-5 M1050,194 v-5" fill="none"/><circle cx="1042" cy="188" r="1.6" fill="${INK}" stroke-width="0"/><circle cx="1050" cy="188" r="1.6" fill="${INK}" stroke-width="0"/></g></g>
 ${palm(1130, 176, 118, -26, 1, '#2bb37a')}`;
   /*
    * 版本 575：使用者 2026/12/19「有圖案的地方怎麼只有上面有，能多放一些圖，讓我的系統快樂一點」。
@@ -55,28 +57,49 @@ ${palm(1130, 176, 118, -26, 1, '#2bb37a')}`;
   const face = (cx, cy) => `<g fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"><path d="M${cx - 7},${cy - 2} v3 M${cx + 7},${cy - 2} v3"/><path d="M${cx - 6},${cy + 6} q6,6 12,0"/></g>`;
   const STICKERS = {
     // 太陽（笑臉）
-    sun: `<g ${O}><g stroke-width="4"><path d="M32,3 v8 M32,53 v8 M3,32 h8 M53,32 h8 M11,11 l6,6 M47,47 l6,6 M53,11 l-6,6 M11,53 l6,-6" stroke="#ff8a3c"/></g><circle cx="32" cy="32" r="17" fill="#ffd978"/></g>${face(32, 31)}<circle cx="22" cy="37" r="3" fill="#ff9db8"/><circle cx="42" cy="37" r="3" fill="#ff9db8"/>`,
+    sun: `<g ${O}><g class="a-spin" stroke-width="4"><path d="M32,3 v8 M32,53 v8 M3,32 h8 M53,32 h8 M11,11 l6,6 M47,47 l6,6 M53,11 l-6,6 M11,53 l6,-6" stroke="#ff8a3c"/></g><circle cx="32" cy="32" r="17" fill="#ffd978"/></g>${face(32, 31)}<circle cx="22" cy="37" r="3" fill="#ff9db8"/><circle cx="42" cy="37" r="3" fill="#ff9db8"/>`,
     // 海灘球
     ball: `<g ${O}><circle cx="32" cy="32" r="25" fill="#fff"/><path d="M32,7 Q14,22 20,54 A25,25 0 0 1 7,32 A25,25 0 0 1 32,7Z" fill="#ff5c98"/><path d="M32,7 Q52,20 46,53 A25,25 0 0 0 57,32 A25,25 0 0 0 32,7Z" fill="#22bdb6"/><path d="M32,7 Q26,30 33,57 Q40,30 32,7Z" fill="#ffd978"/><circle cx="32" cy="8" r="3.5" fill="#fff"/></g>`,
     // 冰棒
     pop: `<g ${O}><rect x="28" y="40" width="8" height="20" rx="3" fill="#e9c08f"/><path d="M17,22 a15,15 0 0 1 30,0 v22 a4,4 0 0 1 -4,4 h-22 a4,4 0 0 1 -4,-4Z" fill="#ff7fbb"/><path d="M17,30 h30 v14 a4,4 0 0 1 -4,4 h-22 a4,4 0 0 1 -4,-4Z" fill="#ffd978"/><path d="M40,8 l8,-2 l-2,8" fill="#fff"/></g>${face(32, 34)}`,
     // 太陽眼鏡
-    shades: `<g ${O}><path d="M4,24 h56" fill="none" stroke-width="4"/><path d="M6,24 h22 v8 a11,11 0 0 1 -22,0Z" fill="#7a45d6"/><path d="M36,24 h22 v8 a11,11 0 0 1 -22,0Z" fill="#ff5c98"/><path d="M28,27 q4,-4 8,0" fill="none"/><path d="M11,29 l6,6 M41,29 l6,6" stroke="#fff" stroke-width="2.5"/></g><g fill="#ffd978" stroke="${INK}" stroke-width="2"><path d="M50,46 l2,5 l5,2 l-5,2 l-2,5 l-2,-5 l-5,-2 l5,-2Z"/></g>`,
+    shades: `<g ${O}><path d="M4,24 h56" fill="none" stroke-width="4"/><path d="M6,24 h22 v8 a11,11 0 0 1 -22,0Z" fill="#7a45d6"/><path d="M36,24 h22 v8 a11,11 0 0 1 -22,0Z" fill="#ff5c98"/><path d="M28,27 q4,-4 8,0" fill="none"/><path d="M11,29 l6,6 M41,29 l6,6" stroke="#fff" stroke-width="2.5"/></g><g class="a-tw" fill="#ffd978" stroke="${INK}" stroke-width="2"><path d="M50,46 l2,5 l5,2 l-5,2 l-2,5 l-2,-5 l-5,-2 l5,-2Z"/></g>`,
     // 椰子飲料
     drink: `<g ${O}><path d="M36,26 L46,4" fill="none" stroke="#ff5c98" stroke-width="4"/><path d="M14,14 A14,10 0 0 1 40,12 L27,16Z" fill="#ffa24a"/><path d="M27,16 V28" fill="none"/><circle cx="32" cy="40" r="20" fill="#9a6a48"/><ellipse cx="32" cy="27" rx="13" ry="5" fill="#fff6dc"/></g>${face(32, 42)}`,
     // 紅鶴泳圈
     flamingo: `<g ${O}><ellipse cx="32" cy="46" rx="26" ry="12" fill="#ff7fbb"/><ellipse cx="32" cy="44" rx="11" ry="4.5" fill="#8adcf2"/><path d="M14,44 C8,30 22,26 20,16 C19,8 30,6 32,14" fill="none" stroke-width="10"/><path d="M14,44 C8,30 22,26 20,16 C19,8 30,6 32,14" fill="none" stroke="#ff7fbb" stroke-width="5"/><path d="M30,12 l10,3 l-8,5Z" fill="#ffd978"/><circle cx="25" cy="12" r="1.6" fill="${INK}" stroke-width="0"/></g>`,
     // 衝浪板
-    surf: `<g ${O}><g transform="rotate(24 32 32)"><path d="M32,2 C46,16 46,48 32,62 C18,48 18,16 32,2Z" fill="#fff"/><path d="M21,24 h22 v6 h-22Z" fill="#ff5c98"/><path d="M20.500,33 h23 v6 h-23Z" fill="#22bdb6"/><path d="M32,3 V61" fill="none" stroke-width="2"/></g><path d="M4,56 q7,-7 14,0 t14,0" fill="none" stroke="#22bdb6" stroke-width="4"/></g>`,
+    surf: `<g ${O}><g transform="rotate(24 32 32)"><path d="M32,2 C46,16 46,48 32,62 C18,48 18,16 32,2Z" fill="#fff"/><path d="M21,24 h22 v6 h-22Z" fill="#ff5c98"/><path d="M20.500,33 h23 v6 h-23Z" fill="#22bdb6"/><path d="M32,3 V61" fill="none" stroke-width="2"/></g><path class="a-wv" d="M4,56 q7,-7 14,0 t14,0" fill="none" stroke="#22bdb6" stroke-width="4"/></g>`,
     // 海灘傘＋躺椅（放假用）
     umbrella: `<g ${O}><path d="M30,58 L34,14" fill="none"/><path d="M6,30 A28,24 0 0 1 60,24Z" fill="#ff5c98"/><path d="M22,27 A28,24 0 0 1 44,25 L34,14Z" fill="#fff"/><path d="M38,54 l18,-8 M40,60 h18 M44,54 v6 M54,48 v12" fill="none" stroke-width="3.5" stroke="${INK}"/><path d="M2,60 h30" fill="none" stroke="#ffa24a" stroke-width="4"/></g>`,
     // 小棕櫚島
     island: `<g ${O}><path d="M6,54 q26,-16 52,0Z" fill="#ffe6b3"/></g><g transform="translate(-6 0)">${palm(38, 50, 30, 6, 0.42, '#2bb37a')}</g><path d="M2,58 q7,-6 14,0 t14,0 t14,0 t14,0" fill="none" stroke="#22bdb6" stroke-width="4" stroke-linecap="round"/>`,
   };
   const DAY = ['umbrella', 'sun', 'ball', 'pop', 'drink', 'surf', 'flamingo'];   // 週日～週六各一張
-  const box = (w, h, inner, extra) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" ${extra || ''}>${inner}</svg>`;
-  const sticker = (k) => box(64, 64, STICKERS[k]);
-  const at = (k, x, y, s, rot) => `<g transform="translate(${x} ${y}) scale(${s})${rot ? ` rotate(${rot} 32 32)` : ''}">${STICKERS[k]}</g>`;
+  /*
+   * 版本 577（使用者 2026/12/19「我覺得小動態的物件有點少，能在加一些嗎」）：當背景圖的這些也會動。
+   * 背景圖吃不到頁面的 CSS，所以動態寫在每張 SVG 自己的 <style> 裡；裝置設了「減少動態效果」就全部不動。
+   */
+  const ANIM = `<style>
+.fx-sway{animation:sw 4.6s ease-in-out infinite alternate}@keyframes sw{from{transform:rotate(-2.4deg)}to{transform:rotate(2.8deg)}}
+.a-bob{animation:bob 1.7s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(-3px)}}
+.a-spin{transform-origin:32px 32px;animation:spin 16s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.a-roll{transform-origin:32px 32px;animation:roll 2.6s ease-in-out infinite alternate}@keyframes roll{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.a-tilt{transform-origin:32px 44px;animation:tilt 3.2s ease-in-out infinite alternate}@keyframes tilt{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+.a-um{transform-origin:32px 58px;animation:tilt 3.8s ease-in-out infinite alternate}
+.a-wv{animation:wv 3.2s ease-in-out infinite alternate}@keyframes wv{from{transform:translateX(-6px)}to{transform:translateX(6px)}}
+.a-drift{animation:drift 24s ease-in-out infinite alternate}@keyframes drift{from{transform:translateX(-30px)}to{transform:translateX(50px)}}
+.a-sail{animation:sail 40s ease-in-out infinite alternate}@keyframes sail{from{transform:translateX(-300px)}to{transform:translateX(60px)}}
+.a-sail2{animation:sail2 18s ease-in-out infinite alternate}@keyframes sail2{from{transform:translateX(-46px)}to{transform:translateX(26px)}}
+.a-tw{animation:tw 1.5s ease-in-out infinite alternate}@keyframes tw{to{opacity:.2}}
+.a-fly{animation:fly 15s linear infinite}@keyframes fly{from{transform:translateX(-70px)}to{transform:translateX(110px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>`.replace(/\n/g, '');
+  const MOVE = { sun: '', ball: 'a-roll', pop: 'a-bob', shades: 'a-tilt', drink: 'a-bob', flamingo: 'a-bob', surf: 'a-tilt', umbrella: 'a-um', island: '' };
+  const box = (w, h, inner, extra) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" ${extra || ''}>${ANIM}${inner}</svg>`;
+  const moving = (k) => `<g class="${MOVE[k] || ''}">${STICKERS[k]}</g>`;
+  const sticker = (k) => box(64, 64, moving(k));
+  const at = (k, x, y, s, rot) => `<g transform="translate(${x} ${y}) scale(${s})${rot ? ` rotate(${rot} 32 32)` : ''}">${moving(k)}</g>`;
   // 白色剪影的棕櫚樹（頁首用，疊在夕陽漸層上）
   const palmW = (x, by, h, lean, s) => {
     const tx = x + lean; const ty = by - h;
@@ -84,22 +107,22 @@ ${palm(1130, 176, 118, -26, 1, '#2bb37a')}`;
     [[-30, 10], [-25, -10], [-7, -20], [15, -18], [30, -3], [26, 14]].forEach(([dx, dy]) => {
       o += `<path d="M${tx},${ty} Q${tx + dx * s * 0.5},${ty + dy * s * 0.5 - 9 * s} ${tx + dx * s},${ty + dy * s}" fill="none" stroke-width="${4.5 * s}" stroke-linecap="round"/>`;
     });
-    return o;
+    return `<g class="fx-sway" style="transform-origin:${x}px ${by}px">${o}</g>`;
   };
-  const top = box(300, 60, `<g stroke="#fff" fill="none" opacity=".34">${palmW(40, 62, 40, 8, 1)}${palmW(84, 62, 28, -6, 0.75)}${palmW(232, 62, 34, 6, 0.9)}${palmW(272, 62, 44, -9, 1.05)}<path d="M176,14 q5,-5 10,0 q5,-5 10,0 M206,24 q4,-4 8,0 q4,-4 8,0" stroke-width="2.2" stroke-linecap="round"/></g>`);
+  const top = box(300, 60, `<g stroke="#fff" fill="none" opacity=".34">${palmW(40, 62, 40, 8, 1)}${palmW(84, 62, 28, -6, 0.75)}${palmW(232, 62, 34, 6, 0.9)}${palmW(272, 62, 44, -9, 1.05)}<path class="a-fly" d="M176,14 q5,-5 10,0 q5,-5 10,0 M206,24 q4,-4 8,0 q4,-4 8,0 M150,30 q3,-3 6,0 q3,-3 6,0" stroke-width="2.2" stroke-linecap="round"/></g>`);
   // 分頁列右邊：一小排探出來的東西
   const tabs = box(220, 48, `${at('island', 150, 4, 0.72)}${at('flamingo', 96, 10, 0.6)}${at('ball', 58, 22, 0.42, -12)}<g ${O}><path d="M206,48 a16,16 0 0 0 -32,0" fill="#ffd978" transform="translate(12 0)"/></g>`);
   // 詳細頁最上面：一條迷你夕陽海景
-  const strip = box(360, 48, `<defs><clipPath id="c"><rect x="2" y="2" width="356" height="44"/></clipPath></defs><g clip-path="url(#c)"><rect width="360" height="16" fill="#ffd0e4"/><rect y="16" width="360" height="12" fill="#ffc2a6"/><rect y="28" width="360" height="8" fill="#ffd978"/><circle cx="118" cy="36" r="19" fill="#ff8a3c" stroke="${INK}" stroke-width="3"/><rect y="34" width="360" height="14" fill="#22bdb6" stroke="${INK}" stroke-width="3"/><g fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M40,42 q6,-4 12,0 t12,0 M150,41 q6,-4 12,0 t12,0 M286,42 q6,-4 12,0 t12,0"/></g><g ${O}><path d="M196,36 l22,0 l-5,7 h-12Z" fill="#ff5c98"/><path d="M207,36 V14 l14,18Z" fill="#fff"/></g><path d="M236,48 q40,-18 124,-6 V48Z" fill="#ffe6b3" stroke="${INK}" stroke-width="3"/>${palm(318, 44, 30, -8, 0.36, '#2bb37a')}${palm(26, 50, 34, 8, 0.4, '#17a08f')}<g fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"><path d="M60,10 q4,-4 8,0 q4,-4 8,0 M250,8 q3,-3 6,0 q3,-3 6,0"/></g></g><rect x="1.500" y="1.500" width="357" height="45" fill="none" stroke="${INK}" stroke-width="3"/>`);
+  const strip = box(360, 48, `<defs><clipPath id="c"><rect x="2" y="2" width="356" height="44"/></clipPath></defs><g clip-path="url(#c)"><rect width="360" height="16" fill="#ffd0e4"/><rect y="16" width="360" height="12" fill="#ffc2a6"/><rect y="28" width="360" height="8" fill="#ffd978"/><circle cx="118" cy="36" r="19" fill="#ff8a3c" stroke="${INK}" stroke-width="3"/><rect y="34" width="360" height="14" fill="#22bdb6" stroke="${INK}" stroke-width="3"/><g class="a-wv" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M40,42 q6,-4 12,0 t12,0 M150,41 q6,-4 12,0 t12,0 M286,42 q6,-4 12,0 t12,0"/></g><g class="a-sail2" ${O}><path d="M196,36 l22,0 l-5,7 h-12Z" fill="#ff5c98"/><path d="M207,36 V14 l14,18Z" fill="#fff"/></g><path d="M236,48 q40,-18 124,-6 V48Z" fill="#ffe6b3" stroke="${INK}" stroke-width="3"/>${palm(318, 44, 30, -8, 0.36, '#2bb37a')}${palm(26, 50, 34, 8, 0.4, '#17a08f')}<g class="a-fly" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"><path d="M60,10 q4,-4 8,0 q4,-4 8,0 M250,8 q3,-3 6,0 q3,-3 6,0"/></g></g><rect x="1.500" y="1.500" width="357" height="45" fill="none" stroke="${INK}" stroke-width="3"/>`);
   // 每一頁最底下：一整條海灘
   const footer = box(1120, 120, `<circle cx="560" cy="92" r="52" fill="#ffd978" stroke="${INK}" stroke-width="4"/><g fill="#ffa24a"><rect x="500" y="62" width="120" height="5"/><rect x="496" y="76" width="128" height="6"/></g>${face(560, 52)}
-<path d="M300,34 q8,-20 28,-10 q16,-14 30,2 q20,-2 18,14 h-84 q-6,-4 8,-6Z" fill="#fff" ${O}/><path d="M760,26 q6,-14 20,-8 q12,-10 22,2 q14,-2 12,10 h-60 q-4,-2 6,-4Z" fill="#fff" ${O}/>
-<rect x="-10" y="84" width="1140" height="22" fill="#22bdb6" stroke="${INK}" stroke-width="4"/><g fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"><path d="M90,96 q10,-7 20,0 t20,0 M360,95 q10,-7 20,0 t20,0 M660,96 q10,-7 20,0 t20,0 M930,95 q10,-7 20,0 t20,0"/></g>
-<g ${O}><path d="M426,84 h44 l-9,12 h-26Z" fill="#ff5c98"/><path d="M448,84 V50 l22,28Z" fill="#fff"/><path d="M448,84 V56 l-16,22Z" fill="#ffd978"/></g>
+<path class="a-drift" d="M300,34 q8,-20 28,-10 q16,-14 30,2 q20,-2 18,14 h-84 q-6,-4 8,-6Z" fill="#fff" ${O}/><path class="a-drift" style="animation-duration:31s;animation-direction:alternate-reverse" d="M760,26 q6,-14 20,-8 q12,-10 22,2 q14,-2 12,10 h-60 q-4,-2 6,-4Z" fill="#fff" ${O}/>
+<rect x="-10" y="84" width="1140" height="22" fill="#22bdb6" stroke="${INK}" stroke-width="4"/><g class="a-wv" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"><path d="M90,96 q10,-7 20,0 t20,0 M360,95 q10,-7 20,0 t20,0 M660,96 q10,-7 20,0 t20,0 M930,95 q10,-7 20,0 t20,0"/></g>
+<g class="a-sail" ${O}><path d="M426,84 h44 l-9,12 h-26Z" fill="#ff5c98"/><path d="M448,84 V50 l22,28Z" fill="#fff"/><path d="M448,84 V56 l-16,22Z" fill="#ffd978"/></g>
 <path d="M-10,104 q140,-14 290,0 t290,-2 t290,2 t280,-4 V124 H-10Z" fill="#ffe6b3" stroke="${INK}" stroke-width="4"/>
 ${palm(70, 108, 82, 16, 0.72, '#17a08f')}${palm(1052, 108, 88, -18, 0.76, '#2bb37a')}${palm(984, 110, 56, 10, 0.5, '#17a08f')}
 ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo', 690, 62, 0.74)}${at('surf', 838, 52, 0.9, 20)}${at('drink', 902, 80, 0.5)}
-<g fill="#ffd978" stroke="${INK}" stroke-width="2"><path d="M620,106 l2,5 l5,2 l-5,2 l-2,5 l-2,-5 l-5,-2 l5,-2Z"/><path d="M380,108 l1.500,4 l4,1.500 l-4,1.500 l-1.500,4 l-1.500,-4 l-4,-1.500 l4,-1.500Z"/></g>`, 'preserveAspectRatio="xMidYMax slice"');
+<g class="a-tw" fill="#ffd978" stroke="${INK}" stroke-width="2"><path d="M620,106 l2,5 l5,2 l-5,2 l-2,5 l-2,-5 l-5,-2 l5,-2Z"/><path d="M380,108 l1.500,4 l4,1.500 l-4,1.500 l-1.500,4 l-1.500,-4 l-4,-1.500 l4,-1.500Z"/></g>`, 'preserveAspectRatio="xMidYMax slice"');
   // 頁面底紋：很淡的小圖（只在區塊之間的空隙看得到）
   const P = '#f2e4e9';
   const pattern = box(168, 168, `<g fill="none" stroke="${P}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="30" cy="30" r="9"/><path d="M30,12 v5 M30,43 v5 M12,30 h5 M43,30 h5 M17,17 l4,4 M39,39 l4,4 M43,17 l-4,4 M17,43 l4,-4"/><path d="M96,44 q8,-8 16,0 t16,0 M100,54 q8,-8 16,0 t16,0"/><path d="M46,126 q2,-16 8,-28 M54,98 q-12,-6 -18,4 M54,98 q-4,-12 -16,-8 M54,98 q6,-12 16,-6 M54,98 q12,-2 16,8 M54,98 q2,8 -2,14"/><path d="M126,108 l3,8 l8,3 l-8,3 l-3,8 l-3,-8 l-8,-3 l8,-3Z"/><circle cx="140" cy="18" r="3"/><circle cx="84" cy="150" r="3"/></g>`);
