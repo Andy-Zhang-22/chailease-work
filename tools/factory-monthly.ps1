@@ -18,10 +18,15 @@ $dayStamp = Join-Path $dir 'chailease-factory-last.txt'
 $log = Join-Path $dir 'chailease-factory.log'
 $today = Get-Date -Format 'yyyy-MM-dd'
 $month = Get-Date -Format 'yyyy-MM'
+# 這個月該有的期別（上個月，民國年月，例如 12 月要 11511）；手上的清冊到了這一期才算「這個月抓過了」
+# （2026/12/19：政府還沒放新的一期，下載到跟上次一樣就記成抓過，整個月不再試）
+$prev = (Get-Date).AddMonths(-1)
+$want = '{0}{1:00}' -f ($prev.Year - 1911), $prev.Month
+function Period { try { [string](Get-Content 'leads/factory/registry.json' -Raw -Encoding UTF8 | ConvertFrom-Json).period } catch { '' } }
 function Note([string]$m) { Write-Host $m; Add-Content -Path $log -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm') $m" -Encoding UTF8 }
 if (-not $Force) {
   if ((Get-Date).Day -lt 19) { Write-Host '工廠清冊：每月 19 日起才抓'; exit 0 }
-  if ((Test-Path $monthStamp) -and ((Get-Content $monthStamp -Raw).Trim() -eq $month)) { Write-Host "工廠清冊：這個月抓過了（$month）"; exit 0 }
+  if ((Test-Path $monthStamp) -and ((Get-Content $monthStamp -Raw).Trim() -eq $month) -and ((Period) -ge $want)) { Write-Host "工廠清冊：這個月抓過了（$month）"; exit 0 }
   if ((Test-Path $dayStamp) -and ((Get-Content $dayStamp -Raw).Trim() -eq $today)) { Write-Host '工廠清冊：今天試過了，明天再試'; exit 0 }
 }
 $online = $false
@@ -52,7 +57,10 @@ Remove-Item $zip -ErrorAction SilentlyContinue
 if ($rc -ne 0) { git checkout -q -- leads/factory; Note "工廠清冊：轉檔失敗（結束代碼 $rc），明天再試"; exit 1 }
 git add leads/factory/registry.csv leads/factory/registry.json
 git diff --cached --quiet
-if ($LASTEXITCODE -eq 0) { Set-Content $monthStamp $month; Note '工廠清冊：跟上次一樣，不用推'; exit 0 }
+if ($LASTEXITCODE -eq 0) {
+  if ((Period) -ge $want) { Set-Content $monthStamp $month; Note '工廠清冊：跟上次一樣，不用推'; exit 0 }
+  Note "工廠清冊：政府還沒放出 $want 這一期，明天再試"; exit 0
+}
 git commit -q -m "工廠清冊：$today（公司電腦）"
 git push -q origin "HEAD:$branch"
 if ($LASTEXITCODE -ne 0) { Note '工廠清冊：git push 失敗（第一次會要你登入 GitHub；之後多半是網路）'; exit 1 }
