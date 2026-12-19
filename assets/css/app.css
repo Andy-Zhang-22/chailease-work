@@ -1522,7 +1522,26 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 @keyframes fx-drive { 0% { left: 0; transform: scaleX(1); } 48% { left: calc(100% - 44px); transform: scaleX(1); } 50% { left: calc(100% - 44px); transform: scaleX(-1); } 98% { left: 0; transform: scaleX(-1); } 100% { left: 0; transform: scaleX(1); } }
 /* 找名單各分頁的「下載資料…」：一條會跑的公路，字後面三個點輪流跳；載完整塊就收起來 */
 .leads-loading:not([hidden]) { display: block; padding: 0 0 8px; margin: 8px 0; color: var(--ink); font-weight: 800; font-style: italic; font-size: 14.5px; letter-spacing: .04em; text-align: center; }
-.leads-loading:not([hidden])::before { content: ""; display: block; height: 72px; margin: 0 0 8px; background: var(--art-load) center / cover no-repeat; border: 2.5px solid var(--ink); box-shadow: 4px 4px 0 var(--primary); }
+/* 場景（版本 580）：一層一層不會動的圖，只靠 transform／opacity 動，主執行緒在忙（合併名單）也照跑 */
+.load-scene { position: relative; height: 72px; margin: 8px 0; overflow: hidden; background: var(--art-load) center / 100% 100% no-repeat; border: 2.5px solid var(--ink); box-shadow: 4px 4px 0 var(--primary); contain: layout paint; }
+.load-scene + .leads-loading:not([hidden]) { margin-top: 0; }
+.load-scene i { position: absolute; display: block; background-repeat: no-repeat; will-change: transform; backface-visibility: hidden; }
+.ls-sun { right: 12%; top: 0; width: 45px; height: 45px; background-image: var(--art-load-sun); background-size: contain; animation: ls-spin 9s linear infinite; }
+.ls-far { left: 0; top: 0; width: calc(100% + 200px); height: 72px; background-image: var(--art-load-far); background-size: 200px 72px; background-repeat: repeat-x !important; animation: ls-far 3.2s linear infinite; }
+.ls-dash { left: 0; top: 0; width: calc(100% + 54px); height: 72px; background-image: var(--art-load-dash); background-size: 54px 72px; background-repeat: repeat-x !important; animation: ls-dash .5s linear infinite; }
+.ls-car { left: calc(50% - 58px); top: 21px; width: 117px; height: 38px; background-image: var(--art-load-car); background-size: 100% 100%; animation: ls-bob .22s ease-in-out infinite alternate; }
+.ls-wheel { left: 17px; top: 27px; width: 18px; height: 18px; background-image: var(--art-load-wheel); background-size: contain; animation: ls-spin .45s linear infinite; }
+.ls-wheel2 { left: 84px; }
+.ls-puff { left: calc(50% - 66px); top: 47px; width: 13px; height: 13px; background-image: var(--art-load-puff); background-size: contain; opacity: 0; animation: ls-puff .9s ease-out infinite; }
+.ls-puff2 { animation-delay: -.45s; }
+@keyframes ls-spin { to { transform: rotate(360deg); } }
+@keyframes ls-far { to { transform: translate3d(-200px, 0, 0); } }
+@keyframes ls-dash { to { transform: translate3d(-54px, 0, 0); } }
+@keyframes ls-bob { to { transform: translate3d(0, -2px, 0); } }
+@keyframes ls-puff { from { transform: translate3d(0, 0, 0) scale(.4); opacity: .9; } to { transform: translate3d(-52px, -11px, 0) scale(1.5); opacity: 0; } }
+.no-motion .load-scene i { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .load-scene i { animation: none !important; } }
+@media print { .load-scene { display: none; } }
 .leads-loading:not([hidden])::after { content: "努力載入中"; display: inline-block; margin-left: 10px; padding: 1px 12px; background: var(--accent); color: #fff; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); animation: fx-work .7s ease-in-out infinite alternate; }
 @keyframes fx-work { from { transform: translateY(0); } to { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .remind-bar::after, .leads-loading:not([hidden])::after { animation: none; } }
