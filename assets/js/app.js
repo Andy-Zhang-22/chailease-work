@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261219-575';
+  const APP_VERSION = '20261219-576';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -802,6 +802,8 @@
     for (const d of days) { const x = (map.get(d) || []).find((it) => !it.done); if (x) return { date: d, x }; }
     return null;
   }
+  // 特效（版本 576，assets/js/effects.js）：只是畫面，壞了也不能影響存紀錄
+  const fxFire = (type, d) => { try { if (window.Effects) window.Effects.fire(type, d); } catch (e) { console.error('特效', e); } };
   function renderHud() {
     const bar = $('#hudBar');
     if (!bar) return;
@@ -861,6 +863,14 @@
     ]);
     c.setAttribute('aria-expanded', String(visitGoalOpen));
     bar.append(a, b2, c);
+    // 版本 576：天色、太陽高度、連續紀錄火焰（每天的通數＝不是備註的紀錄則數）
+    try {
+      if (window.Effects) {
+        const calls = {};
+        for (const l of state.logs || []) if (l && l.date && l.kind !== 'note') calls[l.date] = (calls[l.date] || 0) + 1;
+        window.Effects.refresh({ today, calls, week: p.week, goalWeek: p.goalWeek });
+      }
+    } catch (e) { console.error('特效', e); }
   }
   window.nextVisit = () => { const n = nextVisit(); return n ? { date: n.date, company: n.x.v.company, time: n.x.arrive || n.x.depart || '' } : null; };   // 測試用
   function renderVisitGoal() {
@@ -6530,6 +6540,7 @@
           await saveState(picked.id, { outcome: 'contacted', nextDate: day, pinDate: false, cold: '' });
         }
         state.logs = await window.Store.allLogs();
+        if (!x) fxFire('visit');   // 版本 576：新排的拜訪灑彩帶
       } catch (e2) {
         console.error('排拜訪失敗', e2);
         err.textContent = `存不進去：${e2 && e2.message ? e2.message : e2}`; err.hidden = false; save.disabled = false;
@@ -8285,6 +8296,7 @@
       const coolNote = cooled === 'cold' ? `；連續未接 ${streak} 次，移到冷名單、不再排日期（打通一次就解除）` : cooled === 'cool' ? `；連續未接 ${streak} 次，自動排到兩週後 ${dateLabel(picked)}`
         : parked ? `；這家打了 ${parkTries} 次還沒約到，下次排到三個月後 ${dateLabel(parked)}（要早點打就改日期）` : '';
       toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : noteOnly ? `已記下備註（不算一通）${extra}` : `已儲存通話紀錄${extra}`) + coolNote + (meet.checked ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的拜訪：` : '約到 '}${dateLabel(picked)} 拜訪 🚗${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
+      fxFire('call', { meeting: meet.checked, note: noteOnly });   // 版本 576：蓋章／彩帶，只是畫面
       // 存完直接回到名單（版本 315；使用次數顯示每存一次就要再按一次關閉）。要設回撥提醒的再點開那一家
       // 版本 447：這一家是今天要打的 → 直接開下一家，不用回名單再點
       render();
