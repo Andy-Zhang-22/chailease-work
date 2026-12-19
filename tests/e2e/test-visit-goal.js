@@ -39,7 +39,15 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  chk(p.week===4 && p.weekDone===2 && p.month===6 && p.goalWeek===5 && p.goalMonth===18 && p.workLeft===2 && p.wFrom==='2026-10-05' && p.wTo==='2026-10-11',
    `本週 4 場（去過：週一、同組一場；已排：週四兩家）、本月 6 場、預設目標 5／18、還有 2 個工作天：${JSON.stringify(p)}`);
  const bar=pg.locator('#visitGoalBar');
- chk(await bar.isVisible() && await pg.evaluate(()=>{ const b=document.querySelector('#visitGoalBar'); const r=document.querySelector('#remindBar'); return !!b && b.parentElement.firstElementChild===b; }), '進度在名單頁最上面');
+ // 版本 569：最上面是三格海報（今天要打、下一場拜訪、本週拜訪的星星）；原本那張進度收著，點第三格才展開
+ const hud=await pg.evaluate(()=>{ const h=document.querySelector('#hudBar'); const n=(c)=>h.querySelector('.hud-stars '+c).textContent.length;
+   return { first:h.parentElement.firstElementChild===h, next:h.nextElementSibling.id, cells:h.querySelectorAll('.hud-cell').length, art:h.querySelectorAll('.hud-art svg').length,
+     c:h.querySelector('.hud-c .hud-sub').textContent, done:n('.is-done'), booked:n('.is-booked'), left:n('.is-left'), nv:window.nextVisit() }; });
+ chk(hud.first && hud.next==='visitGoalBar' && hud.cells===3 && hud.art===3 && await bar.isHidden(), `三格海報在名單頁最上面、各有一幅插畫，原本那張進度先收著：${JSON.stringify(hud)}`);
+ chk(hud.c==='4/5 場・本月 6/18' && hud.done===2 && hud.booked===2 && hud.left===1, `第三格：去過 2 顆實心、已排 2 顆、還差 1 顆，數字跟進度一樣：${JSON.stringify(hud)}`);
+ chk(!!hud.nv && hud.nv.date==='2026-10-08', `第二格：下一場拜訪是週四那場：${JSON.stringify(hud.nv)}`);
+ await pg.click('#hudBar .hud-c'); await pg.waitForTimeout(150);
+ chk(await bar.isVisible() && await pg.locator('#hudBar .hud-c').getAttribute('aria-expanded')==='true', '點第三格展開原本那張進度');
  const txt=(await bar.textContent()).replace(/\s+/g,' ');
  chk(/🚗 本週拜訪 ?4 \/ 5 場/.test(txt) && /還差 1 場/.test(txt) && /10\/5–10\/11 去過 2・已排 2/.test(txt) && /本月 6 \/ 18 場/.test(txt) && /這週還有 2 個工作天，每天約到 1 場就趕得上/.test(txt), `畫面：${txt}`);
  // 改目標：每週 4、每月 16 → 達標；設定跟著同步
@@ -56,13 +64,14 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
  const txt3=(await bar.textContent()).replace(/\s+/g,' ');
  chk(/5 \/ 4 場/.test(txt3) && /已排 3/.test(txt3) && /本月 7 \/ 16 場/.test(txt3), `勾了約到拜訪馬上算進去：${txt3}`);
+ chk((await pg.locator('#hudBar .hud-c .hud-sub').textContent())==='5/4 場・本月 7/16' && /達標/.test(await pg.locator('#hudBar .hud-c small').textContent()), '海報第三格跟著更新、寫達標');
  // 按那一條打開行事曆
  await pg.click('#visitGoalBar .vg-head'); await pg.waitForTimeout(400);
  chk(await pg.locator('#paneCal').isVisible(), '按進度打開行事曆');
  // 手機寬度不破版
  await pg.evaluate(()=>window.switchTab('all')); await pg.setViewportSize({width:390,height:800}); await pg.waitForTimeout(300);
- const w=await pg.evaluate(()=>{ const b=document.querySelector('#visitGoalBar'); return { sw:document.documentElement.scrollWidth, bw:b.getBoundingClientRect().width }; });
- chk(w.sw<=390 && w.bw<=390, `手機寬度不撐開：${JSON.stringify(w)}`);
+ const w=await pg.evaluate(()=>{ const b=document.querySelector('#visitGoalBar'); return { sw:document.documentElement.scrollWidth, bw:b.getBoundingClientRect().width, hw:document.querySelector('#hudBar').getBoundingClientRect().width }; });
+ chk(w.sw<=390 && w.bw<=390 && w.hw<=390, `手機寬度不撐開：${JSON.stringify(w)}`);
  chk(!errs.length, `沒有錯誤：${errs.join(' | ')}`);
  await br.close(); srv.close();
  console.log(bad ? `${bad} 項失敗` : '全部通過'); process.exit(bad?1:0);
