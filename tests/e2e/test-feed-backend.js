@@ -145,6 +145,19 @@ const SEED=[mk('1','主力客戶一有限公司','99999991','02-2222-3333'),mk('
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
  const tomb2=await pg.evaluate(async()=>{ const v=window.customerViews().find(v=>v.company==='主力客戶一有限公司'); return v.blocked; });
  chk(tomb2===false, '沒自動標禁止推廣');
+ // 版本 566：清單裡按「知道了」→ 名單上方那條不見、存進追蹤狀態（會同步）、公司還在、沒被標禁止推廣；登記現況又變了會再提醒
+ await pg.click('#closedBar button'); await pg.waitForSelector('#editorBody .closed-ack');
+ await pg.click('#editorBody .closed-ack'); await pg.waitForTimeout(600);
+ chk(await pg.locator('#closedBar').isHidden(), '按了知道了：名單上方的提醒不見');
+ const ack566=await pg.evaluate(async()=>{ const v=window.customerViews().find(v=>v.company==='主力客戶一有限公司'); const st=await window.Store.getState(v.id); return { ack: st.closedAck, at: !!(st.fieldAt&&st.fieldAt.closedAck), blocked: v.blocked }; });
+ chk(ack566.ack==='解散' && ack566.at && ack566.blocked===false, `知道了存進追蹤狀態、沒標禁止推廣：${JSON.stringify(ack566)}`);
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
+ chk(await pg.locator('#closedBar').isHidden(), '重新整理後還是不提醒');
+ await pg.evaluate(async()=>{ const v=window.customerViews().find(v=>v.company==='主力客戶一有限公司'); const st=await window.Store.getState(v.id); await window.Store.setState({...st,regStatus:'廢止',updatedAt:Date.now()}); });
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
+ chk(/1 家登記現況是解散／停業/.test(await pg.textContent('#closedBar')), '登記現況又變了（解散 → 廢止）會再提醒');
+ await pg.evaluate(async()=>{ const v=window.customerViews().find(v=>v.company==='主力客戶一有限公司'); const st=await window.Store.getState(v.id); await window.Store.setState({...st,regStatus:'解散',updatedAt:Date.now()}); });
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
  // ===== 版本 328 =====
  // 主力客戶每月上網查擴張訊號：只查主力名單（每日新名單不算）、有統編、沒禁止推廣的 → 主力客戶一；存進 intel、卡片掛 🌐、詳細頁一行；30 天內查過的下次跳過
  const before328=researched.length;
