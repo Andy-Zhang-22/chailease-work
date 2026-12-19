@@ -1377,3 +1377,8 @@ h2, .cal-agenda h3, .remind-head .remind-title { font-family: var(--hud-font); f
   .hud-sub { font-size: 11px; }
   .hud-stars { font-size: 17px; letter-spacing: 0; }
 }
+
+/* 盯時機（版本 572） */
+.watch-note p { margin: .2rem 0; }
+.watch-note .watch-hit { color: var(--text); font-weight: 600; }
+.watch-btn.is-on { border-color: var(--ok); color: #fff; background: var(--ok); }
