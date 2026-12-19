@@ -129,7 +129,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
   const P = '#f2e4e9';
   const pattern = box(168, 168, `<g fill="none" stroke="${P}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="30" cy="30" r="9"/><path d="M30,12 v5 M30,43 v5 M12,30 h5 M43,30 h5 M17,17 l4,4 M39,39 l4,4 M43,17 l-4,4 M17,43 l4,-4"/><path d="M96,44 q8,-8 16,0 t16,0 M100,54 q8,-8 16,0 t16,0"/><path d="M46,126 q2,-16 8,-28 M54,98 q-12,-6 -18,4 M54,98 q-4,-12 -16,-8 M54,98 q6,-12 16,-6 M54,98 q12,-2 16,8 M54,98 q2,8 -2,14"/><path d="M126,108 l3,8 l8,3 l-8,3 l-3,8 l-3,-8 l-8,-3 l8,-3Z"/><circle cx="140" cy="18" r="3"/><circle cx="84" cy="150" r="3"/></g>`);
   /*
-   * 版本 578（使用者 2026/12/19「名單頁那邊呢」、貼公司卡片與詳細頁「這邊呢？」、
+   * 版本 579（使用者 2026/12/19「名單頁那邊呢」、貼公司卡片與詳細頁「這邊呢？」、
    * 「找名單那頁再載入時也加個東西讓他跑」「感覺有在努力加載中」）。
    * 卡片與詳細頁的是墊在字後面的淡色小圖（粉彩，字照樣讀得清楚），載入用的是一條會跑的公路。
    */
@@ -167,7 +167,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
   // 沿著「今天要打」外框上緣開的小車
   const mini = box(46, 22, `<style>${AUTO ? '*{animation:none!important}' : ''}.w{animation:mw .5s linear infinite}@keyframes mw{to{transform:rotate(360deg)}}.c{animation:mc .25s ease-in-out infinite alternate}@keyframes mc{to{transform:translateY(-1px)}}</style><g class="c" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"><path d="M2,16 L8,9 L20,7 L25,2 L37,2 L36,7 L43,9 L45,16Z" fill="#ff5c98"/><path d="M26,3.500 L35,3.500 L34,7 L22,7Z" fill="#c9ecff"/></g><g class="w" style="transform-origin:12px 17px"><circle cx="12" cy="17" r="4" fill="${INK}"/><path d="M9,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g><g class="w" style="transform-origin:35px 17px"><circle cx="35" cy="17" r="4" fill="${INK}"/><path d="M32,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g>`);
   /*
-   * 系統自己的吉祥物「旺來」（版本 578，使用者 2026/12/19「你重畫一個啊？」）：一顆開心的鳳梨（旺來＝生意旺），
+   * 系統自己的吉祥物「旺來」（版本 579，使用者 2026/12/19「你重畫一個啊？」）：一顆開心的鳳梨（旺來＝生意旺），
    * 全新設計、自己畫的，不是照任何現成的角色畫。會揮手、眨眼；像吊飾一樣掛在頁首右下角。
    */
   const mascot = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 86"><style>${AUTO ? '' : `

@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261219-578';
+  const APP_VERSION = '20261219-579';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -805,7 +805,7 @@
   // 特效（版本 576，assets/js/effects.js）：只是畫面，壞了也不能影響存紀錄
   const fxFire = (type, d) => { try { if (window.Effects) window.Effects.fire(type, d); } catch (e) { console.error('特效', e); } };
   /*
-   * 我的吉祥物（版本 578，使用者 2026/12/19 貼了車上掛的玩偶照片：「把這隻玩偶放到系統內，我看到他會開心」）。
+   * 我的吉祥物（版本 579，使用者 2026/12/19 貼了車上掛的玩偶照片：「把這隻玩偶放到系統內，我看到他會開心」）。
    * 那隻玩偶是別人有版權的角色，repo 又是公開的，所以不重畫、不把照片放進 repo：
    * 使用者在自己的裝置選照片、裁成圓形小貼紙（128px JPEG，幾 KB），存在會同步的設定 mascot-photo
    * （只在他的裝置與他自己的雲端硬碟同步檔），像車上的吊飾一樣掛在頁首右下角晃。不擋點擊（pointer-events: none）。
@@ -9208,7 +9208,7 @@ export default {
     'auto-rebalance', 'auto-rebalance-on',
     // 拜訪目標（版本 509）：每週、每月幾場
     'visit-goal',
-    // 我的吉祥物照片（版本 578）：只存在使用者的裝置與他自己的同步檔，不進 repo
+    // 我的吉祥物照片（版本 579）：只存在使用者的裝置與他自己的同步檔，不進 repo
     'mascot-photo',
     // 拒絕小抄改過的內容（版本 546）：電腦改，手機一樣
     'objection-tips',
