@@ -166,22 +166,6 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
 <g class="l-car"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M132,50 L143,36 L168,33 L179,22 L206,22 L203,33 L224,36 L230,50Z" fill="#ff5c98"/><path d="M181,24 L202,24 L199,33 L172,33Z" fill="#c9ecff"/></g>${wheel(152)}${wheel(212)}</g></svg>`.replace(/\n/g, '');
   // 沿著「今天要打」外框上緣開的小車
   const mini = box(46, 22, `<style>${AUTO ? '*{animation:none!important}' : ''}.w{animation:mw .5s linear infinite}@keyframes mw{to{transform:rotate(360deg)}}.c{animation:mc .25s ease-in-out infinite alternate}@keyframes mc{to{transform:translateY(-1px)}}</style><g class="c" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"><path d="M2,16 L8,9 L20,7 L25,2 L37,2 L36,7 L43,9 L45,16Z" fill="#ff5c98"/><path d="M26,3.500 L35,3.500 L34,7 L22,7Z" fill="#c9ecff"/></g><g class="w" style="transform-origin:12px 17px"><circle cx="12" cy="17" r="4" fill="${INK}"/><path d="M9,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g><g class="w" style="transform-origin:35px 17px"><circle cx="35" cy="17" r="4" fill="${INK}"/><path d="M32,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g>`);
-  /*
-   * 系統自己的吉祥物「旺來」（版本 579，使用者 2026/12/19「你重畫一個啊？」）：一顆開心的鳳梨（旺來＝生意旺），
-   * 全新設計、自己畫的，不是照任何現成的角色畫。會揮手、眨眼；像吊飾一樣掛在頁首右下角。
-   */
-  const mascot = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 86"><style>${AUTO ? '' : `
-.m-wave{transform-origin:49px 52px;animation:mw 1.1s ease-in-out infinite alternate}@keyframes mw{from{transform:rotate(-16deg)}to{transform:rotate(20deg)}}
-.m-eye{transform-origin:32px 47px;animation:mb 4.2s linear infinite}@keyframes mb{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
-.m-leaf{transform-origin:32px 28px;animation:ml 2.4s ease-in-out infinite alternate}@keyframes ml{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}`}</style>
-<g class="m-leaf" fill="#2bb37a" ${O}><path d="M32,28 Q20,20 14,6 Q26,10 32,28Z"/><path d="M32,28 Q44,20 50,6 Q38,10 32,28Z"/><path d="M32,28 Q26,14 32,1 Q38,14 32,28Z" fill="#17a08f"/></g>
-<g ${O}><path d="M22,72 v8 M42,72 v8" fill="none" stroke-width="4"/><path d="M14,82 q4,-6 10,-2 v3 h-10Z M40,83 v-3 q6,-4 10,2 v1Z" fill="#22bdb6"/>
-<path d="M14,52 q-8,4 -9,13" fill="none" stroke-width="4"/><g class="m-wave"><path d="M49,52 q9,-6 9,-17" fill="none" stroke-width="4"/><circle cx="58" cy="33" r="3.500" fill="#ffc93c"/></g>
-<ellipse cx="32" cy="51" rx="19" ry="23" fill="#ffc93c"/></g>
-<g fill="none" stroke="#f09a2a" stroke-width="1.8" stroke-linecap="round" opacity=".8"><path d="M17,40 l8,-8 M15,50 l5,-5 M43,70 l5,-5 M39,32 l8,8 M44,45 l5,5 M17,64 l6,6"/></g>
-<g class="m-eye" fill="${INK}"><circle cx="25" cy="47" r="3"/><circle cx="39" cy="47" r="3"/></g><g fill="#fff"><circle cx="26" cy="46" r="1"/><circle cx="40" cy="46" r="1"/></g>
-<path d="M23,54 q9,11 18,0Z" fill="#ff5c98" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><circle cx="19" cy="54" r="2.800" fill="#ff9db8"/><circle cx="45" cy="54" r="2.800" fill="#ff9db8"/></svg>`.replace(/\n/g, '');
   const uri = (s) => `url("data:image/svg+xml,${encodeURIComponent(s.replace(/\n/g, ''))}")`;
   try {
     const st = document.documentElement.style;
@@ -211,6 +195,5 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     night: svg('430 0 390 220', night),
     beach: svg('800 0 400 220', beach),
     stickers: Object.keys(STICKERS),
-    mascot: `data:image/svg+xml,${encodeURIComponent(mascot)}`,
   };
 })();
