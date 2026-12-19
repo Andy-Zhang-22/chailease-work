@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261219-578';
+  const APP_VERSION = '20261219-579';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -804,6 +804,180 @@
   }
   // 特效（版本 576，assets/js/effects.js）：只是畫面，壞了也不能影響存紀錄
   const fxFire = (type, d) => { try { if (window.Effects) window.Effects.fire(type, d); } catch (e) { console.error('特效', e); } };
+  /*
+   * 我的吉祥物（版本 579，使用者 2026/12/19 貼了車上掛的玩偶照片：「把這隻玩偶放到系統內，我看到他會開心」
+   * →「我不要這個吉祥物，請給我照片那隻」）。
+   * 那隻玩偶是別人有版權的角色，repo 又是公開的，所以不重畫、不把照片放進 repo；系統自己也不畫預設的吉祥物：
+   * 使用者在自己的裝置選照片 → 拖、放大 →（可以）用手指沿著玩偶畫一圈，裁成去背的貼紙（白邊，最長 144px），
+   * 沒圈就是圓形小貼紙（128px JPEG）。存在會同步的設定 mascot-photo（只在他的裝置與他自己的雲端硬碟同步檔），
+   * 像車上的吊飾一樣掛在頁首右下角晃；點它就能換。還沒放的時候是一張小吊牌「＋吉祥物」。
+   */
+  const mascotData = () => {
+    const v = registryPref('mascot-photo') || '';
+    return v.length < 400000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : '';
+  };
+  function renderMascot() {
+    const top = document.querySelector('.topbar');
+    if (!top) return;
+    const own = mascotData();
+    let m = $('#mascot');
+    if (!m) {
+      m = el('button', { id: 'mascot', className: 'mascot', type: 'button' });
+      m.onclick = () => openMascot();
+      top.append(m);
+    }
+    const mode = !own ? 'empty' : /^data:image\/jpeg/.test(own) ? 'photo' : 'cut';
+    if (m.dataset.mode !== mode || (own && (m.querySelector('img') || {}).src !== own)) {
+      m.textContent = '';
+      m.append(el('i'), own ? el('img', { alt: '', src: own }) : el('span', { textContent: '＋吉祥物' }));
+      m.dataset.mode = mode;
+    }
+    m.className = `mascot is-${mode}`;
+    m.title = own ? '我的吉祥物（點一下可以換）' : '放上你的吉祥物';
+    m.setAttribute('aria-label', m.title);
+    document.documentElement.classList.add('has-mascot');
+  }
+  window.renderMascot = renderMascot;   // 測試用
+  function openMascot() {
+    const host = $('#editorBody');
+    const VIEW = 260; const OUT = 128; const CUT = 144;
+    let pic = null; let z = 1; let ox = 0; let oy = 0;
+    let lasso = false; let path = []; let drawing = false;
+    host.textContent = '';
+    const frame = el('div', { className: 'mascot-crop' });
+    const view = el('img', { alt: '', draggable: false });
+    view.hidden = true;
+    const ink = el('canvas', { width: VIEW * 2, height: VIEW * 2, className: 'mascot-ink' });
+    frame.append(view, ink);
+    const zoom = el('input', { type: 'range', min: '1', max: '5', step: '0.01', value: '1', className: 'mascot-zoom' });
+    zoom.disabled = true;
+    const use = el('button', { className: 'btn btn-primary', type: 'button', textContent: '用這張' });
+    use.disabled = true;
+    const cut = el('button', { className: 'btn mascot-cut', type: 'button', textContent: '✂ 圈出玩偶（去背）' });
+    cut.disabled = true;
+    const tip = el('p', { className: 'muted mascot-tip', textContent: '先選一張照片。' });
+    const size = () => { const s0 = VIEW / Math.min(pic.naturalWidth, pic.naturalHeight); return { w: pic.naturalWidth * s0 * z, h: pic.naturalHeight * s0 * z }; };
+    const place = () => {
+      if (!pic) return;
+      const { w, h } = size();
+      ox = Math.max(-(w - VIEW) / 2, Math.min((w - VIEW) / 2, ox));
+      oy = Math.max(-(h - VIEW) / 2, Math.min((h - VIEW) / 2, oy));
+      view.style.width = `${w}px`; view.style.height = `${h}px`;
+      view.style.left = `${VIEW / 2 - w / 2 + ox}px`; view.style.top = `${VIEW / 2 - h / 2 + oy}px`;
+    };
+    const trace = (g, k) => { g.beginPath(); path.forEach((p, i) => (i ? g.lineTo(p[0] * k, p[1] * k) : g.moveTo(p[0] * k, p[1] * k))); };
+    const closed = () => !drawing && path.length >= 8;
+    // 畫圈圈的那層：畫的時候是一條線；圈好了，圈外蓋白、圈內看得到
+    const paint = () => {
+      const g = ink.getContext('2d');
+      g.clearRect(0, 0, ink.width, ink.height);
+      if (!path.length) return;
+      if (closed()) {
+        g.fillStyle = 'rgba(255,255,255,.78)'; g.fillRect(0, 0, ink.width, ink.height);
+        g.save(); g.globalCompositeOperation = 'destination-out'; trace(g, 2); g.closePath(); g.fill(); g.restore();
+      }
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      trace(g, 2); if (closed()) g.closePath();
+      g.strokeStyle = '#fff'; g.lineWidth = 9; g.stroke();
+      g.strokeStyle = '#ff2e88'; g.lineWidth = 4; g.setLineDash(closed() ? [] : [10, 8]); g.stroke(); g.setLineDash([]);
+    };
+    const mode = () => {
+      frame.classList.toggle('is-lasso', lasso);
+      zoom.disabled = !pic || lasso;
+      cut.textContent = lasso ? '↩ 回去調位置' : '✂ 圈出玩偶（去背）';
+      tip.textContent = !pic ? '先選一張照片。'
+        : !lasso ? '拖一拖、放大，讓玩偶在框框裡越大越好。直接按「用這張」是圓形貼紙；想要去背就按「圈出玩偶」。'
+          : closed() ? '圈好了，白白的地方會被去掉。不滿意就再畫一次。'
+            : '用手指沿著玩偶的邊緣畫一圈（不用很準，放開就會自動接起來）。';
+      paint();
+    };
+    const file = el('input', { type: 'file', accept: 'image/*', className: 'mascot-file' });
+    file.onchange = () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      const im = new Image();
+      im.onload = () => { pic = im; z = 1; ox = 0; oy = 0; zoom.value = '1'; use.disabled = false; cut.disabled = false; lasso = false; path = []; view.src = url; view.hidden = false; place(); mode(); };
+      im.onerror = () => { toast('這個檔案不是看得懂的圖片，換一張試試'); };
+      im.src = url;
+    };
+    zoom.oninput = () => { z = Number(zoom.value) || 1; place(); };
+    cut.onclick = () => { lasso = !lasso; path = []; drawing = false; mode(); };
+    let drag = null;
+    const at = (e) => { const r = frame.getBoundingClientRect(); return [Math.max(0, Math.min(VIEW, (e.clientX - r.left) * (VIEW / r.width))), Math.max(0, Math.min(VIEW, (e.clientY - r.top) * (VIEW / r.height)))]; };
+    frame.onpointerdown = (e) => {
+      if (!pic) return;
+      e.preventDefault();
+      try { frame.setPointerCapture(e.pointerId); } catch (e2) { /* 舊瀏覽器 */ }
+      if (lasso) { drawing = true; path = [at(e)]; mode(); return; }
+      drag = { x: e.clientX, y: e.clientY, ox, oy };
+    };
+    frame.onpointermove = (e) => {
+      if (lasso) {
+        if (!drawing) return;
+        const p = at(e); const q = path[path.length - 1];
+        if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= 3) { path.push(p); paint(); }
+        return;
+      }
+      if (!drag) return;
+      ox = drag.ox + (e.clientX - drag.x); oy = drag.oy + (e.clientY - drag.y); place();
+    };
+    const up = () => {
+      drag = null;
+      if (!drawing) return;
+      drawing = false;
+      if (path.length < 8) path = [];
+      mode();
+    };
+    frame.onpointerup = up; frame.onpointercancel = up;
+    const done = (data, msg) => {
+      registryPref('mascot-photo', data);
+      renderMascot(); scheduleSync(); closeOverlays();
+      toast(msg);
+    };
+    use.onclick = () => {
+      if (!pic) return;
+      const { w, h } = size();
+      const x0 = VIEW / 2 - w / 2 + ox; const y0 = VIEW / 2 - h / 2 + oy;
+      if (lasso && closed()) {
+        // 去背貼紙：只留圈起來的那一塊，外面加一圈白邊
+        const xs = path.map((p) => p[0]); const ys = path.map((p) => p[1]);
+        const bx = Math.min(...xs); const by = Math.min(...ys);
+        const bw = Math.max(1, Math.max(...xs) - bx); const bh = Math.max(1, Math.max(...ys) - by);
+        const k = CUT / Math.max(bw, bh); const pad = 5;
+        const cv = el('canvas', { width: Math.round(bw * k) + pad * 2, height: Math.round(bh * k) + pad * 2 });
+        const g = cv.getContext('2d');
+        g.translate(pad - bx * k, pad - by * k);
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        trace(g, k); g.closePath(); g.strokeStyle = '#fff'; g.lineWidth = pad * 2; g.stroke(); g.fillStyle = '#fff'; g.fill();
+        g.save(); trace(g, k); g.closePath(); g.clip();
+        g.drawImage(pic, x0 * k, y0 * k, w * k, h * k);
+        g.restore();
+        let out = cv.toDataURL('image/webp', 0.9);
+        if (!/^data:image\/webp/.test(out)) out = cv.toDataURL('image/png');   // 不會存 webp 的瀏覽器（Safari）給 PNG
+        done(out, '去背的吉祥物掛上去了，在頁首右邊');
+        return;
+      }
+      const k = OUT / VIEW;
+      const cv = el('canvas', { width: OUT, height: OUT });
+      const g = cv.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, OUT, OUT);
+      g.drawImage(pic, x0 * k, y0 * k, w * k, h * k);
+      done(cv.toDataURL('image/jpeg', 0.86), '吉祥物掛上去了，在頁首右邊');
+    };
+    const off = el('button', { className: 'btn', type: 'button', textContent: '拿掉吉祥物' });
+    off.hidden = !mascotData();
+    off.onclick = () => done('', '吉祥物拿掉了');
+    host.append(
+      el('h2', { textContent: '我的吉祥物' }),
+      el('p', { className: 'muted', textContent: '選一張你喜歡的照片（例如車上的吊飾），它會像吊飾一樣掛在頁首右邊晃，存一通電話時會跳一下。照片只存在你的裝置和你自己的雲端硬碟同步檔，不會放到網站上。' }),
+      file, frame, tip,
+      el('div', { className: 'card-actions mascot-row' }, [el('span', { className: 'muted', textContent: '放大' }), zoom]),
+      el('div', { className: 'card-actions mascot-row' }, [cut]),
+      el('div', { className: 'card-actions' }, [use, off]),
+    );
+    $('#editor').hidden = false;
+  }
   function renderHud() {
     const bar = $('#hudBar');
     if (!bar) return;
@@ -863,6 +1037,7 @@
     ]);
     c.setAttribute('aria-expanded', String(visitGoalOpen));
     bar.append(a, b2, c);
+    try { renderMascot(); } catch (e) { console.error('吉祥物', e); }
     // 版本 576：天色、太陽高度、連續紀錄火焰（每天的通數＝不是備註的紀錄則數）
     try {
       if (window.Effects) {
@@ -9118,6 +9293,8 @@ export default {
     'auto-rebalance', 'auto-rebalance-on',
     // 拜訪目標（版本 509）：每週、每月幾場
     'visit-goal',
+    // 我的吉祥物照片（版本 579）：只存在使用者的裝置與他自己的同步檔，不進 repo
+    'mascot-photo',
     // 拒絕小抄改過的內容（版本 546）：電腦改，手機一樣
     'objection-tips',
     // 順路上門按了「找不到電話，收起來」的統編（版本 526），兩台都收
@@ -11432,6 +11609,7 @@ export default {
       if (act === 'menu-more') { menuMore($('#menuMore').hidden); return; }
       $('#menu').hidden = true;
       if (act === 'export-xlsx') exportMenu();
+      if (act === 'mascot') { openMascot(); return; }
       if (act === 'sync-setup') {
         $('#clientId').value = window.DriveSync.clientId();
         $('#placesKeyInput').value = placesKey();
