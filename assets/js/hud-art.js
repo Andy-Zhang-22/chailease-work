@@ -148,22 +148,33 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
   const card2 = box(64, 64, `<g class="a-spin" style="transform-origin:40px 42px" stroke="${YL}" stroke-width="3.5" stroke-linecap="round"><path d="M40,16 v7 M40,61 v7 M14,42 h7 M59,42 h7 M22,24 l5,5 M53,55 l5,5 M58,24 l-5,5 M22,60 l5,-5"/></g><circle cx="40" cy="42" r="13" fill="${YL}" ${L}/>${softWave(58, PK)}${softWave(63)}`);
   const card3 = box(64, 64, `<g class="a-bob"><path d="M24,48 h30 l-7,9 h-17Z" fill="${PK}" ${L}/><path d="M39,48 V20 l16,22Z" fill="#fff" ${L}/><path d="M39,48 V26 l-11,16Z" fill="${PL}" ${L}/></g>${softWave(59)}${softWave(64, PL)}`);
   const drawer = box(220, 200, `<g opacity=".72"><circle cx="70" cy="150" r="40" fill="${YL}" ${L}/><g class="a-fly" fill="none" stroke="${LN}" stroke-width="2.5" stroke-linecap="round"><path d="M40,60 q6,-6 12,0 q6,-6 12,0 M76,84 q5,-5 10,0 q5,-5 10,0 M20,96 q4,-4 8,0 q4,-4 8,0"/></g><path class="a-drift" d="M96,44 q6,-16 22,-8 q12,-10 22,2 q16,-2 14,12 h-64 q-4,-4 6,-6Z" fill="#fff" ${L}/><path d="M60,196 q70,-30 170,-6 V204 H60Z" fill="${YL}" ${L}/>${softPalm(168, 188, 124, -22, 1.5)}${softPalm(120, 192, 70, 12, 0.9)}<g transform="translate(0 0)">${softWave(184)}</g><g transform="translate(-40 10)">${softWave(184, PK)}</g></g>`);
-  // 載入中：一條會跑的公路（車子在開、輪子轉、路面與棕櫚樹往後跑、排氣一朵一朵）
-  const wheel = (cx) => `<g class="l-wheel" style="transform-origin:${cx}px 51px"><circle cx="${cx}" cy="51" r="7.500" fill="${INK}"/><circle cx="${cx}" cy="51" r="3" fill="#e6dff5"/><path d="M${cx - 6},51 h12 M${cx},45 v12" stroke="#e6dff5" stroke-width="1.5"/></g>`;
-  const load = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 64" preserveAspectRatio="xMidYMid slice"><style>${AUTO ? '*{animation:none!important}' : ''}
-.l-road{animation:lr .5s linear infinite}@keyframes lr{to{transform:translateX(-48px)}}
-.l-far{animation:lf 3.2s linear infinite}@keyframes lf{to{transform:translateX(-180px)}}
-.l-wheel{animation:lw .45s linear infinite}@keyframes lw{to{transform:rotate(360deg)}}
-.l-car{animation:lc .22s ease-in-out infinite alternate}@keyframes lc{to{transform:translateY(-1.6px)}}
-.l-puff{animation:lp .9s ease-out infinite}@keyframes lp{from{transform:translate(0,0) scale(.4);opacity:.9}to{transform:translate(-46px,-10px) scale(1.5);opacity:0}}
-.l-sun{transform-origin:300px 20px;animation:ls 9s linear infinite}@keyframes ls{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
-</style><rect width="360" height="26" fill="#ffd0e4"/><rect y="26" width="360" height="14" fill="#ffc2a6"/><rect y="40" width="360" height="8" fill="#ffd978"/>
-<g class="l-sun" stroke="#ff8a3c" stroke-width="3" stroke-linecap="round"><path d="M300,2 v6 M300,32 v6 M282,20 h6 M312,20 h6 M287,7 l4,4 M309,29 l4,4 M313,7 l-4,4 M287,33 l4,-4"/></g><circle cx="300" cy="20" r="10" fill="#ffd978" stroke="${INK}" stroke-width="2.5"/>
-<g class="l-far">${[30, 120, 210, 300, 390, 480].map((x, i) => palm(x, 50, 30 + (i % 2) * 8, i % 2 ? -6 : 7, 0.34, i % 2 ? '#2bb37a' : '#17a08f').replace('class="fx-sway"', '')).join('')}</g>
-<rect y="46" width="360" height="18" fill="#5a3a8c" stroke="${INK}" stroke-width="3"/><g class="l-road" fill="#ffd978">${[0, 48, 96, 144, 192, 240, 288, 336, 384].map((x) => `<rect x="${x}" y="54" width="24" height="3"/>`).join('')}</g>
-<g fill="#fff" stroke="${INK}" stroke-width="1.5"><circle class="l-puff" style="transform-origin:128px 48px" cx="128" cy="48" r="5"/><circle class="l-puff" style="transform-origin:128px 48px;animation-delay:-.45s" cx="128" cy="48" r="5"/></g>
-<g class="l-car"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M132,50 L143,36 L168,33 L179,22 L206,22 L203,33 L224,36 L230,50Z" fill="#ff5c98"/><path d="M181,24 L202,24 L199,33 L172,33Z" fill="#c9ecff"/></g>${wheel(152)}${wheel(212)}</g></svg>`.replace(/\n/g, '');
+  /*
+   * 載入中：一條會跑的公路（車子在開、輪子轉、路面與棕櫚樹往後跑、排氣一朵一朵）。
+   * 版本 580（使用者 2026/12/19 在手機上看了：「加載中怎麼卡卡的」）：原本整張是「會動的 SVG 當背景圖」，
+   * 那種動畫每一格都要主執行緒重畫，而載入中正好是主執行緒最忙的時候（下載、解析、合併九份名單），所以一頓一頓。
+   * 改成一層一層不會動的圖（真的元素），只用 CSS transform／opacity 讓它們移動——這種動畫由瀏覽器的合成器跑，
+   * 主執行緒再忙也不會停。場景元素插在 `.leads-loading` 前面（各分頁會改它的 textContent，所以不能放裡面）。
+   */
+  const sv = (w, h, inner, extra) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" ${extra || ''}>${inner}</svg>`;
+  const loadSky = sv(360, 64, `<rect width="360" height="26" fill="#ffd0e4"/><rect y="26" width="360" height="14" fill="#ffc2a6"/><rect y="40" width="360" height="8" fill="#ffd978"/><rect x="-4" y="46" width="368" height="22" fill="#5a3a8c" stroke="${INK}" stroke-width="3"/>`, 'preserveAspectRatio="none"');
+  const loadSun = sv(40, 40, `<g stroke="#ff8a3c" stroke-width="3" stroke-linecap="round"><path d="M20,2 v6 M20,32 v6 M2,20 h6 M32,20 h6 M7,7 l4,4 M29,29 l4,4 M33,7 l-4,4 M7,33 l4,-4"/></g><circle cx="20" cy="20" r="10" fill="#ffd978" stroke="${INK}" stroke-width="2.5"/>`);
+  const loadFar = sv(180, 64, [30, 120].map((x, i) => palm(x, 50, 30 + (i % 2) * 8, i % 2 ? -6 : 7, 0.34, i % 2 ? '#2bb37a' : '#17a08f').replace('class="fx-sway"', '')).join(''));
+  const loadDash = sv(48, 64, '<rect x="12" y="54" width="24" height="3" fill="#ffd978"/>');
+  const loadCar = sv(104, 34, `<g transform="translate(-129 -19)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M132,50 L143,36 L168,33 L179,22 L206,22 L203,33 L224,36 L230,50Z" fill="#ff5c98"/><path d="M181,24 L202,24 L199,33 L172,33Z" fill="#c9ecff"/></g>`);
+  const loadWheel = sv(16, 16, `<circle cx="8" cy="8" r="7.500" fill="${INK}"/><circle cx="8" cy="8" r="3" fill="#e6dff5"/><path d="M2,8 h12 M8,2 v12" stroke="#e6dff5" stroke-width="1.5"/>`);
+  const loadPuff = sv(12, 12, `<circle cx="6" cy="6" r="5" fill="#fff" stroke="${INK}" stroke-width="1.5"/>`);
+  function loadScene() {
+    const d = document.createElement('div');
+    d.className = 'load-scene'; d.setAttribute('aria-hidden', 'true');
+    d.innerHTML = '<i class="ls-sun"></i><i class="ls-far"></i><i class="ls-dash"></i><i class="ls-puff"></i><i class="ls-puff ls-puff2"></i><i class="ls-car"><i class="ls-wheel"></i><i class="ls-wheel ls-wheel2"></i></i>';
+    return d;
+  }
+  function syncLoad(el) {
+    const prev = el.previousElementSibling;
+    const has = !!(prev && prev.classList.contains('load-scene'));
+    if (!el.hidden && !has && el.parentNode) el.parentNode.insertBefore(loadScene(), el);
+    if (el.hidden && has) prev.remove();
+  }
   // 沿著「今天要打」外框上緣開的小車
   const mini = box(46, 22, `<style>${AUTO ? '*{animation:none!important}' : ''}.w{animation:mw .5s linear infinite}@keyframes mw{to{transform:rotate(360deg)}}.c{animation:mc .25s ease-in-out infinite alternate}@keyframes mc{to{transform:translateY(-1px)}}</style><g class="c" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"><path d="M2,16 L8,9 L20,7 L25,2 L37,2 L36,7 L43,9 L45,16Z" fill="#ff5c98"/><path d="M26,3.500 L35,3.500 L34,7 L22,7Z" fill="#c9ecff"/></g><g class="w" style="transform-origin:12px 17px"><circle cx="12" cy="17" r="4" fill="${INK}"/><path d="M9,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g><g class="w" style="transform-origin:35px 17px"><circle cx="35" cy="17" r="4" fill="${INK}"/><path d="M32,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g>`);
   const uri = (s) => `url("data:image/svg+xml,${encodeURIComponent(s.replace(/\n/g, ''))}")`;
@@ -184,7 +195,16 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     st.setProperty('--art-card2', uri(card2));
     st.setProperty('--art-card3', uri(card3));
     st.setProperty('--art-drawer', uri(drawer));
-    st.setProperty('--art-load', uri(load));
+    st.setProperty('--art-load', uri(loadSky));
+    st.setProperty('--art-load-sun', uri(loadSun));
+    st.setProperty('--art-load-far', uri(loadFar));
+    st.setProperty('--art-load-dash', uri(loadDash));
+    st.setProperty('--art-load-car', uri(loadCar));
+    st.setProperty('--art-load-wheel', uri(loadWheel));
+    st.setProperty('--art-load-puff', uri(loadPuff));
+    // 各分頁的「下載資料…」一露出來（hidden 拿掉）就在它前面擺上場景，收起來就拿掉；只看 hidden 這個屬性，很省
+    new MutationObserver((list) => { for (const m of list) { const t = m.target; if (t.classList && t.classList.contains('leads-loading')) syncLoad(t); } })
+      .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
     st.setProperty('--art-mini', uri(mini));
     document.documentElement.dataset.artDay = day;
     if (AUTO) document.documentElement.classList.add('no-motion');
