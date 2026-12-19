@@ -201,7 +201,7 @@ const SEED=[mk('1','主力客戶一有限公司','99999991','02-2222-3333'),mk('
  await pg.evaluate(async()=>{ await window.Store.setSetting('feed-drive-summary','10-05 05:40 後台挑了 3 家（登記清冊 3），排在 2026-10-05；網路查了 3 家，1 家有明確擴張訊號'); });
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
  chk(/後台 10-05 05:40 後台挑了 3 家/.test(await pg.textContent('#feedDiag .feed-backend').catch(()=>'')), `後台紀錄裡有後台摘要：${await pg.textContent('#feedDiag')}`);
- // 版本 573：那幾行收在名單頁最底下的「後台紀錄」，預設收起來、名單最上面那條不再有；點開才看得到
+ // 版本 574：那幾行收在名單頁最底下的「後台紀錄」，預設收起來、名單最上面那條不再有；點開才看得到
  chk(!/後台挑了/.test(await pg.textContent('#feedBar')) && !(await pg.locator('#feedDiag .feed-backend').isVisible()) && (await pg.locator('#feedDiag > summary').isVisible()), '後台摘要預設收起來，名單最上面那條沒有');
  await pg.click('#feedDiag > summary');
  chk(await pg.locator('#feedDiag .feed-backend').isVisible(), '點「後台紀錄」才展開');

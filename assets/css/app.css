@@ -580,7 +580,7 @@ details.remind-fold[open] > summary::before { content: '▾ '; }
 /* 回撥提醒 */
 .feed-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 2px 4px; margin-bottom: 12px; font-size: 13.5px; }
 .feed-bar .feed-text { color: var(--muted); }
-/* 後台紀錄（版本 573）：名單頁最底下、預設收起來 */
+/* 後台紀錄（版本 574）：名單頁最底下、預設收起來 */
 .feed-diag { margin: 18px 4px 6px; font-size: 12px; color: var(--muted); }
 .feed-diag > summary { cursor: pointer; width: fit-content; opacity: .7; }
 .feed-diag > summary:hover { opacity: 1; }
