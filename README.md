@@ -7756,3 +7756,5 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 - 一樣只是畫面、不擋字與按鈕、不佔名單位置；裝置設了「減少動態效果」全部不動（SVG 裡也有同一個開關）。圖都是自己畫的。
 
 測試：`tests/e2e/test-effects.js` 多看新物件與九張背景插畫都帶動態；`npm test`、瀏覽器測試四組。
+- 自動化的瀏覽器（`navigator.webdriver`：後台每天用無頭瀏覽器跑網站挑名單、CI 測試）不放持續的動態（`.no-motion`、SVG 不帶 `<style>`）。
+  原因：一直重畫會拖慢它們，CI 上等固定秒數的測試（`test-watch.js`、`test-deleted-exclude.js`）偶爾來不及；`test-watch.js` 另外改成等到資料真的載進來。測試要看動態時設 `window.__forceMotion`。

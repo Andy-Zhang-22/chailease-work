@@ -80,7 +80,9 @@ ${palm(1130, 176, 118, -26, 1, '#2bb37a')}`;
    * 版本 577（使用者 2026/12/19「我覺得小動態的物件有點少，能在加一些嗎」）：當背景圖的這些也會動。
    * 背景圖吃不到頁面的 CSS，所以動態寫在每張 SVG 自己的 <style> 裡；裝置設了「減少動態效果」就全部不動。
    */
-  const ANIM = `<style>
+  // 自動化的瀏覽器（後台每天用無頭瀏覽器跑網站挑名單、CI 測試）不放動態：一直重畫會拖慢它們，等固定秒數的步驟就會來不及
+  const AUTO = typeof navigator !== 'undefined' && !!navigator.webdriver && !window.__forceMotion;
+  const ANIM = AUTO ? '' : `<style>
 .fx-sway{animation:sw 4.6s ease-in-out infinite alternate}@keyframes sw{from{transform:rotate(-2.4deg)}to{transform:rotate(2.8deg)}}
 .a-bob{animation:bob 1.7s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(-3px)}}
 .a-spin{transform-origin:32px 32px;animation:spin 16s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
@@ -141,6 +143,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     st.setProperty('--art-footer', uri(footer));
     st.setProperty('--art-pattern', uri(pattern));
     document.documentElement.dataset.artDay = day;
+    if (AUTO) document.documentElement.classList.add('no-motion');
   } catch (e) { /* 沒有 document（單元測試）就算了 */ }
   const svg = (viewBox, inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">${inner}</svg>`;
   window.HudArt = {

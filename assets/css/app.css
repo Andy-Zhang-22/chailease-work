@@ -1508,3 +1508,5 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 @keyframes fx-crab { from { transform: translateX(-34px); } to { transform: translateX(40px); } }
 .hud-art .fx-crab-hop { animation: fx-car .28s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) { .hud-art .fx-bird, .hud-art .fx-stars circle, .hud-art .fx-glow, .hud-art .fx-shoot, .hud-art .fx-cloud, .hud-art .fx-crab, .hud-art .fx-crab-hop { animation: none; } }
+/* 自動化的瀏覽器（後台無頭瀏覽器、CI）不放持續的動態（hud-art.js 會加 .no-motion） */
+.no-motion .hud-art *, .no-motion .fx-streak svg { animation: none !important; }

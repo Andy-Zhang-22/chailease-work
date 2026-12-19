@@ -14,6 +14,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  const ctx=await br.newContext();
  await ctx.addInitScript(`{ const real=Date; window.__now=new real('${TODAY}T09:00:00').getTime();
    class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; }`);
+ await ctx.addInitScript('window.__forceMotion=true;');   // 自動化的瀏覽器預設不放動態，這支要看動態所以打開
  await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
  const pg=await ctx.newPage({viewport:{width:1300,height:1000}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
  await pg.goto('http://localhost:9787/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
@@ -59,6 +60,10 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  // 減少動態效果的裝置：不放彩帶
  const quiet=await pg.evaluate(()=>{ const real=window.matchMedia; window.matchMedia=(q)=>/reduced-motion/.test(q)?{matches:true}:real.call(window,q); window.Effects.party(true); const n=document.querySelectorAll('.fx-canvas').length; window.matchMedia=real; return n; });
  chk(quiet===0, '裝置設了減少動態效果就不放彩帶煙火');
+ // 自動化的瀏覽器（沒有特別打開）不放持續的動態
+ const pg2=await (await br.newContext()).newPage(); await pg2.goto('http://localhost:9787/index.html'); await pg2.waitForSelector('#dropzone');
+ const auto=await pg2.evaluate(()=>({ cls:document.documentElement.classList.contains('no-motion'), kf:/@keyframes/.test(decodeURIComponent(getComputedStyle(document.documentElement).getPropertyValue('--art-footer'))) }));
+ chk(auto.cls && !auto.kf, `自動化的瀏覽器不放持續的動態（後台無頭瀏覽器、CI 才不會被拖慢）：${JSON.stringify(auto)}`);
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`${bad} 個失敗`:'全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);
