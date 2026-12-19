@@ -1508,7 +1508,7 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 /* 自動化的瀏覽器（後台無頭瀏覽器、CI）不放持續的動態（hud-art.js 會加 .no-motion） */
 .no-motion .hud-art *, .no-motion .fx-streak svg, .no-motion .remind-bar::after, .no-motion .leads-loading::after { animation: none !important; }
 
-/* 名單、卡片、詳細頁、載入中也有會動的東西（版本 578，使用者 2026/12/19「名單頁那邊呢」「這邊呢？」
+/* 名單、卡片、詳細頁、載入中也有會動的東西（版本 579，使用者 2026/12/19「名單頁那邊呢」「這邊呢？」
  * 「找名單那頁再載入時也加個東西讓他跑」「感覺有在努力加載中」）。圖在 hud-art.js。
  * 卡片與詳細頁的是墊在字後面的粉彩小圖（不擋字、不佔位置）；畫面外的卡片瀏覽器本來就不畫（content-visibility），滑動不會卡。 */
 .card { background-image: var(--art-card1); background-repeat: no-repeat; background-position: right 4px bottom 3px; background-size: 54px 54px; }
@@ -1528,7 +1528,7 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 @media (prefers-reduced-motion: reduce) { .remind-bar::after, .leads-loading:not([hidden])::after { animation: none; } }
 @media print { .card, .drawer-panel { background-image: none; } .remind-bar::after { display: none; } }
 
-/* 我的吉祥物（版本 578）：使用者自己的照片，像車上的吊飾掛在頁首右下角晃；不擋點擊 */
+/* 我的吉祥物（版本 579）：使用者自己的照片，像車上的吊飾掛在頁首右下角晃；不擋點擊 */
 .mascot { position: absolute; top: calc(100% - 2px); right: 10px; width: 40px; pointer-events: none; transform-origin: 50% 0; animation: fx-swing 2.8s ease-in-out infinite alternate; }
 .mascot i { display: block; width: 2.5px; height: 5px; margin: 0 auto; background: var(--ink); }
 .mascot img { display: block; width: 40px; height: 54px; }

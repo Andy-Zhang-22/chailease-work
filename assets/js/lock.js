@@ -16,8 +16,8 @@
 (function (global) {
   'use strict';
 
-  const SALT_HEX = '07da3174c1b87484e99b2a5edb71dc13';
-  const HASH_HEX = '3479d981597bf43bb7551e4d8b85ec168e5ca2c432e576e973b4700596cdb33c';
+  const SALT_HEX = '26df12586529651c8da6152201d7961f';
+  const HASH_HEX = '5244b6167ee2aaa8db9d5755415c961bbe545a3bb05019ea784589502c63bd15';
   const ITERATIONS = 250000;
   const OK_KEY = 'unlocked-2026';
 
