@@ -60,6 +60,38 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  // 減少動態效果的裝置：不放彩帶
  const quiet=await pg.evaluate(()=>{ const real=window.matchMedia; window.matchMedia=(q)=>/reduced-motion/.test(q)?{matches:true}:real.call(window,q); window.Effects.party(true); const n=document.querySelectorAll('.fx-canvas').length; window.matchMedia=real; return n; });
  chk(quiet===0, '裝置設了減少動態效果就不放彩帶煙火');
+ // 版本 578：卡片與詳細頁墊在字後面的小圖、今天要打上緣的小車、找名單載入中的公路、新圖示
+ const l8=await pg.evaluate(async()=>{ const bg=(q,ps)=>{ const e=document.querySelector(q); return e?getComputedStyle(e,ps||null).backgroundImage:''; }; const ld=document.querySelector('.leads-loading') || (()=>{ const d=document.createElement('div'); d.className='leads-loading'; d.textContent='下載資料…'; document.querySelector('.content').append(d); return d; })(); ld.hidden=false;
+   const r={ card:/svg/.test(bg('#cards .card')), drawer:(bg('.drawer-panel').match(/url\(/g)||[]).length, car:/svg/.test(bg('.remind-bar','::after')), load:/svg/.test(bg('.leads-loading','::before')), work:getComputedStyle(ld,'::after').content, icon:document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href'), ok:(await fetch('assets/icons/icon.svg')).ok && !/1d4ed8/.test(await (await fetch('assets/icons/icon.svg')).text()) }; ld.hidden=true; r.hid=getComputedStyle(ld).display; return r; });
+ chk(l8.card && l8.drawer>=2 && l8.car && l8.load && /努力載入中/.test(l8.work) && l8.hid==='none' && /apple-touch-icon\.png\?v=20261219-579/.test(l8.icon) && l8.ok, `卡片、詳細頁、今天要打上緣、載入中都掛了圖；載完整塊收起來；圖示換新：${JSON.stringify(l8)}`);
+ // 我的吉祥物：系統不畫預設的；頁首掛一張小吊牌，點它 → 選自己的照片 → 圓形貼紙或圈出來去背 → 存在會同步的設定；可以拿掉
+ const m0=await pg.evaluate(()=>{ const m=document.querySelector('#mascot'); return m ? { tag:m.tagName, empty:m.classList.contains('is-empty'), img:!!m.querySelector('img'), txt:m.textContent, art:!!(window.HudArt && window.HudArt.mascot) } : null; });
+ chk(!!m0 && m0.tag==='BUTTON' && m0.empty && !m0.img && /吉祥物/.test(m0.txt) && !m0.art, `沒放照片時只有一張「＋吉祥物」小吊牌，系統沒有預設的吉祥物：${JSON.stringify(m0)}`);
+ await pg.dispatchEvent('#mascot','click');   /* 它在晃，直接點 */ await pg.waitForSelector('#editorBody .mascot-crop');
+ const png=await pg.evaluate(()=>{ const c=document.createElement('canvas'); c.width=300; c.height=200; const g=c.getContext('2d'); g.fillStyle='#ffd978'; g.fillRect(0,0,300,200); g.fillStyle='#ff5c98'; g.beginPath(); g.arc(150,100,60,0,7); g.fill(); return c.toDataURL('image/png').split(',')[1]; });
+ const pick=async()=>{ await pg.setInputFiles('#editorBody .mascot-file',{name:'me.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')}); await pg.waitForFunction(()=>!document.querySelector('#editorBody .btn-primary').disabled); };
+ await pick();
+ await pg.click('#editorBody .btn-primary'); await pg.waitForSelector('#mascot.is-photo img');
+ // 寫進會同步的設定是非同步的：等它寫完再看（CI 上馬上看會早一步）
+ const synced=()=>pg.waitForFunction(async()=>{ const d=await window.Store.exportAll(); return !!(d.settings && d.settings['mascot-photo'] && d.settings['mascot-photo'].v===localStorage.getItem('mascot-photo')); },null,{timeout:10000}).catch(()=>{});
+ await synced();
+ const ms=await pg.evaluate(async()=>{ const m=document.querySelector('#mascot'); const v=localStorage.getItem('mascot-photo')||''; const d=await window.Store.exportAll(); return { head:m.parentElement.classList.contains('topbar'), jpeg:/^data:image\/jpeg;base64,/.test(v), small:v.length<40000, synced:!!(d.settings && d.settings['mascot-photo'] && d.settings['mascot-photo'].v===v), cls:document.documentElement.classList.contains('has-mascot') }; });
+ chk(ms.head && ms.jpeg && ms.small && ms.synced && ms.cls, `沒圈就是圓形小貼紙，掛在頁首，存在會同步的設定：${JSON.stringify(ms)}`);
+ // 圈出玩偶：選單裡的入口也還在；沿著畫一圈 → 去背的貼紙（透明底）
+ await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('#menu [data-act="mascot"]'); await pg.waitForSelector('#editorBody .mascot-crop');
+ await pick(); await pg.click('#editorBody .mascot-cut');
+ await pg.evaluate(()=>{ const f=document.querySelector('#editorBody .mascot-crop'); const r=f.getBoundingClientRect(); const ev=(t,a)=>f.dispatchEvent(new PointerEvent(t,{clientX:r.left+r.width/2+Math.cos(a)*r.width*.3,clientY:r.top+r.height/2+Math.sin(a)*r.height*.22,pointerId:1,bubbles:true,cancelable:true}));
+   ev('pointerdown',0); for(let i=1;i<60;i++) ev('pointermove',i/60*Math.PI*2); ev('pointerup',0); });
+ const tip=await pg.textContent('#editorBody .mascot-tip');
+ await pg.click('#editorBody .btn-primary'); await pg.waitForSelector('#mascot.is-cut img'); await synced();
+ const mc=await pg.evaluate(async()=>{ const v=localStorage.getItem('mascot-photo')||''; const im=new Image(); im.src=v; await im.decode(); const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const g=c.getContext('2d'); g.drawImage(im,0,0); const px=(x,y)=>g.getImageData(x,y,1,1).data[3]; const d=await window.Store.exportAll();
+   return { type:(v.match(/^data:image\/(\w+)/)||[])[1], len:v.length, w:im.naturalWidth, h:im.naturalHeight, corner:px(0,0), mid:px(c.width>>1,c.height>>1), synced:d.settings['mascot-photo'].v===v }; });
+ chk(/圈好了/.test(tip) && /^(webp|png)$/.test(mc.type) && mc.len<400000 && mc.w>mc.h && mc.w<=160 && mc.corner===0 && mc.mid===255 && mc.synced, `圈出來的是去背貼紙（圈外透明），一樣同步：${JSON.stringify(mc)}`);
+ await pg.evaluate(()=>window.Effects.fire('call',{}));
+ chk(await pg.evaluate(()=>document.querySelector('#mascot').classList.contains('is-hop')), '存一通電話時吉祥物跳一下');
+ await pg.waitForTimeout(1200);
+ await pg.dispatchEvent('#mascot','click');   /* 它在晃，直接點 */ await pg.click('#editorBody button:has-text("拿掉吉祥物")'); await pg.waitForTimeout(200);
+ chk(await pg.evaluate(()=>!localStorage.getItem('mascot-photo') && document.querySelector('#mascot').classList.contains('is-empty') && !document.querySelector('#mascot img')), '拿掉就回到小吊牌');
  // 自動化的瀏覽器（沒有特別打開）不放持續的動態
  const pg2=await (await br.newContext()).newPage(); await pg2.goto('http://localhost:9787/index.html'); await pg2.waitForSelector('#dropzone');
  const auto=await pg2.evaluate(()=>({ cls:document.documentElement.classList.contains('no-motion'), kf:/@keyframes/.test(decodeURIComponent(getComputedStyle(document.documentElement).getPropertyValue('--art-footer'))) }));

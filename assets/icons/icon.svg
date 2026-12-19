@@ -1,6 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#1d4ed8"/>
-  <g transform="translate(136 136) scale(10)" fill="#ffffff">
-    <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>
+  <!-- 版本 578：跟系統同一套熱帶夕陽海報風格，自己畫的（夕陽、棕櫚樹、話筒） -->
+  <rect width="512" height="512" fill="#7a45d6"/>
+  <rect y="120" width="512" height="110" fill="#c9409a"/>
+  <rect y="225" width="512" height="100" fill="#ff6a75"/>
+  <rect y="320" width="512" height="80" fill="#ffa24a"/>
+  <circle cx="256" cy="372" r="150" fill="#ffd978" stroke="#2b1457" stroke-width="12"/>
+  <g fill="#ffa24a"><rect x="96" y="300" width="320" height="14"/><rect x="96" y="334" width="320" height="18"/></g>
+  <rect y="384" width="512" height="128" fill="#5a3a8c"/>
+  <rect y="378" width="512" height="12" fill="#2b1457"/>
+  <g fill="none" stroke="#2b1457" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M92,392 Q100,300 122,236" stroke-width="20"/>
+    <g fill="#17a08f" stroke-width="9">
+      <path d="M122,236 Q84,196 34,214 Q84,224 122,236Z"/><path d="M122,236 Q96,176 44,160 Q78,206 122,236Z"/><path d="M122,236 Q122,170 88,132 Q98,196 122,236Z"/>
+      <path d="M122,236 Q150,172 198,160 Q166,204 122,236Z"/><path d="M122,236 Q168,204 214,226 Q164,230 122,236Z"/><path d="M122,236 Q154,250 170,292 Q134,268 122,236Z"/>
+    </g>
+  </g>
+  <g transform="translate(150 118) scale(12.4)">
+    <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.390 0-17-7.610-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.250.2 2.450.57 3.570.11.35.03.74-.25 1.020l-2.200 2.200z" fill="#ff5c98" stroke="#2b1457" stroke-width="1.2" stroke-linejoin="round" transform="translate(1.7 1.5)"/>
+    <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.390 0-17-7.610-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.250.2 2.450.57 3.570.11.35.03.74-.25 1.020l-2.200 2.200z" fill="#ffffff" stroke="#2b1457" stroke-width="1.5" stroke-linejoin="round"/>
   </g>
 </svg>
