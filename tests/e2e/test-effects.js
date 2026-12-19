@@ -1,0 +1,60 @@
+// 特效（版本 576）：天色跟著時間、太陽隨通數、連續紀錄火焰、打完一通蓋章、約到拜訪灑彩帶、補滿這週放煙火。
+// 都只是畫面：蓋在上面的不擋點擊，備註不蓋章。
+const { chromium } = require('playwright');
+const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=path.resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
+const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index.html':decodeURIComponent(rq.url.split('?')[0]));
+ fs.readFile(f,(e,b)=>{if(e){rs.writeHead(404);return rs.end();}rs.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});rs.end(b);});}).listen(9787);
+const TODAY='2026-10-07';   // 週三早上 9 點；這週 10/5～10/11
+const mk=(id,company)=>({id,source:'A.csv',company,aliases:[],taxId:'3000000'+id,grade:'',founded:'2018',capital:'1,500',phoneRaw:'02-2222-333'+id,phones:[{digits:'022222333'+id,ext:'',note:''}],owner:'',keyman:'',industry:'',address:'新北市新莊區中正路'+id+'號',city:'新北市',district:'新莊區',notesRaw:'',timeline:[],outcome:'new',nextDate:TODAY,lastDate:'',addedDate:'2026-09-01',importedAt:1});
+const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map((n,i)=>mk(String(i+1),n+'有限公司'));
+(async()=>{
+ let bad=0; const chk=(ok,m)=>{ if(!ok)bad++; console.log(`${ok?'PASS':'FAIL'} ${m}`); };
+ const br=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
+ const ctx=await br.newContext();
+ await ctx.addInitScript(`{ const real=Date; window.__now=new real('${TODAY}T09:00:00').getTime();
+   class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; }`);
+ await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
+ const pg=await ctx.newPage({viewport:{width:1300,height:1000}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
+ await pg.goto('http://localhost:9787/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
+ await pg.evaluate(async(r)=>{ await window.Store.saveRecords(r); for(const k of ['registry-auto','daily-feed-auto','auto-rebalance','leads-hunt']) localStorage.setItem(k,'0');
+   const now=Date.now(); let n=0;
+   // 週一、週二各 10 通（連續 2 天）；上週五只有 9 通＋1 則備註（備註不算，連續到這裡斷）
+   for (const [date,k] of [['2026-10-05',10],['2026-10-06',10],['2026-10-02',9]]) for (let i=0;i<k;i++) await window.Store.addLog({recordId:'7',date,text:'沒接',outcome:'noanswer',createdAt:now-(++n)*1000});
+   await window.Store.addLog({recordId:'7',date:'2026-10-02',text:'查了一下官網',outcome:'',kind:'note',createdAt:now-(++n)*1000});
+   // 這週已經排了 4 場（四家各一場）
+   for (const id of ['3','4','5','6']) { await window.Store.addLog({recordId:id,date:'2026-10-06',text:'約好過去',outcome:'contacted',meeting:true,meetingDate:'2026-10-08',createdAt:now-(++n)*1000}); await window.Store.setState({recordId:id,nextDate:'2026-10-08',outcome:'contacted',updatedAt:now}); }
+ },SEED);
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(900);
+ const s=await pg.evaluate(()=>{ const r=document.documentElement; const b=document.querySelector('#hudBar .hud-a .fx-streak'); const F=window.Effects; const at=(h,m)=>F.skyOf(new Date(2026,9,7,h,m||0));
+   return { sky:r.dataset.sky, sun:r.style.getPropertyValue('--sun'), streak:r.dataset.streak, badge:b?b.textContent:'', flame:b?b.querySelectorAll('svg').length:0,
+     skies:[at(6),at(10,59),at(11),at(14,59),at(15),at(17,29),at(17,30),at(23),at(3)].join(','), bg:getComputedStyle(document.querySelector('.topbar')).backgroundImage,
+     sway:document.querySelectorAll('#hudBar .hud-art .fx-sway').length, wave:document.querySelectorAll('#hudBar .hud-art .fx-wave').length }; });
+ chk(s.sky==='morning' && s.skies==='morning,morning,noon,noon,sunset,sunset,dusk,dusk,dusk', `早上 9 點是早晨的天色；各時段：${s.sky}／${s.skies}`);
+ chk(/rgb\(18, 116, 184\)/.test(s.bg) && !/rgb\(0, 0, 0\)/.test(s.bg), `頁首換成早晨的漸層、沒有黑：${s.bg.slice(-150)}`);
+ chk(s.streak==='2' && s.badge==='2天' && s.flame===1, `連續 2 個上班日打到 10 通（9 通＋備註那天不算）→ 第一格有火焰「2天」：${JSON.stringify([s.streak,s.badge,s.flame])}`);
+ chk(s.sun==='0' && s.sway===3 && s.wave===1, `今天還沒打，太陽在最低；三格裡的樹與海浪有掛動態：${JSON.stringify([s.sun,s.sway,s.wave])}`);
+ // 打完一通：蓋「第 1 通」，不擋點擊；太陽升一點；今天已打跳一下
+ const open=async(name)=>{ await pg.locator(`#cards .card:has-text("${name}") .card-name`).click(); await pg.waitForSelector('#drawerBody h2'); };
+ await open('甲一'); await pg.fill('#drawerBody .logform textarea','會計接的，老闆不在');
+ await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.fx-stamp',{timeout:3000});
+ const c1=await pg.evaluate(()=>{ const d=document.querySelector('.fx-stamp'); return { text:d.textContent, pe:getComputedStyle(d).pointerEvents, canvas:document.querySelectorAll('.fx-canvas').length, sun:document.documentElement.style.getPropertyValue('--sun'), bump:document.querySelectorAll('#hudBar .hud-a .hud-sub .fx-bump').length }; });
+ chk(c1.text==='第 1 通' && c1.pe==='none' && c1.canvas===0 && c1.sun==='0.05' && c1.bump===1, `存一通 → 蓋「第 1 通」（不擋點擊、不灑彩帶）、太陽升到 1/20、今天已打跳一下：${JSON.stringify(c1)}`);
+ await pg.waitForTimeout(1700);
+ chk(await pg.locator('.fx-stamp').count()===0, '章蓋完自己拿掉');
+ await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+ // 約到拜訪、而且剛好補滿這週 5 場 → 「本週達標！」＋彩帶煙火（畫布不擋點擊），星星跳一下
+ await pg.evaluate(()=>{ const d=document.querySelector('#drawer'); if(d && !d.hidden) document.querySelector('#drawer .drawer-close').click(); }); await pg.waitForTimeout(200);
+ await open('乙二'); await pg.check('#drawerBody .meet-check'); await pg.fill('#drawerBody .logform textarea','老闆說明天可以'); await pg.fill('#drawerBody .logform input[type="date"]','2026-10-08');
+ await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.fx-stamp',{timeout:3000});
+ const c2=await pg.evaluate(()=>{ const cv=document.querySelector('.fx-canvas'); return { text:document.querySelector('.fx-stamp').textContent, canvas:!!cv, pe:cv?getComputedStyle(cv).pointerEvents:'', star:document.querySelectorAll('#hudBar .hud-c .fx-bump').length, week:window.visitProgress().week }; });
+ chk(c2.text==='本週達標！' && c2.canvas && c2.pe==='none' && c2.star===1 && c2.week===5, `約到第 5 場 → 「本週達標！」、彩帶煙火不擋點擊、星星跳一下：${JSON.stringify(c2)}`);
+ await pg.waitForTimeout(5200);
+ chk(await pg.locator('.fx-canvas').count()===0 && await pg.locator('.fx-stamp').count()===0, '彩帶放完畫布自己拿掉');
+ // 減少動態效果的裝置：不放彩帶
+ const quiet=await pg.evaluate(()=>{ const real=window.matchMedia; window.matchMedia=(q)=>/reduced-motion/.test(q)?{matches:true}:real.call(window,q); window.Effects.party(true); const n=document.querySelectorAll('.fx-canvas').length; window.matchMedia=real; return n; });
+ chk(quiet===0, '裝置設了減少動態效果就不放彩帶煙火');
+ chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
+ console.log(bad?`${bad} 個失敗`:'全部通過');
+ await br.close(); srv.close(); process.exit(bad?1:0);
+})();

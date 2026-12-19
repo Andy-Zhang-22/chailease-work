@@ -1428,3 +1428,64 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 .content::after { content: ""; display: block; height: 112px; margin: 30px 0 0; background: var(--art-footer) center bottom / cover no-repeat; border-bottom: 3px solid var(--ink); }
 @media (max-width: 600px) { .content::after { height: 92px; } }
 @media print { body, .tabs, .remind-head, .feed-bar, .cal-head, .cal-day.is-today, .cal-day.is-off, .drawer-panel { background-image: none; } .content::after, .empty::before { display: none; } }
+
+/* ============================================================
+ * 特效（版本 576，使用者 2026/12/19「或特效」「看起來很酷的東西」「都做」；邏輯在 assets/js/effects.js）
+ * 都只是畫面，蓋在上面的東西不擋點擊；裝置設了「減少動態效果」就不動。
+ * ============================================================ */
+/* 天色跟著時間走：早上晴天、中午藍天、下午夕陽（原本那條）、傍晚粉紫晚霞。都是亮的，不用黑 */
+:root[data-sky="morning"] { --sky: linear-gradient(90deg, #1274b8, #1593a8 38%, #ee6f5e 74%, #ff9a3c); }
+:root[data-sky="noon"] { --sky: linear-gradient(90deg, #0f62b4, #117fc2 40%, #14968f 76%, #e8922e); }
+:root[data-sky="sunset"] { --sky: var(--sunset); }
+:root[data-sky="dusk"] { --sky: linear-gradient(90deg, #4630a8, #7c2fb2 36%, #c43190 68%, #ff6a75); }
+.topbar { background: var(--art-top) right 150px bottom / auto 100% no-repeat, var(--sky, var(--sunset)); transition: background-color .6s; }
+@media (max-width: 720px) { .topbar { background: var(--art-top) right 44px top / auto 60px no-repeat, var(--sky, var(--sunset)); } }
+/* 頁首的太陽：今天打的通數越多升得越高（--sun 是 0～1），沉在地平線下的那一半切掉 */
+.topbar::before { content: ""; position: absolute; z-index: -1; right: 278px; bottom: calc(-23px + var(--sun, 0) * 36px); width: 46px; height: 46px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #fff6c9 0 46%, #ffd978 47% 100%); box-shadow: 0 0 0 5px rgba(255, 246, 201, .28), 0 0 0 11px rgba(255, 246, 201, .14);
+  clip-path: inset(-12px -12px calc(max(0px, 23px - var(--sun, 0) * 36px)) -12px); transition: bottom 1.2s cubic-bezier(.2, .8, .2, 1), top 1.2s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+@media (max-width: 720px) { .topbar::before { right: 172px; bottom: auto; top: calc(37px - var(--sun, 0) * 30px); width: 40px; height: 40px; clip-path: inset(-12px -12px calc(max(0px, 17px - var(--sun, 0) * 30px)) -12px); } }
+
+/* 連續紀錄的小火焰：第一格右上角 */
+.fx-streak { position: absolute; z-index: 2; top: 7px; right: 30px; display: inline-flex; align-items: center; gap: 2px; padding: 1px 8px 1px 4px; background: #fff; color: var(--ink); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); transform: skewX(-8deg); font-style: italic; line-height: 1.2; }
+.fx-streak svg { width: 15px; height: 18px; transform-origin: 50% 90%; animation: fx-flame 1.1s ease-in-out infinite alternate; }
+.fx-streak b { font-size: 15px; font-weight: 900; }
+.fx-streak i { font-size: 11px; font-weight: 800; font-style: normal; }
+@media (max-width: 600px) { .fx-streak { top: 5px; right: 16px; padding: 0 5px 0 2px; } .fx-streak svg { width: 12px; height: 14px; } .fx-streak b { font-size: 12px; } .fx-streak i { display: none; } }
+@keyframes fx-flame { from { transform: scale(1, .92) rotate(-4deg); } to { transform: scale(1.06, 1.1) rotate(4deg); } }
+
+/* 蓋章：蓋一下就往右滑走 */
+.fx-stamp { position: fixed; z-index: 2000; left: 0; right: 0; top: 34%; display: flex; justify-content: center; pointer-events: none; }
+.fx-stamp span { display: inline-block; padding: 8px 26px; border: 5px solid var(--primary); outline: 2px solid var(--primary); outline-offset: 4px; color: var(--primary); background: rgba(255, 255, 255, .9);
+  font-family: var(--hud-font); font-size: 40px; font-weight: 900; font-style: italic; letter-spacing: .08em; transform: rotate(-9deg); animation: fx-stamp 1.45s cubic-bezier(.2, 1.2, .3, 1) both; }
+.fx-stamp.is-visit span { border-color: var(--accent); outline-color: var(--accent); color: var(--accent); font-size: 52px; }
+@keyframes fx-stamp { 0% { opacity: 0; transform: rotate(-9deg) scale(2.6); } 14% { opacity: 1; transform: rotate(-9deg) scale(.94); } 22% { transform: rotate(-9deg) scale(1); } 70% { opacity: 1; transform: rotate(-9deg) scale(1) translateX(0); } 100% { opacity: 0; transform: rotate(-9deg) scale(1) translateX(60vw); } }
+.fx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1999; pointer-events: none; }
+/* 數字、星星跳一下 */
+.fx-bump { display: inline-block; transform-origin: left center; animation: fx-bump .7s cubic-bezier(.2, 1.6, .4, 1) both; }
+.hud-sub > span.fx-bump { color: #ffd978; }
+@keyframes fx-bump { 0% { transform: scale(1); } 35% { transform: scale(1.45); } 100% { transform: scale(1); } }
+
+/* 小動態：三格海報裡的棕櫚樹搖、海浪動、車子晃、霓虹閃；按鈕按下去彈一下 */
+.hud-art .fx-sway { transform-box: view-box; animation: fx-sway 4.6s ease-in-out infinite alternate; }
+.hud-art .fx-sway:nth-of-type(2n) { animation-duration: 5.8s; animation-direction: alternate-reverse; }
+@keyframes fx-sway { from { transform: rotate(-2.2deg); } to { transform: rotate(2.6deg); } }
+.hud-art .fx-wave { animation: fx-wave 3.2s ease-in-out infinite alternate; }
+@keyframes fx-wave { from { transform: translateX(-9px); } to { transform: translateX(9px); } }
+.hud-art .fx-car { animation: fx-car .5s ease-in-out infinite alternate; }
+@keyframes fx-car { from { transform: translateY(0); } to { transform: translateY(-1.6px); } }
+.hud-art .fx-neon { animation: fx-neon 2.8s steps(1) infinite; }
+@keyframes fx-neon { 0%, 100% { opacity: 1; } 46% { opacity: .35; } 50% { opacity: 1; } 54% { opacity: .5; } 58% { opacity: 1; } }
+.hud-txt { transition: transform .09s ease-out; }
+.btn:active, .tel:active, .remind-tel:active, .tab:active { transform: scale(.94); }
+.topbar .btn-primary:active { transform: scale(.94); }
+.hud-cell:active .hud-txt { transform: scale(.95); }
+@media (prefers-reduced-motion: reduce) {
+  .fx-streak svg, .hud-art .fx-sway, .hud-art .fx-wave, .hud-art .fx-car, .hud-art .fx-neon, .fx-bump { animation: none; }
+  .fx-stamp span { animation: fx-fade 1.2s both; }
+  .topbar::before, .hud-txt { transition: none; }
+  .btn:active, .tel:active, .remind-tel:active, .tab:active, .hud-cell:active .hud-txt { transform: none; }
+}
+@keyframes fx-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@media print { .fx-stamp, .fx-canvas, .fx-streak, .topbar::before { display: none; } }
+@media (max-width: 600px) { .fx-stamp span { font-size: 30px; padding: 6px 18px; border-width: 4px; } .fx-stamp.is-visit span { font-size: 36px; } }
