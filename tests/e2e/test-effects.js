@@ -60,6 +60,21 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  // 減少動態效果的裝置：不放彩帶
  const quiet=await pg.evaluate(()=>{ const real=window.matchMedia; window.matchMedia=(q)=>/reduced-motion/.test(q)?{matches:true}:real.call(window,q); window.Effects.party(true); const n=document.querySelectorAll('.fx-canvas').length; window.matchMedia=real; return n; });
  chk(quiet===0, '裝置設了減少動態效果就不放彩帶煙火');
+ // 版本 578：卡片與詳細頁墊在字後面的小圖、今天要打上緣的小車、找名單載入中的公路、新圖示
+ const l8=await pg.evaluate(async()=>{ const bg=(q,ps)=>{ const e=document.querySelector(q); return e?getComputedStyle(e,ps||null).backgroundImage:''; }; const ld=document.querySelector('.leads-loading') || (()=>{ const d=document.createElement('div'); d.className='leads-loading'; d.textContent='下載資料…'; document.querySelector('.content').append(d); return d; })(); ld.hidden=false;
+   const r={ card:/svg/.test(bg('#cards .card')), drawer:(bg('.drawer-panel').match(/url\(/g)||[]).length, car:/svg/.test(bg('.remind-bar','::after')), load:/svg/.test(bg('.leads-loading','::before')), work:getComputedStyle(ld,'::after').content, icon:document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href'), ok:(await fetch('assets/icons/icon.svg')).ok && !/1d4ed8/.test(await (await fetch('assets/icons/icon.svg')).text()) }; ld.hidden=true; r.hid=getComputedStyle(ld).display; return r; });
+ chk(l8.card && l8.drawer>=2 && l8.car && l8.load && /努力載入中/.test(l8.work) && l8.hid==='none' && /apple-touch-icon\.png\?v=20261219-578/.test(l8.icon) && l8.ok, `卡片、詳細頁、今天要打上緣、載入中都掛了圖；載完整塊收起來；圖示換新：${JSON.stringify(l8)}`);
+ // 我的吉祥物：選自己的照片 → 裁成小圖存在裝置（會同步的設定）→ 掛在頁首，不擋點擊；可以拿掉
+ const m0=await pg.evaluate(()=>{ const m=document.querySelector('#mascot'); return m ? { svg:/^data:image\/svg\+xml,/.test(m.querySelector('img').getAttribute('src')), photo:m.classList.contains('is-photo'), pe:getComputedStyle(m).pointerEvents } : null; });
+ chk(!!m0 && m0.svg && !m0.photo && m0.pe==='none', `沒放照片時掛系統自己畫的吉祥物「旺來」，不擋點擊：${JSON.stringify(m0)}`);
+ await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('#menu [data-act="mascot"]'); await pg.waitForSelector('#editorBody .mascot-crop');
+ const png=await pg.evaluate(()=>{ const c=document.createElement('canvas'); c.width=300; c.height=200; const g=c.getContext('2d'); g.fillStyle='#ffd978'; g.fillRect(0,0,300,200); g.fillStyle='#ff5c98'; g.beginPath(); g.arc(150,100,60,0,7); g.fill(); return c.toDataURL('image/png').split(',')[1]; });
+ await pg.setInputFiles('#editorBody .mascot-file',{name:'me.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')}); await pg.waitForFunction(()=>!document.querySelector('#editorBody .btn-primary').disabled);
+ await pg.click('#editorBody .btn-primary'); await pg.waitForSelector('#mascot.is-photo img');
+ const ms=await pg.evaluate(async()=>{ const m=document.querySelector('#mascot'); const v=localStorage.getItem('mascot-photo')||''; const d=await window.Store.exportAll(); return { head:m.parentElement.classList.contains('topbar'), pe:getComputedStyle(m).pointerEvents, jpeg:/^data:image\/jpeg;base64,/.test(v), small:v.length<40000, synced:!!(d.settings && d.settings['mascot-photo'] && d.settings['mascot-photo'].v===v), cls:document.documentElement.classList.contains('has-mascot') }; });
+ chk(ms.head && ms.pe==='none' && ms.jpeg && ms.small && ms.synced && ms.cls, `吉祥物掛在頁首、不擋點擊，照片縮成小圖存在會同步的設定：${JSON.stringify(ms)}`);
+ await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('#menu [data-act="mascot"]'); await pg.click('#editorBody button:has-text("拿掉照片")'); await pg.waitForTimeout(200);
+ chk(await pg.evaluate(()=>!localStorage.getItem('mascot-photo') && !document.querySelector('#mascot').classList.contains('is-photo') && /svg/.test(document.querySelector('#mascot img').getAttribute('src'))), '拿掉照片就換回旺來');
  // 自動化的瀏覽器（沒有特別打開）不放持續的動態
  const pg2=await (await br.newContext()).newPage(); await pg2.goto('http://localhost:9787/index.html'); await pg2.waitForSelector('#dropzone');
  const auto=await pg2.evaluate(()=>({ cls:document.documentElement.classList.contains('no-motion'), kf:/@keyframes/.test(decodeURIComponent(getComputedStyle(document.documentElement).getPropertyValue('--art-footer'))) }));

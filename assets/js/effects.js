@@ -164,6 +164,9 @@
     pending.bump = type === 'call';
     const meeting = type === 'visit' || !!o.meeting;
     if (meeting) pending.star = true;
+    // 吉祥物跟著跳一下（版本 578）
+    const mc = document.querySelector('#mascot');
+    if (mc) { mc.classList.remove('is-hop'); void mc.offsetWidth; mc.classList.add('is-hop'); setTimeout(() => mc.classList.remove('is-hop'), 900); }
     waiting = { meeting, week: last.week, calls: last.calls, fresh: false };
     setTimeout(flush, 300);
   }
