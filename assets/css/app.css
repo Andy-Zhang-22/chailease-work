@@ -1297,8 +1297,7 @@ input.money-input { font-variant-numeric: tabular-nums; }
 .detail-brief .brief-why-line { color: var(--text, inherit); font-size: 14px; font-weight: 600; }
 .detail-brief details.brief-all > summary { cursor: pointer; }
 
-/* ============================================================
- * 熱帶街景海報（版本 569）：造型都集中在這一段，上面各段的版面與字級沒動。
+/* ===================================================== * 熱帶街景海報（版本 569）：造型都集中在這一段，上面各段的版面與字級沒動。
  * ============================================================ */
 /* 頁首：夕陽漸層一整條，字與按鈕反白 */
 .topbar { background: var(--sunset); border-bottom: 0; box-shadow: none; }
@@ -1398,8 +1397,7 @@ h2, .cal-agenda h3, .remind-head .remind-title { font-family: var(--hud-font); f
 .watch-note .watch-hit { color: var(--text); font-weight: 600; }
 .watch-btn.is-on { border-color: var(--ok); color: #fff; background: var(--ok); }
 
-/* ============================================================
- * 多放一些圖（版本 575，使用者 2026/12/19「有圖案的地方怎麼只有上面有，能多放一些圖，讓我的系統快樂一點」）
+/* ===================================================== * 多放一些圖（版本 575，使用者 2026/12/19「有圖案的地方怎麼只有上面有，能多放一些圖，讓我的系統快樂一點」）
  * 圖都是 hud-art.js 自己畫的，經 --art-* 變數當背景：不加任何元素、不改版面高度、不擋字與按鈕。
  * 只有每一頁最底下那條海灘是多出來的一塊（在所有內容之後）。
  * ============================================================ */
@@ -1429,8 +1427,7 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 @media (max-width: 600px) { .content::after { height: 92px; } }
 @media print { body, .tabs, .remind-head, .feed-bar, .cal-head, .cal-day.is-today, .cal-day.is-off, .drawer-panel { background-image: none; } .content::after, .empty::before { display: none; } }
 
-/* ============================================================
- * 特效（版本 576，使用者 2026/12/19「或特效」「看起來很酷的東西」「都做」；邏輯在 assets/js/effects.js）
+/* ===================================================== * 特效（版本 576，使用者 2026/12/19「或特效」「看起來很酷的東西」「都做」；邏輯在 assets/js/effects.js）
  * 都只是畫面，蓋在上面的東西不擋點擊；裝置設了「減少動態效果」就不動。
  * ============================================================ */
 /* 天色跟著時間走：早上晴天、中午藍天、下午夕陽（原本那條）、傍晚粉紫晚霞。都是亮的，不用黑 */
@@ -1509,4 +1506,43 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 .hud-art .fx-crab-hop { animation: fx-car .28s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) { .hud-art .fx-bird, .hud-art .fx-stars circle, .hud-art .fx-glow, .hud-art .fx-shoot, .hud-art .fx-cloud, .hud-art .fx-crab, .hud-art .fx-crab-hop { animation: none; } }
 /* 自動化的瀏覽器（後台無頭瀏覽器、CI）不放持續的動態（hud-art.js 會加 .no-motion） */
-.no-motion .hud-art *, .no-motion .fx-streak svg { animation: none !important; }
+.no-motion .hud-art *, .no-motion .fx-streak svg, .no-motion .remind-bar::after, .no-motion .leads-loading::after { animation: none !important; }
+
+/* 名單、卡片、詳細頁、載入中也有會動的東西（版本 578，使用者 2026/12/19「名單頁那邊呢」「這邊呢？」
+ * 「找名單那頁再載入時也加個東西讓他跑」「感覺有在努力加載中」）。圖在 hud-art.js。
+ * 卡片與詳細頁的是墊在字後面的粉彩小圖（不擋字、不佔位置）；畫面外的卡片瀏覽器本來就不畫（content-visibility），滑動不會卡。 */
+.card { background-image: var(--art-card1); background-repeat: no-repeat; background-position: right 4px bottom 3px; background-size: 54px 54px; }
+.card:nth-child(3n+2) { background-image: var(--art-card2); }
+.card:nth-child(3n) { background-image: var(--art-card3); }
+/* 詳細頁：右下角一棵會搖的粉彩棕櫚樹（釘在視窗右下，字捲過去照樣讀得到），上面那條海景照舊 */
+.drawer-panel { background-image: var(--art-strip), var(--art-drawer); background-repeat: no-repeat, no-repeat; background-position: right 18px top 6px, right 0 bottom 0; background-size: auto 44px, 170px auto; background-attachment: local, scroll; }
+/* 「今天要打」外框上緣：一台小車來回開（在框外面的空隙，不佔位置） */
+.remind-bar { position: relative; }
+.remind-bar::after { content: ""; position: absolute; top: -21px; left: 0; width: 44px; height: 21px; background: var(--art-mini) center / contain no-repeat; pointer-events: none; animation: fx-drive 26s linear infinite; }
+@keyframes fx-drive { 0% { left: 0; transform: scaleX(1); } 48% { left: calc(100% - 44px); transform: scaleX(1); } 50% { left: calc(100% - 44px); transform: scaleX(-1); } 98% { left: 0; transform: scaleX(-1); } 100% { left: 0; transform: scaleX(1); } }
+/* 找名單各分頁的「下載資料…」：一條會跑的公路，字後面三個點輪流跳；載完整塊就收起來 */
+.leads-loading:not([hidden]) { display: block; padding: 0 0 8px; margin: 8px 0; color: var(--ink); font-weight: 800; font-style: italic; font-size: 14.5px; letter-spacing: .04em; text-align: center; }
+.leads-loading:not([hidden])::before { content: ""; display: block; height: 72px; margin: 0 0 8px; background: var(--art-load) center / cover no-repeat; border: 2.5px solid var(--ink); box-shadow: 4px 4px 0 var(--primary); }
+.leads-loading:not([hidden])::after { content: "努力載入中"; display: inline-block; margin-left: 10px; padding: 1px 12px; background: var(--accent); color: #fff; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); animation: fx-work .7s ease-in-out infinite alternate; }
+@keyframes fx-work { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .remind-bar::after, .leads-loading:not([hidden])::after { animation: none; } }
+@media print { .card, .drawer-panel { background-image: none; } .remind-bar::after { display: none; } }
+
+/* 我的吉祥物（版本 578）：使用者自己的照片，像車上的吊飾掛在頁首右下角晃；不擋點擊 */
+.mascot { position: absolute; top: calc(100% - 2px); right: 10px; width: 40px; pointer-events: none; transform-origin: 50% 0; animation: fx-swing 2.8s ease-in-out infinite alternate; }
+.mascot i { display: block; width: 2.5px; height: 5px; margin: 0 auto; background: var(--ink); }
+.mascot img { display: block; width: 40px; height: 54px; }
+.mascot.is-photo img { height: 40px; border-radius: 50%; border: 2.5px solid var(--ink); background: #fff; box-shadow: 2px 2px 0 var(--primary); object-fit: cover; }
+.mascot.is-hop img { animation: fx-hop .8s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes fx-hop { 0%, 100% { transform: translateY(0) scale(1); } 30% { transform: translateY(8px) scale(1.18, .88); } 60% { transform: translateY(-4px) scale(.94, 1.1); } }
+@keyframes fx-swing { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+.has-mascot .tabs { background-position: right 60px bottom, 0 0; }
+@media (max-width: 600px) { .mascot { right: 6px; width: 34px; } .mascot img { width: 34px; height: 46px; } .mascot.is-photo img { height: 34px; } .mascot i { height: 3px; } .has-mascot .tabs { background-image: none; } }
+.no-motion .mascot { animation: none; }
+@media (prefers-reduced-motion: reduce) { .mascot { animation: none; } }
+@media print { .mascot { display: none; } }
+.mascot-crop { position: relative; width: 240px; height: 240px; margin: 12px auto; border-radius: 50%; overflow: hidden; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--primary); background: var(--surface-2) var(--art-drink) center / 90px no-repeat; touch-action: none; cursor: grab; }
+.mascot-crop img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.mascot-file { display: block; margin: 8px 0; max-width: 100%; }
+.mascot-row { justify-content: center; }
+.mascot-zoom { width: min(240px, 70%); }

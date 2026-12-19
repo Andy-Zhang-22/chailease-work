@@ -128,6 +128,60 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
   // 頁面底紋：很淡的小圖（只在區塊之間的空隙看得到）
   const P = '#f2e4e9';
   const pattern = box(168, 168, `<g fill="none" stroke="${P}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="30" cy="30" r="9"/><path d="M30,12 v5 M30,43 v5 M12,30 h5 M43,30 h5 M17,17 l4,4 M39,39 l4,4 M43,17 l-4,4 M17,43 l4,-4"/><path d="M96,44 q8,-8 16,0 t16,0 M100,54 q8,-8 16,0 t16,0"/><path d="M46,126 q2,-16 8,-28 M54,98 q-12,-6 -18,4 M54,98 q-4,-12 -16,-8 M54,98 q6,-12 16,-6 M54,98 q12,-2 16,8 M54,98 q2,8 -2,14"/><path d="M126,108 l3,8 l8,3 l-8,3 l-3,8 l-3,-8 l-8,-3 l8,-3Z"/><circle cx="140" cy="18" r="3"/><circle cx="84" cy="150" r="3"/></g>`);
+  /*
+   * 版本 578（使用者 2026/12/19「名單頁那邊呢」、貼公司卡片與詳細頁「這邊呢？」、
+   * 「找名單那頁再載入時也加個東西讓他跑」「感覺有在努力加載中」）。
+   * 卡片與詳細頁的是墊在字後面的淡色小圖（粉彩，字照樣讀得清楚），載入用的是一條會跑的公路。
+   */
+  const PK = '#f6d3e3'; const TL = '#c4ece6'; const YL = '#ffe6ad'; const PL = '#e2d6f7'; const LN = '#e6c6d8';
+  const L = `stroke="${LN}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"`;
+  const softPalm = (x, by, h, lean, s) => {
+    const tx = x + lean; const ty = by - h;
+    let o = `<path d="M${x},${by} Q${x + lean * 0.2},${by - h * 0.55} ${tx},${ty}" fill="none" stroke="${LN}" stroke-width="${6 * s}" stroke-linecap="round"/>`;
+    [[-30, 10], [-25, -10], [-7, -20], [15, -18], [30, -3], [26, 14]].forEach(([dx, dy]) => {
+      o += `<path d="M${tx},${ty} Q${tx + dx * s * 0.45},${ty + dy * s * 0.5 - 10 * s} ${tx + dx * s},${ty + dy * s} Q${tx + dx * s * 0.5},${ty + dy * s * 0.55 + 3 * s} ${tx},${ty}Z" fill="${TL}" ${L}/>`;
+    });
+    return `<g class="fx-sway" style="transform-origin:${x}px ${by}px">${o}</g>`;
+  };
+  const softWave = (y, c) => `<path class="a-wv" d="M-10,${y} q7,-6 14,0 t14,0 t14,0 t14,0 t14,0 t14,0" fill="none" stroke="${c || TL}" stroke-width="3" stroke-linecap="round"/>`;
+  const card1 = box(64, 64, `<path d="M18,62 q22,-12 48,-2 V66 H18Z" fill="${YL}" ${L}/>${softPalm(46, 58, 36, -8, 0.62)}${softWave(61)}`);
+  const card2 = box(64, 64, `<g class="a-spin" style="transform-origin:40px 42px" stroke="${YL}" stroke-width="3.5" stroke-linecap="round"><path d="M40,16 v7 M40,61 v7 M14,42 h7 M59,42 h7 M22,24 l5,5 M53,55 l5,5 M58,24 l-5,5 M22,60 l5,-5"/></g><circle cx="40" cy="42" r="13" fill="${YL}" ${L}/>${softWave(58, PK)}${softWave(63)}`);
+  const card3 = box(64, 64, `<g class="a-bob"><path d="M24,48 h30 l-7,9 h-17Z" fill="${PK}" ${L}/><path d="M39,48 V20 l16,22Z" fill="#fff" ${L}/><path d="M39,48 V26 l-11,16Z" fill="${PL}" ${L}/></g>${softWave(59)}${softWave(64, PL)}`);
+  const drawer = box(220, 200, `<g opacity=".72"><circle cx="70" cy="150" r="40" fill="${YL}" ${L}/><g class="a-fly" fill="none" stroke="${LN}" stroke-width="2.5" stroke-linecap="round"><path d="M40,60 q6,-6 12,0 q6,-6 12,0 M76,84 q5,-5 10,0 q5,-5 10,0 M20,96 q4,-4 8,0 q4,-4 8,0"/></g><path class="a-drift" d="M96,44 q6,-16 22,-8 q12,-10 22,2 q16,-2 14,12 h-64 q-4,-4 6,-6Z" fill="#fff" ${L}/><path d="M60,196 q70,-30 170,-6 V204 H60Z" fill="${YL}" ${L}/>${softPalm(168, 188, 124, -22, 1.5)}${softPalm(120, 192, 70, 12, 0.9)}<g transform="translate(0 0)">${softWave(184)}</g><g transform="translate(-40 10)">${softWave(184, PK)}</g></g>`);
+  // 載入中：一條會跑的公路（車子在開、輪子轉、路面與棕櫚樹往後跑、排氣一朵一朵）
+  const wheel = (cx) => `<g class="l-wheel" style="transform-origin:${cx}px 51px"><circle cx="${cx}" cy="51" r="7.500" fill="${INK}"/><circle cx="${cx}" cy="51" r="3" fill="#e6dff5"/><path d="M${cx - 6},51 h12 M${cx},45 v12" stroke="#e6dff5" stroke-width="1.5"/></g>`;
+  const load = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 64" preserveAspectRatio="xMidYMid slice"><style>${AUTO ? '*{animation:none!important}' : ''}
+.l-road{animation:lr .5s linear infinite}@keyframes lr{to{transform:translateX(-48px)}}
+.l-far{animation:lf 3.2s linear infinite}@keyframes lf{to{transform:translateX(-180px)}}
+.l-wheel{animation:lw .45s linear infinite}@keyframes lw{to{transform:rotate(360deg)}}
+.l-car{animation:lc .22s ease-in-out infinite alternate}@keyframes lc{to{transform:translateY(-1.6px)}}
+.l-puff{animation:lp .9s ease-out infinite}@keyframes lp{from{transform:translate(0,0) scale(.4);opacity:.9}to{transform:translate(-46px,-10px) scale(1.5);opacity:0}}
+.l-sun{transform-origin:300px 20px;animation:ls 9s linear infinite}@keyframes ls{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style><rect width="360" height="26" fill="#ffd0e4"/><rect y="26" width="360" height="14" fill="#ffc2a6"/><rect y="40" width="360" height="8" fill="#ffd978"/>
+<g class="l-sun" stroke="#ff8a3c" stroke-width="3" stroke-linecap="round"><path d="M300,2 v6 M300,32 v6 M282,20 h6 M312,20 h6 M287,7 l4,4 M309,29 l4,4 M313,7 l-4,4 M287,33 l4,-4"/></g><circle cx="300" cy="20" r="10" fill="#ffd978" stroke="${INK}" stroke-width="2.5"/>
+<g class="l-far">${[30, 120, 210, 300, 390, 480].map((x, i) => palm(x, 50, 30 + (i % 2) * 8, i % 2 ? -6 : 7, 0.34, i % 2 ? '#2bb37a' : '#17a08f').replace('class="fx-sway"', '')).join('')}</g>
+<rect y="46" width="360" height="18" fill="#5a3a8c" stroke="${INK}" stroke-width="3"/><g class="l-road" fill="#ffd978">${[0, 48, 96, 144, 192, 240, 288, 336, 384].map((x) => `<rect x="${x}" y="54" width="24" height="3"/>`).join('')}</g>
+<g fill="#fff" stroke="${INK}" stroke-width="1.5"><circle class="l-puff" style="transform-origin:128px 48px" cx="128" cy="48" r="5"/><circle class="l-puff" style="transform-origin:128px 48px;animation-delay:-.45s" cx="128" cy="48" r="5"/></g>
+<g class="l-car"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M132,50 L143,36 L168,33 L179,22 L206,22 L203,33 L224,36 L230,50Z" fill="#ff5c98"/><path d="M181,24 L202,24 L199,33 L172,33Z" fill="#c9ecff"/></g>${wheel(152)}${wheel(212)}</g></svg>`.replace(/\n/g, '');
+  // 沿著「今天要打」外框上緣開的小車
+  const mini = box(46, 22, `<style>${AUTO ? '*{animation:none!important}' : ''}.w{animation:mw .5s linear infinite}@keyframes mw{to{transform:rotate(360deg)}}.c{animation:mc .25s ease-in-out infinite alternate}@keyframes mc{to{transform:translateY(-1px)}}</style><g class="c" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"><path d="M2,16 L8,9 L20,7 L25,2 L37,2 L36,7 L43,9 L45,16Z" fill="#ff5c98"/><path d="M26,3.500 L35,3.500 L34,7 L22,7Z" fill="#c9ecff"/></g><g class="w" style="transform-origin:12px 17px"><circle cx="12" cy="17" r="4" fill="${INK}"/><path d="M9,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g><g class="w" style="transform-origin:35px 17px"><circle cx="35" cy="17" r="4" fill="${INK}"/><path d="M32,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g>`);
+  /*
+   * 系統自己的吉祥物「旺來」（版本 578，使用者 2026/12/19「你重畫一個啊？」）：一顆開心的鳳梨（旺來＝生意旺），
+   * 全新設計、自己畫的，不是照任何現成的角色畫。會揮手、眨眼；像吊飾一樣掛在頁首右下角。
+   */
+  const mascot = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 86"><style>${AUTO ? '' : `
+.m-wave{transform-origin:49px 52px;animation:mw 1.1s ease-in-out infinite alternate}@keyframes mw{from{transform:rotate(-16deg)}to{transform:rotate(20deg)}}
+.m-eye{transform-origin:32px 47px;animation:mb 4.2s linear infinite}@keyframes mb{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.m-leaf{transform-origin:32px 28px;animation:ml 2.4s ease-in-out infinite alternate}@keyframes ml{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}`}</style>
+<g class="m-leaf" fill="#2bb37a" ${O}><path d="M32,28 Q20,20 14,6 Q26,10 32,28Z"/><path d="M32,28 Q44,20 50,6 Q38,10 32,28Z"/><path d="M32,28 Q26,14 32,1 Q38,14 32,28Z" fill="#17a08f"/></g>
+<g ${O}><path d="M22,72 v8 M42,72 v8" fill="none" stroke-width="4"/><path d="M14,82 q4,-6 10,-2 v3 h-10Z M40,83 v-3 q6,-4 10,2 v1Z" fill="#22bdb6"/>
+<path d="M14,52 q-8,4 -9,13" fill="none" stroke-width="4"/><g class="m-wave"><path d="M49,52 q9,-6 9,-17" fill="none" stroke-width="4"/><circle cx="58" cy="33" r="3.500" fill="#ffc93c"/></g>
+<ellipse cx="32" cy="51" rx="19" ry="23" fill="#ffc93c"/></g>
+<g fill="none" stroke="#f09a2a" stroke-width="1.8" stroke-linecap="round" opacity=".8"><path d="M17,40 l8,-8 M15,50 l5,-5 M43,70 l5,-5 M39,32 l8,8 M44,45 l5,5 M17,64 l6,6"/></g>
+<g class="m-eye" fill="${INK}"><circle cx="25" cy="47" r="3"/><circle cx="39" cy="47" r="3"/></g><g fill="#fff"><circle cx="26" cy="46" r="1"/><circle cx="40" cy="46" r="1"/></g>
+<path d="M23,54 q9,11 18,0Z" fill="#ff5c98" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><circle cx="19" cy="54" r="2.800" fill="#ff9db8"/><circle cx="45" cy="54" r="2.800" fill="#ff9db8"/></svg>`.replace(/\n/g, '');
   const uri = (s) => `url("data:image/svg+xml,${encodeURIComponent(s.replace(/\n/g, ''))}")`;
   try {
     const st = document.documentElement.style;
@@ -142,6 +196,12 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     st.setProperty('--art-strip', uri(strip));
     st.setProperty('--art-footer', uri(footer));
     st.setProperty('--art-pattern', uri(pattern));
+    st.setProperty('--art-card1', uri(card1));
+    st.setProperty('--art-card2', uri(card2));
+    st.setProperty('--art-card3', uri(card3));
+    st.setProperty('--art-drawer', uri(drawer));
+    st.setProperty('--art-load', uri(load));
+    st.setProperty('--art-mini', uri(mini));
     document.documentElement.dataset.artDay = day;
     if (AUTO) document.documentElement.classList.add('no-motion');
   } catch (e) { /* 沒有 document（單元測試）就算了 */ }
@@ -151,5 +211,6 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     night: svg('430 0 390 220', night),
     beach: svg('800 0 400 220', beach),
     stickers: Object.keys(STICKERS),
+    mascot: `data:image/svg+xml,${encodeURIComponent(mascot)}`,
   };
 })();
