@@ -71,6 +71,8 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  const png=await pg.evaluate(()=>{ const c=document.createElement('canvas'); c.width=300; c.height=200; const g=c.getContext('2d'); g.fillStyle='#ffd978'; g.fillRect(0,0,300,200); g.fillStyle='#ff5c98'; g.beginPath(); g.arc(150,100,60,0,7); g.fill(); return c.toDataURL('image/png').split(',')[1]; });
  await pg.setInputFiles('#editorBody .mascot-file',{name:'me.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')}); await pg.waitForFunction(()=>!document.querySelector('#editorBody .btn-primary').disabled);
  await pg.click('#editorBody .btn-primary'); await pg.waitForSelector('#mascot.is-photo img');
+ // 寫進會同步的設定是非同步的：等它寫完再看（CI 上馬上看會早一步）
+ await pg.waitForFunction(async()=>{ const d=await window.Store.exportAll(); return !!(d.settings && d.settings['mascot-photo'] && d.settings['mascot-photo'].v); },null,{timeout:10000}).catch(()=>{});
  const ms=await pg.evaluate(async()=>{ const m=document.querySelector('#mascot'); const v=localStorage.getItem('mascot-photo')||''; const d=await window.Store.exportAll(); return { head:m.parentElement.classList.contains('topbar'), pe:getComputedStyle(m).pointerEvents, jpeg:/^data:image\/jpeg;base64,/.test(v), small:v.length<40000, synced:!!(d.settings && d.settings['mascot-photo'] && d.settings['mascot-photo'].v===v), cls:document.documentElement.classList.contains('has-mascot') }; });
  chk(ms.head && ms.pe==='none' && ms.jpeg && ms.small && ms.synced && ms.cls, `吉祥物掛在頁首、不擋點擊，照片縮成小圖存在會同步的設定：${JSON.stringify(ms)}`);
  await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('#menu [data-act="mascot"]'); await pg.click('#editorBody button:has-text("拿掉照片")'); await pg.waitForTimeout(200);
