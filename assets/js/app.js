@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261219-568';
+  const APP_VERSION = '20261219-569';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -772,9 +772,87 @@
   }
   window.visitProgress = visitProgress;   // 測試用
   let visitGoalEditing = false;
+  /*
+   * 三格海報（版本 569；使用者 2026/12/19 看了插畫的草圖：「我想要多一些對我工作有幫助的地方」→「照這版做完整」）。
+   * 名單頁最上面一排三格，背景是 hud-art.js 自己畫的插畫，前面放每天要看的數字，都是系統本來就在算的：
+   *   - 今天要打：跟下面「今天要打（N）」同一個數字（remindItems）；今天已打＝今天記過通話的家數（lastDate 是今天）。點了捲到那張清單。
+   *   - 下一場拜訪：行事曆上還沒去的、離現在最近的那一場（calEvents；勾了「約到拜訪」的才算）。點了開行事曆那一天。
+   *   - 本週拜訪：一場一顆星（visitProgress）——去過的實心、已排還沒去的空心亮框、還差的暗。點了展開原本那張「本週拜訪」（改目標在裡面）。
+   * 只是把現有的數字換個地方放，不動名單排序與挑選。
+   */
+  let visitGoalOpen = false;
+  const shortCo = (name) => String(name || '').replace(/股份有限公司|有限公司|企業社|商行|工作室/g, '').trim() || String(name || '');
+  function nextVisit() {
+    const today = todayISO();
+    const map = calEvents();
+    const days = [...map.keys()].filter((d) => d >= today).sort();
+    for (const d of days) { const x = (map.get(d) || []).find((it) => !it.done); if (x) return { date: d, x }; }
+    return null;
+  }
+  function renderHud() {
+    const bar = $('#hudBar');
+    if (!bar) return;
+    bar.textContent = '';
+    const today = todayISO();
+    const art = window.HudArt || {};
+    const cell = (cls, svg, label, onclick, kids) => {
+      const b = el('button', { className: `hud-cell ${cls}`, type: 'button', onclick });
+      b.setAttribute('aria-label', label);
+      const bg = el('span', { className: 'hud-art' });
+      bg.innerHTML = svg || '';   // 自己寫死的向量圖字串，沒有外來的內容
+      b.append(bg, el('span', { className: 'hud-txt' }, kids));
+      return b;
+    };
+    // 一、今天要打
+    const items = remindItems();
+    const dueCount = items.filter((x) => x.due).length;
+    const called = allViews().filter((v) => v.lastDate === today).length;
+    const a = cell('hud-a', art.sunset, `今天要打 ${items.length} 家，今天已打 ${called} 家`, () => {
+      const t = $('#remindBar');
+      if (t && !t.hidden) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, [
+      el('small', { textContent: '今天要打' }),
+      el('b', { textContent: String(items.length) }), el('em', { textContent: '家' }),
+      el('span', { className: 'hud-sub', textContent: `${dueCount ? `⏰ 該回撥 ${dueCount}・` : ''}今天已打 ${called} 家` }),
+    ]);
+    // 二、下一場拜訪
+    const nv = nextVisit();
+    const dayLabel = (d) => (d === today ? '今天' : d === addDays(today, 1) ? '明天' : `${+d.slice(5, 7)}/${+d.slice(8, 10)}${window.Holidays ? `（${window.Holidays.weekLabel(d)}）` : ''}`);
+    const when = nv ? (nv.x.arrive || nv.x.depart || '') : '';
+    const b2 = cell('hud-b', art.night, nv ? `下一場拜訪：${dayLabel(nv.date)} ${when} ${nv.x.v.company}` : '還沒有排拜訪', () => openCalendar(nv ? nv.date : today), nv ? [
+      el('small', { textContent: '下一場拜訪' }),
+      el('b', { className: 'hud-time', textContent: when || dayLabel(nv.date) }),
+      el('span', { className: 'hud-sub', textContent: `${when ? `${dayLabel(nv.date)}・` : ''}${shortCo(nv.x.v.company)}` }),
+    ] : [
+      el('small', { textContent: '下一場拜訪' }),
+      el('b', { className: 'hud-time', textContent: '—' }),
+      el('span', { className: 'hud-sub', textContent: '還沒排，約到就會出現' }),
+    ]);
+    // 三、本週拜訪
+    const p = visitProgress();
+    const done = Math.min(p.weekDone, p.goalWeek);
+    const booked = Math.min(p.week, p.goalWeek) - done;
+    const stars = p.goalWeek <= 8
+      ? el('span', { className: 'hud-stars' }, [
+        el('span', { className: 'is-done', textContent: '★'.repeat(done) }),
+        el('span', { className: 'is-booked', textContent: '★'.repeat(booked) }),
+        el('span', { className: 'is-left', textContent: '★'.repeat(p.goalWeek - done - booked) }),
+      ])
+      : el('b', { className: 'hud-time', textContent: `${p.week}/${p.goalWeek}` });
+    const c = cell('hud-c', art.beach, `本週拜訪 ${p.week} / ${p.goalWeek} 場，本月 ${p.month} / ${p.goalMonth} 場`, () => { visitGoalOpen = !visitGoalOpen; renderVisitGoal(); }, [
+      el('small', { textContent: p.week >= p.goalWeek ? '本週拜訪・達標' : '本週拜訪' }),
+      stars,
+      el('span', { className: 'hud-sub', textContent: `${p.week}/${p.goalWeek} 場・本月 ${p.month}/${p.goalMonth}` }),
+    ]);
+    c.setAttribute('aria-expanded', String(visitGoalOpen));
+    bar.append(a, b2, c);
+  }
+  window.nextVisit = () => { const n = nextVisit(); return n ? { date: n.date, company: n.x.v.company, time: n.x.arrive || n.x.depart || '' } : null; };   // 測試用
   function renderVisitGoal() {
+    renderHud();
     const bar = $('#visitGoalBar');
     if (!bar) return;
+    bar.hidden = !visitGoalOpen;
     bar.textContent = '';
     const p = visitProgress();
     const left = Math.max(0, p.goalWeek - p.week);
