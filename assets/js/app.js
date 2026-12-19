@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261217-565';
+  const APP_VERSION = '20261219-566';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -846,25 +846,40 @@
    * 登記現況提醒（版本 323；使用者點頭的「登記現況提醒（解散、廢止、停業）」）：商工登記更新（網站或後台）記下登記現況，
    * 不是營業中的在名單上方提一條，點開列出來；不自動標禁止推廣，由使用者在詳細頁決定。
    */
+  /** 還沒按「知道了」的（版本 566）：按的時候記下當時的登記現況，之後登記現況又變了（停業 → 解散）會再提醒一次 */
+  const closedPending = () => allViews().filter((v) => regClosed(v) && !v.blocked && v.closedAck !== v.regStatus);
   function renderClosedBar() {
     const bar = $('#closedBar');
     if (!bar) return;
     bar.textContent = '';
-    const list = allViews().filter((v) => regClosed(v) && !v.blocked);
+    const list = closedPending();
     bar.hidden = !list.length;
     if (!list.length) return;
     bar.append(el('button', { className: 'btn btn-tiny', type: 'button', textContent: `⚠ ${list.length} 家登記現況是解散／停業，看一下`,
-      title: list.slice(0, 12).map((v) => `${v.company}：${v.regStatus}`).join('\n'), onclick: () => openSimpleList('登記現況不是營業中', '商工登記查到的登記現況。要不要標禁止推廣由你決定：打開那家按「禁止推廣」。', list.map((v) => ({ v, text: v.regStatus }))) }));
+      title: list.slice(0, 12).map((v) => `${v.company}：${v.regStatus}`).join('\n'), onclick: openClosedList }));
   }
-  /** 一個簡單的清單視窗：公司名＋一句話＋打開 */
-  function openSimpleList(title, hint, rows) {
+  /**
+   * 登記現況不是營業中的清單（版本 566；使用者 2026/12/19「停業的兩間我知道了，有沒有辦法讓我消掉」）：
+   * 每家一顆「知道了」，按了那家不再出現在名單上方的提醒（存在追蹤狀態 closedAck，會同步）；
+   * 不刪、不改狀態，詳細頁那行登記現況照留。之後別家變成解散／停業照樣提醒。
+   */
+  function openClosedList() {
     const host = $('#editorBody');
+    const ack = async (views) => {
+      for (const v of views) await saveState(v.id, { closedAck: v.regStatus });
+      await reload(); render(); scheduleSync();
+      if (closedPending().length) openClosedList(); else { $('#editor').hidden = true; toast('好，這幾家不再提醒；之後有別家解散／停業會再提醒'); }
+    };
+    const list = closedPending();
     host.textContent = '';
-    host.append(el('h2', { textContent: title }), el('p', { className: 'muted', textContent: hint }));
-    host.append(el('div', { className: 'simple-list' }, rows.map(({ v, text }) => el('div', { className: 'simple-row' }, [
+    host.append(el('h2', { textContent: '登記現況不是營業中' }),
+      el('p', { className: 'muted', textContent: '商工登記查到的登記現況。看過了按「知道了」，那家就不再提醒（公司還在名單上，詳細頁照樣寫著登記現況）。要標禁止推廣就打開那家按「禁止推廣」。' }));
+    host.append(el('div', { className: 'simple-list' }, list.map((v) => el('div', { className: 'simple-row' }, [
       el('button', { className: 'link-btn simple-open', type: 'button', textContent: v.company, onclick: () => { $('#editor').hidden = true; openDetail(v.id); } }),
-      el('span', { className: 'muted', textContent: `　${text}` }),
+      el('span', { className: 'muted', textContent: `　${v.regStatus}` }),
+      el('button', { className: 'btn btn-tiny closed-ack', type: 'button', textContent: '知道了', onclick: () => ack([v]) }),
     ]))));
+    if (list.length > 1) host.append(el('p', {}, [el('button', { className: 'btn btn-tiny closed-ack-all', type: 'button', textContent: `${list.length} 家都知道了`, onclick: () => ack(list) })]));
     $('#editor').hidden = false;
   }
   // 客戶新動態（版本 323～336）拿掉了：使用者「這個對我沒有太大幫助」→「刪掉」。追蹤狀態裡舊的 sigs 留著不讀。
@@ -1276,6 +1291,7 @@
       web: (mine && mine.web) || null,   // 新名單上網查到在做什麼（版本 496）
       hiring: (mine && mine.hiring) || hiringFromNotes(record),   // 104 徵才（版本 387：Mac 查的 { count, at }；版本 410：每週池揉進來的從備註讀）
       regStatus: (mine && mine.regStatus) || '',   // 商工登記的登記現況（版本 323）
+      closedAck: (mine && mine.closedAck) || '',   // 登記現況提醒按過「知道了」時的登記現況（版本 566）
       edited: !!edits,
       group: groupMap().get(record.id) || '',
     };
@@ -7182,7 +7198,7 @@
     }
     // 電話是從 Google 地圖找來的：講明是哪個店家、哪個地址，打過去講錯公司名才有得對
     // 登記現況不是營業中（版本 323）：講白，禁不禁止推廣使用者決定
-    if (regClosed(r)) body.append(el('p', { className: 'warn-line closed-line', textContent: `⚠ 商工登記的登記現況：${r.regStatus}。要不要標禁止推廣由你決定。` }));
+    if (regClosed(r)) body.append(el('p', { className: 'warn-line closed-line', textContent: `⚠ 商工登記的登記現況：${r.regStatus}。要不要標禁止推廣由你決定。${r.closedAck === r.regStatus ? '（名單上方的提醒已按「知道了」）' : ''}` }));
     // 剛得標（版本 409；使用者：「新得標案的資訊怎麼都沒有跟名單連動?」）：標案頁那一行照樣寫在這裡，最近 6 個月的才列
     if (r.newAward) {
       const a = r.newAward;
