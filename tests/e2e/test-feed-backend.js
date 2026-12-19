@@ -200,18 +200,22 @@ const SEED=[mk('1','主力客戶一有限公司','99999991','02-2222-3333'),mk('
  // 後台留的那句顯示在名單最上面那條「今天的新名單」下面（三天內的才顯示；舊的不顯示）
  await pg.evaluate(async()=>{ await window.Store.setSetting('feed-drive-summary','10-05 05:40 後台挑了 3 家（登記清冊 3），排在 2026-10-05；網路查了 3 家，1 家有明確擴張訊號'); });
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
- chk(/後台 10-05 05:40 後台挑了 3 家/.test(await pg.textContent('#feedBar .feed-backend').catch(()=>'')), `名單最上面那條有後台摘要：${await pg.textContent('#feedBar')}`);
+ chk(/後台 10-05 05:40 後台挑了 3 家/.test(await pg.textContent('#feedDiag .feed-backend').catch(()=>'')), `後台紀錄裡有後台摘要：${await pg.textContent('#feedDiag')}`);
+ // 版本 574：那幾行收在名單頁最底下的「後台紀錄」，預設收起來、名單最上面那條不再有；點開才看得到
+ chk(!/後台挑了/.test(await pg.textContent('#feedBar')) && !(await pg.locator('#feedDiag .feed-backend').isVisible()) && (await pg.locator('#feedDiag > summary').isVisible()), '後台摘要預設收起來，名單最上面那條沒有');
+ await pg.click('#feedDiag > summary');
+ chk(await pg.locator('#feedDiag .feed-backend').isVisible(), '點「後台紀錄」才展開');
  // 不是今天的要講明「今天還沒跑」（版本 360）
  await pg.evaluate(async()=>{ await window.Store.setSetting('feed-drive-summary','10-03 05:40 後台挑了 3 家'); });
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
- chk(/^後台今天還沒跑；最近一次 10-03 05:40 後台挑了 3 家/.test(await pg.textContent('#feedBar .feed-backend').catch(()=>'')), `前天的後台摘要講明今天還沒跑：${await pg.textContent('#feedBar .feed-backend').catch(()=>'')}`);
+ chk(/^後台今天還沒跑；最近一次 10-03 05:40 後台挑了 3 家/.test(await pg.textContent('#feedDiag .feed-backend').catch(()=>'')), `前天的後台摘要講明今天還沒跑：${await pg.textContent('#feedDiag .feed-backend').catch(()=>'')}`);
  // 版本 539：前一晚就挑好今天的（排在今天），不算「今天還沒跑」
  await pg.evaluate(async()=>{ await window.Store.setSetting('feed-drive-summary','10-04 21:10 後台挑了 3 家（登記清冊 3），排在 2026-10-05'); });
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
- chk(/^後台 10-04 21:10 後台挑了 3 家/.test(await pg.textContent('#feedBar .feed-backend').catch(()=>'')), `前一晚挑好今天的：照常顯示：${await pg.textContent('#feedBar .feed-backend').catch(()=>'')}`);
+ chk(/^後台 10-04 21:10 後台挑了 3 家/.test(await pg.textContent('#feedDiag .feed-backend').catch(()=>'')), `前一晚挑好今天的：照常顯示：${await pg.textContent('#feedDiag .feed-backend').catch(()=>'')}`);
  await pg.evaluate(async()=>{ await window.Store.setSetting('feed-drive-summary','09-20 05:40 後台挑了 3 家'); });
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
- chk((await pg.locator('#feedBar .feed-backend').count())===0, '兩週前的後台摘要不顯示');
+ chk((await pg.locator('#feedDiag .feed-backend').count())===0, '兩週前的後台摘要不顯示');
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);

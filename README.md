@@ -7704,3 +7704,13 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 存完跳下一家的順序（照名單畫面）。沒有隱藏或刪除任何公司。盯時機排第二還沒有數字，是推論；一個月後看它的約訪率再決定排第幾。
 
 測試：`tests/e2e/test-today-order.js`（新）；`test-warm-routine.js`、`test-watch.js` 照舊過。
+
+## 後台挑選明細收進「後台紀錄」（版本 574）
+
+使用者 2026/12/19 貼了名單上方那三行小字（後台挑了幾家與剔除明細、104／標案今天跑了沒、Google 地圖本月查了幾次）：「這個資訊我不會去看請隱藏」。
+
+- 三行從名單最上面那一條（`#feedBar`）搬到名單頁最底下的「後台紀錄」（`#feedDiag`，`<details>`），預設收起來，點了才展開；三行都沒內容時整個不出現。
+- 只改顯示：內容、計算、同步設定（`feed-drive-summary`、`hiring-results`、Google 次數）都沒動，查問題時點開照樣看得到。
+- 每日新名單的挑選、排序、家數沒動（四週不動期照舊）。
+
+測試：`tests/e2e/test-feed-backend.js`（預設收起來、最上面那條沒有、點開才看得到）、`test-device-status.js`、`test-auto-phones.js` 改看 `#feedDiag`；`npm test`。
