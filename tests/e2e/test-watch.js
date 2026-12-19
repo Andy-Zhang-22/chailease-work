@@ -90,6 +90,8 @@ const PIDX=JSON.stringify({generatedAt:'2026-11-28T20:00:00.000Z',cities:['新�
 
  // 2. 多了新官司、上櫃公司買設備 → 跳到今天要打，寫是什麼事件；沒在盯的乙不跳
  stage=2; await boot();
+ // 上櫃公司的動態是背景晚幾秒才載進來的，機器忙的時候固定等 6.5 秒不夠（CI 偶爾失敗的原因）：等到丙真的列進來再看，最多再等 20 秒
+ await pg.waitForFunction(()=>/丙關係/.test((document.querySelector('#remindBar')||{}).textContent||''),null,{timeout:20000}).catch(()=>{});
  const b2=await bar();
  chk(/新事件/.test(b2) && /甲盯著/.test(b2) && /告 庚外面的建設有限公司 要工程款（剛起訴） 11\/25/.test(b2), `甲因為新官司列進今天要打：${b2.slice(0,200)}`);
  chk(/丙關係/.test(b2) && /同董事長的假上櫃（上櫃）資產設備：公告本公司取得機器設備 11\/27/.test(b2), `丙因為同董事長的上櫃公司買設備列進來：${b2.slice(0,300)}`);
