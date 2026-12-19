@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261219-580';
+  const APP_VERSION = '20261220-581';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -832,7 +832,7 @@
       m.append(el('i'), own ? el('img', { alt: '', src: own }) : el('span', { textContent: '＋吉祥物' }));
       m.dataset.mode = mode;
     }
-    m.className = `mascot is-${mode}`;
+    ['empty', 'photo', 'cut'].forEach((k) => m.classList.toggle(`is-${k}`, k === mode));   // 不整個換掉 class：正在跳、轉圈的不要被重畫打斷
     m.title = own ? '我的吉祥物（點一下可以換）' : '放上你的吉祥物';
     m.setAttribute('aria-label', m.title);
     document.documentElement.classList.add('has-mascot');
@@ -1043,7 +1043,7 @@
       if (window.Effects) {
         const calls = {};
         for (const l of state.logs || []) if (l && l.date && l.kind !== 'note') calls[l.date] = (calls[l.date] || 0) + 1;
-        window.Effects.refresh({ today, calls, week: p.week, goalWeek: p.goalWeek });
+        window.Effects.refresh({ today, calls, week: p.week, goalWeek: p.goalWeek, visits: visitTally().map((x) => x.date) });
       }
     } catch (e) { console.error('特效', e); }
   }
@@ -8471,7 +8471,7 @@
       const coolNote = cooled === 'cold' ? `；連續未接 ${streak} 次，移到冷名單、不再排日期（打通一次就解除）` : cooled === 'cool' ? `；連續未接 ${streak} 次，自動排到兩週後 ${dateLabel(picked)}`
         : parked ? `；這家打了 ${parkTries} 次還沒約到，下次排到三個月後 ${dateLabel(parked)}（要早點打就改日期）` : '';
       toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : noteOnly ? `已記下備註（不算一通）${extra}` : `已儲存通話紀錄${extra}`) + coolNote + (meet.checked ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的拜訪：` : '約到 '}${dateLabel(picked)} 拜訪 🚗${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
-      fxFire('call', { meeting: meet.checked, note: noteOnly });   // 版本 576：蓋章／彩帶，只是畫面
+      fxFire('call', { meeting: meet.checked, note: noteOnly, refused: !noteOnly && !meet.checked && result === 'no' });   // 版本 576：蓋章／彩帶，只是畫面
       // 存完直接回到名單（版本 315；使用次數顯示每存一次就要再按一次關閉）。要設回撥提醒的再點開那一家
       // 版本 447：這一家是今天要打的 → 直接開下一家，不用回名單再點
       render();
@@ -11610,6 +11610,7 @@ export default {
       $('#menu').hidden = true;
       if (act === 'export-xlsx') exportMenu();
       if (act === 'mascot') { openMascot(); return; }
+      if (act === 'stickers') { if (window.Effects) window.Effects.book(); return; }
       if (act === 'sync-setup') {
         $('#clientId').value = window.DriveSync.clientId();
         $('#placesKeyInput').value = placesKey();
@@ -11706,6 +11707,7 @@ export default {
     if (isSource && window.ensureSourcesLoaded) window.ensureSourcesLoaded();   // 卡片上的「🔗 也在」要其他頁的資料
     render();
     syncSearchBox();
+    fxFire('page');   // 版本 581：換頁過場、卡片依序進場，只是畫面
   }
   window.switchTab = switchTab;   // 測試用：直接切到某個來源
 

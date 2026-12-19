@@ -63,7 +63,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  // 版本 578：卡片與詳細頁墊在字後面的小圖、今天要打上緣的小車、找名單載入中的公路、新圖示
  const l8=await pg.evaluate(async()=>{ const bg=(q,ps)=>{ const e=document.querySelector(q); return e?getComputedStyle(e,ps||null).backgroundImage:''; }; const ld=document.querySelector('.leads-loading') || (()=>{ const d=document.createElement('div'); d.className='leads-loading'; d.textContent='下載資料…'; d.hidden=true; document.querySelector('.content').append(d); return d; })(); ld.hidden=true; await new Promise((r)=>setTimeout(r,30)); ld.hidden=false; await new Promise((r)=>setTimeout(r,60)); const sc=ld.previousElementSibling; ld.textContent='合併中…';
    const r={ card:/svg/.test(bg('#cards .card')), drawer:(bg('.drawer-panel').match(/url\(/g)||[]).length, car:/svg/.test(bg('.remind-bar','::after')), load:!!sc && sc.classList.contains('load-scene') && /svg/.test(getComputedStyle(sc).backgroundImage) && /svg/.test(bg('.load-scene .ls-car')) && getComputedStyle(sc.querySelector('.ls-dash')).animationName==='ls-dash' && getComputedStyle(sc.querySelector('.ls-wheel')).animationName==='ls-spin' && ld.previousElementSibling===sc, noimg:!/@keyframes/.test(decodeURIComponent(getComputedStyle(document.documentElement).getPropertyValue('--art-load'))), work:getComputedStyle(ld,'::after').content, icon:document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href'), ok:(await fetch('assets/icons/icon.svg')).ok && !/1d4ed8/.test(await (await fetch('assets/icons/icon.svg')).text()) }; ld.hidden=true; await new Promise((r2)=>setTimeout(r2,60)); r.hid=getComputedStyle(ld).display; r.gone=!document.querySelector('.load-scene'); return r; });
- chk(l8.card && l8.drawer>=2 && l8.car && l8.load && l8.noimg && l8.gone && /努力載入中/.test(l8.work) && l8.hid==='none' && /apple-touch-icon\.png\?v=20261219-580/.test(l8.icon) && l8.ok, `卡片、詳細頁、今天要打上緣、載入中都掛了圖；載完整塊收起來；圖示換新：${JSON.stringify(l8)}`);
+ chk(l8.card && l8.drawer>=2 && l8.car && l8.load && l8.noimg && l8.gone && /努力載入中/.test(l8.work) && l8.hid==='none' && /apple-touch-icon\.png\?v=20261220-581/.test(l8.icon) && l8.ok, `卡片、詳細頁、今天要打上緣、載入中都掛了圖；載完整塊收起來；圖示換新：${JSON.stringify(l8)}`);
  // 我的吉祥物：系統不畫預設的；頁首掛一張小吊牌，點它 → 選自己的照片 → 圓形貼紙或圈出來去背 → 存在會同步的設定；可以拿掉
  const m0=await pg.evaluate(()=>{ const m=document.querySelector('#mascot'); return m ? { tag:m.tagName, empty:m.classList.contains('is-empty'), img:!!m.querySelector('img'), txt:m.textContent, art:!!(window.HudArt && window.HudArt.mascot) } : null; });
  chk(!!m0 && m0.tag==='BUTTON' && m0.empty && !m0.img && /吉祥物/.test(m0.txt) && !m0.art, `沒放照片時只有一張「＋吉祥物」小吊牌，系統沒有預設的吉祥物：${JSON.stringify(m0)}`);
@@ -90,6 +90,40 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  await pg.evaluate(()=>window.Effects.fire('call',{}));
  chk(await pg.evaluate(()=>document.querySelector('#mascot').classList.contains('is-hop')), '存一通電話時吉祥物跳一下');
  await pg.waitForTimeout(1200);
+ // ── 版本 581：再加七項 ──
+ // 吉祥物：約到拜訪轉一圈
+ await pg.evaluate(()=>window.Effects.fire('visit'));
+ chk(await pg.evaluate(()=>document.querySelector('#mascot').classList.contains('is-spin')), '約到拜訪時吉祥物轉一圈');
+ await pg.waitForTimeout(1800);
+ // 被拒絕：結果按「拒絕」存起來 → 海浪＋一句打氣的話（不蓋章、不擋點擊），吉祥物晃一晃
+ await pg.evaluate(()=>{ const d=document.querySelector('#drawer'); if(d && !d.hidden) document.querySelector('#drawer .drawer-close').click(); }); await pg.waitForTimeout(200);
+ await open('甲一'); await pg.click('#drawerBody .res-ask button:has-text("拒絕")'); await pg.fill('#drawerBody .logform textarea','說已經有配合的了');
+ await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.fx-tide',{timeout:3000});
+ const wv=await pg.evaluate(()=>{ const d=document.querySelector('.fx-tide'); return { say:d.querySelector('span').textContent, waves:d.querySelectorAll('i').length, pe:getComputedStyle(d).pointerEvents, stamp:document.querySelectorAll('.fx-stamp').length, cheer:document.querySelector('#mascot').classList.contains('is-cheer'), anim:getComputedStyle(d.querySelector('i')).animationName }; });
+ chk(wv.say.length>=4 && wv.waves===2 && wv.pe==='none' && wv.stamp===0 && wv.cheer && /^fx-tide/.test(wv.anim), `記到拒絕 → 海浪和打氣的話，不蓋章、不擋點擊，吉祥物晃一晃：${JSON.stringify(wv)}`);
+ await pg.waitForTimeout(3000);
+ chk(await pg.locator('.fx-tide').count()===0, '海浪退了自己拿掉');
+ await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+ // 數字滾動：值變了才滾，滾完換回純文字
+ const rl=await pg.evaluate(async()=>{ const b=document.querySelector('#hudBar .hud-a b'); const was=b.textContent; b.textContent='99'; window.Effects.refresh({}); const mid={ roll:b.classList.contains('fx-roll'), parts:[...b.querySelectorAll('.fx-roll-in > span')].map((x)=>x.textContent).join('>'), label:b.getAttribute('aria-label') }; await new Promise((r)=>setTimeout(r,700)); return { was, mid, end:b.textContent, clean:!b.querySelector('span') && !b.classList.contains('fx-roll') }; });
+ chk(rl.mid.roll && rl.mid.parts===`${rl.was}>99` && rl.mid.label==='99' && rl.end==='99' && rl.clean, `數字變了像里程表滾過去，滾完是純文字：${JSON.stringify(rl)}`);
+ // 換頁過場：換分頁時 <html> 掛 fx-page 不到一秒，卡片有進場動畫
+ const pgx=await pg.evaluate(async()=>{ window.switchTab('cal'); window.switchTab('all'); const on=document.documentElement.classList.contains('fx-page'); const c=document.querySelector('#cards .card'); const an=c?getComputedStyle(c).animationName:''; const pane=getComputedStyle(document.querySelector('#paneList')).animationName; await new Promise((r)=>setTimeout(r,1100)); return { on, an, pane, off:!document.documentElement.classList.contains('fx-page') }; });
+ chk(pgx.on && pgx.an==='fx-card-in' && pgx.pane==='fx-pane' && pgx.off, `換分頁有過場、卡片依序滑進來，一秒內收掉：${JSON.stringify(pgx)}`);
+ // 貼紙簿：從紀錄算；名單頁最下面的小牌子與選單都開得到
+ const bk=await pg.evaluate(()=>{ const F=window.Effects; const calls={}; for(let i=1;i<=14;i++) calls[`2026-09-${String(i).padStart(2,'0')}`]=i<=5?0:12; calls['2026-09-20']=25;
+   const t=F.tally(calls,['2026-09-07','2026-09-08','2026-09-09','2026-09-15'],3); const chip=document.querySelector('#stickerChip'); chip.click();
+   const cells=[...document.querySelectorAll('#editorBody .fx-book-cell')]; return { t, chip:chip.textContent, inList:chip.parentElement.id, n:cells.length, got:cells.filter((c)=>c.classList.contains('is-got')).length, imgs:cells.filter((c)=>/^data:image\/svg/.test(c.querySelector('img').src)).length, hidden:cells.filter((c)=>!c.classList.contains('is-got')).every((c)=>c.querySelector('b').textContent==='？？？'), menu:!!document.querySelector('#menu [data-act="stickers"]'), open:!document.querySelector('#editor').hidden }; });
+ chk(bk.t.total===133 && bk.t.maxDay===25 && bk.t.best===9 && bk.t.visits===4 && bk.t.weeksHit===1, `貼紙的條件從紀錄算（總通數、單日最多、最長連續上班日、拜訪場數、達標週數）：${JSON.stringify(bk.t)}`);
+ chk(bk.n===9 && bk.imgs===9 && bk.got>=2 && bk.got<9 && bk.hidden && bk.open && bk.menu && bk.inList==='paneList' && bk.chip===`貼紙簿 ${bk.got}/9`, `貼紙簿九格，拿到的亮、沒拿到的蓋住名字；小牌子寫張數：${JSON.stringify({...bk,t:undefined})}`);
+ await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+ // 節日佈景：照日期決定；到了才在頁首下緣掛一排
+ const sn=await pg.evaluate(()=>{ const f=window.HudArt.seasonOf; return [f(new Date(2026,11,9)),f(new Date(2026,11,10)),f(new Date(2026,11,26)),f(new Date(2026,11,27)),f(new Date(2027,0,3)),f(new Date(2027,0,4)),f(new Date(2027,0,27)),f(new Date(2027,1,11)),f(new Date(2027,1,12)),f(new Date(2027,5,1))].join(','); });
+ chk(sn===',xmas,xmas,newyear,newyear,,lunar,lunar,,', `聖誕 12/10～26、跨年 12/27～1/3、農曆年前 10 天到初六：${sn}`);
+ { const cx=await br.newContext(); await cx.addInitScript('window.__season="lunar";'); const p3=await cx.newPage(); await p3.goto('http://localhost:9787/index.html'); await p3.waitForSelector('#dropzone');
+   const se=await p3.evaluate(()=>{ const cs=getComputedStyle(document.querySelector('.topbar'),'::after'); return { key:document.documentElement.dataset.season, bg:/svg/.test(cs.backgroundImage), disp:cs.display, pe:cs.pointerEvents, page:document.documentElement.classList.contains('fx-page') }; });
+   chk(se.key==='lunar' && se.bg && se.disp!=='none' && se.pe==='none' && !se.page, `節日到了頁首下緣掛一排垂飾，不擋點擊；自動化的瀏覽器不放過場：${JSON.stringify(se)}`); await cx.close(); }
+ chk(await pg.evaluate(()=>!document.documentElement.dataset.season || !!window.HudArt.season), '平常日子沒有節日佈景');
  await pg.dispatchEvent('#mascot','click');   /* 它在晃，直接點 */ await pg.click('#editorBody button:has-text("拿掉吉祥物")'); await pg.waitForTimeout(200);
  chk(await pg.evaluate(()=>!localStorage.getItem('mascot-photo') && document.querySelector('#mascot').classList.contains('is-empty') && !document.querySelector('#mascot img')), '拿掉就回到小吊牌');
  // 自動化的瀏覽器（沒有特別打開）不放持續的動態

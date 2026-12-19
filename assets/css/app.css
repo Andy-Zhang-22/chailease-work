@@ -1548,7 +1548,7 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 @media print { .card, .drawer-panel { background-image: none; } .remind-bar::after { display: none; } }
 
 /* 我的吉祥物（版本 579）：使用者自己的照片，像車上的吊飾掛在頁首右下角晃；點它可以換。沒放的時候是一張小吊牌 */
-.mascot { position: absolute; top: calc(100% - 2px); right: 10px; min-width: 40px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; transform-origin: 50% 0; animation: fx-swing 2.8s ease-in-out infinite alternate; -webkit-tap-highlight-color: transparent; }
+.mascot { z-index: 1; position: absolute; top: calc(100% - 2px); right: 10px; min-width: 40px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; transform-origin: 50% 0; animation: fx-swing 2.8s ease-in-out infinite alternate; -webkit-tap-highlight-color: transparent; }
 .mascot i { display: block; width: 2.5px; height: 5px; margin: 0 auto; background: var(--ink); }
 .mascot img { display: block; margin: 0 auto; }
 .mascot.is-photo img { width: 44px; height: 44px; border-radius: 50%; border: 2.5px solid var(--ink); background: #fff; box-shadow: 2px 2px 0 var(--primary); object-fit: cover; }
@@ -1573,3 +1573,75 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 .mascot-file { display: block; margin: 8px 0; max-width: 100%; }
 .mascot-row { justify-content: center; }
 .mascot-zoom { width: min(240px, 70%); }
+
+/* ── 再加七項特效與外觀（版本 581）：新加的動態只動 transform／opacity，手機上才順 ── */
+/* 節日佈景：頁首下緣掛一整排應景的垂飾（hud-art.js 照日期決定有沒有 --art-season）；不擋點擊 */
+[data-season] .topbar::after { content: ""; display: block; position: absolute; left: 0; right: 0; top: calc(100% - 3px); bottom: auto; width: auto; height: 28px; background: var(--art-season) left top / 120px 28px repeat-x; pointer-events: none; opacity: 1; transform: none; }
+@media (max-width: 600px) { [data-season] .topbar::after { height: 22px; background-size: 96px 22px; } }
+@media print { [data-season] .topbar::after { display: none; } }
+/* 吉祥物的反應 */
+.mascot.is-spin img { animation: fx-spin 1.2s cubic-bezier(.3, .1, .3, 1); }
+.mascot.is-cheer img { animation: fx-cheer .9s ease-in-out; }
+.mascot.is-sleep { animation-duration: 7s; }
+.mascot.is-sleep img { animation: fx-doze 3.6s ease-in-out infinite alternate; transform-origin: 50% 10%; }
+.mascot.is-sleep::after { content: "z"; position: absolute; left: -4px; top: 10px; font-weight: 800; font-style: italic; font-size: 15px; color: var(--primary); text-shadow: 0 0 2px #fff, 0 0 2px #fff; animation: fx-zz 2.4s ease-out infinite; pointer-events: none; }
+@keyframes fx-spin { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(360deg) scale(1.25); } 100% { transform: rotate(720deg) scale(1); } }
+@keyframes fx-cheer { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-16deg); } 35% { transform: rotate(14deg); } 55% { transform: rotate(-10deg); } 75% { transform: rotate(8deg); } }
+@keyframes fx-doze { from { transform: rotate(4deg) scale(1); } to { transform: rotate(9deg) scale(1.03, .97); } }
+@keyframes fx-zz { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(-14px, -22px) scale(1.3); opacity: 0; } }
+/* 數字滾動 */
+.fx-roll { display: inline-block; overflow: hidden; height: 1.15em; line-height: 1.15; vertical-align: bottom; }
+.fx-roll-in { display: flex; flex-direction: column; animation: fx-roll-up .5s cubic-bezier(.2, .9, .3, 1) both; will-change: transform; }
+.fx-roll-in > span { display: block; height: 1.15em; white-space: nowrap; }
+.fx-roll-in.is-down { animation-name: fx-roll-down; }
+@keyframes fx-roll-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes fx-roll-down { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+/* 換頁過場、卡片與今天要打依序滑進來：只在 <html> 有 fx-page 的那不到一秒 */
+.fx-page .content > div:not([hidden]) { animation: fx-pane .26s ease-out both; }
+.fx-page .cards > .card:nth-child(-n+8), .fx-page .remind-list > *:nth-child(-n+8) { animation: fx-card-in .34s cubic-bezier(.2, .8, .3, 1) both; }
+.fx-page .cards > .card:nth-child(2), .fx-page .remind-list > *:nth-child(2) { animation-delay: .04s; }
+.fx-page .cards > .card:nth-child(3), .fx-page .remind-list > *:nth-child(3) { animation-delay: .08s; }
+.fx-page .cards > .card:nth-child(4), .fx-page .remind-list > *:nth-child(4) { animation-delay: .12s; }
+.fx-page .cards > .card:nth-child(5), .fx-page .remind-list > *:nth-child(5) { animation-delay: .16s; }
+.fx-page .cards > .card:nth-child(6), .fx-page .remind-list > *:nth-child(6) { animation-delay: .2s; }
+.fx-page .cards > .card:nth-child(7), .fx-page .remind-list > *:nth-child(7) { animation-delay: .24s; }
+.fx-page .cards > .card:nth-child(8), .fx-page .remind-list > *:nth-child(8) { animation-delay: .28s; }
+@keyframes fx-pane { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes fx-card-in { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
+/* 詳細頁、視窗打開時滑進來（關掉不延後） */
+html:not(.no-motion) .drawer:not([hidden]) > .drawer-backdrop { animation: fx-fade .2s ease-out; }
+html:not(.no-motion) .drawer:not([hidden]) > .drawer-panel { animation: fx-drawer-in .26s cubic-bezier(.2, .8, .3, 1); }
+html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes fx-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fx-drawer-in { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
+@keyframes fx-pop { from { opacity: 0; transform: translate(-50%, calc(-50% + 14px)) scale(.97); } to { opacity: 1; transform: translate(-50%, -50%); } }
+/* 被拒絕：海浪沖上來又退下去＋一句打氣的話；不擋點擊 */
+.fx-tide { position: fixed; inset: 0; z-index: 2000; pointer-events: none; overflow: hidden; }
+.fx-tide i { position: absolute; left: -130px; right: -130px; bottom: 0; height: 46vh; background-repeat: repeat-x, no-repeat; background-size: 120px 30px, 100% 100%; opacity: .82; transform: translate3d(0, 105%, 0); will-change: transform; animation: fx-tide-a 2.6s ease-in-out both; }
+.fx-tide i.fx-tide-b { height: 52vh; opacity: .6; animation-name: fx-tide-b; }
+.fx-tide span { position: absolute; left: 50%; bottom: 16vh; width: max-content; max-width: 92vw; padding: 8px 20px; transform: translate(-50%, 0); background: #fff; color: var(--ink); border: 2.5px solid var(--ink); box-shadow: 4px 4px 0 var(--primary); font-weight: 800; font-style: italic; font-size: 17px; text-align: center; opacity: 0; animation: fx-tide-say 2.7s ease-out both; }
+@keyframes fx-tide-a { 0% { transform: translate3d(0, 105%, 0); } 38% { transform: translate3d(-60px, 18%, 0); } 62% { transform: translate3d(-90px, 24%, 0); } 100% { transform: translate3d(-120px, 105%, 0); } }
+@keyframes fx-tide-b { 0% { transform: translate3d(-120px, 105%, 0); } 42% { transform: translate3d(-50px, 14%, 0); } 64% { transform: translate3d(-20px, 22%, 0); } 100% { transform: translate3d(0, 105%, 0); } }
+@keyframes fx-tide-say { 0% { opacity: 0; transform: translate(-50%, 16px); } 22%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+/* 貼紙簿 */
+.fx-book-chip { display: block; margin: 18px auto 4px; padding: 3px 16px; font: inherit; font-size: 13px; font-weight: 800; font-style: italic; color: var(--ink); background: #fff; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--primary); cursor: pointer; clip-path: none; }
+.fx-book { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.fx-book-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; text-align: center; border: 2px dashed var(--border-strong); background: var(--surface-2); }
+.fx-book-cell img { width: 62px; height: 62px; filter: grayscale(1) brightness(1.7) opacity(.28); }
+.fx-book-cell b { font-size: 13.5px; color: var(--muted); }
+.fx-book-cell small { font-size: 11px; line-height: 1.35; color: var(--muted); }
+.fx-book-cell.is-got { border: 2.5px solid var(--ink); background: #fff; box-shadow: 3px 3px 0 var(--primary); }
+.fx-book-cell.is-got img { filter: none; }
+.fx-book-cell.is-got b { color: var(--ink); font-style: italic; }
+.fx-newsticker { position: fixed; z-index: 2000; left: 50%; top: 18%; display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 10px; background: #fff; border: 2.5px solid var(--ink); box-shadow: 4px 4px 0 var(--primary); pointer-events: none; transform: translate(-50%, 0); animation: fx-newsticker 3.1s ease-out both; }
+.fx-newsticker img { width: 54px; height: 54px; }
+.fx-newsticker span { display: flex; flex-direction: column; }
+.fx-newsticker b { font-style: italic; font-size: 18px; color: var(--primary); }
+.fx-newsticker i { font-style: normal; font-weight: 700; font-size: 13px; color: var(--ink); white-space: nowrap; }
+@keyframes fx-newsticker { 0% { opacity: 0; transform: translate(-50%, -20px) scale(.8); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.06); } 18%, 84% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -10px); } }
+.no-motion .mascot img, .no-motion .mascot::after, .no-motion .fx-roll-in, .no-motion .fx-tide i { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .mascot img, .mascot::after, .fx-roll-in, .fx-tide i, .fx-page .content > div, .fx-page .cards > .card, .fx-page .remind-list > *, .drawer > .drawer-backdrop, .drawer > .drawer-panel, .drawer > .modal { animation: none !important; }
+  .fx-tide span, .fx-newsticker { animation-duration: 2.7s; }
+}
+@media print { .fx-tide, .fx-newsticker, .fx-book-chip { display: none; } }
