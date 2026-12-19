@@ -188,8 +188,10 @@
 
   <section class="content">
     <div id="paneList">
-      <!-- 本週拜訪進度（版本 509）：本週已約幾場／目標、本月累計；目標可改（app.js renderVisitGoal） -->
-      <div id="visitGoalBar" class="visit-goal"></div>
+      <!-- 三格海報（版本 569）：今天要打、下一場拜訪、本週拜訪（星星）；插畫在 hud-art.js，數字在 app.js renderHud -->
+      <div id="hudBar" class="hud"></div>
+      <!-- 本週拜訪進度（版本 509）：本週已約幾場／目標、本月累計；目標可改（app.js renderVisitGoal）。版本 569 起點海報第三格才展開 -->
+      <div id="visitGoalBar" class="visit-goal" hidden></div>
       <!-- 今天要打：版本 383 起是名單頁最上面的主標（app.js renderRemindBar） -->
       <div id="remindBar" class="remind-bar" hidden></div>
       <div id="feedBar" class="feed-bar" hidden></div>
@@ -422,6 +424,7 @@
 <script src="assets/js/taxind.js?v=20261219-570"></script>
 <script src="assets/js/why.js?v=20261219-570"></script>
 <script src="assets/js/mix.js?v=20261219-570"></script>
+<script src="assets/js/hud-art.js?v=20261219-570"></script>
 <script src="assets/js/app.js?v=20261219-570"></script>
 </body>
 </html>
