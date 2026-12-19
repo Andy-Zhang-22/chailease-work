@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-19T00:37:57.918Z",
+ "generatedAt": "2026-12-19T02:05:03.301Z",
  "source": "https://pcc-api.openfun.app（政府電子採購網決標公告）",
  "cities": [
   "新北市",
@@ -465,7 +465,7 @@
    "api_down": false
   }
  },
- "foundedAt": "2026-12-19T00:37:57.918Z",
+ "foundedAt": "2026-12-19T02:05:03.301Z",
  "autoMerge": "2026-10-24 起 leads/pcc 的推送由 auto-merge-leads.yml 自動合進 main（版本 381）",
  "tyBackfill": []
 }
