@@ -1368,6 +1368,7 @@ h2, .cal-agenda h3, .remind-head .remind-title { font-family: var(--hud-font); f
 .hud-txt b.hud-time { font-size: 36px; }
 .hud-txt em { font-size: 16px; font-weight: 800; font-style: normal; }
 .hud-sub { flex-basis: 100%; font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px 0 var(--ink); }
+.hud-sub > i { font-style: normal; }
 .hud-stars { flex-basis: 100%; font-size: 30px; line-height: 1.15; letter-spacing: 3px; white-space: nowrap; }
 .hud-stars .is-done { color: #ffc21a; text-shadow: 2px 2px 0 var(--ink); }
 .hud-stars .is-booked { color: transparent; -webkit-text-stroke: 1.5px #ffc21a; }
@@ -1384,7 +1385,11 @@ h2, .cal-agenda h3, .remind-head .remind-title { font-family: var(--hud-font); f
   .hud-txt small { font-size: 11px; letter-spacing: .04em; }
   .hud-txt b { font-size: 32px; }
   .hud-txt b.hud-time { font-size: 24px; }
-  .hud-sub { font-size: 11px; }
+  /* 版本 575：手機上小字一段一行（日期一行、公司一行；幾場一行、本月一行），不再被「…」切掉 */
+  .hud-sub { font-size: 11px; line-height: 1.3; white-space: normal; overflow: visible; }
+  .hud-sub > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hud-sub > i { display: none; }
+  .hud-txt b { line-height: .95; }
   .hud-stars { font-size: 17px; letter-spacing: 0; }
 }
 
@@ -1392,3 +1397,34 @@ h2, .cal-agenda h3, .remind-head .remind-title { font-family: var(--hud-font); f
 .watch-note p { margin: .2rem 0; }
 .watch-note .watch-hit { color: var(--text); font-weight: 600; }
 .watch-btn.is-on { border-color: var(--ok); color: #fff; background: var(--ok); }
+
+/* ============================================================
+ * 多放一些圖（版本 575，使用者 2026/12/19「有圖案的地方怎麼只有上面有，能多放一些圖，讓我的系統快樂一點」）
+ * 圖都是 hud-art.js 自己畫的，經 --art-* 變數當背景：不加任何元素、不改版面高度、不擋字與按鈕。
+ * 只有每一頁最底下那條海灘是多出來的一塊（在所有內容之後）。
+ * ============================================================ */
+/* 頁面底紋：很淡，只在區塊之間的空隙看得到 */
+body { background-image: var(--art-pattern); background-size: 168px 168px; }
+/* 頁首：夕陽上疊白色的棕櫚樹與太陽 */
+.topbar { background: var(--art-top) right 150px bottom / auto 100% no-repeat, var(--sunset); }
+@media (max-width: 720px) { .topbar { background: var(--art-top) right 44px top / auto 60px no-repeat, var(--sunset); } }
+/* 分頁列右邊探出來的小島、紅鶴、海灘球 */
+.tabs { background: var(--art-tabs) right 14px bottom / auto 44px no-repeat, var(--bg) var(--art-pattern) 0 0 / 168px 168px; }
+@media (max-width: 600px) { .tabs { background: var(--art-island) right 4px bottom / auto 34px no-repeat, var(--bg); } }
+/* 「今天要打」標題右邊：每天換一張貼紙（週日～週六各一張） */
+.remind-head { background: var(--art-day) right 4px center / auto 46px no-repeat; min-height: 46px; }
+/* 新名單那一行：前面一張小圖 */
+.feed-bar { padding-left: 40px; min-height: 34px; background: var(--art-rest) left 2px center / 32px 32px no-repeat; }
+/* 行事曆：月份旁、今天那一格的太陽、放假那一格的海灘傘 */
+.cal-head { background: var(--art-island) right 2px center / auto 44px no-repeat; padding-right: 54px; min-height: 44px; }
+.cal-day.is-today { background-image: var(--art-sun); background-repeat: no-repeat; background-position: left 36px top 3px; background-size: 20px 20px; }
+.cal-day.is-off { background-image: var(--art-rest); background-repeat: no-repeat; background-position: right 4px bottom 4px; background-size: 24px 24px; }
+@media (max-width: 600px) { .cal-day.is-off { background-size: 16px 16px; background-position: right 2px bottom 2px; } .cal-day.is-today { background-size: 14px 14px; background-position: right 2px bottom 2px; } }
+/* 詳細頁最上面（關閉鈕右邊原本空著的那一條） */
+.drawer-panel { background-image: var(--art-strip); background-repeat: no-repeat; background-position: right 18px top 6px; background-size: auto 44px; background-attachment: local; }
+/* 空白畫面：上面一張圖 */
+.empty::before { content: ""; display: block; width: 76px; height: 76px; margin: 0 auto 10px; background: var(--art-drink) center / contain no-repeat; }
+/* 每一頁最底下：一整條海灘（在所有內容之後，不佔名單的位置） */
+.content::after { content: ""; display: block; height: 112px; margin: 30px 0 0; background: var(--art-footer) center bottom / cover no-repeat; border-bottom: 3px solid var(--ink); }
+@media (max-width: 600px) { .content::after { height: 92px; } }
+@media print { body, .tabs, .remind-head, .feed-bar, .cal-head, .cal-day.is-today, .cal-day.is-off, .drawer-panel { background-image: none; } .content::after, .empty::before { display: none; } }
