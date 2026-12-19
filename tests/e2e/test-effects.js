@@ -14,6 +14,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  const ctx=await br.newContext();
  await ctx.addInitScript(`{ const real=Date; window.__now=new real('${TODAY}T09:00:00').getTime();
    class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; }`);
+ await ctx.addInitScript('window.__forceMotion=true;');   // 自動化的瀏覽器預設不放動態，這支要看動態所以打開
  await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
  const pg=await ctx.newPage({viewport:{width:1300,height:1000}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
  await pg.goto('http://localhost:9787/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
@@ -34,6 +35,11 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  chk(/rgb\(18, 116, 184\)/.test(s.bg) && !/rgb\(0, 0, 0\)/.test(s.bg), `頁首換成早晨的漸層、沒有黑：${s.bg.slice(-150)}`);
  chk(s.streak==='2' && s.badge==='2天' && s.flame===1, `連續 2 個上班日打到 10 通（9 通＋備註那天不算）→ 第一格有火焰「2天」：${JSON.stringify([s.streak,s.badge,s.flame])}`);
  chk(s.sun==='0' && s.sway===3 && s.wave===1, `今天還沒打，太陽在最低；三格裡的樹與海浪有掛動態：${JSON.stringify([s.sun,s.sway,s.wave])}`);
+ // 版本 577：更多會動的小物件——三格裡的飛鳥、星星、流星、雲、螃蟹；當背景圖的插畫自己帶動態，減少動態效果時不動
+ const mv=await pg.evaluate(()=>{ const q=(c)=>document.querySelectorAll('#hudBar .hud-art '+c).length; const cs=getComputedStyle(document.documentElement); const dec=(k)=>decodeURIComponent(cs.getPropertyValue('--art-'+k));
+   return { bird:q('.fx-bird'), stars:q('.fx-stars circle'), shoot:q('.fx-shoot'), cloud:q('.fx-cloud'), crab:q('.fx-crab'), run:getComputedStyle(document.querySelector('#hudBar .hud-art .fx-crab')).animationName,
+     arts:['day','rest','sun','island','drink','top','tabs','strip','footer'].filter(k=>/@keyframes/.test(dec(k)) && /prefers-reduced-motion:reduce/.test(dec(k))).length, sail:/class="a-sail"/.test(dec('footer')), fly:/class="a-fly"/.test(dec('top')) }; });
+ chk(mv.bird===1 && mv.stars===9 && mv.shoot===1 && mv.cloud===1 && mv.crab===1 && mv.run==='fx-crab' && mv.arts===9 && mv.sail && mv.fly, `三格多了飛鳥、9 顆星星、流星、雲、螃蟹；九張背景插畫都自己帶動態（含減少動態效果的開關）：${JSON.stringify(mv)}`);
  // 打完一通：蓋「第 1 通」，不擋點擊；太陽升一點；今天已打跳一下
  const open=async(name)=>{ await pg.locator(`#cards .card:has-text("${name}") .card-name`).click(); await pg.waitForSelector('#drawerBody h2'); };
  await open('甲一'); await pg.fill('#drawerBody .logform textarea','會計接的，老闆不在');
@@ -54,6 +60,10 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  // 減少動態效果的裝置：不放彩帶
  const quiet=await pg.evaluate(()=>{ const real=window.matchMedia; window.matchMedia=(q)=>/reduced-motion/.test(q)?{matches:true}:real.call(window,q); window.Effects.party(true); const n=document.querySelectorAll('.fx-canvas').length; window.matchMedia=real; return n; });
  chk(quiet===0, '裝置設了減少動態效果就不放彩帶煙火');
+ // 自動化的瀏覽器（沒有特別打開）不放持續的動態
+ const pg2=await (await br.newContext()).newPage(); await pg2.goto('http://localhost:9787/index.html'); await pg2.waitForSelector('#dropzone');
+ const auto=await pg2.evaluate(()=>({ cls:document.documentElement.classList.contains('no-motion'), kf:/@keyframes/.test(decodeURIComponent(getComputedStyle(document.documentElement).getPropertyValue('--art-footer'))) }));
+ chk(auto.cls && !auto.kf, `自動化的瀏覽器不放持續的動態（後台無頭瀏覽器、CI 才不會被拖慢）：${JSON.stringify(auto)}`);
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`${bad} 個失敗`:'全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);
