@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261219-570';
+  const APP_VERSION = '20261219-572';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -502,12 +502,14 @@
     const now = Date.now();
     const items = reminders().map((r) => ({ r, kind: 'timed', at: r.remindAt, due: r.remindAt <= now }));
     const seen = new Set(items.map((x) => x.r.id));
-    dueToday().forEach((r) => { if (!seen.has(r.id)) items.push({ r, kind: 'date', at: 0, due: false }); });
+    dueToday().forEach((r) => { if (!seen.has(r.id)) { seen.add(r.id); items.push({ r, kind: 'date', at: 0, due: false }); } });
+    // 版本 572：盯時機的有新事件就列進來（按「完成」＝這些事件看過了，就沒有新事件、不會再列）
+    allViews().forEach((r) => { if (r.watchHits && r.watchHits.length && !seen.has(r.id)) items.push({ r, kind: 'watch', at: 0, due: false }); });
     // 到期的排最前，再來有時間的照時間，最後是只有日期的
     const hiringOf = (x) => Number((x.r.hiring && x.r.hiring.count) || 0);   // 104 有徵才的排前面、職缺多的先（版本 387）
     // 版本 494：只有日期的裡面，14 天內談過的（趁熱回撥）先、例行回訪最後
     // 版本 496：轉介紹來、還沒打過的排最前；長期追蹤到期的排在一般之後、例行回訪之前
-    const heat = (x) => (x.r.referredBy && x.r.outcome === 'new' ? -1 : warmRecall(x.r) ? 0 : routineRecall(x.r) ? 3 : longRecall(x.r) ? 2 : 1);
+    const heat = (x) => (x.kind === 'watch' ? -2 : x.r.referredBy && x.r.outcome === 'new' ? -1 : warmRecall(x.r) ? 0 : routineRecall(x.r) ? 3 : longRecall(x.r) ? 2 : 1);
     items.sort((x, y) => (Number(y.due) - Number(x.due)) || ((x.at || Infinity) - (y.at || Infinity)) || (heat(x) - heat(y)) || (hiringOf(y) - hiringOf(x)) || x.r.company.localeCompare(y.r.company, 'zh-Hant'));
     /*
      * 同老闆連結的關係企業只列一家（使用者：「同個連結的公司，撥打提醒都只顯示一間就好」）：
@@ -646,7 +648,7 @@
       if (!who.length) return null;
       const on = state.filters.opp.has(k);
       const b = el('button', { className: `btn btn-tiny opp-btn${on ? ' is-on' : ''}`, type: 'button', 'data-opp': k,
-        textContent: `${OPP_LABEL[k]} ${who.length} 家${on ? '（看全部）' : ''}`,
+        textContent: `${OPP_LABEL[k]} ${who.length} 家${k === 'watch' && who.some((v) => v.watchHits.length) ? `・${who.filter((v) => v.watchHits.length).length} 家有新事件` : ''}${on ? '（看全部）' : ''}`,
         title: `${OPP_HINT[k]}\n` + who.slice(0, 12).map((v) => `${v.company}：${oppText(v, k)}`).join('\n') + (who.length > 12 ? `\n…還有 ${who.length - 12} 家` : '') });
       b.onclick = () => {
         state.filters.opp.clear();
@@ -1050,10 +1052,10 @@
     items.forEach(({ r, kind, due, mates = [] }) => {
       const row = el('div', { className: `remind-row ${due ? 'is-due' : ''} ${kind === 'date' ? 'is-today' : ''}` });
       // 排在別天的回撥：「2026/10/05 10:30」塞不進那一欄、會壓到名字，改成兩行「10/5」「10:30」
-      const time = el('b', { className: 'remind-time', textContent: kind === 'timed' ? remindTimeLabel(r.remindAt) : '今天' });
+      const time = el('b', { className: 'remind-time', textContent: kind === 'timed' ? remindTimeLabel(r.remindAt) : kind === 'watch' ? '新事件' : '今天' });
       const openBtn = el('button', { className: 'remind-open', type: 'button', title: mates.length ? `同一組關係企業：${mates.map((m) => m.r.company).join('、')}` : '' }, [
         el('span', { className: 'remind-name' }, [document.createTextNode(r.company), mates.length ? el('span', { className: 'remind-mates', textContent: `＋${mates.length} 家關係企業` }) : '']),
-        el('span', { className: 'remind-meta', textContent: [r.remindNote, r.keyman].filter(Boolean).join('　') }),
+        el('span', { className: 'remind-meta', textContent: [r.watchHits && r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? `（還有 ${r.watchHits.length - 1} 件）` : ''}` : '', r.remindNote, r.keyman].filter(Boolean).join('　') }),
       ]);
       openBtn.onclick = () => openDetail(r.id);
       const main = el('div', { className: 'remind-main' }, [openBtn]);
@@ -1071,7 +1073,7 @@
       const doneToday = async () => {
         const patchFor = (k) => ({ dueDoneOn: todayISO(), ...(k === 'timed' ? { remindAt: null, remindNote: '', remindSetAt: Date.now() } : {}) });
         try {
-          await saveState(r.id, patchFor(kind));
+          await saveState(r.id, { ...patchFor(kind), ...watchSeenPatch(r) });   // 版本 572：盯時機的按完成＝這些事件看過了
           // 收在底下的關係企業一起完成，不然按掉一家下一家又跳出來
           for (const m of mates) await saveState(m.r.id, patchFor(m.kind));
         } catch (err) {
@@ -1356,7 +1358,7 @@
     const out = {
       ...base,
       addedDate: base.addedDate || fromSource || fromImport || null,
-      nextDate: (mine && mine.nextDate) || (talked ? null : fileNext),
+      nextDate: (mine && mine.nextDate) || (talked || (mine && mine.watch && mine.watch.since) ? null : fileNext),   // 版本 572：盯時機的不照檔案帶的日期排，等新事件
       lastDate: (mine && mine.lastDate) || (lastLog && lastLog.kind !== 'note' && lastLog.date) || base.lastDate,
       // 洽談狀態每次都從訪談內容重新判讀，不用匯入時存下來的那份：
       // 判讀規則會改（例如「最上面沒日期＝未撥打」），改了要對已經在名單上的
@@ -1515,6 +1517,8 @@
     out.referredBy = (mine && mine.referredBy && mine.referredBy.company) ? mine.referredBy : null;
     out.longTrack = (mine && mine.longTrack && LONG_REASONS[mine.longTrack.reason]) ? mine.longTrack : null;
     out.channel = channelOf(out);
+    // 盯時機（版本 572）：{ since, known: [看過的事件] }；有新事件才列進今天要打（watchHitsOf）
+    out.watch = (mine && mine.watch && mine.watch.since) ? mine.watch : null;
     // 董監事裡的外國／境外法人（g0v 董監事名單；見 Registry.corpHolders、refreshCorps）
     out.foreignCorps = (mine && mine.corps && mine.corps.foreign) || [];
     out.havenCorps = (mine && mine.corps && mine.corps.haven) || [];
@@ -3179,6 +3183,7 @@
     });
     linkGroupDates(viewsCache);
     viewsCache.forEach((v) => { v.opp = oppOf(v); });
+    watchMark(viewsCache);
     viewsKey = key;
     return viewsCache;
   }
@@ -3193,11 +3198,11 @@
    * 成交回訪（版本 475）：詳細頁填了成交日，滿 3 個月（到半年為止）而且這段期間還沒聯絡過——回訪、請客戶介紹同業或上下游。
    * 禁止推廣的不算；7 天內本來就排了下次聯絡日的也不算（已經在行程上了）。
    */
-  const OPP_LABEL = { renew: '🔁 換約時機', fresh: '📈 有新變化', referral: '🤝 成交回訪' };
-  const OPP_HINT = { renew: '跟同業的動保 3 個月內到期、30 天沒聯絡', fresh: '標了無機會或久沒聯絡，之後又增資、遷址、換負責人', referral: '成交滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游' };
+  const OPP_LABEL = { renew: '🔁 換約時機', fresh: '📈 有新變化', referral: '🤝 成交回訪', watch: '👁 盯時機' };
+  const OPP_HINT = { renew: '跟同業的動保 3 個月內到期、30 天沒聯絡', fresh: '標了無機會或久沒聯絡，之後又增資、遷址、換負責人', referral: '成交滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游', watch: '現在還不缺、之後可能缺的：平常不排、不吵，公開資料上有新事件才跳到今天要打' };
   /** 備註裡的「104 徵才中：N 件」「104 徵才中（N 件）」→ { count }（版本 410：每週池經每日新名單或合併頁加進來的，沒有 Mac 寫的狀態） */
   const hiringFromNotes = (rec) => { const t = String((rec && rec.notesRaw) || ''); const m = /104 徵才中[：（]\s*(\d+) 件/.exec(t); const f = /徵財務主管[：（]([^\n；）]+)/.exec(t); const g = /徵 AI 人才[：（]([^\n；）]+)/.exec(t); return m ? { count: Number(m[1]), at: 0, fromNotes: true, fin: f ? f[1].trim() : '', ai: g ? g[1].trim() : '' } : null; };
-  const OPP_ORDER = ['renew', 'fresh', 'referral'];
+  const OPP_ORDER = ['renew', 'fresh', 'referral', 'watch'];
   /** 標案的決標日（Pcc.lookup 的 ym：y／m／d）→ 'YYYY-MM-DD'、'2026/10/27'；元 → '4,932 萬' */
   const awardIso = (a) => (a && a.ym && a.ym.d ? `${a.ym.y}-${String(a.ym.m).padStart(2, '0')}-${String(a.ym.d).padStart(2, '0')}` : '');
   const awardDateLabel = (a) => (a && a.ym ? `${a.ym.y}/${String(a.ym.m).padStart(2, '0')}${a.ym.d ? `/${String(a.ym.d).padStart(2, '0')}` : ''}` : '');
@@ -3239,6 +3244,154 @@
   }
   /** 這個動靜是不是在上次聯絡之後：有日的看日；只有月份的——比上次聯絡晚一個月以上才算，同一個月的要 30 天沒聯絡才算（分不出先後，剛聯絡完不吵） */
   const pubEventAfter = (date, last, sinceLast) => (!last ? true : date.length >= 10 ? date >= last : date > last.slice(0, 7) || (date === last.slice(0, 7) && sinceLast >= 30));
+  /*
+   * 盯時機（版本 572；使用者 2026/12/19 看了顧問會議的三項建議「三點都做」）。
+   * 今年成交的多半是「現在就要錢」的事件型，其中一家是長期盯著、等到時機才談成的；以前名單打過一次就沉下去，
+   * 沒有地方放「現在還不缺、之後可能缺」的公司。
+   *   - 詳細頁、找名單合併頁按「👁 盯時機」：狀態記 watch { since, known }，下次聯絡日清掉（固定日期、約好回撥的不動），平常不排、不吵。
+   *   - 新事件＝系統本來就在抓的公開資料上，這家多了一筆以前沒看過的（known 裡沒有的）：
+   *     商工登記增資／遷址／換負責人、得標、得標變多、新的動保、訴訟（工程款／貨款／承攬報酬）、pubEventsOf 那一串
+   *     （補助、新商辦／新廠、買或租廠房辦公室、登記工廠、登記進出口、徵才擴編、政府公告、預售屋），
+   *     還有同董事長的上市櫃公司的重大訊息（資產設備／籌資／投資併購）與基本資料異動。不為這個功能新增資料來源。
+   *   - 有新事件 → 列進提醒列「今天要打」，寫是什麼事件；按「完成」或記了通話＝看過了，之後再有新的才又跳。
+   *   - 用「看過哪些」而不是日期比：實價登錄、判決這類資料晚一兩個月才公開，用日期比會漏。
+   *     known 要等各份資料都載完才記（watchRefresh），不然晚載到的會被當成新的。
+   * 只提醒，不改洽談狀態、分級；不動每日新名單的挑選與排序。
+   */
+  const WATCH_DAYS = 180;   // 事件本身超過半年的不提（剛公開的舊事件）
+  const WATCH_REG_KINDS = ['capitalUp', 'address', 'owner'];
+  const WATCH_SUIT_TYPE = { E: '工程款', G: '貨款', C: '承攬報酬' };
+  const WATCH_NEWS_KINDS = { asset: '資產設備', fund: '籌資', deal: '投資併購' };
+  const watchFailed = new Set();
+  let watchLoaded = false; let watchRefreshing = null; let watchParent = null; let watchParentLoading = null;
+  const slashIso = (d) => { const m = String(d || '').match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };
+  /** 同董事長的上市櫃公司（leads/listed/owners.json 用董事長姓名對，同名同姓會混）＋它們的重大訊息、基本資料異動 */
+  function watchParentReady() {
+    if (watchParent) return Promise.resolve(watchParent);
+    if (watchParentLoading) return watchParentLoading;
+    watchParentLoading = (async () => {
+      const byTax = new Map(); const news = new Map(); const changes = new Map();
+      const get = (f, v, kind) => fetch(`leads/listed/${f}?t=${v}`, { cache: 'force-cache' }).then((r) => (r.ok ? r[kind]() : null)).catch(() => null);
+      const idx = await fetch(`leads/listed/index.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (!idx) throw new Error('上市櫃資料抓不到');
+      const v = encodeURIComponent(idx.generatedAt || ''); const dv = encodeURIComponent(idx.dailyAt || idx.generatedAt || '');
+      const [own, text, nj, cj] = await Promise.all([get('owners.json', v, 'json'), get('companies.csv', v, 'text'), get('news.json', dv, 'json'), get('changes.json', v, 'json')]);
+      if (own && text && window.Leads && window.Leads.parseCsv) {
+        const t = window.Leads.parseCsv(text); const head = (t[0] || []).map((h) => String(h).replace(/^\uFEFF/, ''));
+        const col = (n) => head.indexOf(n);
+        const [iM, iC, iN, iS, iB] = [col('市場別'), col('公司代號'), col('公司名稱'), col('公司簡稱'), col('董事長')];
+        t.slice(1).forEach((row) => {
+          const boss = String(row[iB] || '').trim(); const code = String(row[iC] || '').trim();
+          if (!boss || !code || !Array.isArray(own[boss])) return;
+          own[boss].forEach((x) => { const id = String((x && x.taxId) || ''); if (!/^\d{8}$/.test(id)) return; if (!byTax.has(id)) byTax.set(id, []); byTax.get(id).push({ code, name: String(row[iS] || row[iN] || '').trim(), market: String(row[iM] || '').trim(), boss }); });
+        });
+      }
+      ((nj && nj.items) || []).forEach((n) => { if (!news.has(n.code)) news.set(n.code, []); news.get(n.code).push(n); });
+      ((cj && cj.items) || []).forEach((c) => { if (!changes.has(c.code)) changes.set(c.code, []); changes.get(c.code).push(c); });
+      watchParent = { byTax, news, changes };
+      return watchParent;
+    })();
+    watchParentLoading.catch(() => { watchParentLoading = null; });
+    return watchParentLoading;
+  }
+  window.watchParentSet = (p) => { watchParent = p; };   // 測試用
+  /** 這家同董事長的上市櫃公司 [{ code, name, market, boss }]（資料還沒載回 []） */
+  const watchParentsOf = (v) => (watchParent && watchParent.byTax.get(String(v.taxId || '').replace(/\D/g, ''))) || [];
+  /** 這家在公開資料上看得到的全部事件 [{ key, date, label }]；date 是 'YYYY-MM-DD'、'YYYY-MM' 或空字串 */
+  function watchEventsOf(v) {
+    const ev = []; const seen = new Set();
+    const push = (key, date, label) => { if (!label || seen.has(key)) return; seen.add(key); ev.push({ key, date: date || '', label }); };
+    const tax = String(v.taxId || '').replace(/\D/g, '');
+    try {
+      (v.regChanges || []).forEach((c) => {
+        const k = (c.kinds || []).filter((x) => WATCH_REG_KINDS.includes(x));
+        if (c.date && k.length) push(`登記|${c.date}|${k.join('+')}`, c.date, k.map((x) => REG_KIND_LABEL[x]).join('、'));
+      });
+      const aw = window.Pcc && window.Pcc.lookup ? window.Pcc.lookup(tax) : null;
+      if (aw && aw.ym) { const d = awardIso(aw) || `${aw.ym.y}-${String(aw.ym.m).padStart(2, '0')}`; push(`得標|${d}`, d, `得標${aw.amount ? ` ${wanLabel(aw.amount)}` : ''}`); }
+      (window.Pcc && window.Pcc.surgeLabelsOf ? window.Pcc.surgeLabelsOf(tax) : []).forEach((s) => push(`得標變多|${(s.match(/\d{3,4}/) || [''])[0]}`, '', s));
+      (v.chattel || []).forEach((c) => {
+        if (c.family === 'chailease' || c.dateOdd) return;
+        const d = slashIso(c.startUse || c.start);
+        push(`動保|${c.no || `${c.lender.name}|${c.start}`}`, d, `新的動保：${window.Chattel.lenderShort(c.lender.name)}${c.amount ? ` ${chattelMoney(c.amount)}` : ''}`);
+      });
+      const law = window.Lawsuit && window.Lawsuit.lookup ? window.Lawsuit.lookup(v.company) : null;
+      if (law) {
+        law.p.forEach((r) => push(`訴訟|p|${r.no}`, r.date, `告${r.others[0] ? ` ${r.others[0]} ` : '人'}要${WATCH_SUIT_TYPE[r.type] || '款項'}${r.kind === 'J' ? '（判決）' : r.kind === 'F' ? '（剛起訴）' : ''}`));
+        law.d.forEach((r) => push(`訴訟|d|${r.no}`, r.date, `被${r.others[0] ? ` ${r.others[0]} ` : ''}告要${WATCH_SUIT_TYPE[r.type] || '款項'}${r.kind === 'J' ? '（判決）' : r.kind === 'F' ? '（剛起訴）' : ''}`));
+      }
+      (v.pubEvents || []).forEach((e) => push(`公開|${e.label}|${e.date}`, e.date, e.label));
+      watchParentsOf(v).forEach((pa) => {
+        ((watchParent.news.get(pa.code)) || []).forEach((n) => {
+          const kind = window.Listed && window.Listed.newsKind ? window.Listed.newsKind(n.s) : '';
+          if (!WATCH_NEWS_KINDS[kind]) return;
+          push(`母公司訊息|${pa.code}|${n.d}|${n.t || ''}`, n.d, `同董事長的${pa.name}（${pa.market}）${WATCH_NEWS_KINDS[kind]}：${String(n.s || '').replace(/^[：:\s]+/, '').slice(0, 36)}`);
+        });
+        ((watchParent.changes.get(pa.code)) || []).forEach((c) => push(`母公司異動|${pa.code}|${c.d}|${c.field}`, c.d, `同董事長的${pa.name}（${pa.market}）${c.field}變更`));
+      });
+    } catch (e) { console.error('盯時機的事件', e); }
+    return ev;
+  }
+  const watchDayOf = (date) => (date.length >= 10 ? date : date ? `${date}-01` : '');
+  /** 沒看過的新事件（新到舊）；沒在盯、known 還沒記（各份資料沒載完）的回 [] */
+  function watchHitsOf(v) {
+    if (!v || !v.watch || !Array.isArray(v.watch.known)) return [];
+    const known = new Set(v.watch.known);
+    return watchEventsOf(v).filter((e) => !known.has(e.key) && (!e.date || -dayDiff(watchDayOf(e.date)) <= WATCH_DAYS))
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  }
+  const watchHitText = (e) => `${e.label}${e.date ? ` ${e.date.length >= 10 ? regKindDateLabel(e.date) : e.date.replace('-', '/')}` : ''}`;
+  /** allViews 算完 opp 之後：盯著的標上 watchHits、opp 多一個 'watch'（篩選、那一條按鈕、卡片共用）；有還沒記 known 的就去記 */
+  function watchMark(views) {
+    let todo = false;
+    views.forEach((v) => {
+      v.watchHits = [];
+      if (!v.watch || offLimits(v)) return;
+      v.watchHits = watchHitsOf(v);
+      v.opp.push('watch');
+      if (!watchLoaded || (!Array.isArray(v.watch.known) && !watchFailed.has(v.id))) todo = true;
+    });
+    if (todo && !watchRefreshing) setTimeout(watchRefresh, 0);
+  }
+  /** 把各份公開資料載完（本來開場就在背景載，這裡只是等），幫還沒記 known 的記下「現在已經有的事件」當底 */
+  function watchRefresh() {
+    if (watchRefreshing) return watchRefreshing;
+    const ens = (m, f = 'ensureData') => (m && m[f] ? m[f]() : null);
+    watchRefreshing = (async () => {
+      await Promise.allSettled([ens(window.Chattel), ens(window.Factory), ens(window.Pcc), ens(window.Pcc, 'ensureSurge'), ens(window.Lawsuit), ens(window.Industry),
+        ens(window.Trade), ens(window.Hire104), ens(window.GovNews), ens(window.OpenFun), watchParentReady()].filter(Boolean));
+      watchLoaded = true;
+      chattelVersion += 1;
+      let saved = 0;
+      for (const v of allViews().filter((x) => x.watch && !Array.isArray(x.watch.known))) {
+        try { await saveState(v.id, { watch: { ...v.watch, known: watchEventsOf(v).map((e) => e.key) } }); saved += 1; } catch (e) { watchFailed.add(v.id); console.error('盯時機記不下來', e); }   // 存不進去的這次開著就不再自動試，免得一直重畫
+      }
+      if (saved) scheduleSync();
+      render();
+    })();
+    watchRefreshing.finally(() => { watchRefreshing = null; });
+    return watchRefreshing;
+  }
+  /** 放進／拿出盯時機。放進去：清掉下次聯絡日（固定日期、約好回撥的不動），資料都載好了就當場記 known */
+  async function setWatch(id, on) {
+    const v = allViews().find((x) => x.id === id);
+    if (!v) return false;
+    if (!on) { await saveState(id, { watch: null }); scheduleSync(); return true; }
+    const w = { since: todayISO() };
+    if (watchLoaded) w.known = watchEventsOf(v).map((e) => e.key);
+    const keepDate = v.pinDate || (v.remindAt && v.remindAt > Date.now());
+    await saveState(id, { watch: w, ...(keepDate ? {} : { nextDate: null }) });
+    scheduleSync();
+    return true;
+  }
+  /** 看過了（提醒列按「完成」、記了通話）：現在有的事件都記進 known，之後再有新的才提醒 */
+  const watchSeenPatch = (v) => (v && v.watch ? { watch: { ...v.watch, known: watchEventsOf(v).map((e) => e.key), seenAt: todayISO() } } : {});
+  window.setWatch = setWatch; window.watchRefresh = watchRefresh; window.watchHitsOf = (id) => watchHitsOf(allViews().find((v) => v.id === id));   // 測試用
+  /** 找名單合併頁按「👁 盯時機」：先照原本的流程加入名單，再放進盯時機（mix.js 加完、重新比對後呼叫） */
+  window.watchAfterAdd = async (key, name) => {
+    try { const m = mixMineOf()({ key: String(key || ''), name: String(name || '') }); if (m) { await setWatch(m.id, true); return true; } } catch (err) { console.warn('放不進盯時機', err); }
+    return false;
+  };
   function oppOf(r) {
     if (offLimits(r)) return [];
     const today = todayISO();
@@ -3278,6 +3431,7 @@
   /** 卡片、提醒列上的一句話：「新鑫 2026/12 到期」「增資 9/16」 */
   function oppText(r, kind) {
     if (kind === 'referral' && r.dealWon) return `${dateLabel(r.dealWon)} 成交`;
+    if (kind === 'watch') return r.watchHits && r.watchHits.length ? watchHitText(r.watchHits[0]) : '等新事件';
     if (kind === 'renew' && r.oppRenew) return `${window.Chattel.lenderShort(r.oppRenew.lender.name)} ${String(r.oppRenew.end || '').slice(0, 7)} 到期`;
     if (kind === 'fresh' && r.oppFresh) {
       if (r.oppFresh.award) return `得標${r.oppFresh.award.amount ? ` ${wanLabel(r.oppFresh.award.amount)}` : ''} ${regKindDateLabel(r.oppFresh.date)}`;
@@ -5810,6 +5964,7 @@
       ...(r.refs || []).map((s) => el('span', { className: 'badge badge-suit badge-ref', textContent: `${/^得標/.test(s) ? '📊' : '🏗'} ${s}`, title: /^得標/.test(s) ? '政府標案：今年它自己得標的新合約（不算預約／開口契約、變更設計）是前兩年平均的 2 倍以上，要先墊材料和保證金。只是參考。' : '營造業的資本額門檻：甲等 22,500 仟、乙等 12,000 仟。近兩年增資跨過門檻，多半是在準備升等、接更大的案子。只是推測。' })),
       (r.opp || []).includes('renew') ? el('span', { className: 'badge badge-opp', textContent: '🔁 換約時機', title: `跟同業的動保 ${oppText(r, 'renew')}，30 天內沒聯絡過` }) : '',
       (r.opp || []).includes('fresh') ? el('span', { className: 'badge badge-opp', textContent: `📈 ${oppText(r, 'fresh')}`, title: r.oppFresh && r.oppFresh.pub ? '上次聯絡之後，公開名單上又有新動靜' : r.chance === 'no' ? '標了無機會之後，商工登記又有變更' : '很久沒聯絡，這段時間商工登記有變更' }) : '',
+      r.watch ? el('span', { className: `badge ${r.watchHits.length ? 'badge-opp' : 'badge-long'} badge-watch`, textContent: r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? ` 等 ${r.watchHits.length} 件` : ''}` : '👁 盯時機', title: r.watchHits.length ? `盯時機的新事件：\n${r.watchHits.slice(0, 8).map(watchHitText).join('\n')}` : `${dateLabel(r.watch.since)} 放進盯時機：平常不排，公開資料上有新事件才跳到今天要打` }) : '',
       r.referredBy ? el('span', { className: 'badge badge-opp badge-referred', textContent: `🤝 ${r.referredBy.company}介紹`, title: '轉介紹來的：有人背書，先打' }) : '',
       r.longTrack ? el('span', { className: 'badge badge-long', textContent: `⏳ ${LONG_REASONS[r.longTrack.reason][0]}`, title: `${r.longTrack.since ? `${dateLabel(r.longTrack.since)} ` : ''}記的沒成原因，長期追蹤中：照下次聯絡日排回來，有增資、遷址、得標等新動靜會提早提醒` }) : '',
       (r.opp || []).includes('referral') ? el('span', { className: 'badge badge-opp', textContent: '🤝 成交回訪', title: `${oppText(r, 'referral')}，滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游` }) : '',
@@ -7207,6 +7362,15 @@
      * 有機會／無機會：再按一次同一顆就取消，回到「未判斷」。
      * 判斷會變（今天說要資料、下週說不用了），沒有取消的路就只能在兩個錯的之間選。
      */
+    // 盯時機（版本 572）：再按一次就不盯了
+    const watchBtn = r.blocked ? '' : el('button', { className: `btn btn-tiny watch-btn${r.watch ? ' is-on' : ''}`, type: 'button', textContent: r.watch ? '👁 盯時機中' : '👁 盯時機',
+      title: r.watch ? '再按一次就不盯了' : '現在還不缺、之後可能缺：平常不排、不吵，公開資料上有新事件（得標、買或租廠房辦公室、增資、訴訟、新的動保…）才跳到今天要打' });
+    if (watchBtn) watchBtn.onclick = async () => {
+      const on = !r.watch;
+      try { await setWatch(r.id, on); } catch (err) { console.error('盯時機存不進去', err); toast(`存不進去：${err && err.message ? err.message : err}`); return; }
+      render(); openDetail(r.id);
+      toast(on ? '放進盯時機了：平常不排，有新事件才跳到今天要打' : '不盯了');
+    };
     const chanceBtn = (value) => {
       // 亮不亮看自己這家標了沒：跟著同老闆帶過來的值不算自己標的，按了才是
       const own = r.chanceFrom ? '' : r.chance;
@@ -7243,12 +7407,17 @@
         r.edited ? el('span', { className: 'badge badge-edited', textContent: '已修改' }) : '',
         chanceBtn('yes'),
         chanceBtn('no'),
+        watchBtn,
         editBtn,
         notTargetBtn(r),
         deleteBtn(r),
         xlsxBtn,
       ].filter(Boolean)),
       detailBrief(r),
+      r.watch ? el('div', { className: 'muted watch-note' }, [
+        el('p', { textContent: `👁 ${dateLabel(r.watch.since)} 放進盯時機：平常不排、不提醒，公開資料上有新事件才跳到「今天要打」。${watchParentsOf(r).length ? `同董事長的上市櫃公司（用姓名對，可能同名）：${watchParentsOf(r).map((x) => `${x.name}（${x.market}）`).join('、')}，它們的重大訊息也一起看${watchParentsOf(r).some((x) => x.market === '興櫃') ? '；興櫃沒有公開的重大訊息，只看得到基本資料異動' : ''}。` : ''}` }),
+        ...r.watchHits.slice(0, 6).map((e) => el('p', { className: 'watch-hit', textContent: `🔔 新事件：${watchHitText(e)}` })),
+      ]) : '',
       r.chanceFrom ? el('p', { className: 'muted', textContent: `${r.chance === 'yes' ? '有機會' : '無機會'} 是跟著同老闆的「${r.chanceFrom}」，整組一起算。在這裡按也可以，會以最後按的為準。` }) : '',
     ].filter(Boolean)));
 
@@ -8048,6 +8217,7 @@
           ...(noteOnly ? {} : cooled === 'cold' ? { cold: today } : outcomeSel.value !== 'noanswer' ? { cold: '' } : {}),
           ...(longSel.value === 'off' ? { longTrack: null }
             : LONG_REASONS[longSel.value] && (!r.longTrack || r.longTrack.reason !== longSel.value) ? { longTrack: { reason: longSel.value, since: today } } : {}),
+          ...watchSeenPatch(r),   // 版本 572：盯時機的記了通話＝這些事件看過了
         });
       } catch (err) {
         fail(err, '紀錄已存好，但結果與下次聯絡日沒寫進去');
@@ -10753,6 +10923,7 @@ export default {
       const c = channels[k] || (channels[k] = { n: 0, called: 0, met: 0, won: 0 });
       c.n += 1; if (v.lastDate) c.called += 1; if (everMet(v.id)) c.met += 1; if (v.dealWon) c.won += 1;
     });
+    const watching = { n: views.filter((v) => v.watch).length, hit: views.filter((v) => v.watch && v.watchHits && v.watchHits.length).length };   // 版本 572：盯時機幾家、幾家現在有新事件
     const longTrack = { n: 0, byReason: {} };
     views.forEach((v) => { if (!v.longTrack) return; longTrack.n += 1; const k = LONG_REASONS[v.longTrack.reason][0]; longTrack.byReason[k] = (longTrack.byReason[k] || 0) + 1; });
     const askRefByMonth = {};
@@ -10812,7 +10983,7 @@ export default {
     return {
       generatedAt: new Date().toISOString(), version: APP_VERSION, device: deviceLabel(),
       customers: views.length, settings: { mainCap: mainCap(), newQuota: newQuota() },
-      funnel: f, deals, channels, longTrack, objections: { byKey: objections.byKey, byMonth: recent(objections.byMonth) }, deletes: delStats, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), callsByMonth: recent(callsByMonth), byList, meetByMonth: recent(meetByMonth),
+      funnel: f, deals, channels, longTrack, watching, objections: { byKey: objections.byKey, byMonth: recent(objections.byMonth) }, deletes: delStats, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), callsByMonth: recent(callsByMonth), byList, meetByMonth: recent(meetByMonth),
       byChip, chipsByDay: chipLogLoad(), byLayer: recent(byLayer),
       usage: Object.fromEntries(Object.entries(usageLoad()).map(([m, o]) => [m, Object.fromEntries(Object.entries(o).filter(([k]) => usageKeyOk(k)))])),
     };

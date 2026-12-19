@@ -246,7 +246,16 @@
       // 加入時勾著哪些籤（版本 533）：記在那一家，覆盤算每顆籤加了幾家、約到幾場
       if (typeof global.noteAddChips === 'function') await global.noteAddChips(it.key, it.name, chipLabels(), it.signals);
     };
-    const actions = el('div', { className: 'card-actions' }, [it.mine ? '' : add,
+    // 版本 572：現在還不缺、之後可能缺的——加入名單並放進盯時機（不排日期，有新事件才跳到今天要打）
+    const watch = el('button', { className: 'btn btn-tiny mix-watch-one', type: 'button', textContent: '👁 盯時機', title: '加進名單但先不排：公開資料上有新事件（得標、買或租廠房辦公室、增資、訴訟、新的動保…）才跳到今天要打' });
+    watch.onclick = async () => {
+      watch.disabled = true; add.disabled = true;
+      try { await it.facts[0].add(); } finally { watch.disabled = false; add.disabled = false; }
+      await reload();
+      if (typeof global.noteAddChips === 'function') await global.noteAddChips(it.key, it.name, chipLabels(), it.signals);
+      if (typeof global.watchAfterAdd === 'function' && await global.watchAfterAdd(it.key, it.name)) { await reload(); toast('放進盯時機了：有新事件才跳到今天要打'); }
+    };
+    const actions = el('div', { className: 'card-actions' }, [it.mine ? '' : add, it.mine ? '' : watch,
       isHidden ? el('button', { className: 'btn btn-tiny', type: 'button', textContent: '放回來', onclick: () => { unhide(it); render(); } })
         : el('button', { className: 'btn btn-tiny mix-hide', type: 'button', textContent: '這家不用了', onclick: () => { hide(it); render(); toast('藏起來了（七份名單一起藏）'); } })]);
     // 按了訊號籤、而那顆籤收在底下時自動打開，看得到為什麼它在篩選結果裡
