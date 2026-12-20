@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261220-587';
+  const APP_VERSION = '20261220-588';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -7383,6 +7383,33 @@
     return host;
   }
 
+  /*
+   * 行事曆旅遊手帳（版本 588；使用者 2026/12/20「都做」第二項）：選到的那天，每場拜訪一張拍立得照片框（自己畫的貼紙當風景、
+   * 寫幾點、哪家、哪一區），去過的蓋一個「到此一遊」章。點照片框打開那家。只是畫面，不改任何紀錄。
+   */
+  function journalStrip(iso, items) {
+    if (!items.length || !window.HudArt || !window.HudArt.sticker) return '';
+    const keys = ['island', 'surf', 'flamingo', 'drink', 'shades', 'pop', 'ball', 'umbrella', 'sun'];
+    const hash = (t) => { let h = 7; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+    const strip = el('div', { className: 'jr-strip', 'aria-label': '旅遊手帳' });
+    items.forEach((x, i) => {
+      const k = keys[hash(x.v.id || x.v.company) % keys.length];
+      const card = el('button', { className: `jr-card${x.done ? ' is-done' : ''}${x.done && iso === todayISO() ? ' is-new' : ''}`, type: 'button', title: `打開 ${x.v.company}`, style: `--r:${[-3, 2.5, -1.5, 3][i % 4]}deg`, onclick: () => openDetail(x.v.id) }, [
+        el('span', { className: 'jr-photo', style: `--h:${hash(x.v.company) % 360}` }, [
+          el('img', { alt: '', src: window.HudArt.sticker(k) }),
+          x.v.district ? el('small', { textContent: x.v.district }) : '',
+        ]),
+        el('span', { className: 'jr-cap' }, [
+          el('b', { textContent: x.time || x.arrive || '' }),
+          document.createTextNode(String(x.v.company || '').replace(/(股份)?有限公司$/, '')),
+        ]),
+        x.done ? el('span', { className: 'jr-stamp' }, [el('b', { textContent: '到此一遊' }), el('small', { textContent: calMd(iso) })]) : '',
+      ]);
+      strip.append(card);
+    });
+    return strip;
+  }
+
   function calAgenda(iso, list) {
     const H = window.Holidays;
     const box = el('div', { className: 'cal-agenda' });
@@ -7396,6 +7423,7 @@
       el('h3', { textContent: `${calMd(iso)}（${H ? H.weekLabel(iso) : ''}）${what}` }),
       el('button', { className: 'btn btn-tiny btn-primary cal-add', type: 'button', textContent: '＋ 排拜訪', title: '直接在這一天排一家要去拜訪的客戶', onclick: () => scheduleVisit(iso) }),
     ]));
+    box.append(journalStrip(iso, [...planned, ...done]));
     const openBtn = (v, label) => el('button', { className: 'btn btn-tiny', type: 'button', textContent: label || '打開', onclick: () => openDetail(v.id) });
     const addrOf = (v) => (v.addressActual || v.address || '');
     const shortAddr = (v) => addrOf(v).replace(/^.{2,3}[市縣]/, '');

@@ -156,17 +156,18 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
    * 主執行緒再忙也不會停。場景元素插在 `.leads-loading` 前面（各分頁會改它的 textContent，所以不能放裡面）。
    */
   const sv = (w, h, inner, extra) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" ${extra || ''}>${inner}</svg>`;
-  const loadSky = sv(360, 64, `<rect width="360" height="26" fill="#ffd0e4"/><rect y="26" width="360" height="14" fill="#ffc2a6"/><rect y="40" width="360" height="8" fill="#ffd978"/><rect x="-4" y="46" width="368" height="22" fill="#5a3a8c" stroke="${INK}" stroke-width="3"/>`, 'preserveAspectRatio="none"');
+  // 版本 588（使用者 2026/12/20「找名單換成尋寶地圖…載入像翻地圖」）：底圖換成一張藏寶圖（羊皮紙、海、指北針、紅色虛線小路），開頭四摺攤開
+  const loadSky = sv(360, 64, `<rect width="360" height="64" fill="#fbe7bf"/><path d="M0,0 H360 V14 Q330,22 300,14 T240,14 T180,16 T120,12 T60,15 T0,12Z" fill="#9fdcf0"/><path d="M0,12 Q30,15 60,15 T120,12 T180,16 T240,14 T300,14 T360,14" fill="none" stroke="${INK}" stroke-width="1.6"/><g fill="none" stroke="#2f86b8" stroke-width="1.2" stroke-linecap="round" opacity=".7"><path d="M40,6 q4,-3 8,0 q4,-3 8,0 M200,5 q4,-3 8,0 q4,-3 8,0"/></g><g transform="translate(22 32)" stroke="${INK}" stroke-width="1.2"><circle r="9" fill="#fff6dd"/><path d="M0,-12 L3,0 L0,12 L-3,0Z" fill="#ff5c98"/><path d="M-12,0 L0,3 L12,0 L0,-3Z" fill="#fff"/></g><text x="22" y="18" font-size="6" font-weight="900" text-anchor="middle" fill="${INK}">N</text><path d="M320,26 l6,6 M326,26 l-6,6" stroke="#d6336c" stroke-width="2.6" stroke-linecap="round"/><rect x="-4" y="46" width="368" height="22" fill="#e9c98d" stroke="${INK}" stroke-width="3"/><g stroke="#c79a55" stroke-width="1" opacity=".55"><path d="M90,0 V46 M180,0 V46 M270,0 V46"/></g>`, 'preserveAspectRatio="none"');
   const loadSun = sv(40, 40, `<g stroke="#ff8a3c" stroke-width="3" stroke-linecap="round"><path d="M20,2 v6 M20,32 v6 M2,20 h6 M32,20 h6 M7,7 l4,4 M29,29 l4,4 M33,7 l-4,4 M7,33 l4,-4"/></g><circle cx="20" cy="20" r="10" fill="#ffd978" stroke="${INK}" stroke-width="2.5"/>`);
   const loadFar = sv(180, 64, [30, 120].map((x, i) => palm(x, 50, 30 + (i % 2) * 8, i % 2 ? -6 : 7, 0.34, i % 2 ? '#2bb37a' : '#17a08f').replace('class="fx-sway"', '')).join(''));
-  const loadDash = sv(48, 64, '<rect x="12" y="54" width="24" height="3" fill="#ffd978"/>');
+  const loadDash = sv(48, 64, '<circle cx="14" cy="56" r="2" fill="#d6336c"/><circle cx="30" cy="56" r="2" fill="#d6336c"/>');
   const loadCar = sv(104, 34, `<g transform="translate(-129 -19)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M132,50 L143,36 L168,33 L179,22 L206,22 L203,33 L224,36 L230,50Z" fill="#ff5c98"/><path d="M181,24 L202,24 L199,33 L172,33Z" fill="#c9ecff"/></g>`);
   const loadWheel = sv(16, 16, `<circle cx="8" cy="8" r="7.500" fill="${INK}"/><circle cx="8" cy="8" r="3" fill="#e6dff5"/><path d="M2,8 h12 M8,2 v12" stroke="#e6dff5" stroke-width="1.5"/>`);
   const loadPuff = sv(12, 12, `<circle cx="6" cy="6" r="5" fill="#fff" stroke="${INK}" stroke-width="1.5"/>`);
   function loadScene() {
     const d = document.createElement('div');
     d.className = 'load-scene'; d.setAttribute('aria-hidden', 'true');
-    d.innerHTML = '<i class="ls-sun"></i><i class="ls-far"></i><i class="ls-dash"></i><i class="ls-puff"></i><i class="ls-puff ls-puff2"></i><i class="ls-car"><i class="ls-wheel"></i><i class="ls-wheel ls-wheel2"></i></i>';
+    d.innerHTML = '<i class="ls-fold" style="--k:0"></i><i class="ls-fold" style="--k:1"></i><i class="ls-fold" style="--k:2"></i><i class="ls-fold" style="--k:3"></i><i class="ls-sun"></i><i class="ls-far"></i><i class="ls-dash"></i><i class="ls-puff"></i><i class="ls-puff ls-puff2"></i><i class="ls-car"><i class="ls-wheel"></i><i class="ls-wheel ls-wheel2"></i></i>';
     return d;
   }
   function syncLoad(el) {

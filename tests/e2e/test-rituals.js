@@ -34,8 +34,8 @@ const SEED=['甲一','乙二','丙三','丁四','戊五'].map((n,i)=>mk(String(i
  const o=await pg.evaluate(()=>{ const s=document.querySelector('.rt-sheet'); const q=(c)=>s.querySelector(c);
    return { head:q('.rt-head b').textContent, date:q('.rt-head small').textContent, lines:[...s.querySelectorAll('.rt-lines .rt-line')].map(x=>x.textContent), route:[...s.querySelectorAll('.rt-route li')].map(x=>x.textContent), last:(q('.rt-last')||{}).textContent,
      curtain:s.querySelectorAll('.rt-curtain').length, cpe:getComputedStyle(q('.rt-curtain')).pointerEvents, month:(q('.rt-mstamp b')||{}).textContent||'', go:q('.rt-go').disabled, mark:localStorage.getItem('ritual-open'), ym:localStorage.getItem('ritual-month'), bg:getComputedStyle(s).backgroundColor }; });
- chk(o.head==='本週航線' && o.date==='10/5（一）', `週一的開工是「本週航線」：${o.head}／${o.date}`);
- chk(o.lines.length===2 && /^\d+家今天要打$/.test(o.lines[0]) && o.lines[1]==='4場本週還差（1/5）', `秀今天要打幾家、本週還差幾場：${JSON.stringify(o.lines)}`);
+ chk(o.head==='本週航線・今日任務' && /^10\/5（一）・/.test(o.date), `週一的開工是「本週航線・今日任務」（版本 588）：${o.head}／${o.date}`);
+ chk(o.lines.length===2 && /^\d+家任務一：打完今天要打的$/.test(o.lines[0]) && o.lines[1]==='1場任務二：約到一場拜訪（本週 1/5）', `今日任務：打完今天要打的幾家、約到一場拜訪（版本 588）：${JSON.stringify(o.lines)}`);
  chk(o.route.length===1 && /10\/7（三） 14:00/.test(o.route[0]) && /戊五/.test(o.route[0]), `列出這週排好的拜訪：${JSON.stringify(o.route)}`);
  chk(o.last==='上週：打了 5 通、講到老闆 3 位、拜訪 1 場', `上週的成績：${o.last}`);
  chk(o.curtain===2 && o.cpe==='none' && !o.go, `兩片布幕不擋點擊，「開工」一開就能按：${JSON.stringify([o.curtain,o.cpe,o.go])}`);
@@ -58,10 +58,12 @@ const SEED=['甲一','乙二','丙三','丁四','戊五'].map((n,i)=>mk(String(i
  await close();
  // 第二通約到拜訪：彩帶後面印一張票根，收進票根夾
  await open('乙二'); await pg.click('#drawerBody .who-ask button[data-k="boss"]'); await pg.check('#drawerBody .meet-check'); await pg.fill('#drawerBody .logform textarea','老闆說週四可以'); await pg.fill('#drawerBody .logform input[type="date"]','2026-10-08');
- await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.rt-print',{timeout:4000});
+ await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.rt-done-band',{timeout:4000});
+ const band=await pg.evaluate(()=>({ b:document.querySelector('.rt-done-band b').textContent, fx:document.querySelectorAll('.fx-stamp').length }));
+ await pg.waitForSelector('.rt-print',{timeout:4000});
  const t1=await pg.evaluate(()=>{ const d=document.querySelector('.rt-print'); return { no:d.querySelector('.rt-tk-main small').textContent, co:d.querySelector('.rt-tk-main b').textContent, when:d.querySelector('.rt-tk-main span').textContent, pe:getComputedStyle(d).pointerEvents, chip:document.querySelector('#ticketChip').textContent, row:document.querySelector('#ticketChip').parentElement.id, fx:document.querySelector('.fx-stamp') ? document.querySelector('.fx-stamp').textContent : '' }; });
  chk(t1.no==='拜訪票根 No.003' && t1.co==='乙二' && t1.when==='10/8（四）' && t1.pe==='none', `約到拜訪 → 印第 3 張票根（公司、哪天）、不擋點擊：${JSON.stringify(t1)}`);
- chk(t1.chip==='🎫 票根夾 3' && t1.row==='fxChips' && t1.fx==='約到了！', `票根夾在貼紙簿旁邊，寫張數；彩帶的章照舊：${JSON.stringify(t1)}`);
+ chk(t1.chip==='🎫 票根夾 3' && t1.row==='fxChips' && t1.fx==='' && band.b==='任務完成' && band.fx===0, `票根夾在貼紙簿旁邊，寫張數；「約到了！」的章改成「任務完成」橫幅（版本 588，不重複）：${JSON.stringify({...t1,band})}`);
  await pg.waitForTimeout(3800); await close();
  await pg.click('#ticketChip'); await pg.waitForSelector('#editorBody .rt-tk-list');
  const tb=await pg.evaluate(()=>({ h:document.querySelector('#editorBody h2').textContent, n:document.querySelectorAll('#editorBody .rt-ticket').length, first:document.querySelector('#editorBody .rt-ticket b').textContent, no:document.querySelector('#editorBody .rt-ticket small').textContent, months:[...document.querySelectorAll('#editorBody .rt-tk-month')].map(x=>x.textContent) }));

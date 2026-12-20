@@ -214,7 +214,12 @@
     const d = it.d;
     const why = whyOf(it);
     const isHidden = isHid(it);
+    // 尋寶地圖的小旗子（版本 588；使用者 2026/12/20「都做」第四項）：四種需求證據各一種顏色的旗子（Why 的 A～D 層），沒有證據的插白旗
+    const layers = (why.layers && why.layers.length) ? why.layers : [''];
+    const flags = el('span', { className: 'mix-flags', title: layers[0] ? layers.map((k) => global.Why.labelOf(k)).join('、') : '沒有需求證據' },
+      layers.map((k) => el('i', { className: `mix-flag is-${k || 'none'}` })));
     const top = el('div', { className: 'card-top' }, [
+      flags,
       el('span', { className: 'card-name' }, [findbiz(d.taxId, it.name), copyName(it.name)]),
       // 版本 547：只寫一句「為什麼打」（Why.of 挑最有力的那個訊號），⚠ 照舊標；其他籤收進底下「其他 N 個訊號」
       ...(why.line ? [el('span', { className: `badge badge-up badge-why${why.layer ? '' : ' is-bg'}`, textContent: `為什麼打：${why.line}`, title: why.layer ? `需求證據：${why.layers.map((k) => global.Why.labelOf(k)).join('、')}` : '沒有缺錢的證據，只有描述公司的標籤' })] : []),
@@ -345,6 +350,8 @@
     root.append(
       filters,
       el('div', { className: 'leads-head' }, [el('div', { className: 'leads-count', id: 'mix-count', textContent: '—' })]),
+      el('div', { className: 'mix-legend', 'aria-label': '旗子的意思' }, [['A', '在外面借錢'], ['B', '剛買／租場所'], ['C', '接了標案'], ['D', '在擴編增資'], ['none', '沒證據']]
+        .map(([k, t]) => el('span', {}, [el('i', { className: `mix-flag is-${k}` }), document.createTextNode(t)]))),
       el('div', { className: 'leads-loading', id: 'mix-loading', hidden: true }),
       el('div', { className: 'cards', id: 'mix-cards' }),
       el('div', { className: 'empty', id: 'mix-empty', hidden: true }),
