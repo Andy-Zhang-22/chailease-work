@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261220-582';
+  const APP_VERSION = '20261220-584';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1174,14 +1174,45 @@
     // 版本 576：天色、太陽高度、連續紀錄火焰（每天的通數＝不是備註的紀錄則數）
     try {
       if (window.Effects) {
-        const calls = {};
-        for (const l of state.logs || []) if (l && l.date && l.kind !== 'note') calls[l.date] = (calls[l.date] || 0) + 1;
+        const calls = {}; const boss = {}; const meets = {}; const bossSeen = new Set(); const meetSeen = new Set();
+        for (const l of state.logs || []) {
+          if (!l || !l.date || l.kind === 'note') continue;
+          calls[l.date] = (calls[l.date] || 0) + 1;
+          // 版本 584 儀式感：講到老闆（同一天同一家算一位）、約到拜訪（那天記下的、同一家同一場算一場）
+          if (l.who === 'boss' && !bossSeen.has(`${l.date}|${l.recordId}`)) { bossSeen.add(`${l.date}|${l.recordId}`); boss[l.date] = (boss[l.date] || 0) + 1; }
+          if (l.meeting && l.meetingDate && !meetSeen.has(`${l.recordId}|${l.meetingDate}`)) { meetSeen.add(`${l.recordId}|${l.meetingDate}`); meets[l.date] = (meets[l.date] || 0) + 1; }
+        }
         let golden = null;
         try { golden = renderGolden(); } catch (e) { console.error('黃金時段', e); }   // 版本 582
         window.Effects.refresh({ today, calls, week: p.week, goalWeek: p.goalWeek, month: p.month, goalMonth: p.goalMonth, visits: visitTally().map((x) => x.date), golden: golden && golden.slots.length ? golden.slots.map((x) => [x.wd, x.h]) : [] });
+        // 儀式感（版本 584，assets/js/rituals.js）：開工、收工、票根夾、月份大章都用這些數字
+        if (window.Rituals) {
+          window.Rituals.tick({
+            today, ready: state.records.length > 0, due: items.length, calls, boss, meets,
+            week: p.week, goalWeek: p.goalWeek, month: p.month, goalMonth: p.goalMonth, wFrom: p.wFrom, wTo: p.wTo,
+            visits: visitTally(),
+            weekPlan: () => upcomingVisits(20).filter((v) => v.date <= p.wTo).map((v) => ({ date: v.date, time: v.x.arrive || v.x.depart || '', company: shortCo(v.x.v.company) })),
+            tickets: ticketList,
+          });
+        }
       }
     } catch (e) { console.error('特效', e); }
   }
+  /** 票根夾（版本 584）：勾了「約到拜訪」的紀錄，同一家同一天算一張；新的在前 */
+  function ticketList() {
+    const byId = new Map(allViews().map((v) => [v.id, v]));
+    const seen = new Set(); const out = [];
+    for (const l of state.logs || []) {
+      if (!l || !l.meeting || !l.meetingDate) continue;
+      const k = `${l.recordId}|${l.meetingDate}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const v = byId.get(l.recordId);
+      out.push({ company: v ? shortCo(v.company) : '', date: l.meetingDate, time: l.meetingArrive || l.meetingDepart || '', at: l.createdAt || 0 });
+    }
+    return out.sort((a, b) => b.at - a.at);
+  }
+  window.ticketList = ticketList;   // 測試用
   window.nextVisit = () => { const n = nextVisit(); return n ? { date: n.date, company: n.x.v.company, time: n.x.arrive || n.x.depart || '' } : null; };   // 測試用
   function renderVisitGoal() {
     renderHud();
@@ -6851,7 +6882,7 @@
           await saveState(picked.id, { outcome: 'contacted', nextDate: day, pinDate: false, cold: '' });
         }
         state.logs = await window.Store.allLogs();
-        if (!x) fxFire('visit');   // 版本 576：新排的拜訪灑彩帶
+        if (!x) fxFire('visit', { ticket: { company: shortCo(picked.company), date: day, time: arrive.value || depart.value || '' } });   // 版本 576：新排的拜訪灑彩帶；版本 584：印票根
       } catch (e2) {
         console.error('排拜訪失敗', e2);
         err.textContent = `存不進去：${e2 && e2.message ? e2.message : e2}`; err.hidden = false; save.disabled = false;
@@ -8608,7 +8639,8 @@
       const coolNote = cooled === 'cold' ? `；連續未接 ${streak} 次，移到冷名單、不再排日期（打通一次就解除）` : cooled === 'cool' ? `；連續未接 ${streak} 次，自動排到兩週後 ${dateLabel(picked)}`
         : parked ? `；這家打了 ${parkTries} 次還沒約到，下次排到三個月後 ${dateLabel(parked)}（要早點打就改日期）` : '';
       toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : noteOnly ? `已記下備註（不算一通）${extra}` : `已儲存通話紀錄${extra}`) + coolNote + (meet.checked ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的拜訪：` : '約到 '}${dateLabel(picked)} 拜訪 🚗${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
-      fxFire('call', { meeting: meet.checked, note: noteOnly, refused: !noteOnly && !meet.checked && result === 'no' });   // 版本 576：蓋章／彩帶，只是畫面
+      fxFire('call', { meeting: meet.checked, note: noteOnly, refused: !noteOnly && !meet.checked && result === 'no',
+        ticket: meet.checked ? { company: shortCo(logTarget !== r.id && groupVisit ? groupVisit.company : r.company), date: picked || '', time: arriveInput.value || departInput.value || '' } : null });   // 版本 576：蓋章／彩帶，只是畫面
       // 存完直接回到名單（版本 315；使用次數顯示每存一次就要再按一次關閉）。要設回撥提醒的再點開那一家
       // 版本 447：這一家是今天要打的 → 直接開下一家，不用回名單再點
       render();
