@@ -45,7 +45,8 @@
     if (h >= 5 && h < 11) return 'morning';
     if (h >= 11 && h < 15) return 'noon';
     if (h >= 15 && h < 17.5) return 'sunset';
-    return 'dusk';
+    if (h >= 17.5 && h < 19) return 'dusk';
+    return 'night';   // 版本 588：晚上 7 點後到清晨 5 點換成夜色（還是亮的紫藍），路燈、霓虹都亮著
   }
   // 連續幾個上班日打到 STREAK_MIN 通（今天還沒到不算斷；放假日跳過，放假日有打到也算一天）
   function streakOf(calls, today) {
@@ -75,6 +76,7 @@
     last = { calls: n, week: (s && s.week) || 0, goalWeek: (s && s.goalWeek) || 5, today };
     // 收工後（版本 584 儀式感）頁首整天維持夕陽
     root.dataset.sky = window.Rituals && window.Rituals.closedToday(today) ? 'sunset' : skyOf(now);
+    if (window.Weather && window.Weather.street) window.Weather.street();   // 版本 588：三格海報裡的小街（海報重畫完再放回去）
     // 黃金時段（版本 582）：這個星期幾、這個小時是老闆最常自己接的時段 → 頁首亮金邊、吉祥物冒星星
     const gold = ((s && s.golden) || []).some(([wd, h]) => wd === now.getDay() && h === now.getHours());
     if (gold) root.dataset.golden = '1'; else delete root.dataset.golden;
@@ -437,9 +439,11 @@
     if (w.meeting) {
       // 這一場讓這週剛好補滿目標才放煙火（約在別週的場數不會變，就只灑彩帶）
       const hit = w.fresh ? (last.week > w.week && last.week === last.goalWeek) : false;
-      stamp(hit ? '本週達標！' : '約到了！', 'visit');
+      // 版本 588（今日任務）：有儀式時改由「任務完成」大字橫幅代替「約到了！」的章（不重複），再印紀念票根（版本 584）
+      const band = !!(window.Rituals && window.Rituals.live && window.Rituals.live() && w.ticket);
+      if (!band) stamp(hit ? '本週達標！' : '約到了！', 'visit');
       party(hit);
-      if (window.Rituals) window.Rituals.ticket(w.ticket);   // 版本 584：印一張紀念票根
+      if (window.Rituals) window.Rituals.ticket(w.ticket ? { ...w.ticket, hit } : w.ticket);
     } else if (w.first && window.Rituals && window.Rituals.sunrise(last.today)) {
       // 版本 584：今天第一通是日出＋日期章，不另外蓋「第 1 通」
     } else if (w.refused) comfort();

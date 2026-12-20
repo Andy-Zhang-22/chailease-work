@@ -31,7 +31,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
    return { sky:r.dataset.sky, sun:r.style.getPropertyValue('--sun'), streak:r.dataset.streak, badge:b?b.textContent:'', flame:b?b.querySelectorAll('svg').length:0,
      skies:[at(6),at(10,59),at(11),at(14,59),at(15),at(17,29),at(17,30),at(23),at(3)].join(','), bg:getComputedStyle(document.querySelector('.topbar')).backgroundImage,
      sway:document.querySelectorAll('#hudBar .hud-art .fx-sway').length, wave:document.querySelectorAll('#hudBar .hud-art .fx-wave').length }; });
- chk(s.sky==='morning' && s.skies==='morning,morning,noon,noon,sunset,sunset,dusk,dusk,dusk', `早上 9 點是早晨的天色；各時段：${s.sky}／${s.skies}`);
+ chk(s.sky==='morning' && s.skies==='morning,morning,noon,noon,sunset,sunset,dusk,night,night', `早上 9 點是早晨的天色；各時段（版本 588：晚上 7 點後是夜色）：${s.sky}／${s.skies}`);
  chk(/rgb\(18, 116, 184\)/.test(s.bg) && !/rgb\(0, 0, 0\)/.test(s.bg), `頁首換成早晨的漸層、沒有黑：${s.bg.slice(-150)}`);
  chk(s.streak==='2' && s.badge==='2天' && s.flame===1, `連續 2 個上班日打到 10 通（9 通＋備註那天不算）→ 第一格有火焰「2天」：${JSON.stringify([s.streak,s.badge,s.flame])}`);
  chk(s.sun==='0' && s.sway===3 && s.wave===1, `今天還沒打，太陽在最低；三格裡的樹與海浪有掛動態：${JSON.stringify([s.sun,s.sway,s.wave])}`);

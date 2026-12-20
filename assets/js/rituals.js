@@ -127,7 +127,8 @@
       const hour = new Date().getHours();
       const hi = hour < 11 ? '早安' : hour < 14 ? '午安' : '開工囉';
       const head = h('div', 'rt-head');
-      head.append(h('small', '', `${md(today)}（${wk(today)}）`), h('b', '', monday ? '本週航線' : `${hi}，開工了`));
+      // 版本 588（沉浸感）：開工字卡改成「今日任務」，下面兩行就是今天的任務；週一一樣先看本週航線
+      head.append(h('small', '', `${md(today)}（${wk(today)}）・${hi}`), h('b', 'rt-mission', monday ? '本週航線・今日任務' : '今日任務'));
       const body = h('div', 'rt-body');
       const lines = h('div', 'rt-lines');
       body.append(lines);
@@ -170,8 +171,8 @@
       const left = Math.max(0, (x.goalWeek || 5) - (x.week || 0));
       this.lines.textContent = '';
       const row = (n, unit, label) => { const r = h('div', 'rt-line'); r.append(h('b', '', String(n)), h('em', '', unit), h('span', '', label)); this.lines.append(r); };
-      row(x.due || 0, '家', '今天要打');
-      row(left, '場', left ? `本週還差（${x.week || 0}/${x.goalWeek || 5}）` : '本週拜訪達標了！');
+      row(x.due || 0, '家', '任務一：打完今天要打的');
+      row(left ? 1 : 0, '場', left ? `任務二：約到一場拜訪（本週 ${x.week || 0}/${x.goalWeek || 5}）` : '本週拜訪達標了！今天多約的都是加分');
       if (this.fill) this.fill(x);
     },
   };
@@ -207,8 +208,17 @@
     const list = D && typeof D.tickets === 'function' ? D.tickets() : [];
     const d = h('div', `rt-print${calm() ? ' is-calm' : ''}`); d.setAttribute('aria-hidden', 'true');
     d.append(ticketEl(t, Math.max(1, list.length)), h('span', 'rt-print-say', '收進票根夾了'));
-    setTimeout(() => { if (document.body) document.body.append(d); chips(); }, 1100);
-    setTimeout(() => d.remove(), 4600);
+    // 約到拜訪＝完成一個任務（版本 588；使用者 2026/12/20 想要更有沉浸感）：先橫過一條大字「任務完成」，寫獎勵，再印票根
+    const vp = typeof window.visitProgress === 'function' ? (window.visitProgress() || {}) : {};
+    const done = h('div', `rt-done${calm() ? ' is-calm' : ''}`); done.setAttribute('aria-hidden', 'true');
+    const band = h('div', 'rt-done-band');
+    band.append(h('small', '', '今日任務'), h('b', '', t.hit ? '本週達標！' : '任務完成'),
+      h('span', '', `約到 ${t.company || '一場拜訪'}・獎勵：票根 No.${String(Math.max(1, list.length)).padStart(3, '0')}${vp.week != null ? `＋本週 ★ ${vp.week}/${vp.goalWeek || 5}` : ''}`));
+    done.append(band);
+    document.body.append(done);
+    setTimeout(() => done.remove(), 1900);
+    setTimeout(() => { if (document.body) document.body.append(d); chips(); }, 1700);
+    setTimeout(() => d.remove(), 5200);
   }
   function ticketBook() {
     const host = document.querySelector('#editorBody'); const box = document.querySelector('#editor');
@@ -368,6 +378,7 @@
   }
 
   window.Rituals = {
+    live: () => !AUTO,   // 版本 588：儀式會出現（不是自動化瀏覽器）
     tick, sunrise, ticket, closing, ticketBook, albumTop, albumBottom, closedToday, monthStamp,
     opening: (force) => { if (D) opening(D, force || {}); },   // 預覽、測試用
     firstWorkdayOfWeek, lastWorkdayOfWeek,
