@@ -73,7 +73,8 @@
     const calls = (s && s.calls) || {};
     const n = calls[today] || 0;
     last = { calls: n, week: (s && s.week) || 0, goalWeek: (s && s.goalWeek) || 5, today };
-    root.dataset.sky = skyOf(now);
+    // 收工後（版本 584 儀式感）頁首整天維持夕陽
+    root.dataset.sky = window.Rituals && window.Rituals.closedToday(today) ? 'sunset' : skyOf(now);
     // 黃金時段（版本 582）：這個星期幾、這個小時是老闆最常自己接的時段 → 頁首亮金邊、吉祥物冒星星
     const gold = ((s && s.golden) || []).some(([wd, h]) => wd === now.getDay() && h === now.getHours());
     if (gold) root.dataset.golden = '1'; else delete root.dataset.golden;
@@ -253,10 +254,14 @@
     if (!pane) return;
     let c = document.querySelector('#stickerChip');
     if (!c) {
+      // 版本 584：貼紙簿旁邊多一個票根夾（rituals.js），兩個並排放在同一列
+      const row = document.createElement('div');
+      row.id = 'fxChips'; row.className = 'fx-chips';
       c = document.createElement('button');
       c.id = 'stickerChip'; c.type = 'button'; c.className = 'fx-book-chip';
       c.onclick = () => book();
-      pane.append(c);
+      row.append(c);
+      pane.append(row);
     }
     const txt = `貼紙簿 ${owned.length}/${BOOK.length}`;
     if (c.textContent !== txt) c.textContent = txt;
@@ -278,7 +283,11 @@
       cell.append(im, n, w);
       grid.append(cell);
     });
-    host.append(h, p, grid);
+    host.append(h, p);
+    const R = window.Rituals;
+    if (R) try { R.albumTop(host); } catch (e) { console.error('成就章', e); }   // 版本 584：第一頁是月份大章
+    host.append(grid);
+    if (R) try { R.albumBottom(host); } catch (e) { console.error('日出章', e); }
     box.hidden = false;
   }
 
@@ -417,7 +426,7 @@
     if (meeting) pending.star = true;
     // 吉祥物的反應（版本 579 跳一下；版本 581 約到轉一圈、被拒絕晃一晃打氣）
     react(meeting ? 'spin' : o.refused ? 'cheer' : 'hop');
-    waiting = { meeting, refused: !meeting && !!o.refused, week: last.week, calls: last.calls, fresh: false };
+    waiting = { meeting, refused: !meeting && !!o.refused, week: last.week, calls: last.calls, first: type === 'call' && last.today === iso(new Date()) && last.calls === 0, ticket: meeting ? (o.ticket || {}) : null, fresh: false };
     setTimeout(flush, 300);
   }
   function flush() {
@@ -429,6 +438,9 @@
       const hit = w.fresh ? (last.week > w.week && last.week === last.goalWeek) : false;
       stamp(hit ? '本週達標！' : '約到了！', 'visit');
       party(hit);
+      if (window.Rituals) window.Rituals.ticket(w.ticket);   // 版本 584：印一張紀念票根
+    } else if (w.first && window.Rituals && window.Rituals.sunrise(last.today)) {
+      // 版本 584：今天第一通是日出＋日期章，不另外蓋「第 1 通」
     } else if (w.refused) comfort();
     else stamp(`第 ${w.fresh ? Math.max(last.calls, 1) : w.calls + 1} 通`, 'call');
   }
