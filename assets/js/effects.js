@@ -74,6 +74,9 @@
     const n = calls[today] || 0;
     last = { calls: n, week: (s && s.week) || 0, goalWeek: (s && s.goalWeek) || 5, today };
     root.dataset.sky = skyOf(now);
+    // 黃金時段（版本 582）：這個星期幾、這個小時是老闆最常自己接的時段 → 頁首亮金邊、吉祥物冒星星
+    const gold = ((s && s.golden) || []).some(([wd, h]) => wd === now.getDay() && h === now.getHours());
+    if (gold) root.dataset.golden = '1'; else delete root.dataset.golden;
     root.style.setProperty('--sun', String(Math.max(0, Math.min(1, n / SUN_FULL))));
     const streak = streakOf(calls, today);
     root.dataset.streak = String(streak);
@@ -279,6 +282,59 @@
     box.hidden = false;
   }
 
+  /*
+   * ── 拜訪跳島地圖（版本 582）──
+   * 本月目標幾場就幾座島，一場一島；吉祥物（他放的照片，沒放就是衝浪板貼紙）站在第 n 島。
+   * 場數變多時從上一次的那島跳過來（只動 transform，跟其他新動態一樣）。去過的島有棕櫚樹、已排還沒去的是插旗、還沒到的淡淡的。
+   */
+  const isleSvg = (kind) => {
+    const sand = kind === 'todo' ? '#f3e6cf' : '#ffd978';
+    const sea = kind === 'todo' ? '#d7eeec' : '#7ad9d2';
+    let top = '';
+    if (kind === 'done') top = `<path d="M17,20 q1,-8 3,-12" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/><path d="M20,8 q-7,-3 -10,2 M20,8 q6,-4 10,1 M20,8 q-2,-6 -7,-6 M20,8 q3,-6 8,-5" fill="none" stroke="#17a08f" stroke-width="2.6" stroke-linecap="round"/>`;
+    else if (kind === 'booked') top = `<path d="M18,20 v-15" stroke="${INK}" stroke-width="1.8"/><path d="M18,5 l9,3.5 l-9,3.5Z" fill="#ff5c98" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`;
+    else if (kind === 'goal') top = `<path d="M18,20 v-16" stroke="${INK}" stroke-width="1.8"/><path d="M18,4 h10 v7 h-10Z" fill="#fff" stroke="${INK}" stroke-width="1.4"/><path d="M18,4 h3.3 v3.5 h-3.3Z M24.6,4 h3.3 v3.5 h-3.3Z M21.3,7.5 h3.3 v3.5 h-3.3Z" fill="${INK}"/>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 30"><ellipse cx="18" cy="26" rx="17" ry="3.5" fill="${sea}"/><path d="M5,25 q13,-12 26,0Z" fill="${sand}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>${top}</svg>`)}")`;
+  };
+  let isleLast = null;
+  const ISLE = 34;   // 一座島的寬（px）
+  function islands(o) {
+    const goal = Math.max(1, Math.min(60, o.goal || 18));
+    const n = Math.max(0, o.n || 0); const done = Math.max(0, Math.min(n, o.done || 0));
+    const total = Math.max(goal, n);
+    const at = Math.min(n, total);
+    const wrap = document.createElement('div'); wrap.className = 'isle-strip';
+    const row = document.createElement('div'); row.className = 'isle-row-art';
+    row.style.width = `${(total + 1) * ISLE}px`;
+    for (let i = 0; i <= total; i += 1) {
+      const d = document.createElement('i');
+      const kind = i === 0 ? 'start' : i <= done ? 'done' : i <= n ? 'booked' : i === total ? 'goal' : 'todo';
+      d.className = `isle is-${kind}`;
+      d.style.left = `${i * ISLE}px`;
+      d.style.backgroundImage = kind === 'start' ? 'none' : isleSvg(kind);
+      if (kind === 'start') d.textContent = '出發';
+      row.append(d);
+    }
+    const me = document.createElement('span'); me.className = 'isle-me';
+    const photo = (() => { try { return localStorage.getItem('mascot-photo') || ''; } catch (e) { return ''; } })();
+    const im = document.createElement('img'); im.alt = '';
+    im.src = /^data:image\/(jpeg|png|webp);base64,/.test(photo) ? photo : (window.HudArt && window.HudArt.sticker ? window.HudArt.sticker('surf') : '');
+    if (/^data:image\/jpeg/.test(photo)) me.classList.add('is-round');
+    me.append(im);
+    const x = (i) => `translate3d(${i * ISLE}px, 0, 0)`;
+    const from = isleLast === null || isleLast > at ? at : isleLast;
+    me.style.transform = x(from);
+    row.append(me);
+    wrap.append(row);
+    // 捲到吉祥物在的地方（手機上一排放不下）
+    requestAnimationFrame(() => { wrap.scrollLeft = Math.max(0, at * ISLE - wrap.clientWidth / 2 + ISLE); });
+    if (from !== at && !still()) {
+      requestAnimationFrame(() => requestAnimationFrame(() => { me.classList.add('is-going'); me.style.transform = x(at); }));
+    } else me.style.transform = x(at);
+    isleLast = at;
+    return wrap;
+  }
+
   // 蓋章：畫面中間蓋一下就滑走，不擋點擊
   function stamp(text, kind) {
     const d = document.createElement('div');
@@ -377,5 +433,5 @@
     else stamp(`第 ${w.fresh ? Math.max(last.calls, 1) : w.calls + 1} 通`, 'call');
   }
 
-  window.Effects = { refresh, fire, skyOf, streakOf, STREAK_MIN, SUN_FULL, party, stamp, comfort, book, tally, react, page, BOOK: BOOK.map((b) => b.slice(0, 3)) };
+  window.Effects = { refresh, fire, islands, skyOf, streakOf, STREAK_MIN, SUN_FULL, party, stamp, comfort, book, tally, react, page, BOOK: BOOK.map((b) => b.slice(0, 3)) };
 })();
