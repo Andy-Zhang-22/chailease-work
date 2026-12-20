@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261220-585';
+  const APP_VERSION = '20261220-586';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -507,8 +507,6 @@
     dueToday().forEach((r) => { if (!seen.has(r.id)) { seen.add(r.id); items.push({ r, kind: 'date', at: 0, due: false }); } });
     // 版本 572：盯時機的有新事件就列進來（按「完成」＝這些事件看過了，就沒有新事件、不會再列）
     allViews().forEach((r) => { if (r.watchHits && r.watchHits.length && !seen.has(r.id)) { seen.add(r.id); items.push({ r, kind: 'watch', at: 0, due: false }); } });
-    // 版本 585：中租合約快到期的列一次（按「完成」或記了通話就不再列，見 EXPIRY_LEAD）
-    allViews().forEach((r) => { if ((r.opp || []).includes('expiry') && r.expirySeen !== r.nextDate && r.dueDoneOn !== todayISO() && !seen.has(r.id)) { seen.add(r.id); items.push({ r, kind: 'expiry', at: 0, due: false }); } });
     // 到期的排最前，再來有時間的照時間，最後是只有日期的
     const hiringOf = (x) => Number((x.r.hiring && x.r.hiring.count) || 0);   // 104 有徵才的排前面、職缺多的先（版本 387）
     /*
@@ -1506,10 +1504,10 @@
     items.forEach(({ r, kind, due, mates = [] }) => {
       const row = el('div', { className: `remind-row ${due ? 'is-due' : ''} ${kind === 'date' ? 'is-today' : ''}` });
       // 排在別天的回撥：「2026/10/05 10:30」塞不進那一欄、會壓到名字，改成兩行「10/5」「10:30」
-      const time = el('b', { className: 'remind-time', textContent: kind === 'timed' ? remindTimeLabel(r.remindAt) : kind === 'watch' ? '新事件' : kind === 'expiry' ? '快到期' : '今天' });
+      const time = el('b', { className: 'remind-time', textContent: kind === 'timed' ? remindTimeLabel(r.remindAt) : kind === 'watch' ? '新事件' : '今天' });
       const openBtn = el('button', { className: 'remind-open', type: 'button', title: mates.length ? `同一組關係企業：${mates.map((m) => m.r.company).join('、')}` : '' }, [
         el('span', { className: 'remind-name' }, [document.createTextNode(r.company), mates.length ? el('span', { className: 'remind-mates', textContent: `＋${mates.length} 家關係企業` }) : '']),
-        el('span', { className: 'remind-meta', textContent: [kind === 'expiry' ? `📄 合約 ${regKindDateLabel(r.nextDate)} 到期・問續約` : '', r.watchHits && r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? `（還有 ${r.watchHits.length - 1} 件）` : ''}` : '', r.remindNote, r.keyman].filter(Boolean).join('　') }),
+        el('span', { className: 'remind-meta', textContent: [r.watchHits && r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? `（還有 ${r.watchHits.length - 1} 件）` : ''}` : '', r.remindNote, r.keyman].filter(Boolean).join('　') }),
       ]);
       openBtn.onclick = () => openDetail(r.id);
       const main = el('div', { className: 'remind-main' }, [openBtn]);
@@ -1525,7 +1523,7 @@
        * 下次聯絡日本身不動：那是使用者自己排的計畫，卡片上照樣看得到。
        */
       const doneToday = async () => {
-        const patchFor = (k, v) => ({ dueDoneOn: todayISO(), ...(k === 'timed' ? { remindAt: null, remindNote: '', remindSetAt: Date.now() } : {}), ...(k === 'expiry' ? { expirySeen: (v || r).nextDate } : {}) });
+        const patchFor = (k, v) => ({ dueDoneOn: todayISO(), ...(k === 'timed' ? { remindAt: null, remindNote: '', remindSetAt: Date.now() } : {}) });
         try {
           await saveState(r.id, { ...patchFor(kind), ...watchSeenPatch(r) });   // 版本 572：盯時機的按完成＝這些事件看過了
           // 收在底下的關係企業一起完成，不然按掉一家下一家又跳出來
@@ -1948,7 +1946,6 @@
     out.remindAt = (mine && mine.remindAt) || 0;
     // 提醒列上按過「完成」的那一天，當天就不再列出來（見 remindItems）
     out.dueDoneOn = (mine && mine.dueDoneOn) || '';
-    out.expirySeen = (mine && mine.expirySeen) || '';   // 中租合約快到期按過「完成」的那個到期日（版本 585）
     // 固定日期：使用者講明「這天一定要打」，照上限重排、挪到下個上班日、移到下週、關係企業連動都不動它
     out.pinDate = !!(mine && mine.pinDate && out.nextDate);
     // 冷名單：連續未接太多次自動移出每日名單（哪天移的）；打通一次就清掉
@@ -3653,19 +3650,11 @@
    * 成交回訪（版本 475）：詳細頁填了成交日，滿 3 個月（到半年為止）而且這段期間還沒聯絡過——回訪、請客戶介紹同業或上下游。
    * 禁止推廣的不算；7 天內本來就排了下次聯絡日的也不算（已經在行程上了）。
    */
-  const OPP_LABEL = { renew: '🔁 換約時機', expiry: '📄 中租合約快到期', fresh: '📈 有新變化', referral: '🤝 成交回訪', watch: '👁 盯時機' };
-  const OPP_HINT = { renew: '跟同業的動保 3 個月內到期、30 天沒聯絡', fresh: '標了無機會或久沒聯絡，之後又增資、遷址、換負責人', referral: '成交滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游', expiry: '中租往來的客戶，下次聯絡日（就是合約結束那天）前 60 天內、這段時間還沒聯絡過：先問續約、加碼', watch: '現在還不缺、之後可能缺的：平常不排、不吵，公開資料上有新事件才跳到今天要打' };
+  const OPP_LABEL = { renew: '🔁 換約時機', fresh: '📈 有新變化', referral: '🤝 成交回訪', watch: '👁 盯時機' };
+  const OPP_HINT = { renew: '跟同業的動保 3 個月內到期、30 天沒聯絡', fresh: '標了無機會或久沒聯絡，之後又增資、遷址、換負責人', referral: '成交滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游', watch: '現在還不缺、之後可能缺的：平常不排、不吵，公開資料上有新事件才跳到今天要打' };
   /** 備註裡的「104 徵才中：N 件」「104 徵才中（N 件）」→ { count }（版本 410：每週池經每日新名單或合併頁加進來的，沒有 Mac 寫的狀態） */
   const hiringFromNotes = (rec) => { const t = String((rec && rec.notesRaw) || ''); const m = /104 徵才中[：（]\s*(\d+) 件/.exec(t); const f = /徵財務主管[：（]([^\n；）]+)/.exec(t); const g = /徵 AI 人才[：（]([^\n；）]+)/.exec(t); return m ? { count: Number(m[1]), at: 0, fromNotes: true, fin: f ? f[1].trim() : '', ai: g ? g[1].trim() : '' } : null; };
-  const OPP_ORDER = ['renew', 'expiry', 'fresh', 'referral', 'watch'];
-  /*
-   * 中租合約快到期（版本 585；使用者 2026/12/20「照你說的做」：到期提醒）。
-   * 不另外做到期欄位：使用者跟中租其他單位往來的客戶（往來情形＝中租往來），「下次聯絡日」本來就填合約結束那天（2026/12/05 他說的）。
-   * 以前要等到那一天才跳出來，續約、加碼都太晚；現在提早 EXPIRY_LEAD 天，在「今天要打」列一次、名單上方「時機」多一顆籤。
-   * 這段時間記過通話、或在今天要打按了「完成」就不再提醒（記在 expirySeen，同步；改了下次聯絡日會再提醒一次新的日期）。
-   * 只是提醒：不改下次聯絡日、不改狀態。到期前 7 天內照舊由下次聯絡日自己排。
-   */
-  const EXPIRY_LEAD = 60;
+  const OPP_ORDER = ['renew', 'fresh', 'referral', 'watch'];
   /** 標案的決標日（Pcc.lookup 的 ym：y／m／d）→ 'YYYY-MM-DD'、'2026/10/27'；元 → '4,932 萬' */
   const awardIso = (a) => (a && a.ym && a.ym.d ? `${a.ym.y}-${String(a.ym.m).padStart(2, '0')}-${String(a.ym.d).padStart(2, '0')}` : '');
   const awardDateLabel = (a) => (a && a.ym ? `${a.ym.y}/${String(a.ym.m).padStart(2, '0')}${a.ym.d ? `/${String(a.ym.d).padStart(2, '0')}` : ''}` : '');
@@ -3902,7 +3891,6 @@
     if (r.nextDate && r.nextDate < today) return [];   // 逾期的本來就在待打清單上
     const out = [];
     const sinceLast = r.lastDate ? -dayDiff(r.lastDate) : Infinity;
-    if (r.dealingKind === 'active' && r.nextDate && r.nextDate <= addDays(today, EXPIRY_LEAD) && !(r.lastDate && r.lastDate >= addDays(r.nextDate, -EXPIRY_LEAD))) out.push('expiry');
     const peer = (r.chattel || []).find((c) => c.days != null && c.days >= 0 && c.days <= 92 && window.Chattel && window.Chattel.isPeerCase(c));
     if (peer && sinceLast >= 30) { out.push('renew'); r.oppRenew = peer; }
     // 長期追蹤中的（版本 496）跟標了無機會的一樣：等的就是情況變了，有增資、遷址、換負責人就提早提醒，不用等到排的那天
@@ -3935,7 +3923,6 @@
   /** 卡片、提醒列上的一句話：「新鑫 2026/12 到期」「增資 9/16」 */
   function oppText(r, kind) {
     if (kind === 'referral' && r.dealWon) return `${dateLabel(r.dealWon)} 成交`;
-    if (kind === 'expiry' && r.nextDate) return `中租合約 ${dateLabel(r.nextDate)} 到期（還有 ${dayDiff(r.nextDate)} 天）`;
     if (kind === 'watch') return r.watchHits && r.watchHits.length ? watchHitText(r.watchHits[0]) : '等新事件';
     if (kind === 'renew' && r.oppRenew) return `${window.Chattel.lenderShort(r.oppRenew.lender.name)} ${String(r.oppRenew.end || '').slice(0, 7)} 到期`;
     if (kind === 'fresh' && r.oppFresh) {
@@ -4418,7 +4405,6 @@
     const talk = lastTalkDate(v);
     const ago = talk ? -dayDiff(talk) : -1;
     if (ago >= 0 && ago <= WARM_DAYS) return [1, -ago];
-    if (x.kind === 'expiry') return [2, 0];   // 中租合約快到期（版本 585）：跟盯時機「要用錢的事」同一層
     if (v.watchHits && v.watchHits.length) return [2, v.watchHits.some(watchMoneyHit) ? 0 : 1];
     if (!talk && (v.outcome === 'new' || v.outcome === 'noanswer')) {
       if (/^每日新名單/.test(String(v.source || ''))) return [4, 0];
@@ -6036,7 +6022,7 @@
     // 「隱藏中租往來」對往來情形那組不算（家數照樣看得到）；自己在篩選點了「中租往來」就不藏，不然點了會是空的
     // 但下次聯絡日到了（今天或逾期、今天還沒在提醒列按完成）的照樣列（使用者：藏起來的到期了不能漏打）
     // 成交回訪（版本 475）也照樣列：成交的客戶多半就是中租往來，藏起來就看不到要回訪的
-    if (state.hideDealing && r.dealingKind === 'active' && skip !== 'relation' && !state.filters.relation.has('active') && !dealingDue(r) && !(r.opp || []).some((k) => k === 'referral' || k === 'expiry')) return false;
+    if (state.hideDealing && r.dealingKind === 'active' && skip !== 'relation' && !state.filters.relation.has('active') && !dealingDue(r) && !(r.opp || []).some((k) => k === 'referral')) return false;
     for (const key of Object.keys(FACET_VALUE)) {
       if (key === skip) continue;
       if (f[key].size && !facetHas(f[key], FACET_VALUE[key](r))) return false;
