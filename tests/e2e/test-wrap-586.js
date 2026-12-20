@@ -2,7 +2,8 @@
 //   1. 吉祥物：離右邊遠一點不被切到；去背貼紙圈進來的深色背景邊自動修掉（只改顯示）
 //   2. 找名單合併頁的關鍵字欄有字就不管篩選（含成立太老、藏起來的），字清掉恢復
 //   3. 一次性拿掉兩則不算拜訪的「約到拜訪」（只取消勾，紀錄留著；只跑一次）
-//   4. 打完自動接下一通照「今天要打」的先後、過總機小卡、中租合約快到期提醒
+//   4. 打完自動接下一通照「今天要打」的先後、過總機小卡
+// 版本 586（使用者 2026/12/20「這個會混淆我」「請拿掉」）：中租合約快到期整個拿掉，這裡改成驗它不再出現。
 // 全部假資料。
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -21,8 +22,8 @@ const FAC=csv('統編,名稱,地址,行業代號,行業,成立日期,登記年�
 const IDX=(f)=>JSON.stringify({generatedAt:'2026-10-02T20:00:00.000Z',cities:['新北市'],months:12,total:3,withPhone:1,latestYm:'2026/09',files:[{path:f,rows:3}]});
 const mk=(id,company,extra)=>({id,source:'A.csv',company,aliases:[],taxId:'',grade:'',founded:'2018',capital:'15,000',phoneRaw:'02-2222-333'+id,phones:[{digits:'022222333'+id,ext:'',note:''}],owner:'',keyman:'',industry:'',address:'新北市新莊區中正路'+id+'號',city:'新北市',district:'新莊區',notesRaw:'',timeline:[],outcome:'new',nextDate:TODAY,lastDate:'',addedDate:'2026-09-01',importedAt:1,...extra});
 const SEED=[
-  mk('1','甲一有限公司'),
-  mk('2','乙二有限公司',{owner:'王大明',outcome:'contacted',nextDate:'2026-11-04',lastDate:'2026-08-01',notesRaw:'2026/08/01 本餘 300 萬，合約到期再談'}),   // 中租往來、下次聯絡日＝合約結束（30 天後）
+  mk('1','甲一有限公司',{owner:'王大明'}),
+  mk('2','乙二有限公司',{outcome:'contacted',nextDate:'2026-11-04',lastDate:'2026-08-01',notesRaw:'2026/08/01 本餘 300 萬，合約到期再談'}),   // 中租往來、下次聯絡日＝合約結束（30 天後）→ 版本 586 起不再提早列
   mk('3','丙三有限公司',{outcome:'contacted',lastDate:'2026-09-30'}),   // 5 天前講過話 → 今天要打第一個
   mk('4','丁四有限公司',{outcome:'contacted',nextDate:'2026-12-31',lastDate:'2026-08-01',notesRaw:'2026/08/01 本餘 100 萬'}),   // 中租往來、還很久 → 不提醒
 ];
@@ -43,7 +44,7 @@ const FIX_UID='108fca0c-fdbb-4ed2-8308-6c0b44454fdc', FIX_UID2='01085282-9118-45
  await pg.goto('http://localhost:9585/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
  await pg.evaluate(async([recs,u1,u2])=>{ await window.Store.saveRecords(recs); const now=Date.now();
    await window.Store.addLog({recordId:'3',date:'2026-09-30',text:'老闆說月底再聊',outcome:'contacted',who:'boss',createdAt:now-90000});
-   await window.Store.addLog({recordId:'2',date:'2026-07-01',text:'總機說老闆出國',outcome:'contacted',who:'desk',createdAt:now-80000});
+   await window.Store.addLog({recordId:'1',date:'2026-07-01',text:'總機說老闆出國',outcome:'contacted',who:'desk',createdAt:now-80000});
    // 一則只是去收件、卻勾了約到拜訪；一則同 uid 名單但沒勾；一則真的拜訪
    await window.Store.addLog({recordId:'4',uid:u1,date:'2026-10-01',text:'去收件蓋章',outcome:'contacted',meeting:true,meetingDate:'2026-10-01',createdAt:now-70000});
    await window.Store.addLog({recordId:'4',uid:u2,date:'2026-10-01',text:'順路',outcome:'contacted',createdAt:now-60000});
@@ -59,22 +60,20 @@ const FIX_UID='108fca0c-fdbb-4ed2-8308-6c0b44454fdc', FIX_UID2='01085282-9118-45
  const f2=await pg.evaluate(()=>window.visitFixRev585());
  chk(f1===1 && f2===0 && fx.meet===false && fx.date==='' && fx.text==='去收件蓋章' && fx.real && fx.pref==='585' && fx.week===v0-1, `收件那則的約到拜訪拿掉（紀錄文字留著）、真的拜訪不動、本週少一場、只跑一次：${JSON.stringify({v0,f1,f2,...fx})}`);
 
- // ── 4c. 中租合約快到期 ──
+ // ── 4c. 中租合約快到期已拿掉（版本 586）──
  const ord=await pg.evaluate(()=>window.todayOrder());
- chk(ord.map(x=>x.id).join(',')==='3,2,1' && ord[1].kind==='expiry' && ord[1].tier===2 && !ord.some(x=>x.id==='4'), `今天要打：14 天內談過的 → 中租合約快到期 → 其他；還很久的不列：${JSON.stringify(ord)}`);
- const row=pg.locator('#remindBar .remind-row:has-text("乙二")');
- const rt=(await row.textContent()).replace(/\s+/g,' ');
- chk(/快到期/.test(rt) && /合約 11\/4 到期・問續約/.test(rt), `提醒列寫合約哪天到期、還有幾天：${rt}`);
- chk(await pg.evaluate(()=>!!document.querySelector('#oppBar [data-opp="expiry"]')), '名單上方的時機多一顆「中租合約快到期」');
+ chk(ord.map(x=>x.id).join(',')==='3,1' && !ord.some(x=>x.kind==='expiry'), `今天要打：14 天內談過的 → 其他；中租往來合約快到的不再提早列：${JSON.stringify(ord)}`);
+ chk(!/快到期/.test(await pg.textContent('#remindBar')), '提醒列沒有「快到期」');
+ chk(await pg.evaluate(()=>!document.querySelector('#oppBar [data-opp="expiry"]')), '名單上方的時機沒有「中租合約快到期」那顆籤');
 
  // ── 4a. 打完自動接下一通：照今天要打的先後，詳細頁最上面寫還有幾家 ──
  await pg.locator('#remindBar .remind-row:has-text("丙三") .remind-open').click(); await pg.waitForSelector('#drawerBody h2');
  chk(await pg.locator('#drawerBody .next-hint').count()===0, '自己點開的沒有「接著打」那行');
  await pg.click('#drawerBody .who-ask button[data-k="boss"]'); await pg.fill('#drawerBody .logform textarea','老闆說下週再談');
  await pg.click('#drawerBody button:has-text("儲存紀錄")');
- await pg.waitForFunction(()=>/乙二/.test((document.querySelector('#drawerBody h2')||{}).textContent||''),null,{timeout:5000}).catch(()=>{});
+ await pg.waitForFunction(()=>/甲一/.test((document.querySelector('#drawerBody h2')||{}).textContent||''),null,{timeout:5000}).catch(()=>{});
  const nx=await pg.evaluate(()=>({ h:document.querySelector('#drawerBody h2').textContent, hint:(document.querySelector('#drawerBody .next-hint')||{}).textContent||'' }));
- chk(/乙二/.test(nx.h) && /今天要打還有 2 家/.test(nx.hint), `存完開的是今天要打的下一家（合約快到期的乙二，不是名單畫面上的甲一），最上面寫還有幾家：${JSON.stringify(nx)}`);
+ chk(/甲一/.test(nx.h) && /今天要打還有 1 家/.test(nx.hint), `存完開的是今天要打的下一家，最上面寫還有幾家：${JSON.stringify(nx)}`);
 
  // ── 4b. 過總機小卡 ──
  chk(await pg.locator('#drawerBody .desk-card').count()===0, '還沒按誰接的不出小卡');
@@ -85,13 +84,6 @@ const FIX_UID='108fca0c-fdbb-4ed2-8308-6c0b44454fdc', FIX_UID2='01085282-9118-45
  chk(await pg.locator('#drawerBody .desk-card').count()===0, '改按老闆，小卡收起來');
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
  await pg.evaluate(()=>{ const d=document.querySelector('#drawer'); if(d && !d.hidden) document.querySelector('#drawer .drawer-close').click(); }); await pg.waitForTimeout(200);
- // 提醒列按「完成」：這個到期日不再提醒，下次聯絡日不動
- await pg.locator('#remindBar .remind-row:has-text("乙二") button:has-text("完成")').click(); await pg.waitForTimeout(400);
- const ex=await pg.evaluate(async()=>{ await new Promise(r=>setTimeout(r,200)); const s=await window.Store.getState('2'); return { seen:s&&s.expirySeen, next:s&&s.nextDate, ord:window.todayOrder().map(x=>x.id).join(',') }; });
- chk(ex.seen==='2026-11-04' && !/2/.test(ex.ord) && ex.next!=='', `按完成記下這個到期日、不再列，下次聯絡日沒被改：${JSON.stringify(ex)}`);
- const ex2=await pg.evaluate(async()=>{ window.__now+=86400000; await new Promise(r=>setTimeout(r,100)); return window.todayOrder().map(x=>x.id).join(','); });
- chk(!/2/.test(ex2), `隔天也不再列：${ex2}`);
- await pg.evaluate(()=>{ window.__now-=86400000; });
 
  // ── 2. 找名單合併頁：關鍵字欄有字就不管篩選 ──
  await pg.click('.tab[data-tab="sources"]'); await pg.waitForSelector('#paneMix .mix-card',{timeout:20000}); await pg.waitForTimeout(600);
