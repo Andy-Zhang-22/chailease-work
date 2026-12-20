@@ -1845,3 +1845,130 @@ html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cub
   .dp-why p { padding-right: 0; }
 }
 @media print { .detail-poster { box-shadow: none; background: none; } }
+
+/* 寬螢幕版面（版本 588；使用者 2026/12/20「都做」第五項）：螢幕夠寬時，三格海報（和點開的本週拜訪、出發提醒）放左邊，
+   「今天要打」放右邊並排，一眼看完；其他照舊在下面整排。手機、筆電窄螢幕不變。 */
+@media (min-width: 1360px) {
+  .layout:not(.filters-open) > .content { max-width: 1500px; }
+  .layout:not(.filters-open) #paneList { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto auto auto 1fr; column-gap: 24px; align-items: start; }
+  .layout:not(.filters-open) #paneList > * { grid-column: 1 / -1; }
+  .layout:not(.filters-open) #paneList > #hudBar { grid-column: 1; grid-row: 1; }
+  .layout:not(.filters-open) #paneList > #visitGoalBar { grid-column: 1; grid-row: 2; }
+  .layout:not(.filters-open) #paneList > #departBar { grid-column: 1; grid-row: 3; }
+  .layout:not(.filters-open) #paneList > #remindBar { grid-column: 2; grid-row: 1 / span 4; margin-top: 4px; }
+  .layout:not(.filters-open) #paneList:has(> #remindBar[hidden]) { display: block; }   /* 今天沒有要打的就照原本一整排 */
+}
+
+/* 頁首天氣跟著真的天氣走（版本 588，assets/js/weather.js）：下雨下雨絲、吉祥物撐傘；陰天飄雲；雷雨偶爾閃一下。
+   天色換成雨天的灰藍紫，一樣是亮的、不用黑。雨絲與雲是真元素，只動 transform／opacity */
+:root[data-weather="rain"], :root[data-weather="storm"] { --sky: linear-gradient(90deg, #4f63a6, #5f7cb6 38%, #8a84c4 70%, #b892c6); }
+:root[data-weather="cloud"] .topbar::before { opacity: .55; }
+:root[data-weather="rain"] .topbar::before, :root[data-weather="storm"] .topbar::before { opacity: 0; }
+.wx { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: layout paint; }
+.wx i { position: absolute; display: block; will-change: transform; backface-visibility: hidden; }
+.wx-cloud { left: var(--x); top: var(--y); width: 92px; height: 30px; transform: scale(var(--s)); opacity: .9;
+  background: radial-gradient(circle at 28% 70%, #fff 0 13px, transparent 14px), radial-gradient(circle at 52% 42%, #fff 0 17px, transparent 18px), radial-gradient(circle at 76% 68%, #fff 0 12px, transparent 13px);
+  filter: drop-shadow(1.5px 1.5px 0 rgba(42, 23, 80, .35)); animation: wx-cloud var(--d) linear infinite alternate; }
+:root[data-weather="rain"] .wx-cloud, :root[data-weather="storm"] .wx-cloud { opacity: .75; filter: drop-shadow(1.5px 1.5px 0 rgba(42, 23, 80, .45)) saturate(.6); }
+@keyframes wx-cloud { from { transform: translate3d(-30px, 0, 0) scale(var(--s)); } to { transform: translate3d(60px, 0, 0) scale(var(--s)); } }
+.wx-drop { left: var(--x); top: -18px; width: 2px; height: 14px; border-radius: 2px; background: linear-gradient(#fff0, #e6f3ff); transform: rotate(14deg); animation: wx-drop var(--d) linear var(--l) infinite; }
+@keyframes wx-drop { from { transform: translate3d(0, 0, 0) rotate(14deg); } to { transform: translate3d(-22px, 96px, 0) rotate(14deg); } }
+.wx-flash { inset: 0; background: #fffbe6; opacity: 0; animation: wx-flash 9s linear infinite; }
+@keyframes wx-flash { 0%, 91%, 93.5%, 100% { opacity: 0; } 92%, 94% { opacity: .55; } }
+/* 吉祥物撐傘 */
+:root[data-weather="rain"] .mascot::before, :root[data-weather="storm"] .mascot::before { content: ""; position: absolute; z-index: 1; left: 50%; top: -6px; width: 50px; height: 50px; margin-left: -14px; background: var(--wx-umb) center / contain no-repeat; transform: rotate(14deg); transform-origin: 30% 90%; pointer-events: none; }
+:root[data-weather="rain"] .mascot.is-empty::before, :root[data-weather="storm"] .mascot.is-empty::before { top: -30px; width: 38px; height: 38px; margin-left: -8px; }
+@media (max-width: 600px) { :root[data-weather="rain"] .mascot::before, :root[data-weather="storm"] .mascot::before { width: 42px; height: 42px; margin-left: -12px; } }
+.no-motion .wx i { animation: none !important; }
+.no-motion .wx-drop { opacity: .7; transform: translate3d(-8px, 30px, 0) rotate(14deg); }
+@media (prefers-reduced-motion: reduce) { .wx i { animation: none !important; } .wx-drop { transform: translate3d(-8px, 30px, 0) rotate(14deg); } .wx-flash { display: none; } }
+@media print { .wx { display: none; } }
+
+/* 行事曆旅遊手帳（版本 588）：選到那天每場拜訪一張拍立得，去過的蓋「到此一遊」章 */
+.jr-strip { display: flex; gap: 14px; overflow-x: auto; padding: 10px 6px 14px; margin: 4px -6px 8px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.jr-card { position: relative; flex: 0 0 132px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 10px; background: #fff; border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--primary); transform: rotate(var(--r, 0deg)); font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.jr-card:hover { transform: rotate(0deg) translateY(-2px); }
+.jr-photo { position: relative; display: block; height: 92px; overflow: hidden; border: 2px solid var(--ink); background: linear-gradient(180deg, hsl(var(--h), 90%, 88%) 0 58%, #ffe3a8 58% 70%, hsl(calc(var(--h) + 150), 60%, 72%) 70%); }
+.jr-photo img { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; transform: translate(-50%, -54%); }
+.jr-photo small { position: absolute; left: 4px; bottom: 3px; padding: 0 5px; font-size: 11px; font-weight: 800; background: #fff; border: 1.5px solid var(--ink); }
+.jr-cap { display: block; font-size: 13px; font-weight: 700; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.jr-cap b { display: block; font-size: 12px; font-style: italic; color: var(--primary); }
+.jr-card.is-done .jr-photo { filter: saturate(.8); }
+.jr-stamp { position: absolute; right: -8px; top: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 70px; height: 70px; border-radius: 50%; border: 3px double #d6336c; color: #d6336c; background: rgba(255, 255, 255, .55); transform: rotate(-16deg); pointer-events: none; }
+.jr-stamp b { font-size: 13px; font-weight: 900; letter-spacing: 1px; }
+.jr-stamp small { font-size: 10px; font-weight: 800; }
+.jr-card.is-new .jr-stamp { animation: jr-press .5s cubic-bezier(.3, 1.5, .5, 1) .3s both; }
+@keyframes jr-press { from { transform: rotate(-16deg) scale(1.9); opacity: 0; } to { transform: rotate(-16deg) scale(1); opacity: 1; } }
+@media (max-width: 600px) { .jr-card { flex-basis: 118px; } .jr-photo { height: 80px; } }
+.no-motion .jr-card.is-new .jr-stamp { animation: none; }
+@media (prefers-reduced-motion: reduce) { .jr-card.is-new .jr-stamp { animation: none; } }
+@media print { .jr-strip { display: none; } }
+
+/* 找名單尋寶地圖（版本 588）：合併頁像一張藏寶圖——卡片旁一條虛線小路，每家插小旗子（顏色＝哪一種需求證據） */
+.mix-flags { display: inline-flex; gap: 1px; margin-right: 4px; vertical-align: -3px; }
+.mix-flag { position: relative; display: inline-block; width: 15px; height: 20px; flex: none; }
+.mix-flag::before { content: ""; position: absolute; left: 2px; top: 1px; bottom: 0; width: 2px; background: var(--ink); border-radius: 1px; }
+.mix-flag::after { content: ""; position: absolute; left: 4px; top: 1px; width: 11px; height: 9px; background: var(--fl, #fff); clip-path: polygon(0 0, 100% 50%, 0 100%); filter: drop-shadow(0 0 .6px var(--ink)) drop-shadow(0 0 .6px var(--ink)); }
+.mix-flag.is-A { --fl: #ff5c98; } .mix-flag.is-B { --fl: #22bdb6; } .mix-flag.is-C { --fl: #ffc93c; } .mix-flag.is-D { --fl: #8b5cf6; } .mix-flag.is-none { --fl: #fff; }
+#mix-cards > .mix-card:nth-child(-n+6) .mix-flag::after { transform-origin: 0 50%; animation: mix-flap 1.6s ease-in-out infinite alternate; }
+.mix-card .mix-flag:nth-child(2)::after { animation-delay: -.5s; } .mix-card .mix-flag:nth-child(3)::after { animation-delay: -1s; }
+@keyframes mix-flap { from { transform: scaleX(1); } to { transform: scaleX(.78) skewY(6deg); } }
+.mix-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 8px; font-size: 12px; color: var(--muted); }
+.mix-legend span { display: inline-flex; align-items: center; gap: 2px; }
+#mix-cards { position: relative; }
+#mix-cards::before { content: ""; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 0; border-left: 3px dashed rgba(122, 69, 214, .35); pointer-events: none; }
+@media (max-width: 600px) { #mix-cards::before { left: -9px; } }
+.no-motion .mix-card .mix-flag::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .mix-card .mix-flag::after { animation: none; } }
+@media print { #mix-cards::before, .mix-legend { display: none; } }
+
+/* 找名單載入中像攤開一張藏寶圖（版本 588）：四摺羊皮紙從中間往兩邊一摺一摺翻開，底下就是藏寶圖上開的小車。只動 transform */
+.load-scene .ls-fold { z-index: 3; top: 0; bottom: 0; left: calc(var(--k) * 25%); width: 25.5%; background: linear-gradient(90deg, #f3d9a4, #fbe7bf 40%, #f0d29a); border-right: 1.5px dashed rgba(42, 23, 80, .35);
+  animation: ls-unfold .45s cubic-bezier(.4, .1, .3, 1) .35s both; }
+.load-scene .ls-fold:nth-child(1), .load-scene .ls-fold:nth-child(2) { transform-origin: 0 50%; }
+.load-scene .ls-fold:nth-child(2), .load-scene .ls-fold:nth-child(3) { animation-delay: .1s; }
+.load-scene .ls-fold:nth-child(3), .load-scene .ls-fold:nth-child(4) { transform-origin: 100% 50%; }
+@keyframes ls-unfold { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.no-motion .load-scene .ls-fold { display: none; }
+@media (prefers-reduced-motion: reduce) { .load-scene .ls-fold { display: none; } }
+
+/* 沉浸感：今日任務字卡、約到拜訪＝任務完成（版本 588）。全部自己畫的字卡，不用任何遊戲的字樣或標誌 */
+.rt-head .rt-mission { display: inline-block; padding: 2px 14px 2px 10px; background: var(--ink); color: #ffd978; transform: skewX(-10deg); letter-spacing: 2px; animation: rt-mission-in .55s cubic-bezier(.2, .9, .3, 1.2) .5s both; }
+@keyframes rt-mission-in { from { transform: translate3d(-40px, 0, 0) skewX(-10deg); opacity: 0; } to { transform: skewX(-10deg); opacity: 1; } }
+.rt-done { position: fixed; z-index: 2002; left: 0; right: 0; top: 34vh; display: flex; justify-content: center; pointer-events: none; }
+.rt-done-band { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 12px 16px 14px; background: linear-gradient(90deg, rgba(255, 92, 152, .96), rgba(255, 138, 60, .96) 55%, rgba(255, 201, 60, .96)); border-top: 4px solid var(--ink); border-bottom: 4px solid var(--ink); color: #fff; text-align: center;
+  animation: rt-done 1.9s cubic-bezier(.2, .8, .2, 1) both; }
+.rt-done-band small { font-size: 13px; font-weight: 800; letter-spacing: 3px; color: var(--ink); }
+.rt-done-band b { font-size: 46px; line-height: 1.05; font-weight: 900; font-style: italic; letter-spacing: 4px; text-shadow: 3px 3px 0 var(--ink); }
+.rt-done-band span { font-size: 14px; font-weight: 800; padding: 2px 10px; background: #fff; color: var(--ink); border: 2px solid var(--ink); }
+@keyframes rt-done { 0% { transform: translate3d(-100%, 0, 0) skewY(-3deg); } 18% { transform: translate3d(0, 0, 0) skewY(-3deg); } 82% { transform: translate3d(0, 0, 0) skewY(-3deg); opacity: 1; } 100% { transform: translate3d(100%, 0, 0) skewY(-3deg); opacity: .6; } }
+@media (max-width: 600px) { .rt-done-band b { font-size: 36px; } .rt-done-band span { font-size: 12px; } }
+.rt-done.is-calm .rt-done-band, .no-motion .rt-head .rt-mission { animation: none; }
+@media (prefers-reduced-motion: reduce) { .rt-done-band, .rt-head .rt-mission { animation: none; } }
+
+/* 沉浸感：三格海報裡的小街（版本 588，weather.js street）：路燈、霓虹、車子、機車、路人；傍晚起天色暗一點、燈慢慢亮（--dusk） */
+.hud-cell > .street { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; contain: layout paint; }
+.street i { position: absolute; display: block; background-position: center; background-size: contain; background-repeat: no-repeat; backface-visibility: hidden; }
+.st-tint { inset: 0; background: linear-gradient(180deg, rgba(48, 30, 140, .55), rgba(48, 30, 140, .15)); opacity: var(--dusk, 0); transition: opacity 3s; }
+.st-lamp { left: var(--x); bottom: 2px; width: 14px; height: 34px; background-image: var(--st-lamp); }
+.st-lamp::after { content: ""; position: absolute; left: 2px; top: -8px; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 240, 160, .95) 0 22%, rgba(255, 217, 120, .4) 45%, transparent 70%); opacity: clamp(0, calc(var(--dusk, 0) * 1.6 - var(--i) * .15), 1); transition: opacity 3s; }
+.st-neon { left: var(--x); top: 14px; width: 34px; height: 17px; background-image: var(--st-neon); opacity: calc(.35 + var(--dusk, 0) * .65); }
+.st-neon::after { content: ""; position: absolute; inset: -4px; border-radius: 7px; box-shadow: 0 0 9px 3px rgba(255, 92, 152, .85); opacity: var(--dusk, 0); animation: st-flick 7s steps(1) infinite; }
+@keyframes st-flick { 0%, 100% { opacity: var(--dusk, 0); } 46% { opacity: 0; } 48% { opacity: var(--dusk, 0); } }
+.st-lane { left: 0; right: 0; bottom: 3px; height: 20px; will-change: transform; animation: st-go var(--d) linear var(--l) infinite; }
+.st-lane.is-back { animation-name: st-back; }
+.st-v { left: 0; bottom: 0; }
+.st-lane.is-back .st-v { transform: scaleX(-1); }
+.st-car { width: 36px; height: 15px; background-image: var(--st-car); }
+.st-car::after { content: ""; position: absolute; right: -16px; top: 4px; width: 18px; height: 8px; background: linear-gradient(90deg, rgba(255, 246, 201, .95), transparent); clip-path: polygon(0 30%, 100% 0, 100% 100%, 0 70%); opacity: var(--dusk, 0); }
+.st-bike { width: 22px; height: 17px; background-image: var(--st-bike); }
+.st-walk { width: 9px; height: 18px; background-image: var(--st-walk); }
+@keyframes st-go { from { transform: translate3d(-40px, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
+@keyframes st-back { from { transform: translate3d(100%, 0, 0); } to { transform: translate3d(-40px, 0, 0); } }
+/* 晚上的天色：深一點的紫藍，還是有顏色、不是黑的 */
+:root[data-sky="night"] { --sky: linear-gradient(90deg, #33308f, #56309e 38%, #9a2f92 70%, #e0587c); }
+@media (max-width: 720px) { .st-lamp { height: 26px; width: 11px; } .st-neon { width: 26px; height: 13px; } .st-car { width: 28px; height: 12px; } .st-bike { width: 17px; height: 13px; } .st-walk { height: 14px; width: 7px; } }
+.no-motion .street i, .no-motion .street i::after { animation: none !important; }
+.no-motion .st-lane { display: none; }
+@media (prefers-reduced-motion: reduce) { .street i, .street i::after { animation: none !important; } .st-lane { display: none; } }
+@media print { .street { display: none; } }
