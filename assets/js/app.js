@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261220-581';
+  const APP_VERSION = '20261220-582';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -978,6 +978,139 @@
     );
     $('#editor').hidden = false;
   }
+  /*
+   * 出門小幫手（版本 582，使用者 2026/12/20 問「還有什麼東西能做？」，三樣「三樣都做」）：
+   *   1. 拜訪跳島地圖：本月拜訪目標畫成一串小島（跟「本月 N/目標」同一個算法、同一個可改的目標），每約到一場吉祥物往前跳一島；
+   *      接下來要去的那幾場，同一區還有誰可以順路約（沿用詳細頁「附近可以順訪的」那份名單）。放在「本週拜訪」那張卡裡。
+   *   2. 黃金時段：用「誰接的」那排按鈕記下來的紀錄，算星期幾、幾點老闆最常自己接。資料不夠（GOLD_MIN 通）只寫還在累積，不下結論。
+   *   3. 出門前小卡：約到拜訪的公司，把歷次紀錄整理成一張十秒看得完的卡（誰接過、上次結果、講過什麼、他說過哪句）。
+   * 都只是整理既有的紀錄來看：不寫資料、不改狀態、不動排序。
+   */
+  const GOLD_MIN = 30;        // 有按「誰接的」的通話滿幾通才開始算
+  const GOLD_SLOT_MIN = 4;    // 一個時段（星期幾＋幾點）至少幾通才列入
+  const GOLD_WD = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+  /** 黃金時段：{ n, need, slots: [{ wd, h, n, boss, rate }], rate, now } */
+  function goldenHours(nowDate) {
+    const slots = new Map(); let n = 0; let boss = 0;
+    for (const l of state.logs || []) {
+      if (!l || isNoteLog(l) || !WHO[l.who] || !l.createdAt) continue;
+      const d = new Date(l.createdAt);
+      // 事後補記的不算：要是紀錄那天當下記的、而且在上班時段
+      if (isoOf(d) !== l.date) continue;
+      const h = d.getHours();
+      if (h < 8 || h > 18) continue;
+      const k = `${d.getDay()}|${h}`;
+      const s = slots.get(k) || { wd: d.getDay(), h, n: 0, boss: 0 };
+      s.n += 1; n += 1;
+      if (l.who === 'boss') { s.boss += 1; boss += 1; }
+      slots.set(k, s);
+    }
+    const rate = n ? boss / n : 0;
+    if (n < GOLD_MIN) return { n, need: GOLD_MIN, slots: [], rate, now: null };
+    const best = [...slots.values()].map((s) => ({ ...s, rate: s.boss / s.n }))
+      .filter((s) => s.n >= GOLD_SLOT_MIN && s.boss >= 2 && s.rate >= rate * 1.3)
+      .sort((a, b) => b.rate - a.rate || b.n - a.n || a.wd - b.wd || a.h - b.h).slice(0, 3);
+    const t = nowDate || new Date();
+    return { n, need: GOLD_MIN, slots: best, rate, now: best.find((s) => s.wd === t.getDay() && s.h === t.getHours()) || null };
+  }
+  const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  window.goldenHours = goldenHours;   // 測試用
+  function renderGolden() {
+    const hud = $('#hudBar');
+    if (!hud) return null;
+    let line = $('#goldenLine');
+    const g = goldenHours();
+    if (!g.n) { if (line) line.remove(); return g; }
+    if (!line) { line = el('div', { id: 'goldenLine', className: 'golden-line' }); hud.after(line); }
+    const slot = (s) => `${GOLD_WD[s.wd]} ${s.h} 點`;
+    const txt = g.n < g.need ? `⏰ 黃金時段還在累積：已記 ${g.n}/${g.need} 通（存紀錄時按「誰接的」就會算）`
+      : !g.slots.length ? `⏰ 已記 ${g.n} 通，還看不出老闆特別常接的時段`
+        : g.now ? `⏰ 現在是黃金時段！${slot(g.now)}老闆最常自己接（${g.now.n} 通接到 ${g.now.boss} 通）`
+          : `⏰ 老闆最常自己接：${g.slots.map((s) => `${slot(s)}（${s.n} 通接 ${s.boss}）`).join('、')}`;
+    if (line.textContent !== txt) line.textContent = txt;
+    line.classList.toggle('is-now', !!g.now);
+    line.title = g.n >= g.need ? `全部 ${g.n} 通裡老闆自己接的佔 ${Math.round(g.rate * 100)}%；一個時段至少 ${GOLD_SLOT_MIN} 通才列` : '';
+    return g;
+  }
+  /** 接下來要去的拜訪（還沒去的），最多 n 場：[{ date, x }] */
+  function upcomingVisits(n) {
+    const today = todayISO(); const out = [];
+    const map = calEvents();
+    [...map.keys()].filter((d) => d >= today).sort().forEach((d) => (map.get(d) || []).forEach((x) => { if (x.kind === 'visit' && !x.done && out.length < n) out.push({ date: d, x }); }));
+    return out;
+  }
+  /** 跳島地圖：放進「本週拜訪」那張卡 */
+  function islandMap(p) {
+    const ym = todayISO().slice(0, 7);
+    const list = visitTally().filter((x) => x.date.slice(0, 7) === ym);
+    const done = list.filter((x) => x.done).length;
+    const wrap = el('div', { className: 'isle-map' });
+    wrap.append(el('div', { className: 'isle-cap' }, [
+      el('b', { textContent: '🏝 本月跳島' }),
+      el('span', { textContent: p.month >= p.goalMonth ? `${p.month} 場，達標了！` : `第 ${p.month} 島／${p.goalMonth} 島，再 ${p.goalMonth - p.month} 場到終點` }),
+    ]));
+    if (window.Effects && window.Effects.islands) wrap.append(window.Effects.islands({ n: p.month, done, goal: p.goalMonth }));
+    const next = upcomingVisits(3);
+    if (next.length) {
+      const box = el('div', { className: 'isle-next' });
+      next.forEach(({ date, x }) => {
+        const near = nearbyCustomers(x.v).filter((y) => y.tier <= 2).slice(0, 3);
+        const row = el('div', { className: 'isle-row' }, [
+          el('button', { className: 'link-btn isle-co', type: 'button', textContent: `${calMd(date)} ${x.time ? `${x.time} ` : ''}${shortCo(x.v.company)}${x.v.district ? `（${x.v.district}）` : ''}`, onclick: () => openDetail(x.v.id) }),
+          el('button', { className: 'btn btn-tiny isle-brief', type: 'button', textContent: '🧳 出門前小卡', onclick: () => openBrief(x.v, x) }),
+        ]);
+        box.append(row);
+        if (near.length) {
+          const nr = el('div', { className: 'isle-near' }, [el('span', { className: 'muted', textContent: '同區可以順路約：' })]);
+          near.forEach((y) => nr.append(el('button', { className: 'link-btn', type: 'button', textContent: shortCo(y.v.company), onclick: () => openDetail(y.v.id) })));
+          box.append(nr);
+        }
+      });
+      wrap.append(box);
+    }
+    return wrap;
+  }
+  /** 出門前小卡：這家歷次紀錄濃縮成十秒看得完的一張 */
+  function briefOf(v, x) {
+    const ids = new Set([v.id, ...groupMembers(v).map((m) => m.id)]);
+    const logs = (state.logs || []).filter((l) => ids.has(l.recordId) && !isNoteLog(l)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const who = {};
+    logs.forEach((l) => { if (WHO[l.who] && l.who !== 'none') who[l.who] = (who[l.who] || 0) + 1; });
+    const cut = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n)}…` : t; };
+    const said = logs.filter((l) => String(l.text || '').trim());
+    const objs = [...new Set(logs.map((l) => (OBJECTIONS[l.objection] ? OBJECTIONS[l.objection].label : '')).filter(Boolean))];
+    return {
+      when: x ? `${calMd(x.log.meetingDate)}${x.time ? ` ${x.time}` : ''}` : '',
+      calls: logs.length,
+      who: Object.entries(who).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${WHO[k]} ${n} 次`),
+      last: said[0] ? { date: said[0].date, line: whoLine(said[0]), text: cut(said[0].text, 70) } : null,
+      notes: said.slice(1, 4).map((l) => ({ date: l.date, text: cut(l.text, 46) })),
+      objs,
+    };
+  }
+  window.briefOf = (id) => { const v = allViews().find((r) => r.id === id); return v ? briefOf(v, null) : null; };   // 測試用
+  function openBrief(v, x) {
+    const host = $('#editorBody');
+    const b = briefOf(v, x);
+    host.textContent = '';
+    const row = (label, kids) => el('div', { className: 'brief-row' }, [el('small', { textContent: label }), el('div', {}, kids)]);
+    const p = (t, cls) => el('p', { className: cls || '', textContent: t });
+    const card = el('div', { className: 'brief-card' }, [
+      el('h2', { textContent: shortCo(v.company) }),
+      p([b.when ? `🚗 ${b.when}` : '', v.addressActual || v.address || ''].filter(Boolean).join('　'), 'brief-when'),
+    ]);
+    const base = [v.capital ? `資本額 ${v.capital}` : '', v.founded ? `${v.founded} 年成立` : '', v.owner ? `負責人 ${v.owner}` : '', v.keyman ? `窗口 ${v.keyman}` : ''].filter(Boolean);
+    if (base.length) card.append(row('這家', [p(base.join('・'))]));
+    card.append(row('誰接過', [p(b.who.length ? b.who.join('、') : b.calls ? `打過 ${b.calls} 通，沒記誰接的` : '還沒有通話紀錄')]));
+    if (b.last) card.append(row('上次', [p(`${calMd(b.last.date)}${b.last.line ? `　${b.last.line}` : ''}`, 'muted'), p(b.last.text, 'brief-last')]));
+    if (b.notes.length) card.append(row('講過什麼', b.notes.map((n) => p(`${calMd(n.date)}　${n.text}`))));
+    if (b.objs.length) card.append(row('他說過', [p(b.objs.join('、'))]));
+    card.append(el('div', { className: 'card-actions' }, [
+      el('button', { className: 'btn btn-primary', type: 'button', textContent: '看完整紀錄', onclick: () => { closeOverlays(); openDetail(v.id); } }),
+    ]));
+    host.append(card);
+    $('#editor').hidden = false;
+  }
   function renderHud() {
     const bar = $('#hudBar');
     if (!bar) return;
@@ -1043,7 +1176,9 @@
       if (window.Effects) {
         const calls = {};
         for (const l of state.logs || []) if (l && l.date && l.kind !== 'note') calls[l.date] = (calls[l.date] || 0) + 1;
-        window.Effects.refresh({ today, calls, week: p.week, goalWeek: p.goalWeek, visits: visitTally().map((x) => x.date) });
+        let golden = null;
+        try { golden = renderGolden(); } catch (e) { console.error('黃金時段', e); }   // 版本 582
+        window.Effects.refresh({ today, calls, week: p.week, goalWeek: p.goalWeek, month: p.month, goalMonth: p.goalMonth, visits: visitTally().map((x) => x.date), golden: golden && golden.slots.length ? golden.slots.map((x) => [x.wd, x.h]) : [] });
       }
     } catch (e) { console.error('特效', e); }
   }
@@ -1079,6 +1214,7 @@
     ]);
     bar.append(head, track, meta);
     if (hint) bar.append(el('div', { className: 'vg-hint', textContent: hint }));
+    try { bar.append(islandMap(p)); } catch (e) { console.error('跳島地圖', e); }   // 版本 582
     if (visitGoalEditing) {
       const wk = el('input', { type: 'number', min: '1', max: '50', value: String(p.goalWeek), className: 'cap-input vg-in-week' });
       const mo = el('input', { type: 'number', min: '1', max: '200', value: String(p.goalMonth), className: 'cap-input vg-in-month' });
@@ -7127,6 +7263,7 @@
         el('span', { className: 'muted', textContent: shortAddr(x.v) }),
         addrOf(x.v) ? navLink('', addrOf(x.v)) : '',
         logBtn(x.v),
+        x.done ? '' : el('button', { className: 'btn btn-tiny', type: 'button', textContent: '🧳 小卡', title: '出門前十秒看完：誰接過、上次結果、講過什麼', onclick: () => openBrief(x.v, x) }),
         el('button', { className: 'btn btn-tiny cal-move', type: 'button', textContent: '改期', title: '改哪天去、出發／抵達時間', onclick: () => scheduleVisit(iso, x) }),
         // 刪除：從行事曆拿掉這次拜訪（使用者：「幫我在行事曆上新增刪除的選項」）
         el('button', { className: 'btn btn-tiny cal-del', type: 'button', textContent: '刪除', title: '從行事曆拿掉這次拜訪（取消約到拜訪，紀錄留著）', onclick: () => cancelVisit(x) }),
