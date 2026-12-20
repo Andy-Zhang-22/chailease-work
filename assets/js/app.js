@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261220-582';
+  const APP_VERSION = '20261220-583';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3707,17 +3707,37 @@
     return watchRefreshing;
   }
   /** 放進／拿出盯時機。放進去：清掉下次聯絡日（固定日期、約好回撥的不動），資料都載好了就當場記 known */
-  async function setWatch(id, on) {
+  async function setWatch(id, on, opts) {
     const v = allViews().find((x) => x.id === id);
     if (!v) return false;
     if (!on) { await saveState(id, { watch: null }); scheduleSync(); return true; }
     const w = { since: todayISO() };
     if (watchLoaded) w.known = watchEventsOf(v).map((e) => e.key);
-    const keepDate = v.pinDate || (v.remindAt && v.remindAt > Date.now());
+    // 版本 583：標「有機會」帶進來的（keepDate）是正在跟的客戶，下次聯絡日照舊排，盯時機只是多一條「有新事件就提前跳出來」
+    const keepDate = (opts && opts.keepDate) || v.pinDate || (v.remindAt && v.remindAt > Date.now());
     await saveState(id, { watch: w, ...(keepDate ? {} : { nextDate: null }) });
     scheduleSync();
     return true;
   }
+  /**
+   * 標了「有機會」的都放進盯時機（版本 583；使用者 2026/12/20「我有標有機會的客戶都幫我放入盯時機中」）。
+   * 只做一次：同步完（名單已經是雲端最新的）才跑，記號 chance-watch-rev 跟著同步，之後自己拿出盯時機的不會被放回去。
+   * 只算自己標的（跟著同老闆帶過來的 chanceFrom 不算）、禁止推廣的不放；下次聯絡日照舊。
+   * 這台還沒有任何「有機會」（新裝的、資料還沒下來）就先不記號，免得記號同步出去別台就不跑了。
+   */
+  async function chanceWatchRev583() {
+    if (registryPref('chance-watch-rev') === '583') return 0;
+    const views = allViews();
+    if (!views.some((v) => v.chance === 'yes' && !v.chanceFrom)) return 0;
+    let n = 0;
+    for (const v of views.filter((x) => x.chance === 'yes' && !x.chanceFrom && !x.watch && !offLimits(x))) {
+      try { await setWatch(v.id, true, { keepDate: true }); n += 1; } catch (err) { console.error('有機會放進盯時機', err); }
+    }
+    registryPref('chance-watch-rev', '583');
+    if (n) { render(); toast(`標「有機會」的 ${n} 家放進盯時機了：下次聯絡日照舊，有新事件會提前跳到今天要打`); }
+    return n;
+  }
+  window.chanceWatchRev583 = chanceWatchRev583;   // 測試用
   /** 看過了（提醒列按「完成」、記了通話）：現在有的事件都記進 known，之後再有新的才提醒 */
   const watchSeenPatch = (v) => (v && v.watch ? { watch: { ...v.watch, known: watchEventsOf(v).map((e) => e.key), seenAt: todayISO() } } : {});
   window.setWatch = setWatch; window.watchRefresh = watchRefresh; window.watchHitsOf = (id) => watchHitsOf(allViews().find((v) => v.id === id));   // 測試用
@@ -7757,10 +7777,13 @@
       });
       b.onclick = async () => {
         await saveState(r.id, { chance: on ? '' : value, chanceAt: Date.now() });
+        // 版本 583：標有機會＝順便放進盯時機（下次聯絡日照舊）；取消有機會不會拿出來
+        const alsoWatch = !on && value === 'yes' && !r.watch && !offLimits(r);
+        if (alsoWatch) { try { await setWatch(r.id, true, { keepDate: true }); } catch (err) { console.error('有機會放進盯時機', err); } }
         scheduleSync();
         render();
         openDetail(r.id);
-        toast(on ? '已取消，回到未判斷' : `已標記為${CHANCE_LABEL[value]}`);
+        toast(on ? '已取消，回到未判斷' : alsoWatch ? '已標記為有機會，也放進盯時機了（下次聯絡日照舊）' : `已標記為${CHANCE_LABEL[value]}`);
       };
       return b;
     };
@@ -7789,7 +7812,7 @@
       ].filter(Boolean)),
       detailBrief(r),
       r.watch ? el('div', { className: 'muted watch-note' }, [
-        el('p', { textContent: `👁 ${dateLabel(r.watch.since)} 放進盯時機：平常不排、不提醒，公開資料上有新事件才跳到「今天要打」。${watchParentsOf(r).length ? `同董事長的上市櫃公司（用姓名對，可能同名）：${watchParentsOf(r).map((x) => `${x.name}（${x.market}）`).join('、')}，它們的重大訊息也一起看${watchParentsOf(r).some((x) => x.market === '興櫃') ? '；興櫃沒有公開的重大訊息，只看得到基本資料異動' : ''}。` : ''}` }),
+        el('p', { textContent: `👁 ${dateLabel(r.watch.since)} 放進盯時機：${r.nextDate ? `下次聯絡日 ${dateLabel(r.nextDate)} 照舊，公開資料上有新事件會提前跳到「今天要打」。` : '平常不排、不提醒，公開資料上有新事件才跳到「今天要打」。'}${watchParentsOf(r).length ? `同董事長的上市櫃公司（用姓名對，可能同名）：${watchParentsOf(r).map((x) => `${x.name}（${x.market}）`).join('、')}，它們的重大訊息也一起看${watchParentsOf(r).some((x) => x.market === '興櫃') ? '；興櫃沒有公開的重大訊息，只看得到基本資料異動' : ''}。` : ''}` }),
         ...r.watchHits.slice(0, 6).map((e) => el('p', { className: 'watch-hit', textContent: `🔔 新事件：${watchHitText(e)}` })),
       ]) : '',
       r.chanceFrom ? el('p', { className: 'muted', textContent: `${r.chance === 'yes' ? '有機會' : '無機會'} 是跟著同老闆的「${r.chanceFrom}」，整組一起算。在這裡按也可以，會以最後按的為準。` }) : '',
@@ -9421,7 +9444,7 @@ export default {
     // 一天打得完幾家：在電腦上設好，手機打開要是同一個數字
     'registry-fields-rev', 'registry-drive-report', 'my-branch', 'my-unit', 'daily-cap', 'main-cap',
     // 新名單的額度、今天挑過了沒、要不要自動挑：手機電腦要一致，不然各挑一次
-    'new-quota', 'new-quota-rev', 'main-cap-rev', 'daily-feed-on', 'daily-feed-auto',
+    'new-quota', 'new-quota-rev', 'main-cap-rev', 'chance-watch-rev', 'daily-feed-on', 'daily-feed-auto',
     // 後台每月用 Google 地圖幫「找不到電話」的再查一次的結果：各台裝置都要看得到
     'phone-back-google',
     // Google 地圖本月查了幾次（版本 349）：各台加總
@@ -10986,6 +11009,7 @@ export default {
       const result = await window.DriveSync.sync({ interactive });
       await reload();
       render();
+      await chanceWatchRev583().catch((e) => console.error('有機會放進盯時機', e));   // 版本 583：一次性，同步完名單是最新的才跑
       // 同步途中本機又有變動（例如剛刪掉一家）：那些還沒上雲端，接著再推一次
       if (result && result.changedDuring) scheduleSync();
       await showSyncTime();
