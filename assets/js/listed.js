@@ -210,6 +210,8 @@
   }
   const mineKey = (r, cm) => { const m = mineOfTax(r.taxId, r.name, cm); return m ? (declined(m) ? 'declined' : 'in') : 'out'; };
   function passes(r, c, except) {
+    // 關鍵字欄有字就只看字對不對得上：篩選、資本額、藏起來的全部不算，字清掉照原本的條件（版本 585，使用者 2026/12/20「照你說的做」：找名單各分頁比照重點推廣名單版本 555）
+    if (c.terms.length) return !deletedOf(r.name, r.taxId) && c.terms.every((t) => r.blob.includes(t));
     return (except === 'markets' || !f.markets.size || f.markets.has(r.market))
       && (except === 'inds' || !f.inds.size || f.inds.has(r.industry))
       && (except === 'branches' || !f.branches.size || f.branches.has(r.branch.key))

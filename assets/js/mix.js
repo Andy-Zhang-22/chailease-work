@@ -109,6 +109,11 @@
   const PHONE = [['Y', '有電話'], ['M', '有手機'], ['N', '沒電話']];
   function passes(it, except) {
     if (it.del) return false;   // 名單上刪過的（版本 557）
+    // 關鍵字欄有字就只看字對不對得上：篩選、藏起來的、成立太老的全部不算，字清掉照原本的條件
+    // （版本 585，使用者 2026/12/20「照你說的做」：找名單各分頁比照重點推廣名單版本 555）
+    const terms = f.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (terms.length) return terms.every((t) => it.blob.includes(t));
+    if (it.old) return false;   // 成立 15 年以上的平常不列（版本 452），只在搜尋時出現
     if (!showHidden && isHid(it)) return false;
     if (except !== 'topic' && f.topic.size && !f.topic.has(it.topic)) return false;   // 時事：按了幾個主題就列這幾個主題對得上的（或）
     if (except !== 'src' && f.src.size && !it.facts.some((x) => f.src.has(x.key))) return false;
@@ -117,8 +122,7 @@
     if (except !== 'cond') for (const [k, , fn] of COND) if (f.cond.has(k) && !fn(it)) return false;
     if (except !== 'phone' && f.phone.size && !phoneKinds(it).some((k) => f.phone.has(k))) return false;
     if (except !== 'mine' && f.mine.size && !f.mine.has(mineKey(it))) return false;
-    const terms = f.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return terms.every((t) => it.blob.includes(t));
+    return true;
   }
   let showHidden = false;
   /*
@@ -285,11 +289,11 @@
     const mineN = current.filter((it) => it.mine).length;
     const oldN = Number(global.mixOldHidden) || 0;   // 版本 452：成立太老的不列（版本 527 起 15 年），寫出藏了幾家
     const notes = [multi ? `${multi} 家出現在兩份以上的名單` : '', mineN ? `${mineN} 家已在名單` : ''].filter(Boolean);
-    $('#mix-count').innerHTML = `符合 <b>${current.length.toLocaleString()}</b> 家<span class="muted">${notes.length ? `　／ 其中 ${notes.join('、')}` : ''}${oldN ? `　／ 成立 ${(global.Rules && global.Rules.AGE_OLD) || 15} 年以上的 ${oldN.toLocaleString()} 家不列` : ''}${byDate ? `　／ 照日期從新到舊排${noPhoneLast() ? '，沒電話的排最後' : ''}` : ''}</span>`;
+    $('#mix-count').innerHTML = `符合 <b>${current.length.toLocaleString()}</b> 家<span class="muted">${notes.length ? `　／ 其中 ${notes.join('、')}` : ''}${oldN ? `　／ 成立 ${(global.Rules && global.Rules.AGE_OLD) || 15} 年以上的 ${oldN.toLocaleString()} 家不列` : ''}${byDate ? `　／ 照日期從新到舊排${noPhoneLast() ? '，沒電話的排最後' : ''}` : ''}${f.q.trim() ? '　／ 搜尋中：篩選先不算，字清掉就恢復' : ''}</span>`;
     $('#mix-more').hidden = current.length <= limit;
     $('#mix-empty').hidden = !!current.length;
     $('#mix-empty').textContent = items.length ? '沒有符合條件的，把篩選放寬試試。' : '各份名單都還沒載好。';
-    const hid = items.filter(isHid).length;
+    const hid = items.filter((it) => !it.old && isHid(it)).length;
     $('#mix-hidden').hidden = !hid;
     $('#mix-hidden').textContent = `${showHidden ? '收起' : '顯示'}藏起來的 ${hid} 家`;
     const pill = document.getElementById('countMix');
