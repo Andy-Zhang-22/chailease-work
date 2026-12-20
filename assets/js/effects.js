@@ -329,6 +329,7 @@
     const im = document.createElement('img'); im.alt = '';
     im.src = /^data:image\/(jpeg|png|webp);base64,/.test(photo) ? photo : (window.HudArt && window.HudArt.sticker ? window.HudArt.sticker('surf') : '');
     if (/^data:image\/jpeg/.test(photo)) me.classList.add('is-round');
+    else if (/^data:image\/(png|webp)/.test(photo) && window.mascotShownUrl) { im.style.visibility = 'hidden'; window.mascotShownUrl(photo).then((u) => { if (u && im.src !== u) im.src = u; }).catch(() => {}).then(() => { im.style.visibility = ''; }); }   // 版本 587：跟頁首同一張修過邊的
     me.append(im);
     const x = (i) => `translate3d(${i * ISLE}px, 0, 0)`;
     const from = isleLast === null || isleLast > at ? at : isleLast;
