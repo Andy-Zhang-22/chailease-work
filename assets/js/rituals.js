@@ -46,6 +46,11 @@
   const mascotImg = (cls) => {
     const m = mascotSrc();
     const i = h('img', `${cls}${m.round ? ' is-round' : ''}`); i.alt = ''; i.src = m.src;
+    // 去背貼紙跟頁首那隻用同一張修過邊的（版本 587；使用者 12/20：開工動畫的吉祥物「去背沒有處理好」）
+    if (!m.round && /^data:image\/(png|webp)/.test(m.src) && window.mascotShownUrl) {
+      i.style.visibility = 'hidden';   // 修好再現身，不會先閃一下沒修的
+      window.mascotShownUrl(m.src).then((u) => { if (u && i.src !== u) i.src = u; }).catch(() => {}).then(() => { i.style.visibility = ''; });
+    }
     return i;
   };
 
