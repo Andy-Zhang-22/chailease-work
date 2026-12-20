@@ -9,6 +9,16 @@
  *      系統裡沒有「每天目標通數」這個設定，所以先用這兩個固定的數字；今天還沒打到不算斷，放假日跳過。
  *   5. 小動態（棕櫚樹搖、海浪動、按鈕按下去彈一下）在 app.css；這裡不管。
  *
+ * 版本 581（使用者 2026/12/19「我想再加特效跟外觀」，八項裡「8不做，其他做」；音效不做）：
+ *   6. 吉祥物有反應：打完一通跳一下、約到拜訪轉一圈、被拒絕晃一晃打氣、放著 90 秒沒動打瞌睡（一碰就醒）。
+ *   7. 數字滾動：三格海報的家數、場數、分頁上的總數變了就像里程表滾過去。
+ *   8. 換頁過場、卡片依序滑進來（只在換分頁、剛開的時候放一次；平常重畫名單不放，不然每打一個字都在飛）。
+ *      詳細頁、視窗打開的滑入在 app.css。
+ *   9. 被拒絕（結果按「拒絕」）：一道海浪輕輕沖上來又退下去，帶一句打氣的話，取代「第 N 通」的章。
+ *  10. 貼紙簿：九張貼紙，照通數、連續紀錄、拜訪場數解鎖；全部從既有的紀錄算，不另外存進度
+ *      （這台裝置只記「哪幾張已經恭喜過」，localStorage fx-stickers）。入口：名單頁最下面的小牌子、選單 → 進階。
+ *  新加的動態一律只動 transform／opacity（由合成器跑，主執行緒忙也不卡）；自動化的瀏覽器、減少動態效果的裝置不放。
+ *
  * 全部只是畫面：不寫任何資料、不改狀態、不擋點擊（蓋在上面的東西都 pointer-events: none，
  * 也不延後任何按鈕）。系統設定「減少動態效果」的裝置不放彩帶煙火，章與數字照常但不動。
  * 圖都是自己畫的（火焰、太陽、彩帶色塊），沒有用任何遊戲的標誌、字樣、人物。
@@ -19,6 +29,8 @@
   const INK = '#2b1457';
   const COLORS = ['#ff5c98', '#ffd978', '#22bdb6', '#7a45d6', '#ff8a3c', '#ffffff'];
   const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const AUTO = typeof navigator !== 'undefined' && !!navigator.webdriver && !window.__forceMotion;   // 跟 hud-art.js 同一條：自動化的瀏覽器不放動態
+  const still = () => AUTO || calm();
   const pad = (n) => String(n).padStart(2, '0');
   const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const prevDay = (s) => { const d = new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); d.setDate(d.getDate() - 1); return iso(d); };
@@ -82,7 +94,189 @@
     }
     if (pending.star) { const st = document.querySelector('#hudBar .hud-c .hud-stars, #hudBar .hud-c .hud-time'); if (st) st.classList.add('fx-bump'); }
     pending = { bump: false, star: false };
+    try {
+      roll(document.querySelector('#hudBar .hud-a b'), 'due');
+      roll(document.querySelector('#hudBar .hud-c .hud-sub > span'), 'week');
+      roll(document.querySelector('#countAll'), 'all');
+      stickers(calls, (s && s.visits) || []);
+      if (!started) { started = true; page(); }
+    } catch (e) { console.error('特效', e); }
     if (waiting) { waiting.fresh = true; flush(); }
+  }
+
+  // ── 數字滾動：值變了才滾；滾完換回原本的純文字 ──
+  const nums = {};
+  function roll(node, key) {
+    if (!node) return;
+    const now = node.textContent;
+    const old = nums[key];
+    nums[key] = now;
+    if (old === undefined || old === now || still() || node.querySelector('.fx-roll-in')) return;
+    const up = (parseFloat(now) || 0) >= (parseFloat(old) || 0);
+    const inner = document.createElement('span');
+    inner.className = `fx-roll-in${up ? '' : ' is-down'}`;
+    const a = document.createElement('span'); a.textContent = up ? old : now;
+    const b = document.createElement('span'); b.textContent = up ? now : old;
+    inner.append(a, b);
+    node.textContent = '';
+    node.classList.add('fx-roll');
+    node.setAttribute('aria-label', now);
+    node.append(inner);
+    setTimeout(() => { if (inner.parentNode === node) node.textContent = now; node.classList.remove('fx-roll'); node.removeAttribute('aria-label'); }, 560);
+  }
+
+  // ── 換頁過場、卡片依序進場：在 <html> 掛 fx-page 不到一秒，動畫寫在 app.css ──
+  let started = false; let pageTimer = 0;
+  function page() {
+    if (still()) return;
+    const root = document.documentElement;
+    root.classList.remove('fx-page'); void root.offsetWidth; root.classList.add('fx-page');
+    clearTimeout(pageTimer);
+    pageTimer = setTimeout(() => root.classList.remove('fx-page'), 900);
+  }
+
+  // ── 吉祥物的反應 ──
+  const MOODS = ['hop', 'spin', 'cheer', 'sleep'];
+  function react(kind) {
+    const m = document.querySelector('#mascot');
+    if (!m || !m.querySelector('img')) return;
+    MOODS.forEach((k) => m.classList.remove(`is-${k}`));
+    void m.offsetWidth;
+    m.classList.add(`is-${kind}`);
+    if (kind !== 'sleep') setTimeout(() => m.classList.remove(`is-${kind}`), kind === 'spin' ? 1300 : 1000);
+  }
+  // 放著沒動 IDLE 毫秒就打瞌睡；一有動作就醒來跳一下。只記時間，不在每次滑動時碰畫面
+  const IDLE = 90000;
+  let lastActive = Date.now();
+  const awake = () => {
+    lastActive = Date.now();
+    const m = document.querySelector('#mascot.is-sleep');
+    if (m) react('hop');
+  };
+  if (typeof window !== 'undefined' && !AUTO) {
+    ['pointerdown', 'keydown', 'scroll'].forEach((t) => window.addEventListener(t, awake, { passive: true, capture: true }));
+    setInterval(() => {
+      if (calm() || document.hidden || Date.now() - lastActive < IDLE) return;
+      const m = document.querySelector('#mascot');
+      if (m && m.querySelector('img') && !m.classList.contains('is-sleep')) react('sleep');
+    }, 15000);
+  }
+
+  // ── 被拒絕：一道海浪輕輕沖上來又退下去，帶一句打氣的話 ──
+  const CHEERS = ['沒關係，下一通會更好', '被拒絕一次，離約到又近一步', '他今天不需要，不代表以後不需要', '辛苦了，喝口水再打下一通', '浪會退，也會再來', '有打就有機會，繼續'];
+  let cheerAt = Math.floor(Math.random() * CHEERS.length);
+  const waveTile = (c) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 30" preserveAspectRatio="none"><path d="M0,30 V16 Q15,2 30,16 T60,16 T90,16 T120,16 V30Z" fill="${c}"/><path d="M0,16 Q15,2 30,16 T60,16 T90,16 T120,16" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`)}")`;
+  function comfort() {
+    if (!document.body) return;
+    cheerAt = (cheerAt + 1) % CHEERS.length;
+    const d = document.createElement('div');
+    d.className = 'fx-tide'; d.setAttribute('aria-hidden', 'true');
+    if (!still()) {
+      [['#7ad9d2', 'fx-tide-b'], ['#22bdb6', 'fx-tide-a']].forEach(([c, cls]) => {
+        const w = document.createElement('i'); w.className = cls;
+        w.style.backgroundImage = `${waveTile(c)}, linear-gradient(transparent 29px, ${c} 29px)`;
+        d.append(w);
+      });
+    }
+    const t = document.createElement('span'); t.textContent = CHEERS[cheerAt];
+    d.append(t);
+    document.body.append(d);
+    setTimeout(() => d.remove(), 2800);
+  }
+
+  /*
+   * ── 貼紙簿 ──
+   * 九張都從既有的紀錄算（每天的通數、拜訪的日期），不另外存進度，換裝置也一樣。
+   * 圖用 hud-art.js 原本那九張自己畫的貼紙。
+   */
+  const BOOK = [
+    ['sun', '開張', '打出第一通', (t) => t.total >= 1],
+    ['pop', '火力全開', `一天打到 ${SUN_FULL} 通`, (t) => t.maxDay >= SUN_FULL],
+    ['drink', '三天不斷', `連續 3 個上班日打到 ${STREAK_MIN} 通`, (t) => t.best >= 3],
+    ['surf', '一週不斷', `連續 5 個上班日打到 ${STREAK_MIN} 通`, (t) => t.best >= 5],
+    ['flamingo', '兩週不斷', `連續 10 個上班日打到 ${STREAK_MIN} 通`, (t) => t.best >= 10],
+    ['ball', '五百通', '累積打了 500 通', (t) => t.total >= 500],
+    ['umbrella', '第一場', '約到第一場拜訪', (t) => t.visits >= 1],
+    ['shades', '本週達標', '有一週拜訪排滿目標', (t) => t.weeksHit >= 1],
+    ['island', '月月達標', '有四週拜訪排滿目標', (t) => t.weeksHit >= 4],
+  ];
+  const nextDay = (s) => { const d = new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); d.setDate(d.getDate() + 1); return iso(d); };
+  function tally(calls, visits, goalWeek) {
+    const days = Object.keys(calls).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d)).sort();
+    let total = 0; let maxDay = 0; let best = 0;
+    days.forEach((d) => { total += calls[d]; if (calls[d] > maxDay) maxDay = calls[d]; });
+    if (days.length) {
+      let run = 0; let d = days[0]; const end = days[days.length - 1];
+      for (let i = 0; i < 800 && d <= end; i += 1, d = nextDay(d)) {
+        if ((calls[d] || 0) >= STREAK_MIN) { run += 1; if (run > best) best = run; } else if (workday(d)) run = 0;
+      }
+    }
+    const weeks = {};
+    visits.forEach((v) => { const x = new Date(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10)); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); const k = iso(x); weeks[k] = (weeks[k] || 0) + 1; });
+    const weeksHit = Object.values(weeks).filter((n) => n >= Math.max(1, goalWeek)).length;
+    return { total, maxDay, best, visits: visits.length, weeksHit };
+  }
+  let owned = [];
+  const SEEN_KEY = 'fx-stickers';
+  function stickers(calls, visits) {
+    const t = tally(calls, visits, last.goalWeek);
+    owned = BOOK.filter((b) => b[3](t)).map((b) => b[0]);
+    chip();
+    let seen = null;
+    try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); } catch (e) { seen = null; }
+    const fresh = Array.isArray(seen) ? owned.filter((k) => !seen.includes(k)) : [];
+    // 第一次（這台裝置還沒記過）不恭喜，免得一開就跳一排
+    if (!Array.isArray(seen) || fresh.length) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(owned.concat((seen || []).filter((k) => !owned.includes(k))))); } catch (e) { /* 無痕 */ } }
+    if (fresh.length) setTimeout(() => unlocked(fresh[0], fresh.length), 1700);
+  }
+  const art = (k) => (window.HudArt && window.HudArt.sticker ? window.HudArt.sticker(k) : '');
+  function unlocked(k, n) {
+    const b = BOOK.find((x) => x[0] === k);
+    if (!b || !document.body) return;
+    const d = document.createElement('div');
+    d.className = 'fx-newsticker'; d.setAttribute('aria-hidden', 'true');
+    const im = document.createElement('img'); im.alt = ''; im.src = art(k);
+    const t = document.createElement('span');
+    const s1 = document.createElement('b'); s1.textContent = '新貼紙！';
+    const s2 = document.createElement('i'); s2.textContent = `${b[1]}${n > 1 ? `（還有 ${n - 1} 張）` : ''}`;
+    t.append(s1, s2);
+    d.append(im, t);
+    document.body.append(d);
+    setTimeout(() => d.remove(), 3200);
+  }
+  // 名單頁最下面的小牌子
+  function chip() {
+    const pane = document.querySelector('#paneList');
+    if (!pane) return;
+    let c = document.querySelector('#stickerChip');
+    if (!c) {
+      c = document.createElement('button');
+      c.id = 'stickerChip'; c.type = 'button'; c.className = 'fx-book-chip';
+      c.onclick = () => book();
+      pane.append(c);
+    }
+    const txt = `貼紙簿 ${owned.length}/${BOOK.length}`;
+    if (c.textContent !== txt) c.textContent = txt;
+  }
+  function book() {
+    const host = document.querySelector('#editorBody'); const box = document.querySelector('#editor');
+    if (!host || !box) return;
+    host.textContent = '';
+    const h = document.createElement('h2'); h.textContent = '貼紙簿';
+    const p = document.createElement('p'); p.className = 'muted';
+    p.textContent = `收集了 ${owned.length}/${BOOK.length} 張。通數、連續紀錄、拜訪場數到了就自動解鎖。`;
+    const grid = document.createElement('div'); grid.className = 'fx-book';
+    BOOK.forEach(([k, name, how]) => {
+      const got = owned.includes(k);
+      const cell = document.createElement('div'); cell.className = `fx-book-cell${got ? ' is-got' : ''}`;
+      const im = document.createElement('img'); im.alt = ''; im.src = art(k);
+      const n = document.createElement('b'); n.textContent = got ? name : '？？？';
+      const w = document.createElement('small'); w.textContent = how;
+      cell.append(im, n, w);
+      grid.append(cell);
+    });
+    host.append(h, p, grid);
+    box.hidden = false;
   }
 
   // 蓋章：畫面中間蓋一下就滑走，不擋點擊
@@ -160,14 +354,14 @@
   let waiting = null;
   function fire(type, d) {
     const o = d || {};
+    if (type === 'page') { page(); return; }
     if (type === 'call' && o.note) return;        // 備註不算一通，不蓋章
     pending.bump = type === 'call';
     const meeting = type === 'visit' || !!o.meeting;
     if (meeting) pending.star = true;
-    // 吉祥物跟著跳一下（版本 579）
-    const mc = document.querySelector('#mascot');
-    if (mc) { mc.classList.remove('is-hop'); void mc.offsetWidth; mc.classList.add('is-hop'); setTimeout(() => mc.classList.remove('is-hop'), 900); }
-    waiting = { meeting, week: last.week, calls: last.calls, fresh: false };
+    // 吉祥物的反應（版本 579 跳一下；版本 581 約到轉一圈、被拒絕晃一晃打氣）
+    react(meeting ? 'spin' : o.refused ? 'cheer' : 'hop');
+    waiting = { meeting, refused: !meeting && !!o.refused, week: last.week, calls: last.calls, fresh: false };
     setTimeout(flush, 300);
   }
   function flush() {
@@ -179,8 +373,9 @@
       const hit = w.fresh ? (last.week > w.week && last.week === last.goalWeek) : false;
       stamp(hit ? '本週達標！' : '約到了！', 'visit');
       party(hit);
-    } else stamp(`第 ${w.fresh ? Math.max(last.calls, 1) : w.calls + 1} 通`, 'call');
+    } else if (w.refused) comfort();
+    else stamp(`第 ${w.fresh ? Math.max(last.calls, 1) : w.calls + 1} 通`, 'call');
   }
 
-  window.Effects = { refresh, fire, skyOf, streakOf, STREAK_MIN, SUN_FULL, party, stamp };
+  window.Effects = { refresh, fire, skyOf, streakOf, STREAK_MIN, SUN_FULL, party, stamp, comfort, book, tally, react, page, BOOK: BOOK.map((b) => b.slice(0, 3)) };
 })();
