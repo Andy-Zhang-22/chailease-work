@@ -318,7 +318,9 @@
     return Object.keys(index.periods).sort().flatMap((k) => (index.periods[k].files || []).map((x) => ({ ...x, period: k })));
   };
   async function ensureLoaded() {
-    const files = periodFiles().filter((x) => f.types.has(x.type) && (!f.cities.size || f.cities.has(x.city)));
+    // 關鍵字欄有字：清冊與縣市也不算，全部的清冊都要載進來才搜得到（版本 585）
+    const all = !!f.q.trim();
+    const files = periodFiles().filter((x) => all || (f.types.has(x.type) && (!f.cities.size || f.cities.has(x.city))));
     const todo = files.filter((x) => !loaded.has(x.path));
     if (!todo.length) return;
     $('#leads-loading').hidden = false;
@@ -342,6 +344,8 @@
     };
   }
   function passes(r, c, except, F = f) {
+    // 關鍵字欄有字就只看字對不對得上：篩選、資本額、藏起來的全部不算，字清掉照原本的條件（版本 585，使用者 2026/12/20「照你說的做」：找名單各分頁比照重點推廣名單版本 555）
+    if (c.terms.length) return !delOf(r) && c.terms.every((t) => r.blob.includes(t));
     return (except === 'types' || [...typesOf(r)].some((t) => F.types.has(t)))
       && (except === 'cities' || !F.cities.size || F.cities.has(r.city))
       && (except === 'reasons' || !hasChange(r) || !F.reasons.size || [...rksOf(r)].some((k) => F.reasons.has(k)))
@@ -805,7 +809,7 @@
     $('#leads-skipHolding').onchange = () => { limit = PAGE; render(); };
     $('#leads-sort').onchange = () => { limit = PAGE; render(); };
     let qt = null;
-    $('#leads-q').oninput = (e) => { clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value; limit = PAGE; render(); }, 120); };
+    $('#leads-q').oninput = (e) => { clearTimeout(qt); qt = setTimeout(async () => { f.q = e.target.value; limit = PAGE; if (f.q.trim()) await ensureLoaded(); render(); }, 120); };
     $('#leads-more').onclick = () => { limit += PAGE; render(); };
     $('#leads-founded-btn').onclick = toggleHunt;
     $('#leads-reset').onclick = async () => {

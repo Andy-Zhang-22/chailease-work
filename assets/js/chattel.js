@@ -251,6 +251,8 @@
    * 金主沒勾＝同業全部，但中租自家不算（自家的客戶不是要搶的對象）；要看自家就勾它。
    */
   function passes(r, c, except, F = f) {
+    // 關鍵字欄有字就只看字對不對得上：篩選、資本額、藏起來的全部不算，字清掉照原本的條件（版本 585，使用者 2026/12/20「照你說的做」：找名單各分頁比照重點推廣名單版本 555）
+    if (c.terms.length) return !deletedOf(r.cust.name, r.cust.id) && c.terms.every((t) => r.blob.includes(t));
     const mine = mineOf(r, c.cm);
     return (except === 'due' || passesDue(F.due, r.days))
       && (except === 'recent' || passesRecent(F.recent || 'all', r.sinceDays))

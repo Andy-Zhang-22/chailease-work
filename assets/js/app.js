@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261220-584';
+  const APP_VERSION = '20261220-585';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -420,16 +420,18 @@
    * 只有「這一家本來就是今天要打的」才跳：翻別天的客戶、補記一筆時照舊回名單，不會突然跳到別家。
    * 順序跟名單畫面一樣（照現在的排序與篩選），畫面上沒有的才照公司名；跳的是這一家後面那一家，後面沒有就從頭。
    */
+  /*
+   * 版本 585（使用者 2026/12/20「照你說的做」：打完自動接下一通）：下一家改成照名單頁最上面「今天要打」那張清單的先後
+   * （版本 573 的時機順序：約好的回撥、轉介紹、14 天內談過、盯時機新事件、中租合約快到期、自己加的、每日新名單…），
+   * 以前照名單畫面的排序，跟眼睛看的那張清單對不上；盯時機、合約快到期這些不是「排在今天」的也接得到。
+   * 還沒到時間的回撥不算（時間到了才打）；同老闆收在底下的關係企業不另外跳。
+   */
   function dueQueue() {
     // 今天已經記過通話的不算「下一家」：存的時候沒改下次聯絡日的，日期還停在今天，不濾掉會打完一輪又跳回來
     const today = todayISO();
-    const due = dueToday().filter((r) => r.lastDate !== today);
-    if (!due.length) return [];
-    const ids = new Set(due.map((r) => r.id));
-    let seen = [];
-    try { seen = visibleRecords().filter((r) => ids.has(r.id)); } catch (e) { seen = []; }
-    const have = new Set(seen.map((r) => r.id));
-    return [...seen, ...due.filter((r) => !have.has(r.id))];
+    let items = [];
+    try { items = remindItems(); } catch (e) { items = []; }
+    return items.filter((x) => (x.kind !== 'timed' || x.due) && x.r.lastDate !== today && !offLimits(x.r)).map((x) => x.r);
   }
   /** 動手之前先記位置：回 { wasDue, after }；after＝這一家後面依序的 id */
   function dueSpot(id) {
@@ -444,7 +446,7 @@
     still.delete(doneId);
     const next = spot.after.find((id) => still.has(id)) || [...still][0];
     if (!next) { toast('今天要打的都打完了'); return false; }
-    openDetail(next);
+    openDetail(next, { queueLeft: still.size });
     return true;
   }
   function checkDueToday() {
@@ -504,7 +506,9 @@
     const seen = new Set(items.map((x) => x.r.id));
     dueToday().forEach((r) => { if (!seen.has(r.id)) { seen.add(r.id); items.push({ r, kind: 'date', at: 0, due: false }); } });
     // 版本 572：盯時機的有新事件就列進來（按「完成」＝這些事件看過了，就沒有新事件、不會再列）
-    allViews().forEach((r) => { if (r.watchHits && r.watchHits.length && !seen.has(r.id)) items.push({ r, kind: 'watch', at: 0, due: false }); });
+    allViews().forEach((r) => { if (r.watchHits && r.watchHits.length && !seen.has(r.id)) { seen.add(r.id); items.push({ r, kind: 'watch', at: 0, due: false }); } });
+    // 版本 585：中租合約快到期的列一次（按「完成」或記了通話就不再列，見 EXPIRY_LEAD）
+    allViews().forEach((r) => { if ((r.opp || []).includes('expiry') && r.expirySeen !== r.nextDate && r.dueDoneOn !== todayISO() && !seen.has(r.id)) { seen.add(r.id); items.push({ r, kind: 'expiry', at: 0, due: false }); } });
     // 到期的排最前，再來有時間的照時間，最後是只有日期的
     const hiringOf = (x) => Number((x.r.hiring && x.r.hiring.count) || 0);   // 104 有徵才的排前面、職缺多的先（版本 387）
     /*
@@ -816,6 +820,88 @@
     const v = registryPref('mascot-photo') || '';
     return v.length < 400000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : '';
   };
+  /*
+   * 去背貼紙修邊（版本 585；使用者 2026/12/20 放上去的玩偶，圈的時候多圈進一圈深色的車內背景，「照你說的做」）：
+   * 手指圈不會剛好貼著玩偶，圈線內側常留一圈背景。顯示前從貼紙的邊往內，把跟邊上同一種顏色的深色、偏灰背景清掉，
+   * 細線碎點也拿掉，再重新描一圈白邊。邊上大多是玩偶自己的顏色（圈得很貼）、或背景是亮的就不動，免得把玩偶啃掉。
+   * 只改顯示：存在設定裡的照片不動（重新整理一樣從原圖算，結果一樣），所以已經放上去的不用重做。
+   */
+  function cleanSticker(img, opt) {
+    opt = opt || {};
+    const W = img.naturalWidth || img.width; const H = img.naturalHeight || img.height;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+    const id = g.getImageData(0, 0, W, H); const p = id.data; const N = W * H;
+    const OUT = 1, RING = 2, BG = 3; const tag = new Uint8Array(N);
+    const white = (i) => p[i * 4 + 3] < 200 || Math.min(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]) > 200;
+    const nb = (i, f) => { const x = i % W; if (x > 0) f(i - 1); if (x < W - 1) f(i + 1); if (i >= W) f(i - W); if (i < N - W) f(i + W); };
+    let q = [];
+    for (let i = 0; i < N; i++) if (p[i * 4 + 3] < 24) { tag[i] = OUT; q.push(i); }
+    // 白邊：從外面連進來的白色
+    for (let k = 0; k < q.length; k++) nb(q[k], (j) => { if (!tag[j] && white(j)) { tag[j] = RING; q.push(j); } });
+    // 邊上的顏色
+    const seeds = [];
+    for (let i = 0; i < N; i++) if (!tag[i]) { let edge = false; nb(i, (j) => { if (tag[j]) edge = true; }); if (edge) seeds.push(i); }
+    if (seeds.length < 12) return null;
+    const bins = new Map();
+    for (const i of seeds) { const k = (p[i * 4] >> 5) * 64 + (p[i * 4 + 1] >> 5) * 8 + (p[i * 4 + 2] >> 5); bins.set(k, (bins.get(k) || 0) + 1); }
+    let top = -1; let tn = 0; for (const [k, n] of bins) if (n > tn) { tn = n; top = k; }
+    const c0 = [((top >> 6) << 5) + 16, (((top >> 3) & 7) << 5) + 16, ((top & 7) << 5) + 16];
+    const d2 = (i, c) => { const a = p[i * 4] - c[0]; const b = p[i * 4 + 1] - c[1]; const e = p[i * 4 + 2] - c[2]; return a * a + b * b + e * e; };
+    const T = opt.t || 70;
+    const near = seeds.filter((i) => d2(i, c0) < T * T);
+    const ref = [0, 1, 2].map((c) => near.reduce((s, i) => s + p[i * 4 + c], 0) / near.length);
+    const lum = 0.3 * ref[0] + 0.59 * ref[1] + 0.11 * ref[2];
+    const sat = Math.max(...ref) - Math.min(...ref);
+    // 只清深色、偏灰的背景（車內、桌面）；邊上大多是玩偶本身的顏色就不動，免得把玩偶啃掉
+    if (near.length < seeds.length * 0.35 || lum > 110 || sat > 70) return null;
+    const depth = new Int16Array(N).fill(-1); const D = opt.depth || Math.round(Math.min(W, H) * 0.4);
+    q = [];
+    for (const i of seeds) if (d2(i, ref) < T * T) { tag[i] = BG; depth[i] = 0; q.push(i); }
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k]; if (depth[i] >= D) continue;
+      nb(i, (j) => { if (tag[j] || p[j * 4 + 3] < 24) return; if (d2(j, ref) < T * T && d2(j, [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]]) < 60 * 60) { tag[j] = BG; depth[j] = depth[i] + 1; q.push(j); } });
+    }
+    // 圈線上殘留的細線、碎點：只留最大的那一塊（和夠大的）
+    const comp = new Int32Array(N).fill(-1); const sizes = [];
+    for (let i = 0; i < N; i++) {
+      if (tag[i] || comp[i] >= 0 || p[i * 4 + 3] < 24) continue;
+      const c = sizes.length; let n = 0; const st = [i]; comp[i] = c;
+      while (st.length) { const k = st.pop(); n++; nb(k, (j) => { if (!tag[j] && comp[j] < 0 && p[j * 4 + 3] >= 24) { comp[j] = c; st.push(j); } }); }
+      sizes.push(n);
+    }
+    const big = Math.max(0, ...sizes);
+    for (let i = 0; i < N; i++) if (!tag[i] && (comp[i] < 0 || sizes[comp[i]] < big * 0.06)) tag[i] = BG;
+    // 留下來的：玩偶
+    let kept = 0; let x0 = W; let y0 = H; let x1 = 0; let y1 = 0;
+    for (let i = 0; i < N; i++) { if (tag[i]) { p[i * 4 + 3] = 0; continue; } kept++; const x = i % W; const y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (kept < N * 0.08) return null;
+    g.putImageData(id, 0, 0);
+    const pad = 4; const ow = x1 - x0 + 1 + pad * 2; const oh = y1 - y0 + 1 + pad * 2;
+    const sil = document.createElement('canvas'); sil.width = W; sil.height = H; const sg = sil.getContext('2d');
+    sg.drawImage(cv, 0, 0); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#fff'; sg.fillRect(0, 0, W, H);
+    const out = document.createElement('canvas'); out.width = ow; out.height = oh; const og = out.getContext('2d');
+    for (let a = 0; a < 16; a++) { const r = a % 2 ? pad : pad - 1.5; og.drawImage(sil, pad - x0 + Math.cos(a / 16 * Math.PI * 2) * r, pad - y0 + Math.sin(a / 16 * Math.PI * 2) * r); }
+    og.drawImage(sil, pad - x0, pad - y0);
+    og.drawImage(cv, pad - x0, pad - y0);
+    return { url: out.toDataURL('image/png'), ref, lum, sat, removed: N - kept, seeds: seeds.length, near: near.length };
+  }
+  const mascotClean = { src: '', url: '' };
+  /** 去背貼紙要顯示的那張：修過邊的（算不出來、不用修就用原圖） */
+  async function mascotShownUrl(src) {
+    if (mascotClean.src === src) return mascotClean.url || src;
+    let url = '';
+    try {
+      const im = new Image();
+      im.src = src;
+      await im.decode();
+      const r = cleanSticker(im);
+      url = r ? r.url : '';
+    } catch (e) { console.warn('吉祥物修邊', e); url = ''; }
+    mascotClean.src = src; mascotClean.url = url;
+    return url || src;
+  }
+  window.mascotShownUrl = mascotShownUrl;   // 測試用
   function renderMascot() {
     const top = document.querySelector('.topbar');
     if (!top) return;
@@ -827,10 +913,13 @@
       top.append(m);
     }
     const mode = !own ? 'empty' : /^data:image\/jpeg/.test(own) ? 'photo' : 'cut';
-    if (m.dataset.mode !== mode || (own && (m.querySelector('img') || {}).src !== own)) {
+    if (m.dataset.mode !== mode || (own && m.dataset.own !== String(own.length) + own.slice(-24))) {
       m.textContent = '';
-      m.append(el('i'), own ? el('img', { alt: '', src: own }) : el('span', { textContent: '＋吉祥物' }));
+      const img = own ? el('img', { alt: '', src: mode === 'cut' && mascotClean.src === own && mascotClean.url ? mascotClean.url : own }) : null;
+      m.append(el('i'), img || el('span', { textContent: '＋吉祥物' }));
       m.dataset.mode = mode;
+      m.dataset.own = own ? String(own.length) + own.slice(-24) : '';
+      if (img && mode === 'cut') mascotShownUrl(own).then((u) => { if (img.isConnected && u && img.src !== u) img.src = u; });
     }
     ['empty', 'photo', 'cut'].forEach((k) => m.classList.toggle(`is-${k}`, k === mode));   // 不整個換掉 class：正在跳、轉圈的不要被重畫打斷
     m.title = own ? '我的吉祥物（點一下可以換）' : '放上你的吉祥物';
@@ -887,7 +976,7 @@
       cut.textContent = lasso ? '↩ 回去調位置' : '✂ 圈出玩偶（去背）';
       tip.textContent = !pic ? '先選一張照片。'
         : !lasso ? '拖一拖、放大，讓玩偶在框框裡越大越好。直接按「用這張」是圓形貼紙；想要去背就按「圈出玩偶」。'
-          : closed() ? '圈好了，白白的地方會被去掉。不滿意就再畫一次。'
+          : closed() ? '圈好了，白白的地方會被去掉；圈進來的深色背景邊邊，掛上去時會自動清掉。不滿意就再畫一次。'
             : '用手指沿著玩偶的邊緣畫一圈（不用很準，放開就會自動接起來）。';
       paint();
     };
@@ -1417,10 +1506,10 @@
     items.forEach(({ r, kind, due, mates = [] }) => {
       const row = el('div', { className: `remind-row ${due ? 'is-due' : ''} ${kind === 'date' ? 'is-today' : ''}` });
       // 排在別天的回撥：「2026/10/05 10:30」塞不進那一欄、會壓到名字，改成兩行「10/5」「10:30」
-      const time = el('b', { className: 'remind-time', textContent: kind === 'timed' ? remindTimeLabel(r.remindAt) : kind === 'watch' ? '新事件' : '今天' });
+      const time = el('b', { className: 'remind-time', textContent: kind === 'timed' ? remindTimeLabel(r.remindAt) : kind === 'watch' ? '新事件' : kind === 'expiry' ? '快到期' : '今天' });
       const openBtn = el('button', { className: 'remind-open', type: 'button', title: mates.length ? `同一組關係企業：${mates.map((m) => m.r.company).join('、')}` : '' }, [
         el('span', { className: 'remind-name' }, [document.createTextNode(r.company), mates.length ? el('span', { className: 'remind-mates', textContent: `＋${mates.length} 家關係企業` }) : '']),
-        el('span', { className: 'remind-meta', textContent: [r.watchHits && r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? `（還有 ${r.watchHits.length - 1} 件）` : ''}` : '', r.remindNote, r.keyman].filter(Boolean).join('　') }),
+        el('span', { className: 'remind-meta', textContent: [kind === 'expiry' ? `📄 合約 ${regKindDateLabel(r.nextDate)} 到期・問續約` : '', r.watchHits && r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? `（還有 ${r.watchHits.length - 1} 件）` : ''}` : '', r.remindNote, r.keyman].filter(Boolean).join('　') }),
       ]);
       openBtn.onclick = () => openDetail(r.id);
       const main = el('div', { className: 'remind-main' }, [openBtn]);
@@ -1436,11 +1525,11 @@
        * 下次聯絡日本身不動：那是使用者自己排的計畫，卡片上照樣看得到。
        */
       const doneToday = async () => {
-        const patchFor = (k) => ({ dueDoneOn: todayISO(), ...(k === 'timed' ? { remindAt: null, remindNote: '', remindSetAt: Date.now() } : {}) });
+        const patchFor = (k, v) => ({ dueDoneOn: todayISO(), ...(k === 'timed' ? { remindAt: null, remindNote: '', remindSetAt: Date.now() } : {}), ...(k === 'expiry' ? { expirySeen: (v || r).nextDate } : {}) });
         try {
           await saveState(r.id, { ...patchFor(kind), ...watchSeenPatch(r) });   // 版本 572：盯時機的按完成＝這些事件看過了
           // 收在底下的關係企業一起完成，不然按掉一家下一家又跳出來
-          for (const m of mates) await saveState(m.r.id, patchFor(m.kind));
+          for (const m of mates) await saveState(m.r.id, patchFor(m.kind, m.r));
         } catch (err) {
           console.error('完成提醒失敗', err);
           toast(`存不進去：${err && err.message ? err.message : err}。請重新整理再試一次。`);
@@ -1859,6 +1948,7 @@
     out.remindAt = (mine && mine.remindAt) || 0;
     // 提醒列上按過「完成」的那一天，當天就不再列出來（見 remindItems）
     out.dueDoneOn = (mine && mine.dueDoneOn) || '';
+    out.expirySeen = (mine && mine.expirySeen) || '';   // 中租合約快到期按過「完成」的那個到期日（版本 585）
     // 固定日期：使用者講明「這天一定要打」，照上限重排、挪到下個上班日、移到下週、關係企業連動都不動它
     out.pinDate = !!(mine && mine.pinDate && out.nextDate);
     // 冷名單：連續未接太多次自動移出每日名單（哪天移的）；打通一次就清掉
@@ -3563,11 +3653,19 @@
    * 成交回訪（版本 475）：詳細頁填了成交日，滿 3 個月（到半年為止）而且這段期間還沒聯絡過——回訪、請客戶介紹同業或上下游。
    * 禁止推廣的不算；7 天內本來就排了下次聯絡日的也不算（已經在行程上了）。
    */
-  const OPP_LABEL = { renew: '🔁 換約時機', fresh: '📈 有新變化', referral: '🤝 成交回訪', watch: '👁 盯時機' };
-  const OPP_HINT = { renew: '跟同業的動保 3 個月內到期、30 天沒聯絡', fresh: '標了無機會或久沒聯絡，之後又增資、遷址、換負責人', referral: '成交滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游', watch: '現在還不缺、之後可能缺的：平常不排、不吵，公開資料上有新事件才跳到今天要打' };
+  const OPP_LABEL = { renew: '🔁 換約時機', expiry: '📄 中租合約快到期', fresh: '📈 有新變化', referral: '🤝 成交回訪', watch: '👁 盯時機' };
+  const OPP_HINT = { renew: '跟同業的動保 3 個月內到期、30 天沒聯絡', fresh: '標了無機會或久沒聯絡，之後又增資、遷址、換負責人', referral: '成交滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游', expiry: '中租往來的客戶，下次聯絡日（就是合約結束那天）前 60 天內、這段時間還沒聯絡過：先問續約、加碼', watch: '現在還不缺、之後可能缺的：平常不排、不吵，公開資料上有新事件才跳到今天要打' };
   /** 備註裡的「104 徵才中：N 件」「104 徵才中（N 件）」→ { count }（版本 410：每週池經每日新名單或合併頁加進來的，沒有 Mac 寫的狀態） */
   const hiringFromNotes = (rec) => { const t = String((rec && rec.notesRaw) || ''); const m = /104 徵才中[：（]\s*(\d+) 件/.exec(t); const f = /徵財務主管[：（]([^\n；）]+)/.exec(t); const g = /徵 AI 人才[：（]([^\n；）]+)/.exec(t); return m ? { count: Number(m[1]), at: 0, fromNotes: true, fin: f ? f[1].trim() : '', ai: g ? g[1].trim() : '' } : null; };
-  const OPP_ORDER = ['renew', 'fresh', 'referral', 'watch'];
+  const OPP_ORDER = ['renew', 'expiry', 'fresh', 'referral', 'watch'];
+  /*
+   * 中租合約快到期（版本 585；使用者 2026/12/20「照你說的做」：到期提醒）。
+   * 不另外做到期欄位：使用者跟中租其他單位往來的客戶（往來情形＝中租往來），「下次聯絡日」本來就填合約結束那天（2026/12/05 他說的）。
+   * 以前要等到那一天才跳出來，續約、加碼都太晚；現在提早 EXPIRY_LEAD 天，在「今天要打」列一次、名單上方「時機」多一顆籤。
+   * 這段時間記過通話、或在今天要打按了「完成」就不再提醒（記在 expirySeen，同步；改了下次聯絡日會再提醒一次新的日期）。
+   * 只是提醒：不改下次聯絡日、不改狀態。到期前 7 天內照舊由下次聯絡日自己排。
+   */
+  const EXPIRY_LEAD = 60;
   /** 標案的決標日（Pcc.lookup 的 ym：y／m／d）→ 'YYYY-MM-DD'、'2026/10/27'；元 → '4,932 萬' */
   const awardIso = (a) => (a && a.ym && a.ym.d ? `${a.ym.y}-${String(a.ym.m).padStart(2, '0')}-${String(a.ym.d).padStart(2, '0')}` : '');
   const awardDateLabel = (a) => (a && a.ym ? `${a.ym.y}/${String(a.ym.m).padStart(2, '0')}${a.ym.d ? `/${String(a.ym.d).padStart(2, '0')}` : ''}` : '');
@@ -3769,6 +3867,26 @@
     return n;
   }
   window.chanceWatchRev583 = chanceWatchRev583;   // 測試用
+  /*
+   * 拿掉兩則不算拜訪的「約到拜訪」（版本 585；使用者 2026/12/17「留名片蓋章收件等不算拜訪」，2026/12/20「照你說的做」）：
+   * 12/16 去收件蓋章、12/16 順路留名片那兩則，當時勾了約到拜訪，本週／本月拜訪多算兩場。
+   * 跟行事曆按「拿掉」一樣，只把那則紀錄的約到拜訪取消，紀錄文字、下次聯絡日都不動。
+   * 用紀錄的 uid 認（隨機編號，不是客戶資料）；只做一次，記號 visit-fix-rev 跟著同步。這台還沒有那兩則（資料還沒下來）就先不記號。
+   */
+  const VISIT_FIX_585 = ['108fca0c-fdbb-4ed2-8308-6c0b44454fdc', '01085282-9118-45e0-ba88-7896bd8e548b'];
+  async function visitFixRev585() {
+    if (registryPref('visit-fix-rev') === '585') return 0;
+    const hits = (state.logs || []).filter((l) => l && VISIT_FIX_585.includes(l.uid));
+    if (!hits.length) return 0;
+    let n = 0;
+    for (const l of hits.filter((x) => x.meeting)) {
+      try { await window.Store.updateLog(l.logId, { meeting: false, meetingDate: '', meetingDepart: '', meetingArrive: '' }, l.uid); n += 1; } catch (err) { console.error('拿掉約到拜訪', err); return n; }
+    }
+    registryPref('visit-fix-rev', '585');
+    if (n) { state.logs = await window.Store.allLogs(); touch(); render(); scheduleSync(); }
+    return n;
+  }
+  window.visitFixRev585 = visitFixRev585;   // 測試用
   /** 看過了（提醒列按「完成」、記了通話）：現在有的事件都記進 known，之後再有新的才提醒 */
   const watchSeenPatch = (v) => (v && v.watch ? { watch: { ...v.watch, known: watchEventsOf(v).map((e) => e.key), seenAt: todayISO() } } : {});
   window.setWatch = setWatch; window.watchRefresh = watchRefresh; window.watchHitsOf = (id) => watchHitsOf(allViews().find((v) => v.id === id));   // 測試用
@@ -3784,6 +3902,7 @@
     if (r.nextDate && r.nextDate < today) return [];   // 逾期的本來就在待打清單上
     const out = [];
     const sinceLast = r.lastDate ? -dayDiff(r.lastDate) : Infinity;
+    if (r.dealingKind === 'active' && r.nextDate && r.nextDate <= addDays(today, EXPIRY_LEAD) && !(r.lastDate && r.lastDate >= addDays(r.nextDate, -EXPIRY_LEAD))) out.push('expiry');
     const peer = (r.chattel || []).find((c) => c.days != null && c.days >= 0 && c.days <= 92 && window.Chattel && window.Chattel.isPeerCase(c));
     if (peer && sinceLast >= 30) { out.push('renew'); r.oppRenew = peer; }
     // 長期追蹤中的（版本 496）跟標了無機會的一樣：等的就是情況變了，有增資、遷址、換負責人就提早提醒，不用等到排的那天
@@ -3816,6 +3935,7 @@
   /** 卡片、提醒列上的一句話：「新鑫 2026/12 到期」「增資 9/16」 */
   function oppText(r, kind) {
     if (kind === 'referral' && r.dealWon) return `${dateLabel(r.dealWon)} 成交`;
+    if (kind === 'expiry' && r.nextDate) return `中租合約 ${dateLabel(r.nextDate)} 到期（還有 ${dayDiff(r.nextDate)} 天）`;
     if (kind === 'watch') return r.watchHits && r.watchHits.length ? watchHitText(r.watchHits[0]) : '等新事件';
     if (kind === 'renew' && r.oppRenew) return `${window.Chattel.lenderShort(r.oppRenew.lender.name)} ${String(r.oppRenew.end || '').slice(0, 7)} 到期`;
     if (kind === 'fresh' && r.oppFresh) {
@@ -4298,6 +4418,7 @@
     const talk = lastTalkDate(v);
     const ago = talk ? -dayDiff(talk) : -1;
     if (ago >= 0 && ago <= WARM_DAYS) return [1, -ago];
+    if (x.kind === 'expiry') return [2, 0];   // 中租合約快到期（版本 585）：跟盯時機「要用錢的事」同一層
     if (v.watchHits && v.watchHits.length) return [2, v.watchHits.some(watchMoneyHit) ? 0 : 1];
     if (!talk && (v.outcome === 'new' || v.outcome === 'noanswer')) {
       if (/^每日新名單/.test(String(v.source || ''))) return [4, 0];
@@ -4871,11 +4992,12 @@
      * 跟每日新名單同一條線（Rules.ageRank 4＝15 年以上）；查不到成立年的照列。已經在名單上的也不列（它們在重點名單看得到）。
      */
     // 例外（版本 484；使用者 12/05 問要不要讓成立 10 年以上的剛買廠房公司也顯示：「顯示出來」）：有「剛買廠房」的照列（排在最後，按這顆籤就照日期排）
-    const merged = all.filter((c) => c.ageRank !== 4 || [...c.signals].some((x) => /^剛買廠房/.test(x)));
-    window.mixOldHidden = all.length - merged.length;   // 合併頁底下寫「成立 15 年以上的 N 家不列」
+    // 版本 585：不列的也帶著（標 old），關鍵字欄有字時才搜得到（使用者 2026/12/20：搜尋比照重點推廣名單，不管篩選）
+    const isOld = (c) => c.ageRank === 4 && ![...c.signals].some((x) => /^剛買廠房/.test(x));
+    window.mixOldHidden = all.filter(isOld).length;   // 合併頁底下寫「成立 15 年以上的 N 家不列」
     const mineOf = mixMineOf();
-    return merged.map((c) => ({
-      key: c.key, name: c.name, signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {}, found: c.found || null,
+    return all.map((c) => ({
+      old: isOld(c), key: c.key, name: c.name, signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {}, found: c.found || null,
       facts: srcs.filter((x) => c.recs[x.key]).map((x) => ({ key: x.key, tab: x.tab, label: x.label, ...(x.mod().cardFacts ? x.mod().cardFacts(c.recs[x.key]) : { name: c.name }) })),
     }));
   };
@@ -5914,7 +6036,7 @@
     // 「隱藏中租往來」對往來情形那組不算（家數照樣看得到）；自己在篩選點了「中租往來」就不藏，不然點了會是空的
     // 但下次聯絡日到了（今天或逾期、今天還沒在提醒列按完成）的照樣列（使用者：藏起來的到期了不能漏打）
     // 成交回訪（版本 475）也照樣列：成交的客戶多半就是中租往來，藏起來就看不到要回訪的
-    if (state.hideDealing && r.dealingKind === 'active' && skip !== 'relation' && !state.filters.relation.has('active') && !dealingDue(r) && !(r.opp || []).includes('referral')) return false;
+    if (state.hideDealing && r.dealingKind === 'active' && skip !== 'relation' && !state.filters.relation.has('active') && !dealingDue(r) && !(r.opp || []).some((k) => k === 'referral' || k === 'expiry')) return false;
     for (const key of Object.keys(FACET_VALUE)) {
       if (key === skip) continue;
       if (f[key].size && !facetHas(f[key], FACET_VALUE[key](r))) return false;
@@ -7589,6 +7711,32 @@
   window.objTips = objTips;   // 測試用
   const objLabel = (k) => (OBJECTIONS[k] ? OBJECTIONS[k].label : k === 'other' ? OBJ_OTHER : '');
   /*
+   * 過總機小卡（版本 585；使用者 2026/12/19 說小公司好約「是因為老闆接電話」，2026/12/20 對「過總機小卡」說「照你說的做」）。
+   * 記錄欄「📞 誰接的」按了「總機／其他人」，下面就出一張小卡，四句照順序講，都用這家已經有的資料、不叫 AI：
+   *   1. 開口直接找負責人的名字（有負責人才寫名字）；2. 被問「什麼事」就講對方的事（挑它的原因或盯時機的新事件，沒有就講泛用的一句）；
+   *   3. 老闆不在：拒絕小抄「老闆不在」那句反問（在小抄改過就用改過的）；4. 上次是誰接、講了什麼（上一則總機接的紀錄）。
+   * 只是提示：不存、不改紀錄。
+   */
+  function deskCard(r) {
+    const owner = String(r.owner || '').trim();
+    const why = (r.watchHits && r.watchHits.length ? watchHitText(r.watchHits[0]) : '') || ((pickWhyOf(r) || {}).line || '');
+    const hook = why ? `是關於貴公司${why.replace(/^(剛|最近)/, '最近')}這件事，想跟${owner || '負責人'}本人確認兩句，不會佔太久。`
+      : '是公司資金調度、設備週轉這方面的事，要跟負責人本人說明，兩三分鐘就好。';
+    const last = (state.logs || []).filter((l) => l && l.recordId === r.id && l.who === 'desk' && !isNoteLog(l)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+    const tips = objTips();
+    const lines = [
+      ['開口', owner ? `您好，麻煩找${owner}，我是中租新莊分公司的業務。（直接叫名字，不說「負責人在嗎」）` : '您好，麻煩找負責人，我是中租新莊分公司的業務。（先問「請問負責人怎麼稱呼」，下次直接叫名字）'],
+      ['問什麼事', hook],
+      ['說不在', tips.away ? tips.away.ask : ''],
+      ['記下來', last ? `上次 ${dateLabel(last.date)} 也是總機／其他人接${last.text ? `：${String(last.text).replace(/\s+/g, ' ').slice(0, 40)}` : ''}。這次先叫出對方的稱呼。` : '問到對方怎麼稱呼、老闆幾點在，寫進這次的紀錄，下次開口就用得到。'],
+    ].filter((x) => x[1]);
+    return el('div', { className: 'desk-card' }, [
+      el('p', { className: 'desk-cap' }, [el('b', { textContent: '🛎 過總機小卡' }), el('span', { className: 'muted', textContent: '　照順序講，目標是問到老闆幾點在' })]),
+      ...lines.map(([k, t], i) => el('p', { className: 'desk-line' }, [el('b', { textContent: `${i + 1}. ${k}：` }), document.createTextNode(t)])),
+    ]);
+  }
+  window.deskCardText = (id) => { const v = allViews().find((x) => x.id === id); return v ? deskCard(v).textContent : ''; };   // 測試用
+  /*
    * 打完電話一按就記（版本 570；使用者 2026/12/19 看了「系統還有什麼可以精進」的三項建議：「照你說的做」「三點都做」）。
    * 以前紀錄上沒有「對方是誰」，要知道跟老闆講到幾通只能逐則讀文字；沒接常被記成已聯絡；待辦、查餘額那種備註也算成一通。
    * 記錄欄最上面多兩排按鈕，都可以不按：
@@ -7761,6 +7909,8 @@
     }
     const body = $('#drawerBody');
     body.textContent = '';
+    // 存完自動接下一家打開的（版本 585）：最上面一行講清楚是接著打、還剩幾家
+    if (opts && opts.queueLeft) body.append(el('p', { className: 'next-hint', textContent: `➡ 接著打：今天要打還有 ${opts.queueLeft} 家，存完會自動開下一家` }));
     // 從別家的「附近可以順訪的」點進來的：最上面放一顆回去的（版本 468）
     if (nearbyBack && nearbyBack.id !== id && state.records.some((x) => x.id === nearbyBack.id)) {
       const b = nearbyBack;
@@ -8391,8 +8541,13 @@
       whoBtns.forEach((x) => x.classList.toggle('is-on', x.dataset.k === who));
       resBtns.forEach((x) => x.classList.toggle('is-on', x.dataset.k === result));
     };
+    const deskBox = el('div', { className: 'desk-box', hidden: true });
     const setWho = (k) => {
       who = k;
+      // 總機接的：出過總機小卡（版本 585）
+      deskBox.textContent = '';
+      deskBox.hidden = k !== 'desk';
+      if (k === 'desk') { try { deskBox.append(deskCard(r)); } catch (e) { console.error('過總機小卡', e); deskBox.hidden = true; } }
       if (k === 'none' || k === 'note') { if (result) setResult('', true); }
       if (k === 'none' && outcomeSel.value !== 'blocked') outcomeSel.value = 'noanswer';
       if (WHO[k] && k !== 'none' && outcomeSel.value === 'noanswer') outcomeSel.value = 'contacted';
@@ -8673,7 +8828,7 @@
       scheduleSync();
     };
     // 「讓 AI 整理」「訊息草稿」拿掉了（使用者：「把詳細頁裡的訊息草稿跟讓ai整理刪掉，我用不到」）
-    form.append(whoRow, resRow, memo, draftNote, saveErr, el('div', { className: 'row' }, [
+    form.append(whoRow, deskBox, resRow, memo, draftNote, saveErr, el('div', { className: 'row' }, [
       el('span', { className: 'muted', textContent: '狀態' }), outcomeSel,
       el('span', { className: 'muted', textContent: '下次聯絡' }), withDateHint(nextInput, true), meetLabel, meetTimes, pinLabel, save,
     ]));
@@ -9476,7 +9631,7 @@ export default {
     // 一天打得完幾家：在電腦上設好，手機打開要是同一個數字
     'registry-fields-rev', 'registry-drive-report', 'my-branch', 'my-unit', 'daily-cap', 'main-cap',
     // 新名單的額度、今天挑過了沒、要不要自動挑：手機電腦要一致，不然各挑一次
-    'new-quota', 'new-quota-rev', 'main-cap-rev', 'chance-watch-rev', 'daily-feed-on', 'daily-feed-auto',
+    'new-quota', 'new-quota-rev', 'main-cap-rev', 'chance-watch-rev', 'visit-fix-rev', 'daily-feed-on', 'daily-feed-auto',
     // 後台每月用 Google 地圖幫「找不到電話」的再查一次的結果：各台裝置都要看得到
     'phone-back-google',
     // Google 地圖本月查了幾次（版本 349）：各台加總
@@ -11042,6 +11197,7 @@ export default {
       await reload();
       render();
       await chanceWatchRev583().catch((e) => console.error('有機會放進盯時機', e));   // 版本 583：一次性，同步完名單是最新的才跑
+      await visitFixRev585().catch((e) => console.error('拿掉不算拜訪的約到拜訪', e));   // 版本 585：一次性，同上
       // 同步途中本機又有變動（例如剛刪掉一家）：那些還沒上雲端，接著再推一次
       if (result && result.changedDuring) scheduleSync();
       await showSyncTime();
