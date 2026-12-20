@@ -63,7 +63,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  // 版本 578：卡片與詳細頁墊在字後面的小圖、今天要打上緣的小車、找名單載入中的公路、新圖示
  const l8=await pg.evaluate(async()=>{ const bg=(q,ps)=>{ const e=document.querySelector(q); return e?getComputedStyle(e,ps||null).backgroundImage:''; }; const ld=document.querySelector('.leads-loading') || (()=>{ const d=document.createElement('div'); d.className='leads-loading'; d.textContent='下載資料…'; d.hidden=true; document.querySelector('.content').append(d); return d; })(); ld.hidden=true; await new Promise((r)=>setTimeout(r,30)); ld.hidden=false; await new Promise((r)=>setTimeout(r,60)); const sc=ld.previousElementSibling; ld.textContent='合併中…';
    const r={ card:/svg/.test(bg('#cards .card')), drawer:(bg('.drawer-panel').match(/url\(/g)||[]).length, car:/svg/.test(bg('.remind-bar','::after')), load:!!sc && sc.classList.contains('load-scene') && /svg/.test(getComputedStyle(sc).backgroundImage) && /svg/.test(bg('.load-scene .ls-car')) && getComputedStyle(sc.querySelector('.ls-dash')).animationName==='ls-dash' && getComputedStyle(sc.querySelector('.ls-wheel')).animationName==='ls-spin' && ld.previousElementSibling===sc, noimg:!/@keyframes/.test(decodeURIComponent(getComputedStyle(document.documentElement).getPropertyValue('--art-load'))), work:getComputedStyle(ld,'::after').content, icon:document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href'), ok:(await fetch('assets/icons/icon.svg')).ok && !/1d4ed8/.test(await (await fetch('assets/icons/icon.svg')).text()) }; ld.hidden=true; await new Promise((r2)=>setTimeout(r2,60)); r.hid=getComputedStyle(ld).display; r.gone=!document.querySelector('.load-scene'); return r; });
- chk(l8.card && l8.drawer>=2 && l8.car && l8.load && l8.noimg && l8.gone && /努力載入中/.test(l8.work) && l8.hid==='none' && /apple-touch-icon\.png\?v=20261220-581/.test(l8.icon) && l8.ok, `卡片、詳細頁、今天要打上緣、載入中都掛了圖；載完整塊收起來；圖示換新：${JSON.stringify(l8)}`);
+ chk(l8.card && l8.drawer>=2 && l8.car && l8.load && l8.noimg && l8.gone && /努力載入中/.test(l8.work) && l8.hid==='none' && /apple-touch-icon\.png\?v=20261220-582/.test(l8.icon) && l8.ok, `卡片、詳細頁、今天要打上緣、載入中都掛了圖；載完整塊收起來；圖示換新：${JSON.stringify(l8)}`);
  // 我的吉祥物：系統不畫預設的；頁首掛一張小吊牌，點它 → 選自己的照片 → 圓形貼紙或圈出來去背 → 存在會同步的設定；可以拿掉
  const m0=await pg.evaluate(()=>{ const m=document.querySelector('#mascot'); return m ? { tag:m.tagName, empty:m.classList.contains('is-empty'), img:!!m.querySelector('img'), txt:m.textContent, art:!!(window.HudArt && window.HudArt.mascot) } : null; });
  chk(!!m0 && m0.tag==='BUTTON' && m0.empty && !m0.img && /吉祥物/.test(m0.txt) && !m0.art, `沒放照片時只有一張「＋吉祥物」小吊牌，系統沒有預設的吉祥物：${JSON.stringify(m0)}`);
@@ -124,6 +124,31 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
    const se=await p3.evaluate(()=>{ const cs=getComputedStyle(document.querySelector('.topbar'),'::after'); return { key:document.documentElement.dataset.season, bg:/svg/.test(cs.backgroundImage), disp:cs.display, pe:cs.pointerEvents, page:document.documentElement.classList.contains('fx-page') }; });
    chk(se.key==='lunar' && se.bg && se.disp!=='none' && se.pe==='none' && !se.page, `節日到了頁首下緣掛一排垂飾，不擋點擊；自動化的瀏覽器不放過場：${JSON.stringify(se)}`); await cx.close(); }
  chk(await pg.evaluate(()=>!document.documentElement.dataset.season || !!window.HudArt.season), '平常日子沒有節日佈景');
+ // ── 版本 582：出門小幫手 ──
+ // 黃金時段：資料不夠只寫在累積；夠了列出老闆最常自己接的時段；現在剛好是就在頁首亮
+ const g1=await pg.evaluate(()=>{ const g=window.goldenHours(); const l=document.querySelector('#goldenLine'); return { n:g.n, slots:g.slots.length, line:l?l.textContent:'' }; });
+ chk(g1.n<30 && g1.slots===0 && (g1.n===0 ? !g1.line : /還在累積/.test(g1.line)), `「誰接的」不到 30 通只寫還在累積、不下結論：${JSON.stringify(g1)}`);
+ const g2=await pg.evaluate(async()=>{ const base=new Date('2026-08-03T00:00:00');
+   for(let d=0; d<42; d++){ const day=new Date(base.getTime()+d*86400000); if(day.getDay()===0||day.getDay()===6) continue; const iso=`${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;
+     for(const h of [9,10,14]){ const t=new Date(day); t.setHours(h,5,0,0); await window.Store.addLog({recordId:'r9',date:iso,text:'',outcome:'contacted',who:(day.getDay()===2&&h===10)?'boss':'desk',createdAt:t.getTime()}); } }
+   // 事後補記的（紀錄日期跟記下來的那天不同）不算
+   await window.Store.addLog({recordId:'r9',date:'2026-08-04',text:'',outcome:'contacted',who:'boss',createdAt:new Date('2026-08-20T10:10:00').getTime()});
+   return true; });
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
+ const g3=await pg.evaluate(()=>{ const g=window.goldenHours(new Date('2026-10-06T10:30:00')); const g0=window.goldenHours(new Date('2026-10-06T14:30:00')); return { n:g.n, slots:g.slots.map((x)=>`${x.wd}|${x.h}|${x.n}|${x.boss}`), now:!!g.now, not:!g0.now, line:document.querySelector('#goldenLine').textContent }; });
+ chk(g3.n===90 && g3.slots.join()==='2|10|6|6' && g3.now && g3.not && /週二 10 點/.test(g3.line), `夠了才算：老闆最常自己接的是週二 10 點，事後補記的不算：${JSON.stringify(g3)}`);
+ const g4=await pg.evaluate(()=>{ window.Effects.refresh({ golden:[[new Date().getDay(), new Date().getHours()]] }); const on=document.documentElement.dataset.golden==='1'; window.Effects.refresh({ golden:[] }); return { on, off:!document.documentElement.dataset.golden }; });
+ chk(g4.on && g4.off, `黃金時段到了頁首亮金邊，過了就收：${JSON.stringify(g4)}`);
+ // 跳島地圖：在本週拜訪那張卡裡；本月幾場就站在第幾島；接下來要去的列出來，附出門前小卡
+ await pg.click('#hudBar .hud-c'); await pg.waitForSelector('#visitGoalBar .isle-map');
+ const im=await pg.evaluate(()=>{ const p=window.visitProgress(); const isles=document.querySelectorAll('#visitGoalBar .isle'); const me=document.querySelector('#visitGoalBar .isle-me');
+   return { month:p.month, goal:p.goalMonth, isles:isles.length, booked:document.querySelectorAll('#visitGoalBar .isle.is-done, #visitGoalBar .isle.is-booked').length, goalIsle:!!document.querySelector('#visitGoalBar .isle.is-goal'), me:!!me && !!me.querySelector('img').getAttribute('src'), cap:document.querySelector('#visitGoalBar .isle-cap').textContent, next:document.querySelectorAll('#visitGoalBar .isle-brief').length }; });
+ chk(im.isles===Math.max(im.goal,im.month)+1 && im.booked===im.month && im.goalIsle && im.me && new RegExp(`第 ${im.month} 島／${im.goal} 島`).test(im.cap) && im.next>=1, `跳島地圖：目標幾場就幾島，站在第 ${im.month} 島，接下來的拜訪有出門前小卡：${JSON.stringify(im)}`);
+ await pg.click('#visitGoalBar .isle-brief'); await pg.waitForSelector('#editorBody .brief-card');
+ const br1=await pg.evaluate(()=>({ rows:[...document.querySelectorAll('#editorBody .brief-row small')].map((x)=>x.textContent), when:document.querySelector('#editorBody .brief-when').textContent }));
+ chk(br1.rows.includes('誰接過') && br1.rows.includes('上次') && /🚗/.test(br1.when), `出門前小卡：誰接過、上次、約的時間：${JSON.stringify(br1)}`);
+ await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
+ await pg.click('#hudBar .hud-c'); await pg.waitForTimeout(200);
  await pg.dispatchEvent('#mascot','click');   /* 它在晃，直接點 */ await pg.click('#editorBody button:has-text("拿掉吉祥物")'); await pg.waitForTimeout(200);
  chk(await pg.evaluate(()=>!localStorage.getItem('mascot-photo') && document.querySelector('#mascot').classList.contains('is-empty') && !document.querySelector('#mascot img')), '拿掉就回到小吊牌');
  // 自動化的瀏覽器（沒有特別打開）不放持續的動態
