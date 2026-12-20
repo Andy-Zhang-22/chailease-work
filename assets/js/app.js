@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261220-586';
+  const APP_VERSION = '20261220-587';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -7585,7 +7585,33 @@
     return w.line ? { date: v.addedDate || '', layer: w.layer, layers: w.layers, line: w.line, from: 'feed' } : null;
   }
   window.pickWhyOf = pickWhyOf;   // 測試用
-  function detailBrief(r) {
+  /*
+   * 詳細頁上方的小海報（版本 587；使用者 2026/12/20 對五項外觀說「都做」，第一項）：
+   * 打電話前最常要看的三件事用大字放在一張海報上——負責人（開口叫得出名字）、為什麼打這家、上次講到哪。
+   * 只把已經有的資料搬上來（負責人欄、pickWhy／挑它的原因、最近一則有寫內容的紀錄），不另外查；三樣都沒有就不放。
+   */
+  function detailPoster(r) {
+    const pw = pickWhyOf(r);
+    const raw = (String(r.notesRaw || '').match(/每日新名單，符合：([^；\n]+)/) || [])[1] || '';
+    const why = pw && pw.line ? pw.line : raw ? raw.split('、').slice(0, 3).join('、') : '';
+    const ids = new Set([r.id, ...groupMembers(r).map((m) => m.id)]);
+    const last = (state.logs || []).filter((l) => ids.has(l.recordId) && !isNoteLog(l) && String(l.text || '').trim())
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0))[0];   // 日期新的先，同一天看誰後記
+    const owner = String(r.owner || '').trim();
+    if (!owner && !why && !last) return { el: '', why: false };
+    const t = last ? String(last.text).replace(/\s+/g, ' ').trim() : '';
+    const box = el('div', { className: 'detail-poster' }, [
+      el('div', { className: 'dp-owner' }, owner
+        ? [el('small', { textContent: '負責人' }), el('b', { textContent: owner }), r.keyman && r.keyman !== owner ? el('span', { textContent: `窗口 ${r.keyman}` }) : '']
+        : [el('small', { textContent: '負責人' }), el('b', { className: 'is-none', textContent: '還不知道' })]),
+      why ? el('div', { className: 'dp-why' }, [el('small', { textContent: '為什麼打' }), el('p', { textContent: why })]) : '',
+      el('div', { className: 'dp-last' }, last
+        ? [el('small', { textContent: `上次講到 ${calMd(last.date)}${whoLine(last) ? `・${whoLine(last).replace(/^📞 /, '')}` : ''}` }), el('p', { textContent: t.length > 60 ? `${t.slice(0, 60)}…` : t })]
+        : [el('small', { textContent: '上次講到' }), el('p', { className: 'is-none', textContent: '還沒講過，這是第一通' })]),
+    ].filter(Boolean));
+    return { el: box, why: !!why };
+  }
+  function detailBrief(r, opts) {
     const years = /^\d{4}$/.test(String(r.founded || '')) ? new Date().getFullYear() - Number(r.founded) : null;
     const what = [r.industry ? `做 ${r.industry}` : '', r.capital ? `資本額 ${kComma(r.capital)} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : '',
       years != null && years >= 0 ? `成立 ${years} 年` : ''].filter(Boolean).join('・');
@@ -7597,7 +7623,7 @@
     const box = el('div', { className: 'detail-brief' }, [
       what ? el('p', { className: 'brief-what', textContent: what }) : '',
       place || '',
-      pw && pw.line ? el('p', { className: 'brief-why brief-why-line', textContent: `為什麼打這家：${pw.line}` }) : '',
+      pw && pw.line && !(opts && opts.whyShown) ? el('p', { className: 'brief-why brief-why-line', textContent: `為什麼打這家：${pw.line}` }) : '',
       why ? (pw && pw.line
         ? el('details', { className: 'brief-why brief-all' }, [el('summary', { textContent: '全部訊號' }), el('span', { textContent: `挑它的原因：${why}` })])
         : el('p', { className: 'brief-why', textContent: `挑它的原因：${why}` })) : '',
@@ -7954,6 +7980,7 @@
       };
       return b;
     };
+    const poster = detailPoster(r);   // 版本 587：負責人、為什麼打、上次講到哪
     body.append(el('div', { className: 'detail-head' }, [
       /*
        * 公司名稱按下去＝開商工登記公示資料（新分頁）。
@@ -7966,6 +7993,7 @@
        */
       el('div', { className: 'detail-title' }, [el('h2', {}, [companyTitle(r), copyName])]),
       r.aliases.length ? el('p', { className: 'detail-alias', textContent: `關係企業：${r.aliases.join('、')}` }) : '',
+      poster.el,
       el('div', { className: 'detail-badges' }, [
         outcomeBadge(r),
         r.edited ? el('span', { className: 'badge badge-edited', textContent: '已修改' }) : '',
@@ -7977,7 +8005,7 @@
         deleteBtn(r),
         xlsxBtn,
       ].filter(Boolean)),
-      detailBrief(r),
+      detailBrief(r, { whyShown: poster.why }),
       r.watch ? el('div', { className: 'muted watch-note' }, [
         el('p', { textContent: `👁 ${dateLabel(r.watch.since)} 放進盯時機：${r.nextDate ? `下次聯絡日 ${dateLabel(r.nextDate)} 照舊，公開資料上有新事件會提前跳到「今天要打」。` : '平常不排、不提醒，公開資料上有新事件才跳到「今天要打」。'}${watchParentsOf(r).length ? `同董事長的上市櫃公司（用姓名對，可能同名）：${watchParentsOf(r).map((x) => `${x.name}（${x.market}）`).join('、')}，它們的重大訊息也一起看${watchParentsOf(r).some((x) => x.market === '興櫃') ? '；興櫃沒有公開的重大訊息，只看得到基本資料異動' : ''}。` : ''}` }),
         ...r.watchHits.slice(0, 6).map((e) => el('p', { className: 'watch-hit', textContent: `🔔 新事件：${watchHitText(e)}` })),
