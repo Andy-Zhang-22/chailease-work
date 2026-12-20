@@ -138,6 +138,8 @@
 
   const criteria = () => ({ min: (global.MoneyInput.num($('#nhi-capMin')) || 0) * 1e3, max: (global.MoneyInput.num($('#nhi-capMax')) || 0) * 1e3 || Infinity, terms: f.q.trim().toLowerCase().split(/\s+/).filter(Boolean), cm: customerMap() });
   function passes(r, c, except) {
+    // 關鍵字欄有字就只看字對不對得上：篩選、資本額、藏起來的全部不算，字清掉照原本的條件（版本 585，使用者 2026/12/20「照你說的做」：找名單各分頁比照重點推廣名單版本 555）
+    if (c.terms.length) return !deletedOf(r.name, r.taxId) && c.terms.every((t) => r.blob.includes(t));
     return (except === 'branches' || !f.branches.size || f.branches.has(r.branch.key))
       && (except === 'districts' || !f.districts.size || f.districts.has(r.district))
       && (except === 'when' || !f.when.size || f.when.has(whenOf(r)))
