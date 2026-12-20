@@ -1275,6 +1275,15 @@ input.money-input { font-variant-numeric: tabular-nums; }
 .obj-edit-field textarea { width: 100%; box-sizing: border-box; font: inherit; }
 .obj-recall { margin: 8px 0; padding: 8px 12px; border-radius: 2px; border: 1px solid var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
 .obj-recall p { margin: 2px 0; line-height: 1.5; }
+/* 過總機小卡（版本 585）：記錄欄按了「總機／其他人」才出現 */
+.desk-box { margin: 2px 0 8px; }
+.desk-card { padding: 10px 12px; border: 2px solid var(--ink); border-radius: 6px; box-shadow: 3px 3px 0 var(--primary); background: color-mix(in srgb, var(--primary) 6%, var(--surface)); }
+.desk-card p { margin: 0 0 6px; line-height: 1.55; }
+.desk-card p:last-child { margin-bottom: 0; }
+.desk-cap { font-size: 15px; }
+.desk-line b { color: var(--primary); font-weight: 700; }
+/* 存完自動接下一家（版本 585）：詳細頁最上面一行 */
+.next-hint { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; font-size: 14px; font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--accent, var(--primary)) 14%, var(--surface)); border: 2px dashed var(--ink); }
 .obj-ask { flex-wrap: wrap; gap: 6px; }
 /* 版本 570：記錄欄最上面「誰接的」「結果」兩排，樣式沿用上面那排按鈕 */
 .tap-ask { flex-wrap: wrap; gap: 6px; }
@@ -1548,7 +1557,7 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 @media print { .card, .drawer-panel { background-image: none; } .remind-bar::after { display: none; } }
 
 /* 我的吉祥物（版本 579）：使用者自己的照片，像車上的吊飾掛在頁首右下角晃；點它可以換。沒放的時候是一張小吊牌 */
-.mascot { z-index: 1; position: absolute; top: calc(100% - 2px); right: 10px; min-width: 40px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; transform-origin: 50% 0; animation: fx-swing 2.8s ease-in-out infinite alternate; -webkit-tap-highlight-color: transparent; }
+.mascot { z-index: 1; position: absolute; top: calc(100% - 2px); right: 22px; min-width: 40px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; transform-origin: 50% 0; animation: fx-swing 2.8s ease-in-out infinite alternate; -webkit-tap-highlight-color: transparent; }
 .mascot i { display: block; width: 2.5px; height: 5px; margin: 0 auto; background: var(--ink); }
 .mascot img { display: block; margin: 0 auto; }
 .mascot.is-photo img { width: 44px; height: 44px; border-radius: 50%; border: 2.5px solid var(--ink); background: #fff; box-shadow: 2px 2px 0 var(--primary); object-fit: cover; }
@@ -1559,7 +1568,7 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 @keyframes fx-hop { 0%, 100% { transform: translateY(0) scale(1); } 30% { transform: translateY(8px) scale(1.18, .88); } 60% { transform: translateY(-4px) scale(.94, 1.1); } }
 @keyframes fx-swing { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 .has-mascot .tabs { background-position: right 76px bottom, 0 0; }
-@media (max-width: 600px) { .mascot { right: 6px; } .mascot.is-photo img { width: 38px; height: 38px; } .mascot.is-cut img { max-width: 56px; max-height: 68px; } .mascot i { height: 3px; } .mascot.is-empty span { font-size: 10px; line-height: 16px; padding: 0 4px; } .has-mascot .tabs { background-image: none; } }
+@media (max-width: 600px) { .mascot { right: 18px; } .mascot.is-photo img { width: 38px; height: 38px; } .mascot.is-cut img { max-width: 56px; max-height: 68px; } .mascot i { height: 3px; } .mascot.is-empty span { font-size: 10px; line-height: 16px; padding: 0 4px; } .has-mascot .tabs { background-image: none; } }
 .no-motion .mascot { animation: none; }
 @media (prefers-reduced-motion: reduce) { .mascot { animation: none; } }
 @media print { .mascot { display: none; } }
