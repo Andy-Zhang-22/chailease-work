@@ -2,7 +2,7 @@
  * 頁首天氣跟著真的天氣走（版本 588；使用者 2026/12/20 看了五項外觀提議「都做」第三項）：
  * 下雨頁首就下雨、吉祥物撐傘；陰天飄雲；打雷偶爾閃一下。晴天照舊（天色跟時間走，版本 576）。
  *
- * 天氣從 Open-Meteo 的公開預報拿（免金鑰、免註冊），只送固定的新莊分公司一帶經緯度，不送任何名單或使用者的資料；
+ * 天氣從 Open-Meteo 的公開預報拿（免金鑰、免註冊），送的是大概的所在區域（版本 589 起；沒定位就是新莊一帶），不送任何名單或使用者的資料；
  * 30 分鐘最多查一次，結果記在這台裝置（localStorage weather-now）。查不到（沒網路、被擋）就當晴天，什麼都不顯示。
  * 動畫只動真元素的 transform／opacity（版本 580 的教訓：手機要順），自動化瀏覽器、減少動態時不跑。
  * 測試：window.__weather = 'rain'｜'cloud'｜'storm'｜'clear' 直接指定，不連網。
@@ -11,8 +11,35 @@
   'use strict';
   const KEY = 'weather-now';
   const TTL = 30 * 60 * 1000;
-  const LAT = 25.036; const LON = 121.45;   // 新莊分公司一帶（固定，不用定位）
-  const URL = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=weather_code,precipitation&timezone=Asia%2FTaipei`;
+  const LAT = 25.036; const LON = 121.45;   // 新莊分公司一帶（沒有定位時用這裡）
+  const urlOf = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,precipitation&timezone=Asia%2FTaipei`;
+  /*
+   * 跟著人在哪裡（版本 589；使用者 2026/12/20「天氣能隨著我在的地區改變嗎？」）：用手機／瀏覽器的定位，第一次會跳出「允許取用位置」。
+   * 只取大概的區域（經緯度四捨五入到小數一位，約 10 公里一格），只拿來查天氣：不存進裝置、不同步、不送去別的地方。
+   * 不允許、定位失敗、10 秒等不到，都照舊用新莊。被拒絕過就不再問（瀏覽器自己記著）。
+   */
+  let here = null;   // { lat, lon }，只放在記憶體
+  let nearMe = false;
+  async function placeNow() {
+    const geo = typeof navigator !== 'undefined' && navigator.geolocation;
+    if (!geo) return null;
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        const st = await navigator.permissions.query({ name: 'geolocation' });
+        if (st && st.state === 'denied') return null;
+      }
+    } catch (e) { /* 有些瀏覽器不給查，就直接問 */ }
+    return new Promise((ok) => {
+      const t = setTimeout(() => ok(null), 10000);
+      try {
+        geo.getCurrentPosition((p) => {
+          clearTimeout(t);
+          const r1 = (x) => Math.round(x * 10) / 10;
+          ok(p && p.coords ? { lat: r1(p.coords.latitude), lon: r1(p.coords.longitude) } : null);
+        }, () => { clearTimeout(t); ok(null); }, { enableHighAccuracy: false, maximumAge: 30 * 60 * 1000, timeout: 9000 });
+      } catch (e) { clearTimeout(t); ok(null); }
+    });
+  }
   const AUTO = typeof navigator !== 'undefined' && navigator.webdriver && !window.__forceMotion;
 
   // WMO 天氣代碼 → 我們的四種
@@ -30,18 +57,20 @@
 
   async function fetchNow() {
     const c = read();
-    if (c && Date.now() - c.at < TTL) return c.kind;
+    if (c && Date.now() - c.at < TTL) { nearMe = !!c.near; return c.kind; }
     if (typeof navigator !== 'undefined' && navigator.webdriver) return c ? c.kind : 'clear';   // 自動化瀏覽器（測試）一律不連網
     try {
+      here = (await placeNow()) || null;
+      nearMe = !!here;
       const ctl = typeof AbortController === 'function' ? new AbortController() : null;
       const t = setTimeout(() => ctl && ctl.abort(), 8000);
-      const r = await fetch(URL, { signal: ctl ? ctl.signal : undefined, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+      const r = await fetch(urlOf(here ? here.lat : LAT, here ? here.lon : LON), { signal: ctl ? ctl.signal : undefined, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
       clearTimeout(t);
       if (!r.ok) throw new Error(String(r.status));
       const j = await r.json();
       const cur = j && j.current ? j.current : {};
       const kind = kindOf(cur.weather_code, cur.precipitation);
-      save({ at: Date.now(), kind });
+      save({ at: Date.now(), kind, near: nearMe });   // 只記天氣和「是不是用定位查的」，不記位置
       return kind;
     } catch (e) {
       save({ at: Date.now(), kind: c ? c.kind : 'clear' });   // 失敗也等 30 分鐘再試，不要一直打
@@ -70,7 +99,7 @@
     if (!kind || kind === 'clear') delete root.dataset.weather; else root.dataset.weather = kind;
     layer(kind || 'clear');
     const m = document.querySelector('#mascot');
-    if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（新莊現在${LABEL[kind]}）` : '');
+    if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（${nearMe ? '你這裡' : '新莊'}現在${LABEL[kind]}）` : '');
   }
 
   let busy = false;
@@ -148,5 +177,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
-  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street };
+  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf };
 })();
