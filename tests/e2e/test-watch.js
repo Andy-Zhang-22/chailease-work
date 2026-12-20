@@ -89,6 +89,9 @@ const PIDX=JSON.stringify({generatedAt:'2026-11-28T20:00:00.000Z',cities:['新�
  chk(/👁 盯時機 2 家/.test(opp1) && !/有新事件/.test(opp1), `名單上方「👁 盯時機 2 家」：${opp1}`);
 
  // 2. 多了新官司、上櫃公司買設備 → 跳到今天要打，寫是什麼事件；沒在盯的乙不跳
+ // 第 2 段要「多了新事件」，前提是第 1 段已經把丙現在有的事件記成底（known）。各份資料在背景載，機器慢的時候
+ // 第 1 段結束時可能還沒記，第 2 段一開才記，就把新事件也當成底了（CI 偶爾「丙沒列進來」的真正原因）：等到兩家都記好再往下
+ await pg.waitForFunction(()=>window.customerViews().filter((x)=>/甲盯著|丙關係/.test(x.company)).every((x)=>x.watch && Array.isArray(x.watch.known)),null,{timeout:60000});
  stage=2; await boot();
  // 上櫃公司的動態是背景晚幾秒才載進來的，機器忙的時候固定等 6.5 秒不夠（CI 偶爾失敗的原因）：等到丙真的列進來再看，最多再等 20 秒
  await pg.waitForFunction(()=>/丙關係/.test((document.querySelector('#remindBar')||{}).textContent||''),null,{timeout:20000}).catch(()=>{});
