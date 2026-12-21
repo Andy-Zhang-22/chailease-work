@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261221-599';
+  const APP_VERSION = '20261221-601';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -831,6 +831,8 @@
    * 名單頁最上面一排三格，背景是 hud-art.js 自己畫的插畫，前面放每天要看的數字，都是系統本來就在算的：
    *   - 今天要打：跟下面「今天要打（N）」同一個數字（remindItems）；今天已打＝今天記過通話的家數（lastDate 是今天）。點了捲到那張清單。
    *   - 下一場拜訪：行事曆上還沒去的、離現在最近的那一場（calEvents；勾了「約到拜訪」的才算）。點了開行事曆那一天。
+   *     版本 601（使用者 2026/12/21「下一場是去（某家，庶務），怎麼會跳過」→ 選「改成下一個行程」）：改叫「下一個行程」，
+   *     拜訪、庶務、留名片都算，公司名前面用 🚗／📋／🪪 標是哪一種；本週、本月拜訪場數照舊只算拜訪。
    *   - 本週拜訪：一場一顆星（visitProgress）——去過的實心、已排還沒去的空心亮框、還差的暗。點了展開原本那張「本週拜訪」（改目標在裡面）。
    * 只是把現有的數字換個地方放，不動名單排序與挑選。
    */
@@ -842,6 +844,14 @@
     const map = calEvents();
     const days = [...map.keys()].filter((d) => d >= today).sort();
     for (const d of days) { const x = (map.get(d) || []).find((it) => !it.done && it.kind === 'visit'); if (x) return { date: d, x }; }   // 庶務不算下一場拜訪
+    return null;
+  }
+  /** 下一個行程（版本 601）：拜訪、庶務、留名片都算，還沒去的、最近的那一個 */
+  function nextTrip() {
+    const today = todayISO();
+    const map = calEvents();
+    const days = [...map.keys()].filter((d) => d >= today).sort();
+    for (const d of days) { const x = (map.get(d) || []).find((it) => !it.done && (it.kind === 'visit' || it.kind === 'errand')); if (x) return { date: d, x }; }
     return null;
   }
   // 特效（版本 576，assets/js/effects.js）：只是畫面，壞了也不能影響存紀錄
@@ -1282,16 +1292,17 @@
       el('b', { textContent: String(items.length) }), el('em', { textContent: '家' }),
       sub(dueCount ? `⏰ 該回撥 ${dueCount}` : '', `今天已打 ${called} 家`),
     ]);
-    // 二、下一場拜訪
-    const nv = nextVisit();
+    // 二、下一個行程（版本 601：庶務、留名片也算，名字前面標種類）
+    const nv = nextTrip();
     const dayLabel = (d) => (d === today ? '今天' : d === addDays(today, 1) ? '明天' : `${+d.slice(5, 7)}/${+d.slice(8, 10)}${window.Holidays ? `（${window.Holidays.weekLabel(d)}）` : ''}`);
     const when = nv ? (nv.x.arrive || nv.x.depart || '') : '';
-    const b2 = cell('hud-b', art.night, nv ? `下一場拜訪：${dayLabel(nv.date)} ${when} ${nv.x.v.company}` : '還沒有排拜訪', () => openCalendar(nv ? nv.date : today), nv ? [
-      el('small', { textContent: '下一場拜訪' }),
+    const kindName = nv ? (nv.x.kind === 'errand' ? (nv.x.card ? '留名片' : '庶務') : '拜訪') : '';
+    const b2 = cell('hud-b', art.night, nv ? `下一個行程（${kindName}）：${dayLabel(nv.date)} ${when} ${nv.x.v.company}` : '還沒有排行程', () => openCalendar(nv ? nv.date : today), nv ? [
+      el('small', { textContent: '下一個行程' }),
       el('b', { className: 'hud-time', textContent: when || dayLabel(nv.date) }),
-      sub(when ? dayLabel(nv.date) : '', shortCo(nv.x.v.company)),
+      sub(when ? `${dayLabel(nv.date)}・${kindName}` : kindName, `${calIcon(nv.x)} ${shortCo(nv.x.v.company)}`),
     ] : [
-      el('small', { textContent: '下一場拜訪' }),
+      el('small', { textContent: '下一個行程' }),
       el('b', { className: 'hud-time', textContent: '—' }),
       el('span', { className: 'hud-sub', textContent: '還沒排，約到就會出現' }),
     ]);
@@ -1356,6 +1367,7 @@
     return out.sort((a, b) => b.at - a.at);
   }
   window.ticketList = ticketList;   // 測試用
+  window.nextTrip = () => { const n = nextTrip(); return n ? { date: n.date, company: n.x.v.company, kind: n.x.kind, card: !!n.x.card, time: n.x.arrive || n.x.depart || '' } : null; };   // 測試用
   window.nextVisit = () => { const n = nextVisit(); return n ? { date: n.date, company: n.x.v.company, time: n.x.arrive || n.x.depart || '' } : null; };   // 測試用
   function renderVisitGoal() {
     renderHud();
