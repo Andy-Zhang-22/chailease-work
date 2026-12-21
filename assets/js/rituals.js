@@ -104,6 +104,7 @@
     build(card, close);
     wrap.append(card);
     if (kind === 'open') wrap.append(h('div', 'rt-curtain is-l'), h('div', 'rt-curtain is-r'));   // 海報布幕：蓋在最上面，往兩邊拉開
+    if (window.Cinema) try { window.Cinema.dress.sheet(wrap, kind); } catch (e) { console.error('電影感', e); }   // 版本 600：上下黑邊、鏡頭光、漏光，像電影開場／片尾
     document.body.append(wrap);
     const btn = card.querySelector('.rt-go');
     if (btn) try { btn.focus({ preventScroll: true }); } catch (e) { /* 舊瀏覽器 */ }
