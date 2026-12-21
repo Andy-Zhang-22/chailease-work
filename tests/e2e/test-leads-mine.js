@@ -70,7 +70,7 @@ const SEED=[mk('1','乙二機械股份有限公司','22222222'), mk('2','丙三�
  const recs=await pg.evaluate(async()=>{ const all=await window.Store.allRecords(); return all.filter(r=>r.taxId==='11111111').map(r=>({company:r.company,source:r.source,founded:r.founded})); });
  chk(recs.length===1, `單張加入進名單：${JSON.stringify(recs)}`);
  chk(recs[0] && recs[0].founded==='2012', `成立年一起帶進去：${recs[0]&&recs[0].founded}`);
- await pg.click('#importer .drawer-close').catch(()=>{}); await pg.waitForTimeout(300);
+ await pg.click('#drawer .drawer-close').catch(()=>{});   // 版本 596：加入後不再跳匯入視窗，關的是打開的那一筆 await pg.waitForTimeout(300);
  await pg.click('.tab[data-tab="all"]'); await pg.waitForTimeout(200); await pg.evaluate(()=>window.switchTab('leads')); await pg.waitForTimeout(500);
  chk(await c1.evaluate(e=>e.classList.contains('is-mine')), '切回來之後甲一變成已在名單');
  chk(/加入客戶名單（1 家）/.test(await pg.textContent('#leads-add')), `按鈕數字跟著變：${await pg.textContent('#leads-add')}`);
