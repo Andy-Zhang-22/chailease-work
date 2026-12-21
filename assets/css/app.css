@@ -1117,6 +1117,12 @@ input.money-input { font-variant-numeric: tabular-nums; }
 .cal-day.is-other { opacity: .35; }
 .cal-ev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
 .cal-ev.is-done { color: var(--muted); text-decoration: line-through; }
+/* 版本 597：庶務處理（不算拜訪）用灰藍色，跟拜訪分得出來 */
+.cal-ev.is-errand { color: var(--muted); font-style: italic; }
+.badge-errand { border-color: var(--muted); color: var(--muted); font-weight: 600; }
+.cal-kinds { gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; }
+.cal-kinds .btn.is-on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.vg-errand { color: var(--muted); }
 .cal-cnt { display: none; }
 .cal-agenda { margin-top: 18px; }
 .cal-agenda h3 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
