@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261221-594';
+  const APP_VERSION = '20261221-595';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -10031,7 +10031,25 @@ export default {
 
   function autoRegistryTick() {
     maybeAutoRegistry().catch((err) => console.error('自動更新商工登記失敗', err));
+    checkAddedBacklog();
   }
+
+  /*
+   * 從找名單加入的，加完馬上查商工登記（版本 595；使用者 2026/12/21：「我發現我從找名單加入到我重點都沒有去跑商工登記帶資料出來」「請更正」）。
+   * 各分頁的「加入」是組成 CSV 走匯入檔案那條路（importLeadsFile → importFiles），那條路以前不查，只有手動新增、貼上那幾條會查（checkNewRecords），
+   * 所以加進來的要等隔天後台全名單那輪才有負責人。現在加完就查這一次加的；順便補查以前自己加、還沒查過的（regAt 空白），一次最多 ADDED_BACKLOG 家。
+   */
+  const ADDED_BACKLOG = 30;
+  const addedUnchecked = () => allViews().filter((v) => selfAdded(v) && !v.regAt).map((v) => v.id);
+  let addedBacklogBusy = false;
+  function checkAddedBacklog(extra) {
+    if (BACKEND_RUN || addedBacklogBusy || !registryAutoOn()) return Promise.resolve();
+    const ids = [...new Set([...(extra || []), ...addedUnchecked()])].slice(0, ADDED_BACKLOG);
+    if (!ids.length) return Promise.resolve();
+    addedBacklogBusy = true;
+    return checkNewRecords(ids).catch((err) => console.error('加入後查商工登記失敗', err)).finally(() => { addedBacklogBusy = false; });
+  }
+  window.checkAddedBacklog = checkAddedBacklog;   // 測試用
 
   /*
    * 商工登記更新改成背景工作。
@@ -12035,6 +12053,8 @@ export default {
     window.importLeadsFile = async (file) => {
       $('#importer').hidden = false;
       await importFiles([file]);
+      // 版本 595：加進來的馬上查商工登記（負責人、資本額、地址…），不等隔天後台（背景跑）
+      checkAddedBacklog(state.records.filter((r) => r.source === file.name).map((r) => r.id));
       // 加進來的沒電話：用統編對公開資料（出進口廠商電話表、標案、健保、工廠、產業、電子發票）補（背景跑）
       // 版本 409：以前只有清冊、動保、商行那幾頁的檔名才補，新設工廠、產業名單、標案、上市櫃那幾頁加的就漏了
       // （使用者 11/06 截圖：標案頁有這家的手機，名單裡那筆卻空的：「他的手機怎麼沒有自動貼上」）。改成每一份匯入都補。
