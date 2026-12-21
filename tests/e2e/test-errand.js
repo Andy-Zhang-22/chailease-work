@@ -44,7 +44,7 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  chk(/上一場（明天收件）/.test(legTitle), `庶務也算進車程的上一場：${legTitle}`);
  // 行事曆直接排庶務
  await pg.click('.cal-agenda .cal-add'); await pg.waitForTimeout(200);
- await pg.click('#editorBody .cal-kind[data-errand="true"]');
+ await pg.click('#editorBody .cal-kind[data-trip="errand"]');
  const dlg=await pg.evaluate(()=>({ h:document.querySelector('#editorBody h2').textContent, on:document.querySelector('#editorBody .cal-kind.is-on').textContent }));
  chk(/排庶務處理/.test(dlg.h) && /庶務/.test(dlg.on), `排的視窗可以選庶務處理：${JSON.stringify(dlg)}`);
  await pg.fill('#editorBody input[type="search"]','行事曆排庶務'); await pg.waitForTimeout(150); await pg.click('#editorBody .cal-pick-row');
@@ -56,7 +56,7 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  // 改期時改成拜訪：就算進拜訪場數
  await pg.evaluate(()=>window.openCalendar('2026-10-08')); await pg.waitForTimeout(300);
  await pg.locator('.cal-row:has-text("行事曆排庶務") .cal-move').click(); await pg.waitForTimeout(200);
- await pg.click('#editorBody .cal-kind[data-errand="false"]'); await pg.click('#editorBody button.btn-primary'); await pg.waitForTimeout(600);
+ await pg.click('#editorBody .cal-kind[data-trip="visit"]'); await pg.click('#editorBody button.btn-primary'); await pg.waitForTimeout(600);
  p=await pg.evaluate(()=>window.visitProgress());
  chk(p.week===2 && p.errandWeek===2, `改期時改成拜訪就算一場：${JSON.stringify(p)}`);
  // 記錄欄勾庶務處理：跟約到拜訪二選一
@@ -75,22 +75,22 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  chk(sum.v && sum.v.visits===2 && sum.v.errands===3 && sum.v.visitsDone===0, `覆盤摘要：每月拜訪與庶務分開：${JSON.stringify(sum)}`);
  const cs=await pg.evaluate(async()=>window.callStats(await window.Store.allLogs()));
  chk(cs.meetings===2 && cs.errands===3, `紀錄統計：約到拜訪與排庶務分開：${JSON.stringify({m:cs.meetings,e:cs.errands})}`);
- // 版本 598：行事曆每一列都有一鍵切換（去過的也能補改）
+ // 版本 598：行事曆每一列都有一鍵切換（去過的也能補改）；版本 599 換成三選一的小下拉
  await pg.evaluate(()=>window.openCalendar('2026-10-05')); await pg.waitForTimeout(400);
- await pg.locator('.cal-row.is-done:has-text("週一蓋章") .cal-errand').click(); await pg.waitForTimeout(500);
+ await pg.locator('.cal-row.is-done:has-text("週一蓋章") .cal-errand').selectOption('visit'); await pg.waitForTimeout(500);
  p=await pg.evaluate(()=>window.visitProgress());
- chk(p.week===3 && p.weekDone===1 && p.errandWeek===2, `去過的庶務按「改回拜訪」就算一場：${JSON.stringify(p)}`);
- const btnTxt=await pg.locator('.cal-row.is-done:has-text("週一蓋章") .cal-errand').textContent();
- await pg.locator('.cal-row.is-done:has-text("週一蓋章") .cal-errand').click(); await pg.waitForTimeout(500);
+ chk(p.week===3 && p.weekDone===1 && p.errandWeek===2, `去過的庶務改成「拜訪」就算一場：${JSON.stringify(p)}`);
+ const selVal=await pg.locator('.cal-row.is-done:has-text("週一蓋章") .cal-errand').inputValue();
+ await pg.locator('.cal-row.is-done:has-text("週一蓋章") .cal-errand').selectOption('errand'); await pg.waitForTimeout(500);
  p=await pg.evaluate(()=>window.visitProgress());
- chk(/改回拜訪/.test(btnTxt)===false && /庶務處理/.test(btnTxt) && p.week===2 && p.errandWeek===3, `再按一次改回庶務：${btnTxt} ${JSON.stringify(p)}`);
+ chk(selVal==='visit' && p.week===2 && p.errandWeek===3, `再改回庶務：${selVal} ${JSON.stringify(p)}`);
  // 去過回來記紀錄：問「這趟是？」，按庶務就不問介紹、不算拜訪
  await pg.evaluate(()=>{ window.__now=new Date('2026-10-08T17:00:00').getTime(); });
  await pg.evaluate(()=>window.switchTab('all')); await pg.waitForTimeout(300);
  await pg.locator('#cards .card:has-text("明天拜訪") .card-name').click(); await pg.waitForSelector('#drawerBody h2');
  const ask=await pg.evaluate(()=>({ trip:!document.querySelector('#drawerBody .trip-ask').hidden, on:(document.querySelector('#drawerBody .trip-ask .is-on')||{}).textContent, ref:!document.querySelector('#drawerBody .ref-ask:not(.trip-ask)').hidden }));
  chk(ask.trip && /拜訪/.test(ask.on) && ask.ref, `去過回來記紀錄時問這趟是什麼、預設拜訪、問介紹：${JSON.stringify(ask)}`);
- await pg.locator('#drawerBody .trip-ask button[data-errand="true"]').click(); await pg.waitForTimeout(500);
+ await pg.locator('#drawerBody .trip-ask button[data-trip="errand"]').click(); await pg.waitForTimeout(500);
  const ask2=await pg.evaluate(async()=>({ ref:!document.querySelector('#drawerBody .ref-ask:not(.trip-ask)').hidden, e:(await window.Store.allLogs()).find(l=>l.recordId==='1'&&l.meeting).errand, p:window.visitProgress() }));
  chk(!ask2.ref && ask2.e===true && ask2.p.week===1, `按了庶務馬上改、不問介紹、拜訪少一場：${JSON.stringify(ask2)}`);
  chk(!errs.length, `沒有錯誤：${errs.join(' | ')}`);
