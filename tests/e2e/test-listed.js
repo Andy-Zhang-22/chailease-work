@@ -107,13 +107,13 @@ const SEED=[mk('1','安達投資有限公司','12345679')];
  await clickChip('#listed-fMarket','興櫃'); n=await names(); chk(n.join('|')==='富味鄉食品股份有限公司', `市場別：${n.join('|')}`); await clickChip('#listed-fMarket','興櫃');
  await pg.fill('#listed-q','昶宏投資'); await pg.waitForTimeout(300); n=await names(); chk(n.join('|')==='富味鄉食品股份有限公司', `關鍵字搜投資公司名稱：${n.join('|')}`); await pg.fill('#listed-q',''); await pg.waitForTimeout(300);
  chk(/把投資公司加入客戶名單（2 家）/.test(await pg.textContent('#listed-add')), `整批按鈕寫還不在名單的投資公司數：${await pg.textContent('#listed-add')}`);
- // 單家加入：加的是投資公司，備註寫上市櫃老闆，排在明天
+ // 單家加入：加的是投資公司，備註寫上市櫃老闆，版本 590 起排在加入當天
  await first.locator('.owner-row').first().locator('button.listed-add-one').click(); await pg.waitForTimeout(1500);
  const recs=await pg.evaluate(async()=>(await window.Store.allRecords()).filter(r=>/^上市櫃投資公司/.test(r.source)).map(r=>({company:r.company,taxId:r.taxId,owner:r.owner,industry:r.industry,capital:r.capital,founded:r.founded,nextDate:r.nextDate,notes:r.notesRaw,address:r.address})));
  chk(recs.length===1 && recs[0].company==='安平投資股份有限公司' && recs[0].taxId==='12345678', `加進去的是投資公司：${JSON.stringify(recs[0]&&recs[0].company)}`);
  chk(recs[0] && recs[0].owner==='張安平' && recs[0].industry==='投資控股' && recs[0].capital==='50,000' && recs[0].founded==='2010', `負責人、產業、資本額、成立年：${JSON.stringify(recs[0])}`);
  chk(recs[0] && /張安平 是上市 臺灣水泥股份有限公司（1101）董事長/.test(recs[0].notes) && /與上市公司同址/.test(recs[0].notes), `備註寫清楚：${recs[0]&&recs[0].notes}`);
- chk(recs[0] && recs[0].nextDate==='2026-10-06', `排在明天：${recs[0]&&recs[0].nextDate}`);
+ chk(recs[0] && recs[0].nextDate==='2026-10-05', `版本 590：排在加入當天：${recs[0]&&recs[0].nextDate}`);
  await pg.click('#importer .drawer-close').catch(()=>{}); await pg.waitForTimeout(300);
  await pg.click('.tab[data-tab="all"]'); await pg.waitForTimeout(200); await pg.evaluate(()=>window.switchTab('listed')); await pg.waitForTimeout(400);
  chk((await pg.locator('#listed-cards .card').first().locator('.owner-row').count())===2, '切回來仍是展開的');

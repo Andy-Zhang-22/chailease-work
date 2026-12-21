@@ -427,6 +427,8 @@
 
   /* ---------------- 加入客戶名單（加的是投資公司） ---------------- */
 
+  /* 從找名單加入的，下次聯絡日一律填加入當天（版本 590；使用者 2026/12/21：「只要我從找名單加入主力名單的，下次聯絡日都填當下的日期」）。 */
+  const addedDates = (n) => (typeof global.addedNextDates === 'function' ? global.addedNextDates(n) : Array(n).fill(''));
   const dash = (s) => String(s || '').replace(/\//g, '-');
   function noteFor(x, r) {
     return [`上市櫃老闆的投資公司：${r.chairman} 是${r.market} ${r.name}（${r.code}）董事長`,
@@ -439,15 +441,13 @@
     return `﻿${lines.join('\n')}\n`;
   }
   const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const fromDate = () => { const v = $('#listed-from') && $('#listed-from').value; return /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : ''; };
   async function addToList(items) {
     if (typeof global.importLeadsFile !== 'function') { toast('主站還沒準備好匯入，請重新整理再試'); return; }
     const cm = customerMap();
     const seen = new Set();
     const fresh = items.filter(({ x }) => x.taxId && !mineOfTax(x.taxId, x.name, cm) && !seen.has(x.taxId) && seen.add(x.taxId));
     if (!fresh.length) { toast('這些都已經在名單裡了'); return; }
-    const from = fromDate();
-    const dates = typeof global.planNewDates === 'function' ? global.planNewDates(fresh.map(() => from)) : fresh.map(() => from);
+    const dates = addedDates(fresh.length);
     const file = new File([toStandardCsv(fresh, dates)], (global.uniqueSourceName || ((x) => x))(`上市櫃投資公司-${todayIso()}-${fresh.length}家.csv`), { type: 'text/csv' });
     try { await global.importLeadsFile(file); } catch (err) { toast(`加入失敗：${err.message}`); }
     const sorted = dates.filter(Boolean).sort();
@@ -495,10 +495,6 @@
       el('div', { className: 'leads-head' }, [
         el('div', { className: 'leads-count', id: 'listed-count', textContent: '—' }),
         el('div', { className: 'leads-row' }, [
-          el('label', { className: 'leads-from', title: '加進來的投資公司從這天起排下次聯絡日，照「每天打得完幾家」的上限與新名單額度往後找位子；空白＝明天' }, [
-            el('span', { className: 'muted', textContent: '排進日程：從' }),
-            el('input', { id: 'listed-from', type: 'date' }),
-            el('span', { className: 'muted', textContent: '起' })]),
           el('button', { className: 'btn btn-primary', id: 'listed-add', type: 'button', title: '把目前篩出來的上市櫃公司名下、還不在名單裡的投資公司全部送進匯入流程', textContent: '把投資公司加入客戶名單' }),
           el('button', { className: 'btn', id: 'listed-export', type: 'button', textContent: '匯出投資公司 CSV' }),
         ]),
