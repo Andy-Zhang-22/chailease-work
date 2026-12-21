@@ -1547,6 +1547,7 @@
       const row = el('div', { className: `remind-row ${due ? 'is-due' : ''} ${kind === 'date' ? 'is-today' : ''}` });
       // 排在別天的回撥：「2026/10/05 10:30」塞不進那一欄、會壓到名字，改成兩行「10/5」「10:30」
       const time = el('b', { className: 'remind-time', textContent: kind === 'timed' ? remindTimeLabel(r.remindAt) : kind === 'watch' ? '新事件' : '今天' });
+      if (kind === 'timed') time.dataset.at = String(r.remindAt);   // 版本 600：約的時間前 10 分鐘亮倒數時鐘、到了「就是現在」（effects.js clockTick）
       const openBtn = el('button', { className: 'remind-open', type: 'button', title: mates.length ? `同一組關係企業：${mates.map((m) => m.r.company).join('、')}` : '' }, [
         el('span', { className: 'remind-name' }, [document.createTextNode(r.company), mates.length ? el('span', { className: 'remind-mates', textContent: `＋${mates.length} 家關係企業` }) : '']),
         el('span', { className: 'remind-meta', textContent: [r.watchHits && r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? `（還有 ${r.watchHits.length - 1} 件）` : ''}` : '', r.remindNote, r.keyman].filter(Boolean).join('　') }),
@@ -1592,6 +1593,7 @@
       list.append(row);
     });
     bar.append(list);
+    try { if (window.Effects && window.Effects.clockTick) window.Effects.clockTick(); } catch (e) { console.error('倒數時鐘', e); }   // 版本 600：一畫好就亮，不等 15 秒
   }
   /**
    * 「最近核准變更」那一列後面的一句話摘要：查到哪幾種變更、哪些欄位前後值。
@@ -9025,9 +9027,15 @@
        * 畫面沒有任何訊息、輸入框被清掉、紀錄也沒存到，使用者只會以為自己沒按到。
        * 失敗時內容與草稿都留著，並且把原因講出來。
        */
-      // 版本 600（準時回撥連擊，只是畫面）：以前講到過話、下次聯絡日排今天、今天真的講到話了＝說好今天回撥，做到了
-      const prevTalk = lastTalkDate(r);
-      const onTime = !noteOnly && who !== 'none' && outcomeSel.value !== 'noanswer' && r.nextDate === today && !!prevTalk && prevTalk < today;
+      /*
+       * 版本 600（準時回撥連擊，只是畫面）：這家有約好今天幾點回撥（remindAt），在那個時間前後 ONTIME 分鐘內記的算準時，
+       * 晚超過就算晚了（連擊歸零）；太早打、約在別天的不算。
+       */
+      const cbAt = Number(r.remindAt) || 0;
+      const cbWin = ((window.Effects && window.Effects.ONTIME) || 10) * 60000;
+      const cbOff = cbAt && !noteOnly && (() => { const d = new Date(cbAt); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })() === today ? Date.now() - cbAt : null;
+      const onTime = cbOff == null ? null : cbOff > cbWin ? false : cbOff >= -cbWin ? true : null;
+      const cbLabel = onTime ? `約 ${timeLabel(cbAt)}，${timeLabel(Date.now())} 打出去` : '';
       const createdAt = Date.now();
       /*
        * 兩次寫入分開報。
@@ -9109,7 +9117,7 @@
       const coolNote = cooled === 'cold' ? `；連續未接 ${streak} 次，移到冷名單、不再排日期（打通一次就解除）` : cooled === 'cool' ? `；連續未接 ${streak} 次，自動排到兩週後 ${dateLabel(picked)}`
         : parked ? `；這家打了 ${parkTries} 次還沒約到，下次排到三個月後 ${dateLabel(parked)}（要早點打就改日期）` : '';
       toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : noteOnly ? `已記下備註（不算一通）${extra}` : `已儲存通話紀錄${extra}`) + coolNote + (booking() ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的${errandChk.checked ? '行程' : '拜訪'}：` : errandChk.checked ? '排了 ' : '約到 '}${dateLabel(picked)} ${errandChk.checked ? '庶務處理 📋' : '拜訪 🚗'}${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
-      fxFire('call', { meeting: meet.checked, note: noteOnly, refused: !noteOnly && !meet.checked && result === 'no', who, ontime: onTime, company: shortCo(r.company),   // 版本 600：直通老闆、準時回撥
+      fxFire('call', { meeting: meet.checked, note: noteOnly, refused: !noteOnly && !meet.checked && result === 'no', who, ontime: onTime, cbLabel, company: shortCo(r.company),   // 版本 600：直通老闆、準時回撥
         count: state.logs.filter((l) => l && l.date === today && l.kind !== 'note').length,   // 版本 596：今天第幾通直接算，不靠三格海報
         ticket: meet.checked ? { company: shortCo(logTarget !== r.id && groupVisit ? groupVisit.company : r.company), date: picked || '', time: arriveInput.value || departInput.value || '' } : null });   // 版本 576：蓋章／彩帶，只是畫面
       // 存完直接回到名單（版本 315；使用次數顯示每存一次就要再按一次關閉）。要設回撥提醒的再點開那一家
