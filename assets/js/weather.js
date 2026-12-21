@@ -19,7 +19,7 @@
    * 不允許、定位失敗、10 秒等不到，都照舊用新莊。被拒絕過就不再問（瀏覽器自己記著）。
    */
   let here = null;   // { lat, lon }，只放在記憶體
-  let temp = null;   // 現在幾度（版本 599：冷圍圍巾、熱戴草帽）
+  let temp = null;   // 現在幾度（版本 600：冷圍圍巾、熱戴草帽）
   let nearMe = false;
   async function placeNow() {
     const geo = typeof navigator !== 'undefined' && navigator.geolocation;
@@ -101,7 +101,7 @@
   function apply(kind) {
     const root = document.documentElement;
     if (!kind || kind === 'clear') delete root.dataset.weather; else root.dataset.weather = kind;
-    // 版本 599：吉祥物跟著氣溫穿（15 度以下圍巾、30 度以上草帽；下雨照舊撐傘，傘優先）。測試：window.__temp
+    // 版本 600：吉祥物跟著氣溫穿（15 度以下圍巾、30 度以上草帽；下雨照舊撐傘，傘優先）。測試：window.__temp
     const tc = window.__temp !== undefined ? window.__temp : temp;
     const feel = tempFeel(tc);
     if (feel) root.dataset.temp = feel; else delete root.dataset.temp;

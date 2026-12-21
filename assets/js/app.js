@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261221-599';
+  const APP_VERSION = '20261221-600';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6913,7 +6913,7 @@
   const calYm = (iso) => String(iso || '').slice(0, 7);   // yyyy-mm（既有的 monthOf 回的是整個月的頭尾）
   const calMd = (iso) => String(iso || '').slice(5).replace('-', '/');
   /*
-   * 版本 599（使用者 2026/12/21「更有電影感」「我要所有東西都是」，五項之五）：行事曆上庶務處理是文件夾、留名片是一張名片的小圖，
+   * 版本 600（使用者 2026/12/21「更有電影感」「我要所有東西都是」，五項之五）：行事曆上庶務處理是文件夾、留名片是一張名片的小圖，
    * 一眼就跟 🚗 拜訪分開；第一次畫出來時彈一下（CSS 只跑一次）。紀錄裡寫了「名片」的庶務算留名片。
    */
   const calIconEl = (x) => {
@@ -7152,7 +7152,7 @@
       el('h2', { textContent: `${y} 年 ${m} 月` }),
       el('button', { className: 'btn btn-tiny', type: 'button', textContent: '▶', title: '下個月', onclick: () => shift(1) }),
       el('button', { className: 'btn btn-tiny', type: 'button', textContent: '今天', onclick: () => { cal.sel = today; cal.month = calYm(today); renderCal(); } }),
-      el('span', { className: 'cal-legend' }, ['🚗 拜訪　', el('span', { className: 'cal-ico is-folder', textContent: '📋' }), ' 庶務處理　', el('span', { className: 'cal-ico is-card', textContent: '📋' }), ' 留名片　✓ 去過了']),   // 版本 599：小圖
+      el('span', { className: 'cal-legend' }, ['🚗 拜訪　', el('span', { className: 'cal-ico is-folder', textContent: '📋' }), ' 庶務處理　', el('span', { className: 'cal-ico is-card', textContent: '📋' }), ' 留名片　✓ 去過了']),   // 版本 600：小圖
     ]);
     host.append(head);
     const grid = el('div', { className: 'cal-grid' });
@@ -9025,7 +9025,7 @@
        * 畫面沒有任何訊息、輸入框被清掉、紀錄也沒存到，使用者只會以為自己沒按到。
        * 失敗時內容與草稿都留著，並且把原因講出來。
        */
-      // 版本 599（準時回撥連擊，只是畫面）：以前講到過話、下次聯絡日排今天、今天真的講到話了＝說好今天回撥，做到了
+      // 版本 600（準時回撥連擊，只是畫面）：以前講到過話、下次聯絡日排今天、今天真的講到話了＝說好今天回撥，做到了
       const prevTalk = lastTalkDate(r);
       const onTime = !noteOnly && who !== 'none' && outcomeSel.value !== 'noanswer' && r.nextDate === today && !!prevTalk && prevTalk < today;
       const createdAt = Date.now();
@@ -9109,7 +9109,7 @@
       const coolNote = cooled === 'cold' ? `；連續未接 ${streak} 次，移到冷名單、不再排日期（打通一次就解除）` : cooled === 'cool' ? `；連續未接 ${streak} 次，自動排到兩週後 ${dateLabel(picked)}`
         : parked ? `；這家打了 ${parkTries} 次還沒約到，下次排到三個月後 ${dateLabel(parked)}（要早點打就改日期）` : '';
       toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : noteOnly ? `已記下備註（不算一通）${extra}` : `已儲存通話紀錄${extra}`) + coolNote + (booking() ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的${errandChk.checked ? '行程' : '拜訪'}：` : errandChk.checked ? '排了 ' : '約到 '}${dateLabel(picked)} ${errandChk.checked ? '庶務處理 📋' : '拜訪 🚗'}${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
-      fxFire('call', { meeting: meet.checked, note: noteOnly, refused: !noteOnly && !meet.checked && result === 'no', who, ontime: onTime, company: shortCo(r.company),   // 版本 599：直通老闆、準時回撥
+      fxFire('call', { meeting: meet.checked, note: noteOnly, refused: !noteOnly && !meet.checked && result === 'no', who, ontime: onTime, company: shortCo(r.company),   // 版本 600：直通老闆、準時回撥
         count: state.logs.filter((l) => l && l.date === today && l.kind !== 'note').length,   // 版本 596：今天第幾通直接算，不靠三格海報
         ticket: meet.checked ? { company: shortCo(logTarget !== r.id && groupVisit ? groupVisit.company : r.company), date: picked || '', time: arriveInput.value || departInput.value || '' } : null });   // 版本 576：蓋章／彩帶，只是畫面
       // 存完直接回到名單（版本 315；使用次數顯示每存一次就要再按一次關閉）。要設回撥提醒的再點開那一家
