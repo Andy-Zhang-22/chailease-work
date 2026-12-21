@@ -52,11 +52,12 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  // 約到拜訪、而且剛好補滿這週 5 場 → 「本週達標！」＋彩帶煙火（畫布不擋點擊），星星跳一下
  await pg.evaluate(()=>{ const d=document.querySelector('#drawer'); if(d && !d.hidden) document.querySelector('#drawer .drawer-close').click(); }); await pg.waitForTimeout(200);
  await open('乙二'); await pg.check('#drawerBody .meet-check'); await pg.fill('#drawerBody .logform textarea','老闆說明天可以'); await pg.fill('#drawerBody .logform input[type="date"]','2026-10-08');
- await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.fx-stamp',{timeout:3000});
- const c2=await pg.evaluate(()=>{ const cv=document.querySelector('.fx-canvas'); return { text:document.querySelector('.fx-stamp').textContent, canvas:!!cv, pe:cv?getComputedStyle(cv).pointerEvents:'', star:document.querySelectorAll('#hudBar .hud-c .fx-bump').length, week:window.visitProgress().week }; });
- chk(c2.text==='本週達標！' && c2.canvas && c2.pe==='none' && c2.star===1 && c2.week===5, `約到第 5 場 → 「本週達標！」、彩帶煙火不擋點擊、星星跳一下：${JSON.stringify(c2)}`);
- await pg.waitForTimeout(5200);
- chk(await pg.locator('.fx-canvas').count()===0 && await pg.locator('.fx-stamp').count()===0, '彩帶放完畫布自己拿掉');
+ await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.cine-card',{timeout:3000});
+ // 版本 600（電影感）：補滿這週改成整段「本週達標」字卡＋星座（取代「本週達標！」的章），三格海報的星星連成一條線
+ const c2=await pg.evaluate(()=>{ const cv=document.querySelector('.fx-canvas'); const c=document.querySelector('.cine'); return { text:document.querySelector('.cine-title').textContent, stamp:document.querySelectorAll('.fx-stamp').length, stars:document.querySelectorAll('.cine-card .cine-star').length, cpe:getComputedStyle(c).pointerEvents, canvas:!!cv, pe:cv?getComputedStyle(cv).pointerEvents:'', star:document.querySelectorAll('#hudBar .hud-c .fx-bump').length, week:window.visitProgress().week, linked:!!document.querySelector('#hudBar .hud-stars.is-linked'), mark:localStorage.getItem('cine-weekhit') }; });
+ chk(c2.text==='本週達標' && c2.stamp===0 && c2.stars===5 && c2.cpe==='none' && c2.canvas && c2.pe==='none' && c2.star===1 && c2.week===5 && c2.linked && c2.mark==='2026-10-07', `約到第 5 場 → 「本週達標」字卡＋5 顆星、彩帶煙火不擋點擊、星星跳一下並連成線：${JSON.stringify(c2)}`);
+ await pg.waitForTimeout(8500);   // 版本 600：達標煙火先慢動作，放得比較久
+ chk(await pg.locator('.fx-canvas').count()===0 && await pg.locator('.fx-stamp').count()===0 && await pg.locator('.cine').count()===0, '彩帶、字卡放完自己拿掉');
  // 減少動態效果的裝置：不放彩帶
  const quiet=await pg.evaluate(()=>{ const real=window.matchMedia; window.matchMedia=(q)=>/reduced-motion/.test(q)?{matches:true}:real.call(window,q); window.Effects.party(true); const n=document.querySelectorAll('.fx-canvas').length; window.matchMedia=real; return n; });
  chk(quiet===0, '裝置設了減少動態效果就不放彩帶煙火');
