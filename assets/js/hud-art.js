@@ -242,7 +242,36 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     st.setProperty('--art-load-wheel', uri(loadWheel));
     st.setProperty('--art-load-puff', uri(loadPuff));
     // 各分頁的「下載資料…」一露出來（hidden 拿掉）就在它前面擺上場景，收起來就拿掉；只看 hidden 這個屬性，很省
-    new MutationObserver((list) => { for (const m of list) { const t = m.target; if (t.classList && t.classList.contains('leads-loading')) syncLoad(t); } })
+    /*
+     * 詳細頁、視窗打開時，後面的頁面先不動（版本 594；使用者 2026/12/21 在電腦上滑詳細頁「滑起來怪怪的」）：
+     * 會動的背景圖是 SVG 自己裡面的動畫，每一格都要重畫；詳細頁打開時後面名單頁的十幾張圖照樣一直重畫，
+     * 加上詳細頁自己捲動的那層背景（上面的彩條會跟著捲）也在動，電腦沒有好顯示卡時滑起來一頓一頓。
+     * 打開時把 --art-* 換成同一張不會動的（拿掉 <style>），關掉再換回來；名單頁上的 CSS 動畫在 app.css 用 html.is-still 暫停。
+     */
+    const ANIM_ENC = encodeURIComponent(ANIM);
+    let moving = null;
+    const syncStill = () => {
+      const on = !!document.querySelector('.drawer:not([hidden])');
+      const root = document.documentElement;
+      if (on === !!moving) return;
+      if (on) {
+        moving = {};
+        for (let i = 0; i < st.length; i += 1) {
+          const k = st[i];
+          if (!k.startsWith('--art-')) continue;
+          const v = st.getPropertyValue(k);
+          if (ANIM_ENC && v.includes(ANIM_ENC)) moving[k] = v;
+        }
+        Object.entries(moving).forEach(([k, v]) => st.setProperty(k, v.replace(ANIM_ENC, '')));
+        root.classList.add('is-still');
+      } else {
+        Object.entries(moving).forEach(([k, v]) => { if (st.getPropertyValue(k) === v.replace(ANIM_ENC, '')) st.setProperty(k, v); });
+        moving = null;
+        root.classList.remove('is-still');
+      }
+    };
+    window.HudArt_syncStill = syncStill;   // 測試用
+    new MutationObserver((list) => { for (const m of list) { const t = m.target; if (t.classList && t.classList.contains('leads-loading')) syncLoad(t); else if (t.classList && t.classList.contains('drawer')) syncStill(); } })
       .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
     st.setProperty('--art-mini', uri(mini));
     document.documentElement.dataset.artDay = day;
