@@ -429,7 +429,13 @@
     if (meeting) pending.star = true;
     // 吉祥物的反應（版本 579 跳一下；版本 581 約到轉一圈、被拒絕晃一晃打氣）
     react(meeting ? 'spin' : o.refused ? 'cheer' : 'hop');
-    waiting = { meeting, refused: !meeting && !!o.refused, week: last.week, calls: last.calls, first: type === 'call' && last.today === iso(new Date()) && last.calls === 0, ticket: meeting ? (o.ticket || {}) : null, fresh: false };
+    /*
+     * 版本 596（使用者 2026/12/21「為甚麼一直出現第16通?」）：三格海報只在「重點推廣名單」那頁重畫，在找名單、行事曆記的通話
+     * 等不到 refresh，以前就用「上一次海報的數字＋1」——那個數字不會再動，之後每一通都蓋同一個號碼。app.js 現在把今天已記幾通（count）直接帶過來。
+     */
+    const count = type === 'call' && Number.isFinite(o.count) && o.count > 0 ? o.count : 0;
+    if (count) last = { ...last, calls: count, today: iso(new Date()) };
+    waiting = { meeting, refused: !meeting && !!o.refused, week: last.week, calls: count ? count - 1 : last.calls, count, first: type === 'call' && (count ? count === 1 : last.today === iso(new Date()) && last.calls === 0), ticket: meeting ? (o.ticket || {}) : null, fresh: false };
     setTimeout(flush, 300);
   }
   function flush() {
@@ -447,7 +453,7 @@
     } else if (w.first && window.Rituals && window.Rituals.sunrise(last.today)) {
       // 版本 584：今天第一通是日出＋日期章，不另外蓋「第 1 通」
     } else if (w.refused) comfort();
-    else stamp(`第 ${w.fresh ? Math.max(last.calls, 1) : w.calls + 1} 通`, 'call');
+    else stamp(`第 ${w.count || (w.fresh ? Math.max(last.calls, 1) : w.calls + 1)} 通`, 'call');
   }
 
   window.Effects = { refresh, fire, islands, skyOf, streakOf, STREAK_MIN, SUN_FULL, party, stamp, comfort, book, tally, react, page, BOOK: BOOK.map((b) => b.slice(0, 3)) };

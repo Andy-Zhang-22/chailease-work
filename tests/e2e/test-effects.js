@@ -161,6 +161,11 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
  await pg.dispatchEvent('#mascot','click');   /* 它在晃，直接點 */ await pg.click('#editorBody button:has-text("拿掉吉祥物")'); await pg.waitForTimeout(200);
  chk(await pg.evaluate(()=>!localStorage.getItem('mascot-photo') && document.querySelector('#mascot').classList.contains('is-empty') && !document.querySelector('#mascot img')), '拿掉就回到小吊牌');
+ // 版本 596：在找名單、行事曆記的（三格海報不重畫），章的號碼照今天真的記了幾通，不會每通都是同一個數字
+ await pg.evaluate(()=>window.switchTab('mix')); await pg.waitForTimeout(300);
+ const st=[]; for (const n of [16,17,18]) { await pg.evaluate((n)=>window.Effects.fire('call',{count:n}),n); await pg.waitForSelector('.fx-stamp',{timeout:3000}); st.push(await pg.evaluate(()=>[...document.querySelectorAll('.fx-stamp')].pop().textContent)); await pg.waitForTimeout(1700); }
+ chk(st.join('|')==='第 16 通|第 17 通|第 18 通', `別頁記的照實際通數蓋章：${st.join('|')}`);
+ await pg.evaluate(()=>window.switchTab('all')); await pg.waitForTimeout(300);
  // 自動化的瀏覽器（沒有特別打開）不放持續的動態
  const pg2=await (await br.newContext()).newPage(); await pg2.goto('http://localhost:9787/index.html'); await pg2.waitForSelector('#dropzone');
  const auto=await pg2.evaluate(()=>({ cls:document.documentElement.classList.contains('no-motion'), kf:/@keyframes/.test(decodeURIComponent(getComputedStyle(document.documentElement).getPropertyValue('--art-footer'))) }));
