@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261221-597';
+  const APP_VERSION = '20261221-598';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6991,6 +6991,29 @@
     render();
     scheduleSync();
   }
+  /*
+   * 一鍵切換拜訪／庶務（版本 598；使用者 2026/12/21 貼行事曆那天的行程列：「這邊有座庶務處理的按鈕」）：
+   * 只改那則紀錄的 errand，日期、時間、下次聯絡日都不動。紀錄本身是不是通話（kind）不動。
+   */
+  async function toggleErrand(x) {
+    const toErrand = x.kind !== 'errand';
+    try {
+      await window.Store.updateLog(x.log.logId, { errand: toErrand }, x.log.uid);
+      state.logs = await window.Store.allLogs();
+    } catch (err) {
+      console.error('切換庶務處理失敗', err);
+      toast(`改不了：${err && err.message ? err.message : err}`);
+      return;
+    }
+    touch();
+    toast(toErrand ? `「${x.v.company}」改成庶務處理，不算拜訪場數` : `「${x.v.company}」改回拜訪，算進拜訪場數`);
+    render();
+    scheduleSync();
+  }
+  const errandBtn = (x) => el('button', { className: `btn btn-tiny cal-errand${x.kind === 'errand' ? ' is-on' : ''}`, type: 'button',
+    textContent: x.kind === 'errand' ? '🚗 改回拜訪' : '📋 庶務處理',
+    title: x.kind === 'errand' ? '其實是坐下來談的拜訪：改回拜訪，算進拜訪場數' : '這趟是收件、留名片、蓋章、送資料：改成庶務處理，不算拜訪場數',
+    onclick: () => toggleErrand(x) });
   const calTodayCount = () => (calEvents().get(todayISO()) || []).filter((x) => !x.done).length;   // 今天還沒去的拜訪
   function openCalendar(iso) {
     cal.sel = iso || todayISO();
@@ -7608,6 +7631,7 @@
         addrOf(x.v) ? navLink('', addrOf(x.v)) : '',
         logBtn(x.v),
         x.done ? '' : el('button', { className: 'btn btn-tiny', type: 'button', textContent: '🧳 小卡', title: '出門前十秒看完：誰接過、上次結果、講過什麼', onclick: () => openBrief(x.v, x) }),
+        errandBtn(x),
         el('button', { className: 'btn btn-tiny cal-move', type: 'button', textContent: '改期', title: '改哪天去、出發／抵達時間', onclick: () => scheduleVisit(iso, x) }),
         // 刪除：從行事曆拿掉這次拜訪（使用者：「幫我在行事曆上新增刪除的選項」）
         el('button', { className: 'btn btn-tiny cal-del', type: 'button', textContent: '刪除', title: '從行事曆拿掉這次拜訪（取消約到拜訪，紀錄留著）', onclick: () => cancelVisit(x) }),
@@ -7625,6 +7649,7 @@
         openBtn(x.v),
         // 去過的也能改期、刪除（版本 545；使用者 12/11：「上面的統台拜訪我誤植了」「為甚麼我不能手動刪除」）：
         // 日期填錯、約的那天已經過了就掉到這裡，以前只有「打開」，拿不掉也改不了，本週／本月拜訪場數會多算
+        errandBtn(x),
         el('button', { className: 'btn btn-tiny cal-move', type: 'button', textContent: '改期', title: '日期填錯了：改哪天去、出發／抵達時間', onclick: () => scheduleVisit(iso, x) }),
         el('button', { className: 'btn btn-tiny cal-del', type: 'button', textContent: '刪除', title: '誤植的拜訪：從行事曆拿掉（取消約到拜訪，紀錄留著，不算拜訪場數）', onclick: () => cancelVisit(x) }),
       ])));
@@ -8689,15 +8714,20 @@
      * 拜訪完有沒有請對方介紹（版本 496）：約的那天到了、7 天內還沒記拜訪後的紀錄，記錄欄多一題。
      * 選「介紹了公司」，存完直接開新增客戶，記下是哪家介紹的、排到最前。不選也能存；答了的會記在這則紀錄上（askRef），覆盤算開口率。
      */
-    const justVisited = (() => {
+    // 剛去過的那趟（拜訪或庶務）：約的那天到了、7 天內、之後還沒記過紀錄
+    const justTrip = (() => {
       const ids = [r.id, ...members.map((m) => m.id)];
       const day0 = todayISO();
-      return ids.some((id) => {
+      let best = null;
+      ids.forEach((id) => {
         const l = latestMeetLog(id);
-        if (!l || l.errand || !l.meetingDate || l.meetingDate > day0 || -dayDiff(l.meetingDate) > 7) return false;   // 庶務處理不問介紹
-        return !state.logs.some((o) => ids.includes(o.recordId) && o.logId !== l.logId && (o.date || '') >= l.meetingDate && (o.createdAt || 0) > (l.createdAt || 0));
+        if (!l || !l.meetingDate || l.meetingDate > day0 || -dayDiff(l.meetingDate) > 7) return;
+        if (state.logs.some((o) => ids.includes(o.recordId) && o.logId !== l.logId && (o.date || '') >= l.meetingDate && (o.createdAt || 0) > (l.createdAt || 0))) return;
+        if (!best || (l.createdAt || 0) > (best.createdAt || 0)) best = l;
       });
+      return best;
     })();
+    const justVisited = !!(justTrip && !justTrip.errand);   // 庶務處理不問介紹
     let askRef = '';
     const refRow = el('div', { className: 'row ref-ask', hidden: !justVisited }, [el('span', { className: 'muted', textContent: '🤝 拜訪時有請對方介紹嗎？' })]);
     const refBtns = [['no', '沒問'], ['asked', '問了，沒介紹'], ['gave', '介紹了公司']].map(([k, label]) => {
@@ -8707,6 +8737,30 @@
       return b;
     });
     refRow.append(...refBtns);
+    /*
+     * 剛去的這趟是拜訪還是庶務（版本 598；使用者 2026/12/21「我怕當下我忘記按」）：
+     * 去過回來記紀錄時再問一次，按了馬上改那則約的紀錄（不用等存），改成庶務就不問介紹、不算拜訪場數。
+     */
+    const tripRow = el('div', { className: 'row ref-ask trip-ask', hidden: !justTrip }, [el('span', { className: 'muted', textContent: justTrip ? `🧭 ${dateLabel(justTrip.meetingDate)} 去的這趟是？` : '' })]);
+    const tripBtns = [[false, '🚗 拜訪（坐下來談）'], [true, '📋 庶務處理']].map(([k, label]) => {
+      const b = el('button', { className: `btn btn-tiny${justTrip && !!justTrip.errand === k ? ' is-on' : ''}`, type: 'button', textContent: label });
+      b.dataset.errand = String(k);
+      b.onclick = async () => {
+        if (!justTrip || !!justTrip.errand === k) return;
+        try {
+          await window.Store.updateLog(justTrip.logId, { errand: k }, justTrip.uid);
+          state.logs = await window.Store.allLogs();
+          justTrip.errand = k;
+        } catch (err) { console.error('切換庶務處理失敗', err); toast(`改不了：${err && err.message ? err.message : err}`); return; }
+        tripBtns.forEach((x) => x.classList.toggle('is-on', x.dataset.errand === String(k)));
+        refRow.hidden = k;
+        if (k) { askRef = ''; refBtns.forEach((x) => x.classList.remove('is-on')); }
+        touch(); scheduleSync();
+        toast(k ? '這趟改成庶務處理，不算拜訪場數' : '這趟算拜訪');
+      };
+      return b;
+    });
+    tripRow.append(...tripBtns);
     /*
      * 他用哪句拒絕、我回了什麼（版本 546）：都可以不填。選了一句才出現「我回了什麼」那格；
      * 有沒有約到不用另外記，從「🚗 約到拜訪」自己接。選「沒成的原因：銀行還借得到」又沒選這排，就當他說了「銀行額度還很多」，不用選兩次。
@@ -9056,7 +9110,7 @@
       scheduleSync();
     };
     // 「讓 AI 整理」「訊息草稿」拿掉了（使用者：「把詳細頁裡的訊息草稿跟讓ai整理刪掉，我用不到」）
-    form.append(whoRow, deskBox, resRow, memo, draftNote, saveErr, el('div', { className: 'row' }, [
+    form.append(tripRow, whoRow, deskBox, resRow, memo, draftNote, saveErr, el('div', { className: 'row' }, [
       el('span', { className: 'muted', textContent: '狀態' }), outcomeSel,
       el('span', { className: 'muted', textContent: '下次聯絡' }), withDateHint(nextInput, true), meetLabel, errandLabel, meetTimes, pinLabel, save,
     ]));
