@@ -12,13 +12,14 @@
   const KEY = 'weather-now';
   const TTL = 30 * 60 * 1000;
   const LAT = 25.036; const LON = 121.45;   // 新莊分公司一帶（沒有定位時用這裡）
-  const urlOf = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,precipitation&timezone=Asia%2FTaipei`;
+  const urlOf = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,precipitation,temperature_2m&timezone=Asia%2FTaipei`;
   /*
    * 跟著人在哪裡（版本 589；使用者 2026/12/20「天氣能隨著我在的地區改變嗎？」）：用手機／瀏覽器的定位，第一次會跳出「允許取用位置」。
    * 只取大概的區域（經緯度四捨五入到小數一位，約 10 公里一格），只拿來查天氣：不存進裝置、不同步、不送去別的地方。
    * 不允許、定位失敗、10 秒等不到，都照舊用新莊。被拒絕過就不再問（瀏覽器自己記著）。
    */
   let here = null;   // { lat, lon }，只放在記憶體
+  let temp = null;   // 現在幾度（版本 599：冷圍圍巾、熱戴草帽）
   let nearMe = false;
   async function placeNow() {
     const geo = typeof navigator !== 'undefined' && navigator.geolocation;
@@ -51,13 +52,15 @@
     return 'clear';
   }
   const LABEL = { clear: '晴天', cloud: '多雲', rain: '下雨', storm: '雷雨' };
+  const COLD = 15; const HOT = 30;
+  const tempFeel = (t) => (t === null || t === undefined || !Number.isFinite(Number(t)) ? '' : Number(t) <= COLD ? 'cold' : Number(t) >= HOT ? 'hot' : '');
 
   function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 無痕 */ } }
 
   async function fetchNow() {
     const c = read();
-    if (c && Date.now() - c.at < TTL) { nearMe = !!c.near; return c.kind; }
+    if (c && Date.now() - c.at < TTL) { nearMe = !!c.near; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
     if (typeof navigator !== 'undefined' && navigator.webdriver) return c ? c.kind : 'clear';   // 自動化瀏覽器（測試）一律不連網
     try {
       here = (await placeNow()) || null;
@@ -70,7 +73,8 @@
       const j = await r.json();
       const cur = j && j.current ? j.current : {};
       const kind = kindOf(cur.weather_code, cur.precipitation);
-      save({ at: Date.now(), kind, near: nearMe });   // 只記天氣和「是不是用定位查的」，不記位置
+      temp = Number.isFinite(Number(cur.temperature_2m)) && cur.temperature_2m !== null ? Math.round(Number(cur.temperature_2m)) : null;
+      save({ at: Date.now(), kind, near: nearMe, temp });   // 只記天氣和「是不是用定位查的」，不記位置
       return kind;
     } catch (e) {
       save({ at: Date.now(), kind: c ? c.kind : 'clear' });   // 失敗也等 30 分鐘再試，不要一直打
@@ -97,9 +101,13 @@
   function apply(kind) {
     const root = document.documentElement;
     if (!kind || kind === 'clear') delete root.dataset.weather; else root.dataset.weather = kind;
+    // 版本 599：吉祥物跟著氣溫穿（15 度以下圍巾、30 度以上草帽；下雨照舊撐傘，傘優先）。測試：window.__temp
+    const tc = window.__temp !== undefined ? window.__temp : temp;
+    const feel = tempFeel(tc);
+    if (feel) root.dataset.temp = feel; else delete root.dataset.temp;
     layer(kind || 'clear');
     const m = document.querySelector('#mascot');
-    if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（${nearMe ? '你這裡' : '新莊'}現在${LABEL[kind]}）` : '');
+    if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（${nearMe ? '你這裡' : '新莊'}現在${LABEL[kind]}${Number.isFinite(tc) ? ` ${tc} 度` : ''}）` : Number.isFinite(tc) && feel ? `（${nearMe ? '你這裡' : '新莊'}現在 ${tc} 度）` : '');
   }
 
   let busy = false;
@@ -177,5 +185,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
-  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf };
+  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel };
 })();
