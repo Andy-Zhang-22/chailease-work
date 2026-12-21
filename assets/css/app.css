@@ -1555,18 +1555,18 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 @media print { .card, .drawer-panel { background-image: none; } .remind-bar::after { display: none; } }
 
 /* 我的吉祥物（版本 579）：使用者自己的照片，像車上的吊飾掛在頁首右下角晃；點它可以換。沒放的時候是一張小吊牌 */
-.mascot { z-index: 1; position: absolute; top: calc(100% - 2px); right: 22px; min-width: 40px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; transform-origin: 50% 0; animation: fx-swing 2.8s ease-in-out infinite alternate; -webkit-tap-highlight-color: transparent; }
+.mascot { z-index: 1; position: absolute; top: calc(100% - 16px); right: 26px; min-width: 40px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; transform-origin: 50% 0; animation: fx-swing 2.8s ease-in-out infinite alternate; -webkit-tap-highlight-color: transparent; }
 .mascot i { display: block; width: 2.5px; height: 5px; margin: 0 auto; background: var(--ink); }
 .mascot img { display: block; margin: 0 auto; }
 .mascot.is-photo img { width: 44px; height: 44px; border-radius: 50%; border: 2.5px solid var(--ink); background: #fff; box-shadow: 2px 2px 0 var(--primary); object-fit: cover; }
-.mascot.is-cut img { width: auto; height: auto; max-width: 70px; max-height: 84px; filter: drop-shadow(0 0 .8px var(--ink)) drop-shadow(2px 2px 0 var(--primary)); }
+.mascot.is-cut img { width: auto; height: auto; max-width: 44px; max-height: 50px; filter: drop-shadow(0 0 .8px var(--ink)) drop-shadow(2px 2px 0 var(--primary)); }
 .mascot.is-empty { animation: none; opacity: .85; }
 .mascot.is-empty span { display: block; padding: 0 6px; font-size: 11px; line-height: 18px; font-weight: 700; white-space: nowrap; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--primary); }
 .mascot.is-hop img { animation: fx-hop .8s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes fx-hop { 0%, 100% { transform: translateY(0) scale(1); } 30% { transform: translateY(8px) scale(1.18, .88); } 60% { transform: translateY(-4px) scale(.94, 1.1); } }
 @keyframes fx-swing { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 .has-mascot .tabs { background-position: right 76px bottom, 0 0; }
-@media (max-width: 600px) { .mascot { right: 18px; } .mascot.is-photo img { width: 38px; height: 38px; } .mascot.is-cut img { max-width: 56px; max-height: 68px; } .mascot i { height: 3px; } .mascot.is-empty span { font-size: 10px; line-height: 16px; padding: 0 4px; } .has-mascot .tabs { background-image: none; } }
+@media (max-width: 600px) { .mascot { right: 24px; } .mascot.is-photo img { width: 38px; height: 38px; } .mascot.is-cut img { max-width: 42px; max-height: 46px; } .mascot i { height: 3px; } .mascot.is-empty span { font-size: 10px; line-height: 16px; padding: 0 4px; } .has-mascot .tabs { background-image: none; } }
 .no-motion .mascot { animation: none; }
 @media (prefers-reduced-motion: reduce) { .mascot { animation: none; } }
 @media print { .mascot { display: none; } }
