@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261221-590';
+  const APP_VERSION = '20261221-591';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -795,7 +795,8 @@
    *   - 本週拜訪：一場一顆星（visitProgress）——去過的實心、已排還沒去的空心亮框、還差的暗。點了展開原本那張「本週拜訪」（改目標在裡面）。
    * 只是把現有的數字換個地方放，不動名單排序與挑選。
    */
-  let visitGoalOpen = false;
+  // 版本 591（使用者 2026/12/21 週一早上看到收著以為名單空了，展開後說「預設打開」）：本週拜訪那張（跳島、接下來的拜訪）一打開就展開；點第三格照樣可以收
+  let visitGoalOpen = true;
   const shortCo = (name) => String(name || '').replace(/股份有限公司|有限公司|企業社|商行|工作室/g, '').trim() || String(name || '');
   function nextVisit() {
     const today = todayISO();
