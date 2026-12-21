@@ -1988,7 +1988,7 @@ html { scrollbar-gutter: stable; }
 .drawer-panel { overscroll-behavior: contain; }
 html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout *::after, html.is-still .layout::after, html.is-still .tabs *, html.is-still .topbar .wx * { animation-play-state: paused !important; }
 
-/* ── 電影感（版本 599；使用者 2026/12/21「更華麗、更有電影感」「更有沈浸感」「我要所有東西都是」）──
+/* ── 電影感（版本 600；使用者 2026/12/21「更華麗、更有電影感」「更有沈浸感」「我要所有東西都是」）──
  * 全部是播一次就拿掉的真元素，只動 transform／opacity；平常畫面上沒有一直在跑的東西（環境光是靜止的一層）。 */
 .cine { position: fixed; inset: 0; z-index: 1990; pointer-events: none; overflow: hidden; transition: opacity .4s ease-in; }
 .cine.is-out { opacity: 0; }

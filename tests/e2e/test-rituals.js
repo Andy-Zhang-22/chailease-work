@@ -50,7 +50,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五'].map((n,i)=>mk(String(i
  const open=async(name)=>{ await pg.locator(`#cards .card:has-text("${name}") .card-name`).click(); await pg.waitForSelector('#drawerBody h2'); };
  const close=async()=>{ await pg.evaluate(()=>{ const d=document.querySelector('#drawer'); if(d && !d.hidden) document.querySelector('#drawer .drawer-close').click(); }); await pg.waitForTimeout(250); };
  await open('甲一'); await pg.click('#drawerBody .who-ask button[data-k="boss"]'); await pg.fill('#drawerBody .logform textarea','老闆說下個月再談');
- await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.rt-sunrise',{timeout:7000});   // 版本 599：第一通是老闆接的，先放「直通老闆」字卡（3.4 秒）再日出
+ await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.rt-sunrise',{timeout:7000});   // 版本 600：第一通是老闆接的，先放「直通老闆」字卡（3.4 秒）再日出
  const r1=await pg.evaluate(()=>{ const d=document.querySelector('.rt-sunrise'); return { stamp:d.querySelector('.rt-daystamp b').textContent, word:d.querySelector('.rt-daystamp em').textContent, pe:getComputedStyle(d).pointerEvents, fx:document.querySelectorAll('.fx-stamp').length }; });
  chk(r1.stamp==='10/5' && r1.word==='日出' && r1.pe==='none' && r1.fx===0, `今天第一通 → 日出＋「10/5 日出」章，不擋點擊、不另外蓋「第 1 通」：${JSON.stringify(r1)}`);
  await pg.waitForTimeout(3200);
