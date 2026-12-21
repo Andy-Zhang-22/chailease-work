@@ -43,7 +43,7 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  const hud=await pg.evaluate(()=>{ const h=document.querySelector('#hudBar'); const n=(c)=>h.querySelector('.hud-stars '+c).textContent.length;
    return { first:h.parentElement.firstElementChild===h, next:h.nextElementSibling.id, cells:h.querySelectorAll('.hud-cell').length, art:h.querySelectorAll('.hud-art svg').length,
      c:h.querySelector('.hud-c .hud-sub').textContent, done:n('.is-done'), booked:n('.is-booked'), left:n('.is-left'), nv:window.nextVisit() }; });
- chk(hud.first && hud.next==='visitGoalBar' && hud.cells===3 && hud.art===3 && await bar.isHidden(), `三格海報在名單頁最上面、各有一幅插畫，原本那張進度先收著：${JSON.stringify(hud)}`);
+ chk(hud.first && hud.next==='visitGoalBar' && hud.cells===3 && hud.art===3 && await bar.isVisible() && await pg.locator('#hudBar .hud-c').getAttribute('aria-expanded')==='true', `三格海報在名單頁最上面、各有一幅插畫，底下那張進度一打開就展開（版本 591）：${JSON.stringify(hud)}`);
  chk(hud.c==='4/5 場・本月 6/18' && hud.done===2 && hud.booked===2 && hud.left===1, `第三格：去過 2 顆實心、已排 2 顆、還差 1 顆，數字跟進度一樣：${JSON.stringify(hud)}`);
  chk(!!hud.nv && hud.nv.date==='2026-10-08', `第二格：下一場拜訪是週四那場：${JSON.stringify(hud.nv)}`);
  // 版本 575：底下小字分兩段（手機上一段一行，不會被切掉）；其他區塊的插畫都是背景圖，不多放元素
@@ -56,7 +56,9 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  chk(cut.length===0, `手機寬度三格的小字都沒被切掉：${JSON.stringify(cut)}`);
  await pg.setViewportSize({ width:1280, height:900 }); await pg.waitForTimeout(150);
  await pg.click('#hudBar .hud-c'); await pg.waitForTimeout(150);
- chk(await bar.isVisible() && await pg.locator('#hudBar .hud-c').getAttribute('aria-expanded')==='true', '點第三格展開原本那張進度');
+ chk(await bar.isHidden() && await pg.locator('#hudBar .hud-c').getAttribute('aria-expanded')==='false', '點第三格收起來');
+ await pg.click('#hudBar .hud-c'); await pg.waitForTimeout(150);
+ chk(await bar.isVisible() && await pg.locator('#hudBar .hud-c').getAttribute('aria-expanded')==='true', '再點一次展開原本那張進度');
  const txt=(await bar.textContent()).replace(/\s+/g,' ');
  chk(/🚗 本週拜訪 ?4 \/ 5 場/.test(txt) && /還差 1 場/.test(txt) && /10\/5–10\/11 去過 2・已排 2/.test(txt) && /本月 6 \/ 18 場/.test(txt) && /這週還有 2 個工作天，每天約到 1 場就趕得上/.test(txt), `畫面：${txt}`);
  // 改目標：每週 4、每月 16 → 達標；設定跟著同步
