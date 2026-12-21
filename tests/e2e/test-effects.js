@@ -139,6 +139,17 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  chk(g3.n===90 && g3.slots.join()==='2|10|6|6' && g3.now && g3.not && /週二 10 點/.test(g3.line), `夠了才算：老闆最常自己接的是週二 10 點，事後補記的不算：${JSON.stringify(g3)}`);
  const g4=await pg.evaluate(()=>{ window.Effects.refresh({ golden:[[new Date().getDay(), new Date().getHours()]] }); const on=document.documentElement.dataset.golden==='1'; window.Effects.refresh({ golden:[] }); return { on, off:!document.documentElement.dataset.golden }; });
  chk(g4.on && g4.off, `黃金時段到了頁首亮金邊，過了就收：${JSON.stringify(g4)}`);
+ // 版本 594（使用者在電腦上滑詳細頁「滑起來怪怪的」）：詳細頁打開時，背景圖換成不會動的、名單頁的動畫暫停；關掉再恢復
+ await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
+ const kf=(k)=>pg.evaluate((k)=>/@keyframes/.test(decodeURIComponent(document.documentElement.style.getPropertyValue(k))),k);
+ const st0={ top:await kf('--art-top'), strip:await kf('--art-strip'), still:await pg.evaluate(()=>document.documentElement.classList.contains('is-still')) };
+ await open('丙三'); await pg.waitForTimeout(200);
+ const st1=await pg.evaluate(()=>{ const r=document.documentElement; const d=(k)=>/@keyframes/.test(decodeURIComponent(r.style.getPropertyValue(k))); const a=document.querySelector('#hudBar .hud-art .fx-crab');
+   return { still:r.classList.contains('is-still'), top:d('--art-top'), strip:d('--art-strip'), drawer:d('--art-drawer'), crab:a?getComputedStyle(a).animationPlayState:'', gutter:getComputedStyle(r).scrollbarGutter, over:getComputedStyle(document.querySelector('#drawer .drawer-panel')).overscrollBehaviorY }; });
+ await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
+ const st2={ top:await kf('--art-top'), strip:await kf('--art-strip'), still:await pg.evaluate(()=>document.documentElement.classList.contains('is-still')), crab:await pg.evaluate(()=>getComputedStyle(document.querySelector('#hudBar .hud-art .fx-crab')).animationPlayState) };
+ chk(st0.top && st0.strip && !st0.still && st1.still && !st1.top && !st1.strip && !st1.drawer && st1.crab==='paused' && st2.top && st2.strip && !st2.still && st2.crab==='running' && st1.gutter==='stable' && st1.over==='contain',
+   `詳細頁打開時後面不動、詳細頁背景圖不動，關掉恢復；留捲軸位置、滑到底不帶後面：${JSON.stringify({st0,st1,st2})}`);
  // 跳島地圖：在本週拜訪那張卡裡；本月幾場就站在第幾島；接下來要去的列出來，附出門前小卡
  await pg.waitForSelector('#visitGoalBar .isle-map');   /* 版本 593 起預設展開 */
  const im=await pg.evaluate(()=>{ const p=window.visitProgress(); const isles=document.querySelectorAll('#visitGoalBar .isle'); const me=document.querySelector('#visitGoalBar .isle-me');

@@ -1975,3 +1975,9 @@ html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cub
 .no-motion .st-lane { display: none; }
 @media (prefers-reduced-motion: reduce) { .street i, .street i::after { animation: none !important; } .st-lane { display: none; } }
 @media print { .street { display: none; } }
+
+/* 詳細頁、視窗打開時後面的名單頁先不動（版本 594，hud-art.js syncStill）：滑詳細頁才順 */
+/* Windows 的捲軸佔位：打開詳細頁時頁面鎖住、捲軸消失，後面的名單會往右跳一下；留好捲軸的位置就不跳。詳細頁滑到底也不帶著後面一起捲 */
+html { scrollbar-gutter: stable; }
+.drawer-panel { overscroll-behavior: contain; }
+html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout *::after, html.is-still .layout::after, html.is-still .tabs *, html.is-still .topbar .wx * { animation-play-state: paused !important; }
