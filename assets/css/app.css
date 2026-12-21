@@ -1297,6 +1297,12 @@ input.money-input { font-variant-numeric: tabular-nums; }
 /* 版本 570：記錄欄最上面「誰接的」「結果」兩排，樣式沿用上面那排按鈕 */
 .tap-ask { flex-wrap: wrap; gap: 6px; }
 .tap-ask .btn.is-on { background: var(--primary); color: #fff; border-color: var(--primary); }
+/* 版本 599：老闆幾點會在（按了財務／總機才出現） */
+.boss-ask { align-items: center; padding: 6px 8px; border: 1px dashed var(--primary); border-radius: 10px; margin: 2px 0 6px; }
+.boss-ask .boss-time { width: 7.5em; }
+.boss-ask .boss-hint { flex-basis: 100%; }
+select.cal-errand { font-size: 13px; padding: 3px 4px; border-radius: 8px; }
+select.cal-errand.is-on { border-color: var(--muted); color: var(--muted); }
 @media (max-width: 640px) { .tap-ask .btn { padding: 6px 9px; font-size: 13.5px; } }
 .logform .who-ask { margin-top: 0; }
 .logform .res-ask { margin-bottom: 10px; }
