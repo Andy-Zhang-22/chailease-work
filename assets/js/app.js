@@ -3953,9 +3953,9 @@
         try { await saveState(v.id, { watch: { ...v.watch, known: watchEventsOf(v).map((e) => e.key) } }); saved += 1; } catch (e) { watchFailed.add(v.id); console.error('盯時機記不下來', e); }   // 存不進去的這次開著就不再自動試，免得一直重畫
       }
       if (saved) scheduleSync();
-      render();
     })();
-    watchRefreshing.finally(() => { watchRefreshing = null; });
+    // 版本 603：先放開再重畫。以前在還沒放開時重畫，重畫時才看到的（例如剛好在載資料時放進盯時機的）不會再記，known 就一直沒記
+    watchRefreshing.finally(() => { watchRefreshing = null; render(); });
     return watchRefreshing;
   }
   /** 放進／拿出盯時機。放進去：清掉下次聯絡日（固定日期、約好回撥的不動），資料都載好了就當場記 known */
