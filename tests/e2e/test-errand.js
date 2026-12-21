@@ -30,6 +30,10 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  chk(p.week===1 && p.weekDone===0 && p.month===1 && p.errandWeek===2 && p.errandMonth===2, `拜訪只算 1 場、庶務另算 2 次：${JSON.stringify(p)}`);
  const nv=await pg.evaluate(()=>window.nextVisit());
  chk(nv && /明天拜訪/.test(nv.company), `下一場拜訪不是庶務（庶務 10:00 比較早）：${JSON.stringify(nv)}`);
+ // 版本 601：三格海報中間那格改成「下一個行程」，庶務也算、標 📋
+ const nt=await pg.evaluate(()=>window.nextTrip());
+ const hudB=await pg.evaluate(()=>{ const b=document.querySelector('.hud-b'); return b ? b.textContent : ''; });
+ chk(nt && /明天收件/.test(nt.company) && nt.kind==='errand' && /下一個行程/.test(hudB) && /10:00/.test(hudB) && /📋/.test(hudB) && /庶務/.test(hudB), `下一個行程是 10:00 的庶務、標出種類：${JSON.stringify(nt)} ${hudB}`);
  const tickets=await pg.evaluate(()=>window.ticketList().map(t=>t.company));
  chk(tickets.length===1 && /明天拜訪/.test(tickets[0]), `票根只有拜訪：${JSON.stringify(tickets)}`);
  const vg=(await pg.locator('#visitGoalBar').textContent()).replace(/\s+/g,' ');
