@@ -52,11 +52,15 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  // 約到拜訪、而且剛好補滿這週 5 場 → 「本週達標！」＋彩帶煙火（畫布不擋點擊），星星跳一下
  await pg.evaluate(()=>{ const d=document.querySelector('#drawer'); if(d && !d.hidden) document.querySelector('#drawer .drawer-close').click(); }); await pg.waitForTimeout(200);
  await open('乙二'); await pg.check('#drawerBody .meet-check'); await pg.fill('#drawerBody .logform textarea','老闆說明天可以'); await pg.fill('#drawerBody .logform input[type="date"]','2026-10-08');
- await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.fx-stamp',{timeout:3000});
- const c2=await pg.evaluate(()=>{ const cv=document.querySelector('.fx-canvas'); return { text:document.querySelector('.fx-stamp').textContent, canvas:!!cv, pe:cv?getComputedStyle(cv).pointerEvents:'', star:document.querySelectorAll('#hudBar .hud-c .fx-bump').length, week:window.visitProgress().week }; });
- chk(c2.text==='本週達標！' && c2.canvas && c2.pe==='none' && c2.star===1 && c2.week===5, `約到第 5 場 → 「本週達標！」、彩帶煙火不擋點擊、星星跳一下：${JSON.stringify(c2)}`);
- await pg.waitForTimeout(5200);
- chk(await pg.locator('.fx-canvas').count()===0 && await pg.locator('.fx-stamp').count()===0, '彩帶放完畫布自己拿掉');
+ await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.cine.is-goal',{timeout:3000});
+ // 版本 599（電影感）：「本週達標！」的章換成電影片段——遮幅、片頭字卡、慢動作煙火；星星連成星座線、頁首放煙火
+ const c2=await pg.evaluate(()=>{ const cv=document.querySelector('.fx-canvas'); const ci=document.querySelector('.cine'); return { title:ci.querySelector('.cine-title').textContent, kicker:ci.querySelector('.cine-kicker').textContent, bars:ci.querySelectorAll('.cine-bar').length, cpe:getComputedStyle(ci).pointerEvents, stamp:document.querySelectorAll('.fx-stamp').length, canvas:!!cv, pe:cv?getComputedStyle(cv).pointerEvents:'', star:document.querySelectorAll('#hudBar .hud-c .fx-bump').length, week:window.visitProgress().week, linked:!!document.querySelector('#hudBar .hud-stars.is-linked'), gala:document.documentElement.dataset.gala||'' }; });
+ chk(c2.title==='本週達標' && c2.kicker==='第 5 場拜訪' && c2.bars===2 && c2.cpe==='none' && c2.stamp===0 && c2.canvas && c2.pe==='none' && c2.star===1 && c2.week===5 && c2.linked && c2.gala==='1', `約到第 5 場 → 電影字卡「本週達標」（上下遮幅、不擋點擊、不再蓋章）、彩帶煙火不擋點擊、星星跳一下、連成星座線：${JSON.stringify(c2)}`);
+ await pg.waitForTimeout(3600);
+ const c3=await pg.evaluate(()=>({ cine:document.querySelectorAll('.cine').length, gala:document.querySelectorAll('.topbar .gala .gala-b').length, wk:JSON.parse(localStorage.getItem('fx-weekhit')||'null') }));
+ chk(c3.cine===0 && c3.gala===9 && c3.wk && c3.wk.week==='2026-10-05' && c3.wk.day==='2026-10-07', `字卡放完自己拿掉；頁首放煙火、記下這週哪天達標：${JSON.stringify(c3)}`);
+ await pg.waitForTimeout(11500);
+ chk(await pg.locator('.fx-canvas').count()===0 && await pg.locator('.fx-stamp').count()===0 && await pg.locator('.topbar .gala').count()===0, '彩帶放完畫布自己拿掉；頁首煙火放一輪就整層拿掉（不一直跑）');
  // 減少動態效果的裝置：不放彩帶
  const quiet=await pg.evaluate(()=>{ const real=window.matchMedia; window.matchMedia=(q)=>/reduced-motion/.test(q)?{matches:true}:real.call(window,q); window.Effects.party(true); const n=document.querySelectorAll('.fx-canvas').length; window.matchMedia=real; return n; });
  chk(quiet===0, '裝置設了減少動態效果就不放彩帶煙火');

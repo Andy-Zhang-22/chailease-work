@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261221-598';
+  const APP_VERSION = '20261221-599';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1547,6 +1547,7 @@
       const row = el('div', { className: `remind-row ${due ? 'is-due' : ''} ${kind === 'date' ? 'is-today' : ''}` });
       // 排在別天的回撥：「2026/10/05 10:30」塞不進那一欄、會壓到名字，改成兩行「10/5」「10:30」
       const time = el('b', { className: 'remind-time', textContent: kind === 'timed' ? remindTimeLabel(r.remindAt) : kind === 'watch' ? '新事件' : '今天' });
+      if (kind === 'timed') time.dataset.at = String(r.remindAt);   // 版本 599：約的時間快到了亮倒數時鐘（effects.js clockTick）
       const openBtn = el('button', { className: 'remind-open', type: 'button', title: mates.length ? `同一組關係企業：${mates.map((m) => m.r.company).join('、')}` : '' }, [
         el('span', { className: 'remind-name' }, [document.createTextNode(r.company), mates.length ? el('span', { className: 'remind-mates', textContent: `＋${mates.length} 家關係企業` }) : '']),
         el('span', { className: 'remind-meta', textContent: [r.watchHits && r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? `（還有 ${r.watchHits.length - 1} 件）` : ''}` : '', r.remindNote, r.keyman].filter(Boolean).join('　') }),
@@ -6913,6 +6914,15 @@
   const calYm = (iso) => String(iso || '').slice(0, 7);   // yyyy-mm（既有的 monthOf 回的是整個月的頭尾）
   const calMd = (iso) => String(iso || '').slice(5).replace('-', '/');
   const calIcon = (x) => (x && x.kind === 'errand' ? '📋' : '🚗');   // 版本 597：庶務處理用 📋
+  /*
+   * 版本 599（使用者 2026/12/21「更華麗、更有電影感」第 5 項）：行事曆上的 🚗／📋 換成自己畫的小動畫圖示——
+   * 拜訪是小車開進來、庶務是文件夾打開跳出一張紙、紀錄寫到「名片」的庶務是一張名片滑出來。
+   * 動畫只在畫出來那一下放一次（不重複播），字還是 🚗／📋（給讀屏與複製用，畫面上藏起來）。
+   */
+  const calIc = (x) => {
+    const card = x && x.kind === 'errand' && /名片/.test(`${(x.log && x.log.text) || ''}${x.note || ''}`);
+    return el('span', { className: `cal-ic ${x && x.kind === 'errand' ? (card ? 'is-card' : 'is-folder') : 'is-car'}`, textContent: calIcon(x), title: x && x.kind === 'errand' ? (card ? '庶務：留名片' : '庶務處理') : '拜訪' });
+  };
   // 🚗 只認通話紀錄勾了「約到拜訪」（meeting）、而且約的那天（meetingDate）就是現在的下次聯絡日；不看字面、
   // 也不看以前拜訪表單的「下一步」（使用者：「行事曆只有我勾選要拜訪才是約到拜訪」）。
   // 日期要對：以前勾的「約到見面」記號留在舊紀錄上，下次聯絡日後來改了還被當成要去（使用者：「星彩我沒有勾，為什麼他會在拜訪這」）
@@ -7166,7 +7176,7 @@
         el('small', { textContent: iso === today ? '今天' : (off && !/^週/.test(off) ? off : '') }),
       ]));
       const MAX = 4;
-      list.slice(0, MAX).forEach((x) => cell.append(el('div', { className: `cal-ev${x.done ? ' is-done' : ''}${x.kind === 'errand' ? ' is-errand' : ''}`, textContent: `${x.done ? '✓ ' : ''}${calIcon(x)} ${x.time ? `${x.time} ` : ''}${x.v.company}` })));
+      list.slice(0, MAX).forEach((x) => cell.append(el('div', { className: `cal-ev${x.done ? ' is-done' : ''}${x.kind === 'errand' ? ' is-errand' : ''}` }, [x.done ? '✓ ' : '', calIc(x), ` ${x.time ? `${x.time} ` : ''}${x.v.company}`])));
       if (list.length > MAX) cell.append(el('div', { className: 'cal-ev muted', textContent: `＋${list.length - MAX} 家` }));
       if (list.length) cell.append(el('div', { className: 'cal-cnt', textContent: todo ? `${todo} 家` : `✓ ${list.length}` }));
       grid.append(cell);
@@ -7623,7 +7633,7 @@
       if (planned.length > 1 && dist !== lastDist) { box.append(el('div', { className: 'cal-cap', textContent: `🚗 ${dist}（同區排一起）` })); lastDist = dist; }
       box.append(el('div', { className: `cal-row is-visit${x.kind === 'errand' ? ' is-errand' : ''}` }, [
         planned.length > 1 ? el('span', { className: 'cal-no', textContent: String(i + 1) }) : '',
-        x.kind === 'errand' ? el('span', { className: 'badge badge-errand', textContent: '📋 庶務' }) : '',
+        x.kind === 'errand' ? el('span', { className: 'badge badge-errand' }, [calIc(x), ' 庶務']) : el('span', { className: 'cal-ic-wrap' }, [calIc(x)]),
         nameBtn(x.v),
         timesBadge(x),
         ...telLinks(x.v, 1),
@@ -7642,7 +7652,7 @@
     if (done.length) {
       box.append(el('div', { className: 'cal-cap', textContent: '✓ 去過的' }));
       done.forEach((x) => box.append(el('div', { className: `cal-row is-done${x.kind === 'errand' ? ' is-errand' : ''}` }, [
-        el('span', { textContent: `✓ ${calIcon(x)}${x.kind === 'errand' ? ' 庶務' : ''}` }),
+        el('span', {}, ['✓ ', calIc(x), x.kind === 'errand' ? ' 庶務' : '']),
         nameBtn(x.v),
         timesBadge(x),
         x.note ? el('span', { className: 'muted', textContent: x.note.slice(0, 60) }) : '',
@@ -9098,7 +9108,17 @@
       const coolNote = cooled === 'cold' ? `；連續未接 ${streak} 次，移到冷名單、不再排日期（打通一次就解除）` : cooled === 'cool' ? `；連續未接 ${streak} 次，自動排到兩週後 ${dateLabel(picked)}`
         : parked ? `；這家打了 ${parkTries} 次還沒約到，下次排到三個月後 ${dateLabel(parked)}（要早點打就改日期）` : '';
       toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : noteOnly ? `已記下備註（不算一通）${extra}` : `已儲存通話紀錄${extra}`) + coolNote + (booking() ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的${errandChk.checked ? '行程' : '拜訪'}：` : errandChk.checked ? '排了 ' : '約到 '}${dateLabel(picked)} ${errandChk.checked ? '庶務處理 📋' : '拜訪 🚗'}${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
+      /*
+       * 版本 599：準時回撥連擊——這家有約好今天幾點回撥，在那個時間前後 ONTIME 分鐘內記的算準時、晚超過就算晚了（連擊歸零）；
+       * 太早打、約在別天的不算。老闆接的（誰接的＝老闆）放「直通老闆」。都只是畫面。
+       */
+      const cbAt = Number(r.remindAt) || 0;
+      const cbWin = ((window.Effects && window.Effects.ONTIME) || 10) * 60000;
+      const cbOff = cbAt && !noteOnly && (() => { const d = new Date(cbAt); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })() === today ? Date.now() - cbAt : null;
       fxFire('call', { meeting: meet.checked, note: noteOnly, refused: !noteOnly && !meet.checked && result === 'no',
+        boss: !noteOnly && who === 'boss',
+        ontime: cbOff == null ? null : cbOff > cbWin ? false : cbOff >= -cbWin ? true : null,
+        cbLabel: cbOff != null && Math.abs(cbOff) <= cbWin ? `約 ${timeLabel(cbAt)}，${timeLabel(Date.now())} 打出去` : '',
         count: state.logs.filter((l) => l && l.date === today && l.kind !== 'note').length,   // 版本 596：今天第幾通直接算，不靠三格海報
         ticket: meet.checked ? { company: shortCo(logTarget !== r.id && groupVisit ? groupVisit.company : r.company), date: picked || '', time: arriveInput.value || departInput.value || '' } : null });   // 版本 576：蓋章／彩帶，只是畫面
       // 存完直接回到名單（版本 315；使用次數顯示每存一次就要再按一次關閉）。要設回撥提醒的再點開那一家

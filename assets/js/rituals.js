@@ -215,9 +215,9 @@
     band.append(h('small', '', '今日任務'), h('b', '', t.hit ? '本週達標！' : '任務完成'),
       h('span', '', `約到 ${t.company || '一場拜訪'}・獎勵：票根 No.${String(Math.max(1, list.length)).padStart(3, '0')}${vp.week != null ? `＋本週 ★ ${vp.week}/${vp.goalWeek || 5}` : ''}`));
     done.append(band);
-    document.body.append(done);
-    setTimeout(() => done.remove(), 1900);
-    setTimeout(() => { if (document.body) document.body.append(d); chips(); }, 1700);
+    // 版本 599：本週達標那場已經放過電影字卡（cinema.js），不再橫一條，直接印票根
+    if (!t.cine) { document.body.append(done); setTimeout(() => done.remove(), 1900); }
+    setTimeout(() => { if (document.body) document.body.append(d); chips(); }, t.cine ? 0 : 1700);
     setTimeout(() => d.remove(), 5200);
   }
   function ticketBook() {

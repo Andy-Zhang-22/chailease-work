@@ -1987,3 +1987,98 @@ html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cub
 html { scrollbar-gutter: stable; }
 .drawer-panel { overscroll-behavior: contain; }
 html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout *::after, html.is-still .layout::after, html.is-still .tabs *, html.is-still .topbar .wx * { animation-play-state: paused !important; }
+
+/* ───────── 電影感（版本 599；使用者 2026/12/21「我想要更華麗、更有電影感」）─────────
+ * 只在觸發時放、放完整個拿掉；只動 transform／opacity；不擋點擊。cinema.js 畫元素、effects.js 決定什麼時候放。 */
+.cine { position: fixed; inset: 0; z-index: 2002; pointer-events: none; overflow: hidden; --cine-ms: 2600ms; }
+.cine i { position: absolute; display: block; will-change: transform, opacity; }
+.cine-vig { inset: 0; background: radial-gradient(ellipse at 50% 46%, rgba(42, 23, 80, 0) 38%, rgba(42, 23, 80, .55) 100%); opacity: 0; animation: cine-vig var(--cine-ms) ease-out both; }
+.cine-bar { left: 0; right: 0; height: 12vh; background: #2a1750; }
+.cine-bar.is-top { top: 0; transform-origin: top; animation: cine-bar var(--cine-ms) cubic-bezier(.7, 0, .2, 1) both; }
+.cine-bar.is-bot { bottom: 0; transform-origin: bottom; animation: cine-bar var(--cine-ms) cubic-bezier(.7, 0, .2, 1) both; }
+.cine-flare { top: -20vh; bottom: -20vh; left: 0; width: 34vw; background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 246, 201, .55) 45%, rgba(255, 255, 255, .9) 50%, rgba(255, 210, 230, .45) 56%, rgba(255, 255, 255, 0) 100%); transform: translate3d(-60vw, 0, 0) skewX(-14deg); animation: cine-flare var(--cine-ms) ease-in-out both; }
+.cine-lines { left: 50%; top: 46%; width: 180vmax; height: 180vmax; margin: -90vmax 0 0 -90vmax; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .0) 0deg 5deg, rgba(255, 255, 255, .55) 5deg 6deg, rgba(255, 255, 255, 0) 6deg 11deg);
+  -webkit-mask: radial-gradient(circle, transparent 17%, #000 34%); mask: radial-gradient(circle, transparent 17%, #000 34%); opacity: 0; animation: cine-lines var(--cine-ms) ease-out both; }
+.cine-card { position: absolute; left: 0; right: 0; top: 50%; display: flex; flex-direction: column; align-items: center; gap: 6px; transform: translateY(-50%); text-align: center; animation: cine-push var(--cine-ms) cubic-bezier(.2, .8, .3, 1) both; }
+.cine-art { width: 120px; height: auto; max-height: 72px; filter: drop-shadow(3px 3px 0 rgba(42, 23, 80, .45)); animation: cine-art var(--cine-ms) cubic-bezier(.3, 1.6, .5, 1) both; }
+.cine-kicker { padding: 2px 14px; background: #fff; color: #2a1750; border: 2px solid #2a1750; font-size: 14px; font-weight: 900; letter-spacing: .32em; box-shadow: 3px 3px 0 #ff5c98; animation: cine-kick var(--cine-ms) cubic-bezier(.2, .8, .3, 1) both; }
+.cine-title { font-family: var(--hud-font); font-size: clamp(46px, 11vw, 96px); line-height: 1.02; font-weight: 900; font-style: italic; letter-spacing: .06em; color: #fff;
+  text-shadow: 4px 4px 0 #2a1750, 0 0 26px rgba(255, 92, 152, .75), 0 0 2px #2a1750; animation: cine-title var(--cine-ms) cubic-bezier(.15, .9, .25, 1) both; }
+.cine-rule { position: static !important; width: min(64vw, 460px); height: 4px; background: linear-gradient(90deg, transparent, #ffd978 18%, #ff5c98 50%, #22bdb6 82%, transparent); transform-origin: center; animation: cine-rule var(--cine-ms) ease-out both; }
+.cine-sub { padding: 3px 14px; background: rgba(42, 23, 80, .86); color: #fff6dd; font-size: 16px; font-weight: 800; letter-spacing: .12em; animation: cine-sub var(--cine-ms) ease-out both; }
+.cine.is-boss .cine-title { color: #ffd978; text-shadow: 4px 4px 0 #2a1750, 0 0 28px rgba(255, 201, 60, .9), 0 0 2px #2a1750; }
+.cine.is-combo .cine-title { color: #7ad9d2; text-shadow: 4px 4px 0 #2a1750, 0 0 28px rgba(34, 189, 182, .9), 0 0 2px #2a1750; }
+.cine.is-goal .cine-title { color: #fff; text-shadow: 4px 4px 0 #2a1750, 0 0 30px rgba(255, 92, 152, .95), 0 0 60px rgba(255, 201, 60, .7); }
+.cine.is-goal .cine-art { width: 200px; max-height: 76px; }
+.cine.is-calm .cine-card { animation: cine-calm var(--cine-ms) ease both; }
+.cine.is-calm .cine-card * { animation: none; }
+@keyframes cine-bar { 0% { transform: scaleY(0); } 12%, 84% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
+@keyframes cine-vig { 0% { opacity: 0; } 14%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cine-flare { 0%, 16% { transform: translate3d(-60vw, 0, 0) skewX(-14deg); opacity: 0; } 20% { opacity: 1; } 46% { transform: translate3d(130vw, 0, 0) skewX(-14deg); opacity: 1; } 47%, 100% { opacity: 0; transform: translate3d(130vw, 0, 0) skewX(-14deg); } }
+@keyframes cine-lines { 0% { opacity: 0; transform: scale(1.5) rotate(0); } 14% { opacity: .9; transform: scale(1) rotate(4deg); } 70% { opacity: .5; transform: scale(.94) rotate(10deg); } 100% { opacity: 0; transform: scale(.9) rotate(14deg); } }
+@keyframes cine-push { 0% { opacity: 0; transform: translateY(-50%) scale(1.45); } 16% { opacity: 1; transform: translateY(-50%) scale(1); } 82% { opacity: 1; transform: translateY(-50%) scale(1.06); } 100% { opacity: 0; transform: translateY(-50%) scale(1.12); } }
+@keyframes cine-art { 0%, 10% { opacity: 0; transform: translateY(-40px) rotate(-12deg) scale(.6); } 24% { opacity: 1; transform: none; } 100% { opacity: 1; transform: none; } }
+@keyframes cine-kick { 0%, 8% { opacity: 0; transform: translateX(-50px); } 22% { opacity: 1; transform: none; } 100% { opacity: 1; transform: none; } }
+@keyframes cine-title { 0%, 6% { opacity: 0; transform: scale(1.6, 1.3); } 18% { opacity: 1; transform: scale(.97); } 24% { transform: scale(1); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes cine-rule { 0%, 18% { transform: scaleX(0); } 34% { transform: scaleX(1); } 100% { transform: scaleX(1); } }
+@keyframes cine-sub { 0%, 26% { opacity: 0; transform: translateY(10px); } 38% { opacity: 1; transform: none; } 100% { opacity: 1; transform: none; } }
+@keyframes cine-calm { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-width: 600px) { .cine-kicker { font-size: 12px; letter-spacing: .2em; } .cine-sub { font-size: 13px; } .cine-art { width: 96px; } .cine.is-goal .cine-art { width: 160px; } .cine-bar { height: 10vh; } }
+/* 下方字幕（天氣）：左下角，像紀錄片的地點字卡 */
+.cine-lt { position: fixed; z-index: 2001; left: 14px; bottom: 18px; max-width: calc(100vw - 28px); display: flex; flex-direction: column; align-items: flex-start; gap: 0; pointer-events: none; }
+.cine-lt small { padding: 2px 10px; background: #ff5c98; color: #fff; font-size: 12px; font-weight: 900; letter-spacing: .2em; animation: cine-lt-a 4.2s cubic-bezier(.2, .8, .3, 1) both; }
+.cine-lt b { padding: 4px 14px 5px; background: rgba(42, 23, 80, .92); color: #fff6dd; font-size: 15px; font-weight: 800; border-left: 5px solid #ffd978; animation: cine-lt-b 4.2s cubic-bezier(.2, .8, .3, 1) both; }
+.cine-lt.is-calm small, .cine-lt.is-calm b { animation: cine-calm 4.2s ease both; }
+@keyframes cine-lt-a { 0% { opacity: 0; transform: translateX(-40px); } 10%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(-20px); } }
+@keyframes cine-lt-b { 0%, 6% { opacity: 0; transform: translateX(-60px); } 18%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(-20px); } }
+/* 吉祥物的配件：墨鏡＋比讚（老闆接的）、草帽、圍巾（天氣） */
+.mascot i.mascot-fx, .mascot i.mascot-gear { position: absolute; left: 50%; margin: 0; background: none center / contain no-repeat; pointer-events: none; }
+.mascot i.mascot-fx.is-shades { top: 15px; width: 34px; height: 18px; transform: translateX(-50%); animation: m-shades .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+.mascot i.mascot-fx.is-thumb { left: auto; right: -24px; top: 12px; width: 24px; height: 24px; animation: m-thumb .9s cubic-bezier(.3, 1.8, .5, 1) .25s both; }
+.mascot.is-photo i.mascot-fx.is-shades { top: 17px; }
+.mascot i.mascot-gear.is-hat { top: -7px; width: 42px; height: 20px; transform: translateX(-50%) rotate(-8deg); }
+.mascot i.mascot-gear.is-scarf { top: 34px; width: 34px; height: 21px; transform: translateX(-50%); }
+.mascot.is-photo i.mascot-gear.is-scarf { top: 38px; }
+.mascot.is-boss img { animation: fx-hop .8s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes m-shades { 0% { opacity: 0; transform: translate(-50%, -34px) rotate(-20deg); } 60% { opacity: 1; transform: translate(-50%, 2px) rotate(4deg); } 100% { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes m-thumb { 0% { opacity: 0; transform: scale(.2) rotate(-40deg); } 100% { opacity: 1; transform: none; } }
+@media (max-width: 600px) { .mascot i.mascot-fx.is-thumb { right: -20px; width: 20px; height: 20px; } }
+/* 準時回撥：連擊小牌子、倒數時鐘 */
+.fx-combo { position: absolute; z-index: 2; top: 34px; right: 30px; padding: 0 8px; background: #7ad9d2; color: var(--ink); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); font-size: 12px; font-weight: 900; font-style: italic; line-height: 1.5; transform: skewX(-8deg); white-space: nowrap; }
+@media (max-width: 600px) { .fx-combo { top: 27px; right: 14px; font-size: 10px; padding: 0 4px; } }
+.remind-time.is-soon, .remind-time.is-now { position: relative; color: var(--ink) !important; font-weight: 900; }
+.remind-time.is-soon::before, .remind-time.is-now::before { content: ""; display: block; width: 24px; height: 24px; margin: 0 auto 2px; border-radius: 50%; border: 2.5px solid var(--ink);
+  background: radial-gradient(circle, #fff 0 52%, transparent 53%), conic-gradient(#ff5c98 calc(var(--left, 0) * 360deg), #fff6dd 0); }
+.remind-time.is-now::before { background: radial-gradient(circle, #fff 0 52%, transparent 53%), #ff5c98; }
+.remind-time.is-soon::after, .remind-time.is-now::after { content: attr(data-left); display: block; margin-top: 1px; padding: 0 2px; font-size: 10.5px; color: #fff; background: #ff5c98; white-space: nowrap; }
+.remind-row.is-ticking { position: relative; }
+.remind-row.is-ticking::before { content: ""; position: absolute; inset: 2px -6px; z-index: -1; border-radius: 6px; background: rgba(255, 92, 152, .14); box-shadow: 0 0 0 2px rgba(255, 92, 152, .5), 0 0 16px rgba(255, 92, 152, .45); animation: cine-glow 1.6s ease-in-out 3 alternate; pointer-events: none; }
+@keyframes cine-glow { from { opacity: .35; } to { opacity: 1; } }
+/* 本週達標：頁首煙火（放一輪就拿掉）、星星連成星座線 */
+.gala { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: layout paint; }
+.gala-b { position: absolute; left: var(--x); top: var(--y); width: 104px; height: 104px; margin: -52px 0 0 -52px; opacity: 0; will-change: transform, opacity;
+  background: radial-gradient(circle, #fff 0 4px, transparent 5px), radial-gradient(circle, transparent 0 40%, var(--c) 41% 44%, transparent 45%), repeating-conic-gradient(from 0deg, var(--c) 0deg 6deg, transparent 6deg 20deg);
+  -webkit-mask: radial-gradient(circle, #000 0 5%, transparent 6% 18%, #000 19% 50%, transparent 51%); mask: radial-gradient(circle, #000 0 5%, transparent 6% 18%, #000 19% 50%, transparent 51%);
+  animation: gala-pop 3.2s cubic-bezier(.1, .8, .3, 1) var(--l) 3 both; }
+@keyframes gala-pop { 0% { opacity: 0; transform: translateY(40px) scale(.05); } 12% { opacity: 1; transform: translateY(0) scale(.12); } 40% { opacity: 1; transform: scale(var(--s)); } 75%, 100% { opacity: 0; transform: translateY(8px) scale(calc(var(--s) * 1.15)); } }
+.hud-stars.is-linked { position: relative; display: inline-block; }
+.hud-stars.is-linked::before { content: ""; position: absolute; left: 6px; right: 10px; top: 52%; height: 3px; z-index: -1; background: linear-gradient(90deg, rgba(255, 246, 201, .2), #fff6c9 20%, #ffd23f 50%, #fff6c9 80%, rgba(255, 246, 201, .2)); box-shadow: 0 0 10px #ffd23f; transform-origin: left; animation: cine-rule 1.4s ease-out both; }
+.no-motion .gala { display: none; }
+@media (prefers-reduced-motion: reduce) { .gala, .cine-lines, .cine-flare { display: none; } .remind-row.is-ticking::before, .mascot i.mascot-fx { animation: none; } }
+/* 行事曆的小圖示：拜訪＝小車開進來、庶務＝文件夾跳出一張紙、留名片＝名片滑出來（畫出來那一下放一次） */
+.cal-ic { position: relative; display: inline-block; width: 1.25em; height: 1em; vertical-align: -.12em; color: transparent; overflow: visible; font-size: inherit; background: center / contain no-repeat; user-select: none; }
+.cal-ic::after { content: ""; position: absolute; pointer-events: none; }
+.cal-ic.is-car { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'%3E%3Cg stroke='%232a1750' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M2,14 L5,9 L10,8 L13,3 L21,3 L24,8 L28,9 L28,14Z' fill='%23ff5c98'/%3E%3Cpath d='M14,4.5 h6 l2,3.5 h-10Z' fill='%23fff'/%3E%3C/g%3E%3Ccircle cx='9' cy='15' r='3' fill='%232a1750'/%3E%3Ccircle cx='22' cy='15' r='3' fill='%232a1750'/%3E%3C/svg%3E"); animation: cal-car .7s cubic-bezier(.2, .8, .3, 1) both; }
+.cal-ic.is-folder { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 22'%3E%3Cg stroke='%232a1750' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M3,6 h8 l2,2.5 h14 v11 h-24Z' fill='%23ffd978'/%3E%3Cpath d='M3,10 h24 v9.5 h-24Z' fill='%23ffc23c'/%3E%3C/g%3E%3C/svg%3E"); }
+.cal-ic.is-folder::after { left: 30%; top: -4%; width: 40%; height: 55%; background: #fff; border: 1.4px solid #2a1750; border-bottom: 0; z-index: -1; animation: cal-paper .9s cubic-bezier(.3, 1.6, .5, 1) .1s both; }
+.cal-ic.is-card { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 22'%3E%3Cg stroke='%232a1750' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='24' height='15' rx='2' fill='%23fff'/%3E%3Ccircle cx='9.5' cy='11' r='3' fill='%237ad9d2'/%3E%3C/g%3E%3Cpath d='M15,9 h9 M15,13 h7' stroke='%23ff5c98' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); animation: cal-card .8s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes cal-car { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes cal-paper { 0% { transform: translateY(70%); } 55% { transform: translateY(-35%) rotate(-6deg); } 100% { transform: translateY(0); } }
+@keyframes cal-card { 0% { opacity: 0; transform: translate(8px, -6px) rotate(18deg); } 100% { opacity: 1; transform: none; } }
+.cal-ic-wrap { display: inline-flex; }
+.cal-row .cal-ic, .cal-row .badge-errand .cal-ic { font-size: 20px; margin-right: 2px; }
+.cal-row .badge-errand { display: inline-flex; align-items: center; gap: 2px; }
+.no-motion .cal-ic, .no-motion .cal-ic::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .cal-ic, .cal-ic::after { animation: none; } }
+@media print { .cine, .cine-lt, .gala, .mascot-fx { display: none; } }

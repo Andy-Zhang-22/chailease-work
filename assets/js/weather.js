@@ -6,13 +6,18 @@
  * 30 分鐘最多查一次，結果記在這台裝置（localStorage weather-now）。查不到（沒網路、被擋）就當晴天，什麼都不顯示。
  * 動畫只動真元素的 transform／opacity（版本 580 的教訓：手機要順），自動化瀏覽器、減少動態時不跑。
  * 測試：window.__weather = 'rain'｜'cloud'｜'storm'｜'clear' 直接指定，不連網。
+ *
+ * 版本 599（使用者 2026/12/21「更華麗、更有電影感」第 4 項，天氣跟著吉祥物）：多拿現在的氣溫（同一個查詢，多一個欄位）。
+ * 熱（HOT 度以上、沒下雨）吉祥物戴草帽、冷（COLD 度以下）圍圍巾，下雨照舊撐傘（冷又下雨就撐傘＋圍巾）。
+ * 天氣或冷熱跟這次打開時不一樣，左下角跳一條像紀錄片的地點字卡（cinema.js lowerThird），一次打開同一種只跳一次。
+ * 測試：window.__temp = 數字 直接指定氣溫。
  */
 (function () {
   'use strict';
   const KEY = 'weather-now';
   const TTL = 30 * 60 * 1000;
   const LAT = 25.036; const LON = 121.45;   // 新莊分公司一帶（沒有定位時用這裡）
-  const urlOf = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,precipitation&timezone=Asia%2FTaipei`;
+  const urlOf = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,precipitation,temperature_2m&timezone=Asia%2FTaipei`;
   /*
    * 跟著人在哪裡（版本 589；使用者 2026/12/20「天氣能隨著我在的地區改變嗎？」）：用手機／瀏覽器的定位，第一次會跳出「允許取用位置」。
    * 只取大概的區域（經緯度四捨五入到小數一位，約 10 公里一格），只拿來查天氣：不存進裝置、不同步、不送去別的地方。
@@ -51,12 +56,16 @@
     return 'clear';
   }
   const LABEL = { clear: '晴天', cloud: '多雲', rain: '下雨', storm: '雷雨' };
+  const HOT = 29; const COLD = 16;
+  let tempNow = null;   // 現在幾度（查不到是 null）
+  const bandOf = (t) => (t == null || !Number.isFinite(Number(t)) ? '' : Number(t) >= HOT ? 'hot' : Number(t) <= COLD ? 'cold' : '');
 
   function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 無痕 */ } }
 
   async function fetchNow() {
     const c = read();
+    if (c && c.temp != null) tempNow = c.temp;
     if (c && Date.now() - c.at < TTL) { nearMe = !!c.near; return c.kind; }
     if (typeof navigator !== 'undefined' && navigator.webdriver) return c ? c.kind : 'clear';   // 自動化瀏覽器（測試）一律不連網
     try {
@@ -70,10 +79,11 @@
       const j = await r.json();
       const cur = j && j.current ? j.current : {};
       const kind = kindOf(cur.weather_code, cur.precipitation);
-      save({ at: Date.now(), kind, near: nearMe });   // 只記天氣和「是不是用定位查的」，不記位置
+      tempNow = Number.isFinite(Number(cur.temperature_2m)) ? Math.round(Number(cur.temperature_2m)) : null;
+      save({ at: Date.now(), kind, near: nearMe, temp: tempNow });   // 只記天氣和「是不是用定位查的」，不記位置
       return kind;
     } catch (e) {
-      save({ at: Date.now(), kind: c ? c.kind : 'clear' });   // 失敗也等 30 分鐘再試，不要一直打
+      save({ at: Date.now(), kind: c ? c.kind : 'clear', temp: c ? c.temp : null });   // 失敗也等 30 分鐘再試，不要一直打
       return c ? c.kind : 'clear';
     }
   }
@@ -98,8 +108,45 @@
     const root = document.documentElement;
     if (!kind || kind === 'clear') delete root.dataset.weather; else root.dataset.weather = kind;
     layer(kind || 'clear');
+    const t = window.__temp !== undefined ? window.__temp : tempNow;
+    const band = bandOf(t);
+    if (band) root.dataset.temp = band; else delete root.dataset.temp;
+    gear();
     const m = document.querySelector('#mascot');
-    if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（${nearMe ? '你這裡' : '新莊'}現在${LABEL[kind]}）` : '');
+    if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（${nearMe ? '你這裡' : '新莊'}現在${LABEL[kind]}${t != null ? ` ${t}°C` : ''}）` : t != null && band ? `（${nearMe ? '你這裡' : '新莊'}現在 ${t}°C）` : '');
+    tell(kind || 'clear', band, t);
+  }
+  // 吉祥物的天氣配件：草帽／圍巾（一個真元素掛在吉祥物裡，跟著一起晃；吉祥物重畫後下次 apply／海報重畫會再補上）
+  const HAT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 30"><g stroke="${'#2a1750'}" stroke-width="2.4" stroke-linejoin="round"><ellipse cx="32" cy="22" rx="30" ry="7" fill="#f6d27a"/><path d="M16,21 q0,-18 16,-18 q16,0 16,18Z" fill="#ffe29a"/><path d="M16.5,17 q15.5,5 31,0 v4 q-15.5,5 -31,0Z" fill="#ff5c98"/></g><path d="M22,8 q4,-3 9,-3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+  const SCARF = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 34"><g stroke="${'#2a1750'}" stroke-width="2.4" stroke-linejoin="round"><path d="M4,8 q24,10 48,0 v9 q-24,10 -48,0Z" fill="#ff5c98"/><path d="M38,15 l4,17 h9 l-5,-19Z" fill="#ff5c98"/></g><path d="M10,12 v6 M18,14 v6 M26,15 v6 M34,14 v6 M44,12 v5" stroke="#ffd978" stroke-width="2.4" stroke-linecap="round"/><path d="M41,22 l7,-1 M42,27 l7,-1" stroke="#ffd978" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+  function gear() {
+    const m = document.querySelector('#mascot');
+    if (!m) return;
+    const band = document.documentElement.dataset.temp || '';
+    const wet = /rain|storm/.test(document.documentElement.dataset.weather || '');
+    const want = !m.querySelector('img') ? '' : band === 'cold' ? 'scarf' : band === 'hot' && !wet ? 'hat' : '';
+    let g = m.querySelector('.mascot-gear');
+    if (!want) { if (g) g.remove(); return; }
+    if (g && g.dataset.k === want) return;
+    if (!g) { g = document.createElement('i'); g.className = 'mascot-gear'; m.append(g); }
+    g.dataset.k = want;
+    g.classList.toggle('is-hat', want === 'hat');
+    g.classList.toggle('is-scarf', want === 'scarf');
+    g.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(want === 'hat' ? HAT : SCARF)}")`;
+  }
+  // 地點字卡：這次打開第一次看到這種天氣／冷熱才跳（晴天又不冷不熱不跳）
+  let told = '';
+  function tell(kind, band, t) {
+    const key = `${kind}|${band}`;
+    if (key === told) return;
+    const first = told === '';
+    told = key;
+    if (kind === 'clear' && !band) return;
+    if (!window.Cinema || !document.querySelector('#mascot img')) return;
+    const say = band === 'cold' ? (kind === 'rain' || kind === 'storm' ? '又冷又下雨，傘撐好、圍巾圍上' : '有點涼，吉祥物圍上圍巾了')
+      : band === 'hot' ? (kind === 'rain' || kind === 'storm' ? '又熱又下雨，出門帶傘' : '好熱，吉祥物戴上草帽了')
+        : kind === 'rain' ? '下雨了，吉祥物撐傘陪你打' : kind === 'storm' ? '打雷了，外出拜訪小心' : '陰陰的，適合坐著多打幾通';
+    setTimeout(() => window.Cinema.lowerThird(`${nearMe ? '你這裡' : '新莊'}・${LABEL[kind]}${t != null ? `・${t}°C` : ''}`, say), first ? 2600 : 0);
   }
 
   let busy = false;
@@ -177,5 +224,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
-  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf };
+  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, gear, bandOf, HOT, COLD };
 })();
