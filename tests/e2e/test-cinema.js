@@ -20,9 +20,10 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
  await pg.goto('http://localhost:9963/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
  await pg.evaluate(async(r)=>{ await window.Store.saveRecords(r); for(const k of ['registry-auto','daily-feed-auto','auto-rebalance','leads-hunt']) localStorage.setItem(k,'0');
    const now=Date.now(); let n=0;
-   // 丙三：10/1 跟老闆講過話、說好今天（10/7）回撥
-   await window.Store.addLog({recordId:'3',date:'2026-10-01',text:'老闆說下週三再打來',outcome:'contacted',who:'boss',createdAt:now-(++n)*1000});
-   await window.Store.setState({recordId:'3',nextDate:'2026-10-07',outcome:'contacted',lastDate:'2026-10-01',updatedAt:now});
+   // 丙三：10/1 跟老闆講過話、約好今天 10:05 回撥；乙二約了 9:30（現在 10:00，晚了 30 分鐘）
+   await window.Store.addLog({recordId:'3',date:'2026-10-01',text:'老闆說下週三十點再打來',outcome:'contacted',who:'boss',createdAt:now-(++n)*1000});
+   await window.Store.setState({recordId:'3',nextDate:'2026-10-07',outcome:'contacted',lastDate:'2026-10-01',remindAt:new Date(2026,9,7,10,5).getTime(),remindNote:'老闆十點在',updatedAt:now});
+   await window.Store.setState({recordId:'2',nextDate:'2026-10-07',outcome:'new',remindAt:new Date(2026,9,7,9,30).getTime(),remindNote:'',updatedAt:now});
    // 行事曆：明天一場庶務（收件）、一場留名片
    for (const [id,text] of [['4','去收件蓋章'],['5','順路留名片']]) { await window.Store.addLog({recordId:id,date:'2026-10-06',text,outcome:'contacted',meeting:true,errand:true,meetingDate:'2026-10-08',createdAt:now-(++n)*1000}); await window.Store.setState({recordId:id,nextDate:'2026-10-08',outcome:'contacted',updatedAt:now}); }
    // 放一張吉祥物照片（圓形 JPEG）
@@ -35,6 +36,12 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
  chk(env.temp==='cold' && /svg/.test(env.scarf), `12 度 → 吉祥物圍圍巾：${env.temp}`);
  const tf=await pg.evaluate(()=>[window.Weather.tempFeel(12),window.Weather.tempFeel(22),window.Weather.tempFeel(31),window.Weather.tempFeel(null)].join(','));
  chk(tf==='cold,,hot,', `15 度以下冷、30 度以上熱、查不到不穿：${tf}`);
+ // 回撥倒數時鐘：丙三約 10:05 → 「還有 5 分」；乙二 9:30 已經過了 10 分鐘以上 → 不亮
+ const ck=await pg.evaluate(()=>[...document.querySelectorAll('.remind-row')].map(r=>({ name:r.querySelector('.remind-name').textContent, soon:r.querySelector('.remind-time').classList.contains('is-soon'), now:r.querySelector('.remind-time').classList.contains('is-now'), left:r.querySelector('.remind-time').dataset.left||'', tick:r.classList.contains('is-ticking') })).filter(x=>/丙三|乙二/.test(x.name)));
+ const c3r=ck.find(x=>/丙三/.test(x.name))||{}; const b2r=ck.find(x=>/乙二/.test(x.name))||{};
+ chk(c3r.soon && c3r.left==='還有 5 分' && c3r.tick && !b2r.soon && !b2r.now && !b2r.left, `約的時間前 10 分鐘亮倒數時鐘，過了就不亮：${JSON.stringify(ck)}`);
+ const nowCk=await pg.evaluate(()=>{ window.__now+=5*60000; window.Effects.clockTick(); const t=[...document.querySelectorAll('.remind-row')].find(r=>/丙三/.test(r.textContent)).querySelector('.remind-time'); const r={ now:t.classList.contains('is-now'), left:t.dataset.left }; window.__now-=5*60000; window.Effects.clockTick(); return r; });
+ chk(nowCk.now && nowCk.left==='就是現在', `到了約的時間寫「就是現在」：${JSON.stringify(nowCk)}`);
  const open=async(name)=>{ await pg.locator(`#cards .card:has-text("${name}") .card-name`).click(); await pg.waitForSelector('#drawerBody h2'); };
  const close=async()=>{ await pg.evaluate(()=>{ const d=document.querySelector('#drawer'); if(d && !d.hidden) document.querySelector('#drawer .drawer-close').click(); }); await pg.waitForTimeout(250); };
  // 1. 今天第一位老闆：整段字卡＋吉祥物戴墨鏡，不蓋「第 1 通」
@@ -52,16 +59,21 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
  chk(b2.t==='直通老闆' && b2.n==='×2' && b2.card===0 && b2.stamp==='第 2 通' && b2.pe==='none', `第二位老闆 → 小徽章 ×2、照樣蓋「第 2 通」：${JSON.stringify(b2)}`);
  await pg.waitForSelector('.cine-badge.is-sea',{timeout:3000});
  const c1=await pg.evaluate(()=>({ t:document.querySelector('.cine-badge-t b').textContent, n:document.querySelector('.cine-badge-n').textContent, hand:!!document.querySelector('.cine-badge .cine-clock-hand'), st:JSON.parse(localStorage.getItem('cine-combo')) }));
- chk(c1.t==='準時回撥' && c1.n==='×1' && c1.hand && c1.st.n===1 && c1.st.d==='2026-10-07', `說好今天回撥、今天講到了 → 「準時回撥 ×1」時鐘：${JSON.stringify(c1)}`);
+ chk(c1.t==='準時回撥' && c1.n==='×1' && c1.hand && c1.st.n===1 && c1.st.d==='2026-10-07', `約 10:05、10:00 打出去（前後 10 分鐘內）→ 「準時回撥 ×1」時鐘：${JSON.stringify(c1)}`);
  await pg.waitForTimeout(2600); await close();
- // 不是到期回撥的（乙二第一次打）不算準時回撥
+ // 乙二約 9:30、10:00 才打（晚超過 10 分鐘）→ 連擊歸零、不放畫面
  await open('乙二'); await pg.fill('#drawerBody .logform textarea','總機說老闆不在'); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.fx-stamp',{timeout:3000});
  await pg.waitForTimeout(400);
- chk(JSON.parse(await pg.evaluate(()=>localStorage.getItem('cine-combo'))).n===1 && await pg.locator('.cine-badge').count()===0, '第一次打的不算準時回撥');
+ chk(JSON.parse(await pg.evaluate(()=>localStorage.getItem('cine-combo'))).n===0 && await pg.locator('.cine-badge').count()===0, '晚超過 10 分鐘才打：連擊歸零、不出徽章');
  await pg.waitForTimeout(1600); await close();
  // 連擊第 3 次放字卡
- const c3=await pg.evaluate(async()=>{ window.Cinema.combo({}); await new Promise(r=>setTimeout(r,50)); const n2=document.querySelectorAll('.cine-card').length; window.Cinema.combo({}); await new Promise(r=>setTimeout(r,50)); return { n2, title:document.querySelector('.cine-title')?document.querySelector('.cine-title').textContent:'' }; });
- chk(c3.n2===0 && c3.title==='三連擊', `第 2 次是徽章、第 3 次「三連擊」字卡：${JSON.stringify(c3)}`);
+ const c3=await pg.evaluate(async()=>{ window.Cinema.combo({}); window.Cinema.combo({}); await new Promise(r=>setTimeout(r,50)); const n2=document.querySelectorAll('.cine-card').length; window.Cinema.combo({}); await new Promise(r=>setTimeout(r,50)); return { n2, title:document.querySelector('.cine-title')?document.querySelector('.cine-title').textContent:'' }; });
+ chk(c3.n2===0 && c3.title==='三連擊', `歸零後重新算：第 2 次是徽章、第 3 次「三連擊」字卡：${JSON.stringify(c3)}`);
+ const chip=await pg.evaluate(()=>{ window.Effects.comboChip('2026-10-07'); const c=document.querySelector('#hudBar .hud-a .fx-combo'); return c?c.textContent:''; });
+ chk(chip==='⏰ 連擊 ×3', `三格海報第一格掛「⏰ 連擊 ×3」：${chip}`);
+ // 天氣變了：左下角紀錄片式地點字卡
+ const lt=await pg.evaluate(async()=>{ window.__temp=12; window.Weather.apply('rain'); await new Promise(r=>setTimeout(r,60)); const d=document.querySelector('.cine-lt'); return d?{ t:d.textContent, pe:getComputedStyle(d).pointerEvents }:null; });
+ chk(!!lt && /新莊・下雨・12°C/.test(lt.t) && /又冷又下雨/.test(lt.t) && lt.pe==='none', `天氣變成下雨 → 地點字卡：${JSON.stringify(lt)}`);
  await pg.waitForTimeout(3200);
  // 3. 行事曆：庶務是文件夾、留名片是名片，字還是 📋
  await pg.evaluate(()=>window.openCalendar('2026-10-08')); await pg.waitForTimeout(500);

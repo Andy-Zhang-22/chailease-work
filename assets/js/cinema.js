@@ -177,12 +177,28 @@
     if (COMBO_BIG[n] && !opt.quiet && !AUTO()) {
       const art = h('div', 'cine-clock-big');
       art.append(h('i', 'cine-clock-face'), h('i', 'cine-clock-hand'));
-      card({ tone: 'sea', kicker: `準時回撥 ${n} 次`, title: COMBO_BIG[n], sub: '說好幾點打就幾點打，客戶記得住你', art, ms: 3000 });
+      card({ tone: 'sea', kicker: `準時回撥 ${n} 次`, title: COMBO_BIG[n], sub: opt.sub || '說好幾點打就幾點打，客戶記得住你', art, ms: 3000 });
     } else {
       const ic = h('i', 'cine-ic is-clock'); ic.append(h('i', 'cine-clock-hand'));
-      badge({ tone: 'sea', icon: ic, kicker: '說好今天回撥，做到了', title: '準時回撥', count: n, ms: 2400 });
+      badge({ tone: 'sea', icon: ic, kicker: opt.sub || '說好幾點打，就幾點打', title: '準時回撥', count: n, ms: 2400 });
     }
     return n;
+  }
+  // 晚超過 10 分鐘才打：連擊歸零（不放畫面）
+  function comboReset(today) { put('cine-combo', JSON.stringify({ d: today || iso(new Date()), n: 0 })); }
+
+  // 下方字幕：左下角一條，像紀錄片的地點字卡（天氣變了用；版本 600）
+  let lt = null;
+  function lowerThird(top, line) {
+    if (AUTO() || !document.body) return null;
+    if (lt) lt.remove();
+    const d = h('div', `cine-lt${calm() ? ' is-calm' : ''}`);
+    d.setAttribute('aria-hidden', 'true');
+    d.append(h('small', '', top), h('b', '', line));
+    document.body.append(d);
+    lt = d;
+    setTimeout(() => { d.remove(); if (lt === d) lt = null; }, 4200);
+    return d;
   }
 
   // ── 3. 本週達標：字卡＋星座、頁首煙火 ──
@@ -271,5 +287,5 @@
     }
   }
 
-  window.Cinema = { frame, card, badge, boss, combo, weekHit, skyShow, starsLine, constellation, dress, sweep, cameo, bossCount, comboCount, _timer: () => skyTimer };
+  window.Cinema = { frame, card, badge, boss, combo, comboReset, lowerThird, weekHit, skyShow, starsLine, constellation, dress, sweep, cameo, bossCount, comboCount, _timer: () => skyTimer };
 })();

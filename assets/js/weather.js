@@ -107,7 +107,27 @@
     if (feel) root.dataset.temp = feel; else delete root.dataset.temp;
     layer(kind || 'clear');
     const m = document.querySelector('#mascot');
+    tell(kind || 'clear', feel, tc);
     if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（${nearMe ? '你這裡' : '新莊'}現在${LABEL[kind]}${Number.isFinite(tc) ? ` ${tc} 度` : ''}）` : Number.isFinite(tc) && feel ? `（${nearMe ? '你這裡' : '新莊'}現在 ${tc} 度）` : '');
+  }
+
+  /*
+   * 地點字卡（版本 600）：這次打開第一次看到這種天氣／冷熱、或之後變了，左下角跳一條像紀錄片的字卡（cinema.js lowerThird）。
+   * 晴天又不冷不熱不跳；同一種一次打開只跳一次。
+   */
+  let told = '';
+  function tell(kind, band, t) {
+    const key = `${kind}|${band}`;
+    if (key === told) return;
+    const first = told === '';
+    told = key;
+    if (kind === 'clear' && !band) return;
+    if (!window.Cinema || !window.Cinema.lowerThird) return;
+    const wet = kind === 'rain' || kind === 'storm';
+    const say = band === 'cold' ? (wet ? '又冷又下雨，傘撐好、圍巾圍上' : '有點涼，吉祥物圍上圍巾了')
+      : band === 'hot' ? (wet ? '又熱又下雨，出門帶傘' : '好熱，吉祥物戴上草帽了')
+        : kind === 'rain' ? '下雨了，吉祥物撐傘陪你打' : kind === 'storm' ? '打雷了，外出拜訪小心' : '陰陰的，適合坐著多打幾通';
+    setTimeout(() => window.Cinema.lowerThird(`${nearMe ? '你這裡' : '新莊'}・${LABEL[kind]}${Number.isFinite(t) ? `・${t}°C` : ''}`, say), first ? 2600 : 0);
   }
 
   let busy = false;
