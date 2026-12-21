@@ -140,7 +140,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  const g4=await pg.evaluate(()=>{ window.Effects.refresh({ golden:[[new Date().getDay(), new Date().getHours()]] }); const on=document.documentElement.dataset.golden==='1'; window.Effects.refresh({ golden:[] }); return { on, off:!document.documentElement.dataset.golden }; });
  chk(g4.on && g4.off, `黃金時段到了頁首亮金邊，過了就收：${JSON.stringify(g4)}`);
  // 跳島地圖：在本週拜訪那張卡裡；本月幾場就站在第幾島；接下來要去的列出來，附出門前小卡
- await pg.waitForSelector('#visitGoalBar .isle-map');   /* 版本 591 起預設展開 */
+ await pg.waitForSelector('#visitGoalBar .isle-map');   /* 版本 593 起預設展開 */
  const im=await pg.evaluate(()=>{ const p=window.visitProgress(); const isles=document.querySelectorAll('#visitGoalBar .isle'); const me=document.querySelector('#visitGoalBar .isle-me');
    return { month:p.month, goal:p.goalMonth, isles:isles.length, booked:document.querySelectorAll('#visitGoalBar .isle.is-done, #visitGoalBar .isle.is-booked').length, goalIsle:!!document.querySelector('#visitGoalBar .isle.is-goal'), me:!!me && !!me.querySelector('img').getAttribute('src'), cap:document.querySelector('#visitGoalBar .isle-cap').textContent, next:document.querySelectorAll('#visitGoalBar .isle-brief').length }; });
  chk(im.isles===Math.max(im.goal,im.month)+1 && im.booked===im.month && im.goalIsle && im.me && new RegExp(`第 ${im.month} 島／${im.goal} 島`).test(im.cap) && im.next>=1, `跳島地圖：目標幾場就幾島，站在第 ${im.month} 島，接下來的拜訪有出門前小卡：${JSON.stringify(im)}`);

@@ -1220,6 +1220,11 @@ input.money-input { font-variant-numeric: tabular-nums; }
 .depart-time { min-width: 7.5em; color: var(--muted); font-weight: 600; }
 .depart-row.is-due { color: var(--danger); }
 .depart-row.is-due .depart-time { color: var(--danger); }
+/* 車程（版本 592）：今天要拜訪、約拜訪那格底下一行小字 */
+.depart-leg { flex-basis: 100%; font-size: 12px; line-height: 1.5; }
+.meet-leg { flex-basis: 100%; display: block; font-size: 12px; line-height: 1.5; }
+.meet-leg[hidden] { display: none; }
+#editorBody .meet-times { flex-wrap: wrap; }
 .depart-name { background: none; border: 0; padding: 0; color: var(--primary); font-weight: 600; cursor: pointer; font-size: 14px; }
 
 /* 同老闆的其他電話（版本 399）：客戶抽屜電話底下一小排，標明是哪一家的 */

@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261221-591';
+  const APP_VERSION = '20261221-593';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -682,6 +682,11 @@
    */
   const DEPART_LEAD = 15 * 60000;
   const todayAt = (hm) => { const [h, m] = String(hm).split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return d.getTime(); };
+  /** 這場什麼時候出發：自己填的出發優先，沒填用車程算的建議（版本 592；以前是抵達前固定 30 分） */
+  function departOf(x) {
+    const leg = visitLeg(x.log && x.log.meetingDate ? x.log.meetingDate : todayISO(), x.v, x.arrive, x.depart);
+    return { hm: x.depart || (leg && leg.depart) || (x.arrive && window.Travel ? window.Travel.toHm(window.Travel.toMin(x.arrive) - 30) : ''), leg };
+  }
   function todayVisits() {
     return (calEvents().get(todayISO()) || []).filter((x) => !x.done);
   }
@@ -695,14 +700,17 @@
     const now = Date.now();
     bar.append(el('div', { className: 'depart-head', textContent: `🚗 今天要拜訪（${list.length}）` }));
     list.forEach((x) => {
-      const go = x.depart ? todayAt(x.depart) : x.arrive ? todayAt(x.arrive) - 30 * 60000 : 0;
+      const { hm, leg } = departOf(x);
+      const go = hm ? todayAt(hm) : 0;
       const due = go && now >= go - DEPART_LEAD;
       const addr = x.v.addressActual || x.v.address || '';
-      const when = x.depart ? `${x.depart} 出發${x.arrive ? `・${x.arrive} 到` : ''}` : x.arrive ? `${x.arrive} 到` : '沒排時間';
+      // 沒填出發的，用車程算的建議出發（版本 592）
+      const when = x.depart ? `${x.depart} 出發${x.arrive ? `・${x.arrive} 到` : ''}` : hm ? `建議 ${hm} 出發・${x.arrive} 到` : x.arrive ? `${x.arrive} 到` : '沒排時間';
       bar.append(el('div', { className: `depart-row${due ? ' is-due' : ''}` }, [
         el('b', { className: 'depart-time', textContent: when }),
         el('button', { className: 'link-btn depart-name', type: 'button', textContent: x.v.company, onclick: () => openDetail(x.v.id) }),
         addr ? el('a', { className: 'btn btn-tiny', href: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}&travelmode=driving`, target: '_blank', rel: 'noopener', textContent: '導航' }) : '',
+        leg ? el('small', { className: 'depart-leg muted', textContent: `🚗 ${legText(leg, true)}${!x.depart && leg.depart ? `（多留 ${window.Travel.BUFFER} 分停車）` : ''}` }) : '',
       ]));
     });
   }
@@ -795,7 +803,7 @@
    *   - 本週拜訪：一場一顆星（visitProgress）——去過的實心、已排還沒去的空心亮框、還差的暗。點了展開原本那張「本週拜訪」（改目標在裡面）。
    * 只是把現有的數字換個地方放，不動名單排序與挑選。
    */
-  // 版本 591（使用者 2026/12/21 週一早上看到收著以為名單空了，展開後說「預設打開」）：本週拜訪那張（跳島、接下來的拜訪）一打開就展開；點第三格照樣可以收
+  // 版本 593（使用者 2026/12/21 週一早上看到收著以為名單空了，展開後說「預設打開」）：本週拜訪那張（跳島、接下來的拜訪）一打開就展開；點第三格照樣可以收
   let visitGoalOpen = true;
   const shortCo = (name) => String(name || '').replace(/股份有限公司|有限公司|企業社|商行|工作室/g, '').trim() || String(name || '');
   function nextVisit() {
@@ -861,7 +869,7 @@
       const i = q[k]; if (depth[i] >= D) continue;
       nb(i, (j) => { if (tag[j] || p[j * 4 + 3] < 24) return; if (d2(j, ref) < T * T && d2(j, [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]]) < 60 * 60) { tag[j] = BG; depth[j] = depth[i] + 1; q.push(j); } });
     }
-    // 版本 591（使用者 2026/12/21 看了頁首的玩偶「一起調整」）：被玩偶圍起來的背景（兩腿中間那塊）連不到邊，上面清不到；
+    // 版本 593（使用者 2026/12/21 看了頁首的玩偶「一起調整」）：被玩偶圍起來的背景（兩腿中間那塊）連不到邊，上面清不到；
     // 顏色跟背景一樣、又夠大塊（不是眼睛那種小點）的也清掉。再把貼著背景、偏背景色的一圈毛邊削掉一層
     const bgLike = (i) => !tag[i] && p[i * 4 + 3] >= 24 && d2(i, ref) < T * T;
     const seen = new Uint8Array(N); const HOLE = Math.max(16, Math.round(N * 0.003));
@@ -1200,6 +1208,9 @@
       el('h2', { textContent: shortCo(v.company) }),
       p([b.when ? `🚗 ${b.when}` : '', v.addressActual || v.address || ''].filter(Boolean).join('　'), 'brief-when'),
     ]);
+    // 車程（版本 592）：從公司或前一場算，沒填出發的給建議出發
+    const leg = x ? visitLeg(x.log && x.log.meetingDate, v, x.arrive, x.depart) : null;
+    if (leg) card.append(row('車程', [p(legText(leg))]));
     const base = [v.capital ? `資本額 ${v.capital}` : '', v.founded ? `${v.founded} 年成立` : '', v.owner ? `負責人 ${v.owner}` : '', v.keyman ? `窗口 ${v.keyman}` : ''].filter(Boolean);
     if (base.length) card.append(row('這家', [p(base.join('・'))]));
     card.append(row('誰接過', [p(b.who.length ? b.who.join('、') : b.calls ? `打過 ${b.calls} 通，沒記誰接的` : '還沒有通話紀錄')]));
@@ -1369,17 +1380,18 @@
     const now = Date.now();
     const seen = notifiedSet();
     const fresh = todayVisits().filter((x) => {
-      const go = x.depart ? todayAt(x.depart) : x.arrive ? todayAt(x.arrive) - 30 * 60000 : 0;
+      const { hm } = departOf(x);
+      const go = hm ? todayAt(hm) : 0;
       return go && now >= go - DEPART_LEAD && now <= go + 60 * 60000 && !seen.has(`visit|${x.log.uid || x.log.logId}|${todayISO()}`);
     });
     if (!fresh.length) return;
     fresh.forEach((x) => seen.add(`visit|${x.log.uid || x.log.logId}|${todayISO()}`));
     try { localStorage.setItem(NOTIFIED_KEY, JSON.stringify([...seen].slice(-200))); } catch (e) { /* 無痕模式 */ }
-    toast(`🚗 該出發了：${fresh.map((x) => `${x.v.company}${x.depart ? `（${x.depart} 出發）` : ''}`).join('、')}`);
+    toast(`🚗 該出發了：${fresh.map((x) => { const { hm } = departOf(x); return `${x.v.company}${hm ? `（${hm} 出發）` : ''}`; }).join('、')}`);
     if ('Notification' in window && Notification.permission === 'granted') {
       fresh.forEach((x) => {
         try {
-          const n = new Notification(`該出發了：${x.v.company}`, { body: [x.depart ? `${x.depart} 出發` : '', x.arrive ? `${x.arrive} 到` : '', x.v.addressActual || x.v.address || ''].filter(Boolean).join('　'), tag: `visit-${x.v.id}` });
+          const n = new Notification(`該出發了：${x.v.company}`, { body: [departOf(x).hm ? `${departOf(x).hm} 出發` : '', x.arrive ? `${x.arrive} 到` : '', x.v.addressActual || x.v.address || ''].filter(Boolean).join('　'), tag: `visit-${x.v.id}` });
           n.onclick = () => { window.focus(); openDetail(x.v.id); };
         } catch (e) { /* 有些瀏覽器不給在網頁直接 new Notification */ }
       });
@@ -6992,7 +7004,7 @@
       if (!q) return;
       const hits = allViews().filter((v) => !v.blocked && [v.company, v.taxId, v.owner, v.keyman].some((t) => String(t || '').toLowerCase().includes(q))).slice(0, 8);
       if (!hits.length) { results.append(el('p', { className: 'muted', textContent: '名單上沒有這家' })); return; }
-      hits.forEach((v) => results.append(el('button', { className: 'cal-pick-row', type: 'button', onclick: () => { picked = v; chosen.textContent = `🚗 ${v.company}`; chosen.hidden = false; results.textContent = ''; search.value = ''; dateInput.focus(); } }, [
+      hits.forEach((v) => results.append(el('button', { className: 'cal-pick-row', type: 'button', onclick: () => { picked = v; chosen.textContent = `🚗 ${v.company}`; chosen.hidden = false; results.textContent = ''; search.value = ''; schedLeg.refresh(); dateInput.focus(); } }, [
         el('b', { textContent: v.company }),
         el('span', { className: 'muted', textContent: [v.district, v.nextDate ? `下次 ${calMd(v.nextDate)}` : '', window.Normalize.outcomeLabel(v.outcome)].filter(Boolean).join('・') }),
       ])));
@@ -7001,9 +7013,10 @@
     const dateInput = el('input', { type: 'date', value: iso });
     const dateHint = el('small', { className: 'muted' });
     const hintDate = () => { const off = H && dateInput.value ? H.holidayName(dateInput.value) : ''; dateHint.textContent = dateInput.value ? `${dateLabel(dateInput.value)}（${H ? H.weekLabel(dateInput.value) : ''}）${off ? `，${off}` : ''}` : ''; };
-    dateInput.onchange = hintDate; hintDate();
+    dateInput.onchange = () => { hintDate(); schedLeg.refresh(); }; hintDate();
     const depart = el('input', { type: 'time', value: x ? x.depart : '' });
     const arrive = el('input', { type: 'time', value: x ? x.arrive : '' });
+    const schedLeg = legHint(() => dateInput.value, () => picked, depart, arrive);   // 版本 592：車程、建議出發
     const memo = x ? null : el('textarea', { rows: 2, placeholder: '一句備註（例如：帶設備融資方案、找王老闆）', value: '' });
     const err = el('p', { className: 'save-err', hidden: true });
     const save = el('button', { className: 'btn btn-primary', type: 'button', textContent: x ? '改好了' : '排進行事曆' });
@@ -7041,11 +7054,12 @@
     if (!x) host.append(chosen, field('客戶', search), results);
     host.append(
       field('哪天去', dateInput, dateHint),
-      el('div', { className: 'row meet-times' }, [el('span', { className: 'muted', textContent: '出發' }), depart, el('span', { className: 'muted', textContent: '抵達' }), arrive]),
+      el('div', { className: 'row meet-times' }, [el('span', { className: 'muted', textContent: '出發' }), depart, el('span', { className: 'muted', textContent: '抵達' }), arrive, schedLeg]),
       memo ? field('備註（會記成一則通話紀錄）', memo) : '',
       err,
       el('div', { className: 'row' }, [save]),
     );
+    schedLeg.refresh();
     $('#editor').hidden = false;
     if (!x) search.focus(); else dateInput.focus();
   }
@@ -7186,6 +7200,83 @@
     return out;
   }
   window.routeOrder = (items) => routeOrder(items).map((x) => x.v.company);   // 測試用
+
+  /*
+   * 車程與建議出發（版本 592；使用者 2026/12/21：「我要計算從公司出發到客戶那的時間都要用腦袋計算」「拜訪洽談時間抓1個小時」）。
+   * 起點：那天比這場早、有時間的前一場拜訪（談 1 小時後從那裡出發）；沒有就從公司（新莊分公司）。
+   * 車程由 travel.js 算（有 Google 金鑰照路況，沒有照區估）。只算給人看，不寫資料。
+   */
+  function visitLeg(dateISO, v, arriveHm, departHm) {
+    const T = window.Travel;
+    if (!T || !v) return null;
+    const to = visitAddr(v); const toXY = districtXY(v);
+    if (!to && !toXY) return null;
+    const a = T.toMin(arriveHm); const d = T.toMin(departHm);
+    let from = T.OFFICE; let fromXY = homeXY(); let fromName = '公司'; let prevEnd = null;
+    const mine = new Set([v.id, ...groupMembers(v).map((m) => m.id)]);
+    const at = (x) => T.toMin(x.arrive || x.depart);
+    const mark = a != null ? a : d;
+    if (mark != null && dateISO) {
+      const prev = (calEvents().get(dateISO) || []).filter((x) => x.kind === 'visit' && !mine.has(x.v.id) && at(x) != null && at(x) < mark)
+        .sort((p, q) => at(q) - at(p))[0];
+      if (prev) { from = visitAddr(prev.v) || from; fromXY = districtXY(prev.v) || fromXY; fromName = `上一場（${shortCo(prev.v.company)}）`; prevEnd = at(prev) + T.MEETING; }
+    }
+    const start = prevEnd != null ? prevEnd : d != null ? d : a != null ? a - 40 : null;
+    const when = start != null && dateISO ? new Date(`${dateISO}T${T.toHm(start)}:00`).getTime() : null;
+    const m = T.minutes(from, to, fromXY, toXY, when);
+    if (!m) return null;
+    // 自己填了出發：照填的算幾點到；沒填：給建議出發
+    let depart = a != null && d == null ? T.departFor(arriveHm, m.min) : '';
+    let late = 0;
+    if (d != null) { if (a != null && d + m.min > a) late = d + m.min - a; } else if (prevEnd != null && a != null) {
+      if (prevEnd + m.min > a) late = prevEnd + m.min - a;
+      if (depart && T.toMin(depart) < prevEnd) depart = T.toHm(prevEnd);   // 談完才能走
+    }
+    const eta = d != null ? T.toHm(d + m.min) : '';
+    return { fromName, min: m.min, src: m.src, depart, eta, late, prevEnd: prevEnd != null ? T.toHm(prevEnd) : '' };
+  }
+  function legText(leg, short) {
+    if (!leg) return '';
+    const T = window.Travel;
+    return [
+      `從${leg.fromName}開車約 ${leg.min} 分${leg.src === 'est' ? '（照區估）' : ''}`,
+      leg.depart && !short ? `建議 ${leg.depart} 出發（多留 ${T.BUFFER} 分停車）` : '',
+      leg.eta ? `照填的出發約 ${leg.eta} 到` : '',
+      leg.late ? (leg.eta ? `⚠ 會晚 ${leg.late} 分到` : `⚠ 上一場談到 ${leg.prevEnd}，會晚 ${leg.late} 分到`) : '',
+    ].filter(Boolean).join('，');
+  }
+  window.visitLegOf = (dateISO, id, arrive, depart) => { const v = allViews().find((r) => r.id === id); return v ? visitLeg(dateISO, v, arrive, depart) : null; };   // 測試用
+  /*
+   * 約拜訪那格（詳細頁記錄欄、行事曆排拜訪）：填了抵達、出發還空著，就幫忙帶建議的出發時間（可以改，改過就不再動）；
+   * 底下一行寫車程從哪裡算。
+   */
+  const travelHooks = new Set();
+  function legHint(getDate, getV, departInput, arriveInput) {
+    const hint = el('small', { className: 'muted meet-leg', hidden: true });
+    let lastAuto = '';   // 上次幫忙帶的出發時間：出發那格是空的或還是這個值，才算「幫忙帶的」，使用者自己改過的不動
+    const paint = () => {
+      const v = getV(); const day = getDate();
+      const auto = !departInput.value || departInput.value === lastAuto;
+      const leg = v && (arriveInput.value || departInput.value) ? visitLeg(day, v, arriveInput.value, auto ? '' : departInput.value) : null;
+      if (auto) { departInput.value = leg && leg.depart && arriveInput.value ? leg.depart : ''; lastAuto = departInput.value; }
+      hint.textContent = leg ? `🚗 ${legText(leg)}${auto && departInput.value ? '　（出發時間幫你填好了，可以改）' : ''}` : '';
+      hint.hidden = !leg;
+    };
+    departInput.addEventListener('input', paint);
+    arriveInput.addEventListener('change', paint);
+    arriveInput.addEventListener('input', paint);
+    const hook = () => { if (!hint.isConnected) { travelHooks.delete(hook); return; } paint(); };
+    travelHooks.add(hook);
+    hint.refresh = paint;
+    return hint;
+  }
+  if (window.Travel) {
+    window.Travel.onUpdate = () => {
+      renderDepartBar();
+      travelHooks.forEach((f) => f());
+      const pane = $('#paneCal'); if (pane && pane.offsetParent) renderCal();
+    };
+  }
 
   /*
    * 順路上門（版本 513）。
@@ -7442,7 +7533,15 @@
     const addrOf = (v) => (v.addressActual || v.address || '');
     const shortAddr = (v) => addrOf(v).replace(/^.{2,3}[市縣]/, '');
     const nameBtn = (v) => el('button', { className: 'link-btn', type: 'button', textContent: v.company, onclick: () => openDetail(v.id) });
-    const timesBadge = (x) => (x.depart || x.arrive ? el('span', { className: 'badge badge-pin', textContent: `${x.depart ? `出發 ${x.depart}` : ''}${x.depart && x.arrive ? '・' : ''}${x.arrive ? `抵達 ${x.arrive}` : ''}` }) : '');
+    // 沒填出發、有抵達：寫車程算的建議出發（版本 592）
+    const timesBadge = (x) => {
+      if (!x.depart && !x.arrive) return '';
+      const leg = !x.done ? visitLeg(iso, x.v, x.arrive, x.depart) : null;
+      const dep = x.depart ? `出發 ${x.depart}` : leg && leg.depart ? `建議 ${leg.depart} 出發` : '';
+      const b = el('span', { className: 'badge badge-pin', textContent: `${dep}${dep && x.arrive ? '・' : ''}${x.arrive ? `抵達 ${x.arrive}` : ''}` });
+      if (leg) b.title = legText(leg);
+      return b;
+    };
     // 整天導航：照下面的順序串起來；兩家以上才編號
     // 一家就只列那家（列上有導航），兩家以上才串整天導航、標同區（版本 329：一天多半只跑一家，排場留給真的要跑好幾家的日子）
     const routes = planned.length > 1 ? routeLinks(planned.map((x) => addrOf(x.v))) : [];
@@ -8485,7 +8584,9 @@
       el('span', { className: 'muted', textContent: '出發' }), departInput,
       el('span', { className: 'muted', textContent: '抵達' }), arriveInput,
     ]);
-    const syncMeetTimes = () => { meetTimes.hidden = !meet.checked; };
+    const meetLeg = legHint(() => nextInput.value, () => r, departInput, arriveInput);   // 版本 592：車程、建議出發
+    meetTimes.append(meetLeg);
+    const syncMeetTimes = () => { meetTimes.hidden = !meet.checked; if (meet.checked) meetLeg.refresh(); };
     /*
      * 整組約了、還沒過也還沒去過的那次拜訪（版本 397；使用者 10/28：「我要你幫我修正到不管是到客戶那或關企紀錄拜訪內容都可以做修改」）。
      * 自己或同老闆連結的哪一家約的都算：記錄欄寫出來；勾「約到拜訪」就是改這次拜訪（日期、出發、抵達先帶入原本的），
@@ -8681,6 +8782,7 @@
     replyIn.addEventListener('input', writeDraft);
     outcomeSel.addEventListener('change', writeDraft);
     nextInput.addEventListener('change', writeDraft);
+    nextInput.addEventListener('change', () => { if (meet.checked) meetLeg.refresh(); });
     meet.addEventListener('change', () => {
       if (meet.checked && outcomeSel.value === 'noanswer') outcomeSel.value = 'contacted';
       if (meet.checked) setResult('meet'); else if (result === 'meet') setResult('');
