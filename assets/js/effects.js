@@ -39,6 +39,7 @@
     return window.Holidays ? window.Holidays.isWorkday(s) : (d !== 0 && d !== 6);
   };
 
+  const Cine = () => window.Cinema || null;
   // 幾點是什麼天色
   function skyOf(date) {
     const h = date.getHours() + date.getMinutes() / 60;
@@ -100,6 +101,7 @@
     }
     if (pending.star) { const st = document.querySelector('#hudBar .hud-c .hud-stars, #hudBar .hud-c .hud-time'); if (st) st.classList.add('fx-bump'); }
     pending = { bump: false, star: false };
+    if (Cine()) try { Cine().starsLine(last.week >= last.goalWeek && last.goalWeek > 0); } catch (e) { console.error('電影感', e); }   // 版本 599：達標那週星星連成一條線
     try {
       roll(document.querySelector('#hudBar .hud-a b'), 'due');
       roll(document.querySelector('#hudBar .hud-c .hud-sub > span'), 'week');
@@ -137,6 +139,7 @@
     if (still()) return;
     const root = document.documentElement;
     root.classList.remove('fx-page'); void root.offsetWidth; root.classList.add('fx-page');
+    if (started && Cine()) Cine().sweep();   // 版本 599：換分頁一道光掃過（第一次開不掃）
     clearTimeout(pageTimer);
     pageTimer = setTimeout(() => root.classList.remove('fx-page'), 900);
   }
@@ -186,6 +189,7 @@
     }
     const t = document.createElement('span'); t.textContent = CHEERS[cheerAt];
     d.append(t);
+    if (Cine()) Cine().dress.comfort();   // 版本 599：四角壓成海藍、慢慢退（不加黑邊）
     document.body.append(d);
     setTimeout(() => d.remove(), 2800);
   }
@@ -246,7 +250,9 @@
     const s1 = document.createElement('b'); s1.textContent = '新貼紙！';
     const s2 = document.createElement('i'); s2.textContent = `${b[1]}${n > 1 ? `（還有 ${n - 1} 張）` : ''}`;
     t.append(s1, s2);
-    d.append(im, t);
+    d.append(im, t, document.createElement('i'));
+    d.lastChild.className = 'fx-shine';
+    if (Cine()) Cine().dress.sticker();   // 版本 599：鏡頭光＋金粉
     document.body.append(d);
     setTimeout(() => d.remove(), 3200);
   }
@@ -353,7 +359,8 @@
     d.className = `fx-stamp${kind ? ` is-${kind}` : ''}`;
     d.setAttribute('aria-hidden', 'true');
     const s = document.createElement('span'); s.textContent = text;
-    d.append(s);
+    const fl = document.createElement('i'); fl.className = 'fx-stamp-flare';   // 版本 599：蓋下去那一下橫過一道鏡頭光
+    d.append(fl, s);
     document.body.append(d);
     setTimeout(() => d.remove(), calm() ? 1200 : 1500);
   }
@@ -435,25 +442,38 @@
      */
     const count = type === 'call' && Number.isFinite(o.count) && o.count > 0 ? o.count : 0;
     if (count) last = { ...last, calls: count, today: iso(new Date()) };
-    waiting = { meeting, refused: !meeting && !!o.refused, week: last.week, calls: count ? count - 1 : last.calls, count, first: type === 'call' && (count ? count === 1 : last.today === iso(new Date()) && last.calls === 0), ticket: meeting ? (o.ticket || {}) : null, fresh: false };
+    waiting = { meeting, refused: !meeting && !!o.refused, week: last.week, calls: count ? count - 1 : last.calls, count, first: type === 'call' && (count ? count === 1 : last.today === iso(new Date()) && last.calls === 0), ticket: meeting ? (o.ticket || {}) : null, fresh: false,
+      boss: type === 'call' && o.who === 'boss', ontime: type === 'call' && !!o.ontime, company: o.company || '' };   // 版本 599：直通老闆、準時回撥
     setTimeout(flush, 300);
   }
   function flush() {
     const w = waiting;
     if (!w) return;
     waiting = null;
+    const C = Cine();
     if (w.meeting) {
       // 這一場讓這週剛好補滿目標才放煙火（約在別週的場數不會變，就只灑彩帶）
       const hit = w.fresh ? (last.week > w.week && last.week === last.goalWeek) : false;
+      // 版本 599（電影感）：補滿這週是整段「本週達標」字卡＋星座＋頁首煙火；平常約到是黑邊＋鏡頭光框住「任務完成」
+      if (C) { if (hit) C.weekHit({ week: last.week, goal: last.goalWeek, today: last.today }); else C.dress.visit(); }
       // 版本 588（今日任務）：有儀式時改由「任務完成」大字橫幅代替「約到了！」的章（不重複），再印紀念票根（版本 584）
       const band = !!(window.Rituals && window.Rituals.live && window.Rituals.live() && w.ticket);
-      if (!band) stamp(hit ? '本週達標！' : '約到了！', 'visit');
+      if (!band && !(C && hit)) stamp(hit ? '本週達標！' : '約到了！', 'visit');
       party(hit);
-      if (window.Rituals) window.Rituals.ticket(w.ticket ? { ...w.ticket, hit } : w.ticket);
-    } else if (w.first && window.Rituals && window.Rituals.sunrise(last.today)) {
-      // 版本 584：今天第一通是日出＋日期章，不另外蓋「第 1 通」
+      if (window.Rituals) setTimeout(() => window.Rituals.ticket(w.ticket ? { ...w.ticket, hit } : w.ticket), C && hit ? 3400 : 0);   // 達標字卡播完再印票根
+      return;
+    }
+    // 版本 599：直通老闆（今天第一位是整段字卡，之後是右上角徽章）、準時回撥連擊（右上角時鐘）
+    let bossCard = false;
+    if (C && w.boss && !w.refused) bossCard = C.boss({ company: w.company, today: last.today || iso(new Date()) }).card;
+    else if (C && w.boss) C.boss({ company: w.company, today: last.today || iso(new Date()), quiet: true });
+    if (C && w.ontime) setTimeout(() => C.combo({ today: last.today || iso(new Date()), quiet: bossCard }), w.boss ? 1500 : 0);
+    if (w.first && window.Rituals && window.Rituals.live && window.Rituals.live()) {
+      // 版本 584：今天第一通是日出＋日期章，不另外蓋「第 1 通」；第一通就是老闆接的，老闆字卡播完才日出
+      const rise = () => { if (window.Rituals.sunrise(last.today) && C) C.dress.sunrise(); };
+      if (bossCard) setTimeout(rise, 3400); else rise();
     } else if (w.refused) comfort();
-    else stamp(`第 ${w.count || (w.fresh ? Math.max(last.calls, 1) : w.calls + 1)} 通`, 'call');
+    else if (!bossCard) stamp(`第 ${w.count || (w.fresh ? Math.max(last.calls, 1) : w.calls + 1)} 通`, 'call');
   }
 
   window.Effects = { refresh, fire, islands, skyOf, streakOf, STREAK_MIN, SUN_FULL, party, stamp, comfort, book, tally, react, page, BOOK: BOOK.map((b) => b.slice(0, 3)) };
