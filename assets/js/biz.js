@@ -449,6 +449,8 @@
 
   /* ---------------- 加入客戶名單 ---------------- */
 
+  /* 從找名單加入的，下次聯絡日一律填加入當天（版本 590；使用者 2026/12/21：「只要我從找名單加入主力名單的，下次聯絡日都填當下的日期」）。 */
+  const addedDates = (n) => (typeof global.addedNextDates === 'function' ? global.addedNextDates(n) : Array(n).fill(''));
   function noteFor(r) {
     // 只留重點（使用者：「訪談紀錄那的文字有點太多」）：資本額、成立年在名單欄位裡看得到
     const src = r.monthly ? `商行／企業社：${periodLabel(r.period)} 商業${r.kind}${r.reason ? `：${r.reason}` : ''}`
@@ -461,7 +463,6 @@
     return `﻿${lines.join('\n')}\n`;
   }
   const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const fromDate = () => { const v = $('#biz-from') && $('#biz-from').value; return /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : ''; };
   /*
    * 給其他分頁卡片「🔗 也在：商行／企業社（…）」用（剛開始請人、出進口廠商）：統編 → 這一頁看到的那一句。看稅籍名單那一池。
    */
@@ -481,8 +482,7 @@
     const cm = customerMap();
     const fresh = list.filter((r) => !mineOf(r, cm)).slice(0, 200);
     if (!fresh.length) { toast('這些都已經在名單裡了'); return; }
-    const from = fromDate();
-    const dates = typeof global.planNewDates === 'function' ? global.planNewDates(fresh.map(() => from)) : fresh.map(() => from);
+    const dates = addedDates(fresh.length);
     const file = new File([toStandardCsv(fresh, dates)], (global.uniqueSourceName || ((x) => x))(`商行企業社-${todayIso()}-${fresh.length}家.csv`), { type: 'text/csv' });
     try { await global.importLeadsFile(file); } catch (err) { toast(`加入失敗：${err.message}`); }
     fresh.forEach((r) => typed.delete(r.key));
@@ -631,10 +631,6 @@
       el('div', { className: 'leads-head' }, [
         el('div', { className: 'leads-count', id: 'biz-count', textContent: '—' }),
         el('div', { className: 'leads-row' }, [
-          el('label', { className: 'leads-from', title: '加進來的從這天起排下次聯絡日，照「每天打得完幾家」的上限與新名單額度往後找位子；空白＝明天' }, [
-            el('span', { className: 'muted', textContent: '排進日程：從' }),
-            el('input', { id: 'biz-from', type: 'date' }),
-            el('span', { className: 'muted', textContent: '起' })]),
           el('button', { className: 'btn btn-primary', id: 'biz-add', type: 'button', title: '把目前篩出來、還不在名單裡的全部送進匯入流程（一次最多 200 家）', textContent: '把篩出來的加入客戶名單' }),
           el('button', { className: 'btn', id: 'biz-export', type: 'button', textContent: '匯出 CSV' }),
           el('button', { className: 'btn', id: 'biz-hunt', type: 'button', title: `對目前篩出來、沒電話的前 ${HUNT_MAX} 家用 Google 地圖（Places API）查電話，用你在選單裡設的金鑰；找到的填進卡片，加入名單時一起帶`, textContent: '幫篩出來的找電話（Google 地圖）' }),

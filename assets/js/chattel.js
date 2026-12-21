@@ -31,7 +31,6 @@
   // 跟主站的標準欄位一模一樣（登記清冊那頁 govToStandardRows 也是這個順序）：每日新名單把兩頁的列接在同一份檔裡，欄位才對得上
   const CSV_HEAD = ['公司名稱', '統編', '分級', '成立', '資本額', '電話', '負責人', 'KEYMAN', '產業別', '下次聯絡日', '最近聯絡日', '訪談內容', '地址', '名單新增日期', '國家'];
   // 加進名單時下次聯絡日排在到期前幾天（換約要提早談）；已過期或太近的從明天起
-  const WHEN = [['60', '到期前 60 天'], ['30', '到期前 30 天'], ['0', '從明天起']];
   const AGE = [['lt5', '未滿 5 年'], ['ge5', '5 年以上'], ['unknown', '還不知道']];
   const AGE_YEARS = 5;
 
@@ -488,18 +487,18 @@
   const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const csvName = (n) => `動產擔保名單-${todayIso()}-${n}家.csv`;
 
+  /* 從找名單加入的，下次聯絡日一律填加入當天（版本 590；使用者 2026/12/21：「只要我從找名單加入主力名單的，下次聯絡日都填當下的日期」）。 */
+  const addedDates = (n) => (typeof global.addedNextDates === 'function' ? global.addedNextDates(n) : Array(n).fill(''));
   /*
    * 單張與整批都走這裡：已在名單的先剔掉；每一家希望排在「到期前 N 天」（畫面上選），
-   * 再由主站 planNewDates 照「一天最多幾家、其中新名單幾家」往後找位子。加進來就有下次聯絡日。
+   * 下次聯絡日填加入當天（版本 590）。
    */
   async function addToList(list) {
     if (typeof global.importLeadsFile !== 'function') { toast('主站還沒準備好匯入，請重新整理再試'); return; }
     const c = criteria();
     const fresh = list.filter((r) => !mineOf(r, c.cm));
     if (!fresh.length) { toast('這些都已經在名單裡了'); return; }
-    const before = Number(($('#chattel-when') && $('#chattel-when').value) || 60) || 0;
-    const wants = fresh.map((r) => wantedDate(r, before));
-    const dates = typeof global.planNewDates === 'function' ? global.planNewDates(wants) : wants;
+    const dates = addedDates(fresh.length);
     const file = new File([toCsv(fresh, dates)], (global.uniqueSourceName || ((x) => x))(csvName(fresh.length)), { type: 'text/csv' });
     try { await global.importLeadsFile(file); } catch (err) { toast(`加入失敗：${err.message}`); }
     fresh.forEach((r) => typed.delete(r.key));
@@ -619,9 +618,6 @@
       el('div', { className: 'leads-head' }, [
         el('div', { className: 'leads-count', id: 'chattel-count', textContent: '—' }),
         el('div', { className: 'leads-row' }, [
-          el('label', { className: 'leads-from', title: '加進來的公司下次聯絡日排在到期前幾天，照「每天打得完幾家」的上限與新名單額度往後找位子' }, [
-            el('span', { className: 'muted', textContent: '排進日程：' }),
-            el('select', { id: 'chattel-when' }, WHEN.map(([v, label]) => el('option', { value: v, textContent: label })))]),
           el('button', { className: 'btn btn-primary', id: 'chattel-add', type: 'button', title: '把目前篩出來、還不在名單裡的公司送進匯入流程，每家排一個下次聯絡日；動保的金主、金額、到期日會寫在訪談內容', textContent: '加入客戶名單' }),
           el('button', { className: 'btn', id: 'chattel-copy', type: 'button', textContent: '複製統編' }),
           el('button', { className: 'btn', id: 'chattel-export', type: 'button', textContent: '匯出 CSV' }),

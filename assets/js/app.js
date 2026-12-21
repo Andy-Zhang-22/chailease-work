@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261220-589';
+  const APP_VERSION = '20261221-590';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -11956,6 +11956,8 @@ export default {
     };
     // 加進來的新名單要排哪一天（照上限與新名單額度）；每日自動挑用的靜默匯入（不開匯入抽屜）
     window.planNewDates = planNewDates;
+    // 找名單各分頁（含合併頁）加入的，下次聯絡日一律填加入當天（版本 590；使用者 2026/12/21）
+    window.addedNextDates = (n) => Array.from({ length: n }, () => todayISO());
     window.planDailyCap = planDailyCap;   // 測試用
     window.importQuiet = (file) => importFiles([file]);
     $('#btnPick').onclick = () => $('#filePick').click();
