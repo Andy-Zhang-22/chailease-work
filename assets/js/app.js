@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261221-595';
+  const APP_VERSION = '20261221-596';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -7644,7 +7644,9 @@
     if (!r.district) { det.append(el('p', { className: 'muted', textContent: '這家的地址看不出在哪一區，沒辦法找附近的。' })); return det; }
     const host = el('div');
     if (!list.length) host.append(el('p', { className: 'muted', textContent: `名單上沒有其他在${r.district}、可以打的客戶。` }));
-    list.forEach(({ v, tier, sameRoad }) => {
+    // 版本 596：這一段預設收著，一列一列（電話、導航鈕）等展開才畫——同區上百家時，每開一次詳細頁都要先畫好幾百顆按鈕，加入名單時會卡
+    let drawn = false;
+    const drawRows = () => { if (drawn) return; drawn = true; list.forEach(({ v, tier, sameRoad }) => {
       const visit = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '記錄', title: '打開這家，直接記這通電話／這次拜訪（上面有一顆可以回到這份名單）', onclick: () => openFromNearby(r, v, { log: true }) });
       const seen = nearbySeen.id === r.id && nearbySeen.ids.has(v.id);
       const row = el('div', { className: `nearby-row${seen ? ' is-seen' : ''}` }, [
@@ -7660,7 +7662,8 @@
       ]);
       row.dataset.nearbyId = v.id;
       host.append(row);
-    });
+    }); };
+    det.drawRows = drawRows;
     det.append(el('p', { className: 'muted', textContent: '同一區的客戶，同一條路的排前面，再照有機會或談過 → 約過見面 → 打過 → 沒打過（只有你自己標的「有機會」會掛籤）。先打一通「我剛好在附近，方便過去一下嗎」。禁止推廣、冷名單不列。' }), host);
     // 連找名單的也列：出進口廠商（有電話）、商行同區的，當陌生拜訪的候選
     let leadsOn = false;
@@ -7703,7 +7706,7 @@
     };
     box.onchange = () => { try { localStorage.setItem('nearby-leads', box.checked ? '1' : '0'); } catch (e) { /* 無痕 */ } drawLeads(); };
     det.append(el('label', { className: 'nearby-leads-toggle' }, [box, ' 連找名單的也列（出進口廠商有電話的、商行；同區、還不在名單上的）']), leadsHost);
-    det.ontoggle = () => { if (det.open && box.checked && !leadsHost.childElementCount) drawLeads(); };
+    det.ontoggle = () => { if (det.open) drawRows(); if (det.open && box.checked && !leadsHost.childElementCount) drawLeads(); };
     return det;
   }
 
@@ -8062,6 +8065,7 @@
     }
     const body = $('#drawerBody');
     body.textContent = '';
+    body.dataset.id = id;
     // 存完自動接下一家打開的（版本 585）：最上面一行講清楚是接著打、還剩幾家
     if (opts && opts.queueLeft) body.append(el('p', { className: 'next-hint', textContent: `➡ 接著打：今天要打還有 ${opts.queueLeft} 家，存完會自動開下一家` }));
     // 從別家的「附近可以順訪的」點進來的：最上面放一顆回去的（版本 468）
@@ -8551,6 +8555,7 @@
       if (nearbyBack && nearbyBack.id === id) {
         const last = nearbyBack.last;
         nearbyBack = null;
+        near.drawRows();
         near.open = true;
         requestAnimationFrame(() => {
           const row = [...near.querySelectorAll('.nearby-row')].find((x) => x.dataset.nearbyId === last) || near;
@@ -8976,6 +8981,7 @@
         : parked ? `；這家打了 ${parkTries} 次還沒約到，下次排到三個月後 ${dateLabel(parked)}（要早點打就改日期）` : '';
       toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : noteOnly ? `已記下備註（不算一通）${extra}` : `已儲存通話紀錄${extra}`) + coolNote + (meet.checked ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的拜訪：` : '約到 '}${dateLabel(picked)} 拜訪 🚗${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
       fxFire('call', { meeting: meet.checked, note: noteOnly, refused: !noteOnly && !meet.checked && result === 'no',
+        count: state.logs.filter((l) => l && l.date === today && l.kind !== 'note').length,   // 版本 596：今天第幾通直接算，不靠三格海報
         ticket: meet.checked ? { company: shortCo(logTarget !== r.id && groupVisit ? groupVisit.company : r.company), date: picked || '', time: arriveInput.value || departInput.value || '' } : null });   // 版本 576：蓋章／彩帶，只是畫面
       // 存完直接回到名單（版本 315；使用次數顯示每存一次就要再按一次關閉）。要設回撥提醒的再點開那一家
       // 版本 447：這一家是今天要打的 → 直接開下一家，不用回名單再點
@@ -9942,6 +9948,18 @@ export default {
   /** 失敗原因是「查無資料」這類（有回應但沒這家），而不是連不上。 */
   const lookedUpButMissing = (reason) => /查無資料|沒有一筆的統編是|只回了部分欄位|不是 8 碼/.test(String(reason || ''));
 
+  /** 瀏覽器空下來再做（沒有 requestIdleCallback 的瀏覽器等 300ms），最多等 2 秒 */
+  const afterIdle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(() => fn(), { timeout: 2000 }) : setTimeout(fn, 300));
+  /** 詳細頁開著的是哪一家（關著回 ''） */
+  const detailShownId = () => (!$('#drawer').hidden && $('#drawerBody').dataset.id) || '';
+  /** 重畫詳細頁但不跳回最上面 */
+  function refreshDetailKeepScroll(id) {
+    const panel = $('#drawer .drawer-panel');
+    const top = panel ? panel.scrollTop : 0;
+    openDetail(id, { noPhoneFill: true });
+    if (panel) panel.scrollTop = top;
+  }
+
   async function checkNewRecords(ids) {
     if (!registryAutoOn() || !ids.length) return;
     const targets = state.records.filter((r) => ids.includes(r.id)).map((rec) => ({ rec, r: view(rec) }));
@@ -9955,9 +9973,13 @@ export default {
       }
       await recordRegistryChecks(checked, failures);
       if (diffs.length) await applyRegistryDiffs(diffs);
-      await reload();
-      render();
-      if ($('#drawer') && !$('#drawer').hidden && ids.length === 1) openDetail(ids[0]);
+      /*
+       * 版本 596（使用者 2026/12/21「為甚麼加入名單後都會卡卡的」）：saveState 已經改了記憶體那份，不用整份名單從資料庫重讀（reload）；
+       * 名單等瀏覽器空下來再重畫；詳細頁只有開著的就是剛查的這家才重畫，捲到哪裡留在哪裡（以前每加一家都重開一次、跳回最上面）。
+       */
+      afterIdle(render);
+      const shown = detailShownId();
+      if (shown && ids.includes(shown)) refreshDetailKeepScroll(shown);
       scheduleSync();
       toast(diffs.length ? `已依商工登記更新 ${diffs.length} 筆新客戶的資料` : `新客戶已查核商工登記${failures.length ? `（${failures.length} 筆查不到）` : ''}`);
     } catch (err) { console.error('新客戶查核失敗', err); }
@@ -12051,7 +12073,7 @@ export default {
      * 匯入流程（認出是登記清冊 → 問條件 → 略過重複）。只開這一個口，不另寫匯入邏輯。
      */
     window.importLeadsFile = async (file) => {
-      $('#importer').hidden = false;
+      // 版本 596：不再跳出「新增客戶名單」視窗（它會蓋在剛打開的詳細頁上面，還要畫欄位檢查）；各分頁自己有提示、單家會打開那一筆
       await importFiles([file]);
       // 版本 595：加進來的馬上查商工登記（負責人、資本額、地址…），不等隔天後台（背景跑）
       checkAddedBacklog(state.records.filter((r) => r.source === file.name).map((r) => r.id));
