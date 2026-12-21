@@ -312,6 +312,8 @@
 
   /* ---------------- 加入客戶名單 ---------------- */
 
+  /* 從找名單加入的，下次聯絡日一律填加入當天（版本 590；使用者 2026/12/21：「只要我從找名單加入主力名單的，下次聯絡日都填當下的日期」）。 */
+  const addedDates = (n) => (typeof global.addedNextDates === 'function' ? global.addedNextDates(n) : Array(n).fill(''));
   function noteFor(r) {
     // 只留重點：哪一類、什麼時候出現在名單上（來源漏斗看開頭「產業名單：」）
     const ymIso = (ym) => `${ym.y}-${String(ym.m).padStart(2, '0')}`;
@@ -322,14 +324,12 @@
     const lines = [CSV_HEAD, ...list.map((r, i) => [r.name, r.taxId, '', r.founded ? String(r.founded.y) : '', thousands(r.capital), r.tel || typed.get(r.key) || '', '', '', r.industry || '', (dates && dates[i]) || '', '', [noteFor(r), r._why ? `每日新名單，${r._why}` : ''].filter(Boolean).join('\n'), r.address, todayIso(), ''])].map((row) => row.map(csvCell).join(','));
     return `﻿${lines.join('\n')}\n`;
   }
-  const fromDate = () => { const v = $('#industry-from') && $('#industry-from').value; return /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : ''; };
   async function addToList(list) {
     if (typeof global.importLeadsFile !== 'function') { toast('主站還沒準備好匯入，請重新整理再試'); return; }
     const cm = customerMap();
     const fresh = list.filter((r) => !mineOf(r, cm)).slice(0, 200);
     if (!fresh.length) { toast('這些都已經在名單裡了'); return; }
-    const from = fromDate();
-    const dates = typeof global.planNewDates === 'function' ? global.planNewDates(fresh.map(() => from)) : fresh.map(() => from);
+    const dates = addedDates(fresh.length);
     const file = new File([toStandardCsv(fresh, dates)], (global.uniqueSourceName || ((x) => x))(`產業名單-${todayIso()}-${fresh.length}家.csv`), { type: 'text/csv' });
     try { await global.importLeadsFile(file); } catch (err) { toast(`加入失敗：${err.message}`); }
     fresh.forEach((r) => typed.delete(r.key));
@@ -443,10 +443,6 @@
       el('div', { className: 'leads-head' }, [
         el('div', { className: 'leads-count', id: 'industry-count', textContent: '—' }),
         el('div', { className: 'leads-row' }, [
-          el('label', { className: 'leads-from', title: '加進來的從這天起排下次聯絡日，照「每天打得完幾家」的上限與新名單額度往後找位子；空白＝明天' }, [
-            el('span', { className: 'muted', textContent: '排進日程：從' }),
-            el('input', { id: 'industry-from', type: 'date' }),
-            el('span', { className: 'muted', textContent: '起' })]),
           el('button', { className: 'btn btn-primary', id: 'industry-add', type: 'button', title: '把目前篩出來、還不在名單裡的全部送進匯入流程（一次最多 200 家）', textContent: '把篩出來的加入客戶名單' }),
           el('button', { className: 'btn', id: 'industry-export', type: 'button', textContent: '匯出 CSV' }),
         ]),

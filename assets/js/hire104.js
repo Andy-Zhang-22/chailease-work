@@ -146,6 +146,8 @@
   }
   const factsOf = (taxId) => { const r = lookup(taxId); return r ? cardFacts(r) : null; };
 
+  /* 從找名單加入的，下次聯絡日一律填加入當天（版本 590；使用者 2026/12/21：「只要我從找名單加入主力名單的，下次聯絡日都填當下的日期」）。 */
+  const addedDates = (n) => (typeof global.addedNextDates === 'function' ? global.addedNextDates(n) : Array(n).fill(''));
   /* ---------------- 加入客戶名單 ---------------- */
   const noteFor = (r) => `104 徵才中：${r.count} 件${r.checked ? `（${r.checked}查）` : ''}${r.grow ? `\n徵才擴編：${r.grow.from}→${r.grow.to} 件` : ''}${r.fin ? `\n徵財務主管：${r.fin}` : ''}${r.ai ? `\n徵 AI 人才：${r.ai}` : ''}${r.trade ? `\n徵外貿：${r.trade}` : ''}${r.live ? `\n104 直播試撈：${r.live}` : ''}`;
   function toStandardCsv(list, dates) {
@@ -159,7 +161,7 @@
     const cm = customerMap();
     const fresh = list.filter((r) => !mineOf(r, cm)).slice(0, 200);
     if (!fresh.length) return;
-    const dates = typeof global.planNewDates === 'function' ? global.planNewDates(fresh.map(() => '')) : fresh.map(() => '');
+    const dates = addedDates(fresh.length);
     const file = new File([toStandardCsv(fresh, dates)], (global.uniqueSourceName || ((x) => x))(`104徵才中-${todayIso()}-${fresh.length}家.csv`), { type: 'text/csv' });
     await global.importLeadsFile(file);
   }

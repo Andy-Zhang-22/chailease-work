@@ -98,6 +98,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  await pg.locator('#mix-cards .mix-card:has-text("宇駿") .mix-add-one').click(); await pg.waitForTimeout(1500);
  const added=await pg.evaluate(()=>window.customerViews().some(v=>v.company==='宇駿貿易有限公司'));
  chk(added, '加入客戶名單');
+ { const nd=await pg.evaluate(()=>{const v=window.customerViews().find(x=>x.company==='宇駿貿易有限公司'); const d=new Date(); return [v&&v.nextDate, `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`];}); chk(nd[0]===nd[1], `版本 590：合併頁加入的，下次聯絡日填加入當天：${nd.join(' vs ')}`); }
  const ac=await pg.evaluate(()=>{ const v=window.customerViews().find(x=>x.company==='宇駿貿易有限公司'); return v&&v.addChips; });
  chk(ac && /^\d{4}-\d{2}-\d{2}$/.test(ac.date) && JSON.stringify(ac.chips)===JSON.stringify(['電話：沒電話']), `加入時勾著的籤記在那一家：${JSON.stringify(ac)}`);
  const cl=await pg.evaluate(()=>JSON.parse(localStorage.getItem('chip-log-v1')||'{}'));
