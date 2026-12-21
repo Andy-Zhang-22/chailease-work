@@ -124,6 +124,7 @@ const PIDX=JSON.stringify({generatedAt:'2026-11-28T20:00:00.000Z',cities:['新�
  chk(d && d.watch && d.watch.since===TODAY && d.nextDate===null, `丁加入名單並放進盯時機、沒排日期：${JSON.stringify(d)}`);
  chk(d && Array.isArray(d.known) && d.known.some(k=>/^得標\|2026-11-20/.test(k)), '加入當下已經有的得標當底，不算新事件');
  if (await pg.locator('#importer').isVisible()) await pg.click('#importer .drawer-close');
+ if (await pg.locator('#drawer').isVisible()) await pg.click('#drawer .drawer-close');   // 版本 596：加入後不再跳匯入視窗，打開的那一筆要自己關
  await pg.click('.tab[data-tab="all"]'); await pg.waitForTimeout(500);
  chk(!/丁候選/.test(await bar()), '丁不列進今天要打');
 
