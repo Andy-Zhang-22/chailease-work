@@ -1575,11 +1575,12 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 .mascot { z-index: 1; position: absolute; top: calc(100% - 16px); right: 26px; min-width: 40px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; transform-origin: 50% 0; animation: fx-swing 2.8s ease-in-out infinite alternate; -webkit-tap-highlight-color: transparent; }
 .mascot i { display: block; width: 2.5px; height: 5px; margin: 0 auto; background: var(--ink); }
 .mascot img { display: block; margin: 0 auto; }
+.mascot-fig { position: relative; display: block; width: max-content; margin: 0 auto; }
 .mascot.is-photo img { width: 44px; height: 44px; border-radius: 50%; border: 2.5px solid var(--ink); background: #fff; box-shadow: 2px 2px 0 var(--primary); object-fit: cover; }
 .mascot.is-cut img { width: auto; height: auto; max-width: 44px; max-height: 50px; filter: drop-shadow(0 0 .8px var(--ink)) drop-shadow(2px 2px 0 var(--primary)); }
 .mascot.is-empty { animation: none; opacity: .85; }
 .mascot.is-empty span { display: block; padding: 0 6px; font-size: 11px; line-height: 18px; font-weight: 700; white-space: nowrap; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--primary); }
-.mascot.is-hop img { animation: fx-hop .8s cubic-bezier(.3, 1.6, .5, 1); }
+.mascot.is-hop .mascot-fig { animation: fx-hop .8s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes fx-hop { 0%, 100% { transform: translateY(0) scale(1); } 30% { transform: translateY(8px) scale(1.18, .88); } 60% { transform: translateY(-4px) scale(.94, 1.1); } }
 @keyframes fx-swing { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 .has-mascot .tabs { background-position: right 76px bottom, 0 0; }
@@ -1604,10 +1605,10 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 @media (max-width: 600px) { [data-season] .topbar::after { height: 22px; background-size: 96px 22px; } }
 @media print { [data-season] .topbar::after { display: none; } }
 /* 吉祥物的反應 */
-.mascot.is-spin img { animation: fx-spin 1.2s cubic-bezier(.3, .1, .3, 1); }
-.mascot.is-cheer img { animation: fx-cheer .9s ease-in-out; }
+.mascot.is-spin .mascot-fig { animation: fx-spin 1.2s cubic-bezier(.3, .1, .3, 1); }
+.mascot.is-cheer .mascot-fig { animation: fx-cheer .9s ease-in-out; }
 .mascot.is-sleep { animation-duration: 7s; }
-.mascot.is-sleep img { animation: fx-doze 3.6s ease-in-out infinite alternate; transform-origin: 50% 10%; }
+.mascot.is-sleep .mascot-fig { animation: fx-doze 3.6s ease-in-out infinite alternate; transform-origin: 50% 10%; }
 .mascot.is-sleep::after { content: "z"; position: absolute; left: -4px; top: 10px; font-weight: 800; font-style: italic; font-size: 15px; color: var(--primary); text-shadow: 0 0 2px #fff, 0 0 2px #fff; animation: fx-zz 2.4s ease-out infinite; pointer-events: none; }
 @keyframes fx-spin { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(360deg) scale(1.25); } 100% { transform: rotate(720deg) scale(1); } }
 @keyframes fx-cheer { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-16deg); } 35% { transform: rotate(14deg); } 55% { transform: rotate(-10deg); } 75% { transform: rotate(8deg); } }
@@ -1663,9 +1664,9 @@ html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cub
 .fx-newsticker b { font-style: italic; font-size: 18px; color: var(--primary); }
 .fx-newsticker i { font-style: normal; font-weight: 700; font-size: 13px; color: var(--ink); white-space: nowrap; }
 @keyframes fx-newsticker { 0% { opacity: 0; transform: translate(-50%, -20px) scale(.8); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.06); } 18%, 84% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -10px); } }
-.no-motion .mascot img, .no-motion .mascot::after, .no-motion .fx-roll-in, .no-motion .fx-tide i { animation: none !important; }
+.no-motion .mascot img, .no-motion .mascot-fig, .no-motion .mascot::after, .no-motion .fx-roll-in, .no-motion .fx-tide i { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .mascot img, .mascot::after, .fx-roll-in, .fx-tide i, .fx-page .content > div, .fx-page .cards > .card, .fx-page .remind-list > *, .drawer > .drawer-backdrop, .drawer > .drawer-panel, .drawer > .modal { animation: none !important; }
+  .mascot img, .mascot-fig, .mascot::after, .fx-roll-in, .fx-tide i, .fx-page .content > div, .fx-page .cards > .card, .fx-page .remind-list > *, .drawer > .drawer-backdrop, .drawer > .drawer-panel, .drawer > .modal { animation: none !important; }
   .fx-tide span, .fx-newsticker { animation-duration: 2.7s; }
 }
 @media print { .fx-tide, .fx-newsticker, .fx-book-chip { display: none; } }
@@ -2066,8 +2067,9 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 :root[data-golden] { --amb: rgba(255, 210, 60, .2); }
 /* 吉祥物：老闆接的戴墨鏡；冷圍圍巾、熱戴草帽（下雨撐傘優先，版本 588） */
 .mascot .cine-shades { position: absolute; z-index: 2; left: 50%; top: 19px; width: 42px; height: 15px; margin-left: -21px; background: var(--cine-shades) center / contain no-repeat; pointer-events: none; animation: cine-shades .5s cubic-bezier(.3, 1.4, .4, 1) both; }
-:root[data-temp="cold"]:not([data-weather="rain"]):not([data-weather="storm"]) .mascot:not(.is-empty)::before { content: ""; position: absolute; z-index: 1; left: 50%; bottom: -5px; width: 44px; height: 22px; margin-left: -22px; background: var(--cine-scarf) center / contain no-repeat; pointer-events: none; }
-:root[data-temp="hot"]:not([data-weather="rain"]):not([data-weather="storm"]) .mascot:not(.is-empty)::before { content: ""; position: absolute; z-index: 1; left: 50%; top: -4px; width: 52px; height: 24px; margin-left: -26px; background: var(--cine-hat) center / contain no-repeat; transform: rotate(-8deg); pointer-events: none; }
+/* 圍巾圍在脖子上、草帽戴在頭頂（版本 603）：位置從照片的輪廓算（app.js fitMascotWear 寫 --neck-y／--neck-x／--neck-w／--head-y／--head-x／--head-w），跟著玩偶一起晃、跳 */
+:root[data-temp="cold"]:not([data-weather="rain"]):not([data-weather="storm"]) .mascot-fig::after { content: ""; position: absolute; z-index: 1; left: var(--neck-x, 50%); top: var(--neck-y, 40%); width: var(--neck-w, 70%); aspect-ratio: 48 / 30; transform: translate(-50%, -32%); background: var(--cine-scarf) center / contain no-repeat; pointer-events: none; }
+:root[data-temp="hot"]:not([data-weather="rain"]):not([data-weather="storm"]) .mascot-fig::before { content: ""; position: absolute; z-index: 1; left: var(--head-x, 50%); top: var(--head-y, 0%); width: var(--head-w, 100%); aspect-ratio: 56 / 26; transform: translate(-50%, -62%) rotate(-8deg); background: var(--cine-hat) center / contain no-repeat; pointer-events: none; }
 /* 行事曆：庶務是文件夾、留名片是名片（字留著給複製、讀螢幕用，畫面換成小圖） */
 .cal-ico.is-folder, .cal-ico.is-card { display: inline-block; width: 16px; height: 13px; vertical-align: -1px; font-size: 0; color: transparent; overflow: hidden; background: var(--cine-folder) center / contain no-repeat; animation: cine-pop .45s cubic-bezier(.2, 1.6, .3, 1) both; }
 .cal-ico.is-card { background-image: var(--cine-card); }
