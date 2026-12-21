@@ -120,7 +120,21 @@ const FIX_UID='108fca0c-fdbb-4ed2-8308-6c0b44454fdc', FIX_UID2='01085282-9118-45
    return { changed:url!==raw, w:d.width, h:d.height, center:px(cx,cy), dark, same:url2===raw2, stored:localStorage.getItem('mascot-photo')===raw, shown:m.querySelector('img').src===url, right:getComputedStyle(m).right };
  });
  chk(mz.changed && mz.dark===0 && mz.center[0]>200 && mz.center[3]===255 && mz.w<90 && mz.same, `去背貼紙的深色背景邊清掉、玩偶留著、貼紙變小；圈得很貼的不動：${JSON.stringify(mz)}`);
- chk(mz.stored && mz.shown && mz.right==='18px', `存著的原圖不動、頁首顯示修過的那張；手機離右邊 18px（晃的時候不會甩出螢幕）：${JSON.stringify({stored:mz.stored,shown:mz.shown,right:mz.right})}`);
+ chk(mz.stored && mz.shown && mz.right==='24px', `存著的原圖不動、頁首顯示修過的那張；手機離右邊 24px（版本 593，晃的時候不會甩出螢幕、不壓到框）：${JSON.stringify({stored:mz.stored,shown:mz.shown,right:mz.right})}`);
+ // 版本 593：被玩偶圍起來的那塊背景（兩腿中間）也清掉；眼睛那種小黑點留著
+ const hole=await pg.evaluate(async()=>{
+   const c=document.createElement('canvas'); c.width=90; c.height=150; const g=c.getContext('2d');
+   g.fillStyle='#fff'; g.beginPath(); g.ellipse(45,75,44,74,0,0,7); g.fill();
+   g.fillStyle='#262c3c'; g.beginPath(); g.ellipse(45,75,39,69,0,0,7); g.fill();
+   g.fillStyle='#e8962c'; g.beginPath(); g.ellipse(45,75,26,56,0,0,7); g.fill();
+   g.fillStyle='#262c3c'; g.fillRect(39,90,12,26); g.fillRect(36,50,3,3); g.fillRect(51,50,3,3);
+   const url=await window.mascotShownUrl(c.toDataURL('image/png'));
+   const im=new Image(); im.src=url; await im.decode(); const d=document.createElement('canvas'); d.width=im.naturalWidth; d.height=im.naturalHeight; const h=d.getContext('2d'); h.drawImage(im,0,0);
+   const id=h.getImageData(0,0,d.width,d.height).data; let dark=0, clear=0;
+   for(let i=0;i<id.length;i+=4){ if(id[i+3]>200 && id[i]<80 && id[i+1]<80 && id[i+2]<100) dark++; }
+   return { dark };
+ });
+ chk(hole.dark>0 && hole.dark<=18, `被玩偶圍起來的那塊深色背景清掉、兩顆小眼睛留著：${JSON.stringify(hole)}`);
 
  chk(!errs.length, `沒有錯誤：${errs.join(' | ')}`);
  console.log(bad?`失敗 ${bad} 項`:'全部通過');

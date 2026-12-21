@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261221-592';
+  const APP_VERSION = '20261221-593';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -803,7 +803,8 @@
    *   - 本週拜訪：一場一顆星（visitProgress）——去過的實心、已排還沒去的空心亮框、還差的暗。點了展開原本那張「本週拜訪」（改目標在裡面）。
    * 只是把現有的數字換個地方放，不動名單排序與挑選。
    */
-  let visitGoalOpen = false;
+  // 版本 593（使用者 2026/12/21 週一早上看到收著以為名單空了，展開後說「預設打開」）：本週拜訪那張（跳島、接下來的拜訪）一打開就展開；點第三格照樣可以收
+  let visitGoalOpen = true;
   const shortCo = (name) => String(name || '').replace(/股份有限公司|有限公司|企業社|商行|工作室/g, '').trim() || String(name || '');
   function nextVisit() {
     const today = todayISO();
@@ -868,6 +869,19 @@
       const i = q[k]; if (depth[i] >= D) continue;
       nb(i, (j) => { if (tag[j] || p[j * 4 + 3] < 24) return; if (d2(j, ref) < T * T && d2(j, [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]]) < 60 * 60) { tag[j] = BG; depth[j] = depth[i] + 1; q.push(j); } });
     }
+    // 版本 593（使用者 2026/12/21 看了頁首的玩偶「一起調整」）：被玩偶圍起來的背景（兩腿中間那塊）連不到邊，上面清不到；
+    // 顏色跟背景一樣、又夠大塊（不是眼睛那種小點）的也清掉。再把貼著背景、偏背景色的一圈毛邊削掉一層
+    const bgLike = (i) => !tag[i] && p[i * 4 + 3] >= 24 && d2(i, ref) < T * T;
+    const seen = new Uint8Array(N); const HOLE = Math.max(16, Math.round(N * 0.003));
+    for (let i = 0; i < N; i++) {
+      if (seen[i] || !bgLike(i)) continue;
+      const part = [i]; seen[i] = 1;
+      for (let k = 0; k < part.length; k++) nb(part[k], (j) => { if (!seen[j] && bgLike(j)) { seen[j] = 1; part.push(j); } });
+      if (part.length >= HOLE) for (const j of part) tag[j] = BG;
+    }
+    const fr = [];
+    for (let i = 0; i < N; i++) if (!tag[i] && d2(i, ref) < T * T * 2.25) { let edge = false; nb(i, (j) => { if (tag[j]) edge = true; }); if (edge) fr.push(i); }
+    for (const i of fr) tag[i] = BG;
     // 圈線上殘留的細線、碎點：只留最大的那一塊（和夠大的）
     const comp = new Int32Array(N).fill(-1); const sizes = [];
     for (let i = 0; i < N; i++) {
