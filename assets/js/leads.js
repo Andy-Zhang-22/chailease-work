@@ -606,12 +606,10 @@
     return `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\n')}\n`;
   }
 
-  /** 從哪天開始排：畫面上的日期欄，空白就是明天。 */
-  const fromDate = () => { const v = $('#leads-from') && $('#leads-from').value; return /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : ''; };
-
+  /* 從找名單加入的，下次聯絡日一律填加入當天（版本 590；使用者 2026/12/21：「只要我從找名單加入主力名單的，下次聯絡日都填當下的日期」）。 */
+  const addedDates = (n) => (typeof global.addedNextDates === 'function' ? global.addedNextDates(n) : Array(n).fill(''));
   /**
-   * 單張卡片與整批都走這裡：已在名單的先剔掉，每一家照「一天最多幾家、其中新名單幾家」找一個
-   * 日子（主站的 planNewDates），再送進主站匯入流程（自動略過重複、吃排除名單）。
+   * 單張卡片與整批都走這裡：已在名單的先剔掉，下次聯絡日一律填加入當天（版本 590），再送進主站匯入流程（自動略過重複、吃排除名單）。
    * 加進來就有下次聯絡日，會出現在每天的提醒列，不會沉在幾百家裡面。
    */
   async function addToList(list) {
@@ -619,8 +617,7 @@
     const cm = customerMap();
     const fresh = list.filter((r) => !mineOf(r, cm));
     if (!fresh.length) { toast('這些都已經在名單裡了'); return; }
-    const from = fromDate();
-    const dates = typeof global.planNewDates === 'function' ? global.planNewDates(fresh.map(() => from)) : fresh.map(() => from);
+    const dates = addedDates(fresh.length);
     const file = new File([toStandardCsv(fresh, dates)], (global.uniqueSourceName || ((x) => x))(csvName(fresh.length)), { type: 'text/csv' });
     try { await global.importLeadsFile(file); } catch (err) { toast(`加入失敗：${err.message}`); }
     fresh.forEach((r) => typed.delete(keyOf(r)));
@@ -752,10 +749,6 @@
       el('div', { className: 'leads-head' }, [
         el('div', { className: 'leads-count', id: 'leads-count', textContent: '—' }),
         el('div', { className: 'leads-row' }, [
-          el('label', { className: 'leads-from', title: '加進來的公司從這天起排下次聯絡日，照「每天打得完幾家」的上限與新名單額度往後找位子；空白＝明天' }, [
-            el('span', { className: 'muted', textContent: '排進日程：從' }),
-            el('input', { id: 'leads-from', type: 'date' }),
-            el('span', { className: 'muted', textContent: '起' })]),
           el('button', { className: 'btn btn-primary', id: 'leads-add', type: 'button', title: '把目前篩出來、還不在名單裡的公司送進匯入流程，每家排一個下次聯絡日', textContent: '加入客戶名單' }),
           el('button', { className: 'btn', id: 'leads-copy', type: 'button', textContent: '複製統編' }),
           el('button', { className: 'btn', id: 'leads-export', type: 'button', textContent: '匯出 CSV' }),

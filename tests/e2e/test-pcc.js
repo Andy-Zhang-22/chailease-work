@@ -67,6 +67,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  await pg.waitForTimeout(1200);
  const rec=await pg.evaluate(async()=>{ const r=(await window.Store.allRecords()).find(x=>x.company==='名祿營造有限公司'); return r?{phone:r.phoneRaw,founded:r.founded,capital:r.capital,industry:r.industry,notes:r.notesRaw,source:r.source,next:r.nextDate}:null; });
  chk(rec && rec.phone==='02-2960-0000' && rec.founded==='2019' && rec.capital==='12,000' && rec.industry==='' && /^政府標案得標 2026-09-28，某國小校舍整修工程，招標機關 新北市政府教育局，決標 12,500 仟，共 2 件/.test(rec.notes) && /^政府標案得標-2026-10-05-1家\.csv$/.test(rec.source), `加進來的（產業別留空不猜）：${JSON.stringify(rec)}`);
+ { const t=await pg.evaluate(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}); chk(rec && rec.next===t, `版本 590：從找名單加入的，下次聯絡日填加入當天：${rec&&rec.next} vs ${t}`); }
  chk(await pg.isVisible('#drawer') && /名祿/.test(await pg.textContent('#drawerBody h2')), '單張加入直接打開那一筆');
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
  chk((await pg.locator('#pcc-cards .card:has-text("名祿") .badge-mine').count())===1, '加完卡片標已在名單');
