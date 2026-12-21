@@ -12,13 +12,14 @@
   const KEY = 'weather-now';
   const TTL = 30 * 60 * 1000;
   const LAT = 25.036; const LON = 121.45;   // 新莊分公司一帶（沒有定位時用這裡）
-  const urlOf = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,precipitation&timezone=Asia%2FTaipei`;
+  const urlOf = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,precipitation,temperature_2m&timezone=Asia%2FTaipei`;
   /*
    * 跟著人在哪裡（版本 589；使用者 2026/12/20「天氣能隨著我在的地區改變嗎？」）：用手機／瀏覽器的定位，第一次會跳出「允許取用位置」。
    * 只取大概的區域（經緯度四捨五入到小數一位，約 10 公里一格），只拿來查天氣：不存進裝置、不同步、不送去別的地方。
    * 不允許、定位失敗、10 秒等不到，都照舊用新莊。被拒絕過就不再問（瀏覽器自己記著）。
    */
   let here = null;   // { lat, lon }，只放在記憶體
+  let temp = null;   // 現在幾度（版本 600：冷圍圍巾、熱戴草帽）
   let nearMe = false;
   async function placeNow() {
     const geo = typeof navigator !== 'undefined' && navigator.geolocation;
@@ -51,13 +52,15 @@
     return 'clear';
   }
   const LABEL = { clear: '晴天', cloud: '多雲', rain: '下雨', storm: '雷雨' };
+  const COLD = 15; const HOT = 30;
+  const tempFeel = (t) => (t === null || t === undefined || !Number.isFinite(Number(t)) ? '' : Number(t) <= COLD ? 'cold' : Number(t) >= HOT ? 'hot' : '');
 
   function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 無痕 */ } }
 
   async function fetchNow() {
     const c = read();
-    if (c && Date.now() - c.at < TTL) { nearMe = !!c.near; return c.kind; }
+    if (c && Date.now() - c.at < TTL) { nearMe = !!c.near; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
     if (typeof navigator !== 'undefined' && navigator.webdriver) return c ? c.kind : 'clear';   // 自動化瀏覽器（測試）一律不連網
     try {
       here = (await placeNow()) || null;
@@ -70,7 +73,8 @@
       const j = await r.json();
       const cur = j && j.current ? j.current : {};
       const kind = kindOf(cur.weather_code, cur.precipitation);
-      save({ at: Date.now(), kind, near: nearMe });   // 只記天氣和「是不是用定位查的」，不記位置
+      temp = Number.isFinite(Number(cur.temperature_2m)) && cur.temperature_2m !== null ? Math.round(Number(cur.temperature_2m)) : null;
+      save({ at: Date.now(), kind, near: nearMe, temp });   // 只記天氣和「是不是用定位查的」，不記位置
       return kind;
     } catch (e) {
       save({ at: Date.now(), kind: c ? c.kind : 'clear' });   // 失敗也等 30 分鐘再試，不要一直打
@@ -97,9 +101,33 @@
   function apply(kind) {
     const root = document.documentElement;
     if (!kind || kind === 'clear') delete root.dataset.weather; else root.dataset.weather = kind;
+    // 版本 600：吉祥物跟著氣溫穿（15 度以下圍巾、30 度以上草帽；下雨照舊撐傘，傘優先）。測試：window.__temp
+    const tc = window.__temp !== undefined ? window.__temp : temp;
+    const feel = tempFeel(tc);
+    if (feel) root.dataset.temp = feel; else delete root.dataset.temp;
     layer(kind || 'clear');
     const m = document.querySelector('#mascot');
-    if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（${nearMe ? '你這裡' : '新莊'}現在${LABEL[kind]}）` : '');
+    tell(kind || 'clear', feel, tc);
+    if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（${nearMe ? '你這裡' : '新莊'}現在${LABEL[kind]}${Number.isFinite(tc) ? ` ${tc} 度` : ''}）` : Number.isFinite(tc) && feel ? `（${nearMe ? '你這裡' : '新莊'}現在 ${tc} 度）` : '');
+  }
+
+  /*
+   * 地點字卡（版本 600）：這次打開第一次看到這種天氣／冷熱、或之後變了，左下角跳一條像紀錄片的字卡（cinema.js lowerThird）。
+   * 晴天又不冷不熱不跳；同一種一次打開只跳一次。
+   */
+  let told = '';
+  function tell(kind, band, t) {
+    const key = `${kind}|${band}`;
+    if (key === told) return;
+    const first = told === '';
+    told = key;
+    if (kind === 'clear' && !band) return;
+    if (!window.Cinema || !window.Cinema.lowerThird) return;
+    const wet = kind === 'rain' || kind === 'storm';
+    const say = band === 'cold' ? (wet ? '又冷又下雨，傘撐好、圍巾圍上' : '有點涼，吉祥物圍上圍巾了')
+      : band === 'hot' ? (wet ? '又熱又下雨，出門帶傘' : '好熱，吉祥物戴上草帽了')
+        : kind === 'rain' ? '下雨了，吉祥物撐傘陪你打' : kind === 'storm' ? '打雷了，外出拜訪小心' : '陰陰的，適合坐著多打幾通';
+    setTimeout(() => window.Cinema.lowerThird(`${nearMe ? '你這裡' : '新莊'}・${LABEL[kind]}${Number.isFinite(t) ? `・${t}°C` : ''}`, say), first ? 2600 : 0);
   }
 
   let busy = false;
@@ -177,5 +205,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
-  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf };
+  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel };
 })();
