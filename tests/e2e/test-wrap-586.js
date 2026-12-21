@@ -120,8 +120,8 @@ const FIX_UID='108fca0c-fdbb-4ed2-8308-6c0b44454fdc', FIX_UID2='01085282-9118-45
    return { changed:url!==raw, w:d.width, h:d.height, center:px(cx,cy), dark, same:url2===raw2, stored:localStorage.getItem('mascot-photo')===raw, shown:m.querySelector('img').src===url, right:getComputedStyle(m).right };
  });
  chk(mz.changed && mz.dark===0 && mz.center[0]>200 && mz.center[3]===255 && mz.w<90 && mz.same, `去背貼紙的深色背景邊清掉、玩偶留著、貼紙變小；圈得很貼的不動：${JSON.stringify(mz)}`);
- chk(mz.stored && mz.shown && mz.right==='24px', `存著的原圖不動、頁首顯示修過的那張；手機離右邊 24px（版本 591，晃的時候不會甩出螢幕、不壓到框）：${JSON.stringify({stored:mz.stored,shown:mz.shown,right:mz.right})}`);
- // 版本 591：被玩偶圍起來的那塊背景（兩腿中間）也清掉；眼睛那種小黑點留著
+ chk(mz.stored && mz.shown && mz.right==='24px', `存著的原圖不動、頁首顯示修過的那張；手機離右邊 24px（版本 593，晃的時候不會甩出螢幕、不壓到框）：${JSON.stringify({stored:mz.stored,shown:mz.shown,right:mz.right})}`);
+ // 版本 593：被玩偶圍起來的那塊背景（兩腿中間）也清掉；眼睛那種小黑點留著
  const hole=await pg.evaluate(async()=>{
    const c=document.createElement('canvas'); c.width=90; c.height=150; const g=c.getContext('2d');
    g.fillStyle='#fff'; g.beginPath(); g.ellipse(45,75,44,74,0,0,7); g.fill();
