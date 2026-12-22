@@ -2132,3 +2132,13 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 @keyframes cine-calm { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .remind-row.is-ticking::before { animation: none; } }
 @media print { .cine-lt, .fx-combo { display: none !important; } }
+
+/* 🏢 同一棟（版本 604）：行事曆那一列底下展開，同一個門牌的其他公司＋同一條路附近 */
+.bldg-panel { margin: 2px 0 10px; padding: 6px 10px 8px; border-left: 3px solid var(--primary); background: var(--surface); }
+.bldg-panel .cal-cap { margin-top: 2px; }
+.bldg-row .walkin-name { font-size: 15px; font-weight: 700; color: var(--primary); padding: 6px 0; text-align: left; }
+.bldg-warn { margin: 2px 0 6px; font-size: 13px; color: #b4432c; line-height: 1.5; }
+.badge-warn { background: #fde8e1; color: #b4432c; border-color: #f1b9a8; }
+.bldg-near { margin-top: 6px; font-size: 14px; }
+.bldg-near summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
+.bldg-btn[aria-expanded="true"] { background: var(--primary); color: var(--primary-ink); }

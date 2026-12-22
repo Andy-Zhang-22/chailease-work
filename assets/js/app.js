@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261222-604';
+  const APP_VERSION = '20261222-605';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -7663,6 +7663,197 @@
   }
 
   /*
+   * 🏢 同一棟（版本 604；使用者 2026/12/22：「我想找去拜訪或處理庶務同一棟的客戶該怎麼找?」→ 建議做法「好」）：
+   * 行事曆每一筆拜訪／庶務旁邊一顆「🏢 同一棟」，點開在那一列底下列出登記地址「同路同號」（不管幾樓）的公司：
+   *   名單上的（主力名單）＋找名單的（合併頁那九份＋商行，跟合併頁同一份 mixCandidates）。附電話、資本額、成立、有沒有打過。
+   * 照平常挑選的線排除：刪掉的、藏起來的、成立 15 年以上（剛買廠房照列，跟合併頁一樣）、⚠ 停業／拒絕往來／欠薪、禁止推廣。
+   * 再列「同一條路附近（前後 30 號內）」當備選，同一側（單雙號一樣）的先。
+   * 一個地址（同號同樓）登記 5 家以上的，多半是會計師事務所、商務中心的登記地址，標「⚠ 可能是登記地址」，免得白跑。
+   * 只看門牌字串，沒有座標；地址沒寫到幾號的比不出來就直說。
+   */
+  const CN_NUM = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+  const cnToNum = (t) => {
+    if (/^\d+$/.test(t)) return Number(t);
+    if (t === '十') return 10;
+    if (!/十/.test(t)) return Number([...t].map((c) => (/[〇○零]/.test(c) ? 0 : CN_NUM[c] || 0)).join('')) || 0;   // 「一○」＝10、「二二」＝22
+    const m = String(t).match(/^([一二三四五六七八九])?十([一二三四五六七八九])?$/);
+    if (m) return (m[1] ? CN_NUM[m[1]] : 1) * 10 + (m[2] ? CN_NUM[m[2]] : 0);
+    return CN_NUM[t] || 0;
+  };
+  /** 門牌拆開：{ city, dist, street（路＋段＋巷＋弄）, no, sub（之幾）, floor, bldg（同一棟的鍵）, unit（同號同樓的鍵） }；比不出幾號回 null */
+  function bldgOf(addr) {
+    let t = window.Normalize.toHalfWidth(String(addr || '')).replace(/\s+/g, '').replace(/台/g, '臺').replace(/^\d{3,6}/, '');
+    if (!t) return null;
+    const a = window.Normalize.parseAddress(t);
+    // 縣市、區拿掉（parseAddress 已經把舊縣名換成新的），只留路以後；沒寫縣市的「新莊區中正路…」也把區拿出來
+    if (a.city) t = t.replace(/^(臺北縣|桃園縣|.{2}[市縣])/, '');
+    const dm = t.match(/^[一-龥]{2,3}?[區鄉鎮]/);
+    if (dm) { if (!a.district) a.district = dm[0].replace(/[鄉鎮]$/, '區'); t = t.slice(dm[0].length); } else if (a.district) t = t.replace(/^[一-龥]{2,3}?市/, '');
+    t = t.replace(/^[一-龥]{1,3}里(?=\d+鄰|[一-龥]+(路|街|大道))/, '').replace(/^\d+鄰/, '');
+    t = t.replace(/([〇○零一二三四五六七八九十]+)(段|巷|弄|號|樓)/g, (s, n, u) => `${cnToNum(n)}${u}`);
+    const m = t.match(/^(.*?)(\d+)(?:之(\d+)[甲乙丙丁]?)?號(?:之(\d+))?(.*)$/);
+    if (!m) return null;
+    const street = m[1].replace(/[,，、()（）]/g, '');
+    if (!street) return null;
+    const fl = (m[5].match(/(地下)?(\d+)樓/) || []);
+    const floor = fl[2] ? `${fl[1] ? 'B' : ''}${fl[2]}樓` : '';
+    const no = Number(m[2]);
+    const sub = m[3] || m[4] || '';
+    const place = `${a.city || ''}|${a.district || ''}|${street}`;
+    return { city: a.city || '', dist: a.district || '', street, no, sub, floor, place, bldg: `${place}|${no}`, unit: `${place}|${no}|${sub}|${floor}` };
+  }
+  window.bldgOf = bldgOf;   // 測試用
+  // 兩個門牌在不在同一條路（同一段、同一巷弄）：縣市或區有一邊沒寫就只比寫了的
+  const samePlace = (a, b) => a.street === b.street && (!a.city || !b.city || a.city === b.city) && (!a.dist || !b.dist || a.dist === b.dist);
+  const SAME_BLDG_NEAR = 30;
+  const SAME_BLDG_UNIT_MANY = 5;
+  let sameBldgLoad = null; let sameBldgVer = -1;
+  /** 找名單那一份（合併頁的候選），載一次；藏起來的變了才重載 */
+  function sameBldgLeads() {
+    if (!sameBldgLoad || sameBldgVer !== (window.srcHiddenVersion || 0)) {
+      sameBldgVer = window.srcHiddenVersion || 0;
+      sameBldgLoad = (typeof window.mixCandidates === 'function' ? window.mixCandidates() : Promise.resolve([])).then((items) => items.map((it) => {
+        const facts = it.facts || [];
+        const addrFacts = [...facts.filter((x) => x.key !== 'ch'), ...facts.filter((x) => x.key === 'ch')];   // 動保的是標的物所在地，最後才用
+        const pick = (fn) => { for (const x of facts) { const v = fn(x); if (v) return v; } return ''; };
+        const address = (addrFacts.find((x) => x.address) || {}).address || '';
+        const yrs = (facts.find((x) => x.years != null) || {}).years;
+        const first = facts.find((x) => x.add) || {};
+        return { it, name: it.name, taxId: pick((x) => x.taxId) || (/^\d{8}$/.test(it.key) ? it.key : ''), address, tel: pick((x) => x.tel) || (it.found && it.found.tel) || '',
+          capital: Math.max(0, ...facts.map((x) => x.capital || 0)), years: yrs == null ? null : yrs, industry: it.industry || '', src: facts.map((x) => x.label), add: first.add, b: bldgOf(address) };
+      }).filter((x) => x.b)).catch((err) => { console.error('同一棟：找名單載不到', err); sameBldgLoad = null; return []; });
+    }
+    return sameBldgLoad;
+  }
+  const warnLabels = (tax, name) => {
+    const t = String(tax || '').replace(/\D/g, '');
+    if (t.length !== 8) return [];
+    return [...(window.Exclusion ? window.Exclusion.labelsOf(t) : []), ...(window.OpenFun ? window.OpenFun.labelsOf(t, name).filter((s) => /^⚠ /.test(s)) : [])];
+  };
+  /** 這家（v）同一棟、同一條路附近的：{ b, same: [...], near: [...], units: Map(unit → 家數), bldgCount } */
+  function pickSameBldg(v, leads) {
+    const b = bldgOf(visitAddr(v));
+    if (!b) return { b: null, same: [], near: [] };
+    const selfTax = String(v.taxId || '').replace(/\D/g, '');
+    const selfName = nameKey(v);
+    const out = []; const seen = new Set();
+    const units = new Map();
+    const push = (x) => {
+      if (!x.b || !samePlace(x.b, b)) return;
+      const d = Math.abs(x.b.no - b.no);
+      if (d > SAME_BLDG_NEAR) return;
+      const k = x.tax || x.name;
+      if (seen.has(k)) return;
+      seen.add(k);
+      if (d === 0) units.set(x.b.unit, (units.get(x.b.unit) || 0) + 1);
+      if ((x.tax && x.tax === selfTax) || (selfName && nameKey({ company: x.name }) === selfName)) return;
+      if (x.skip) return;
+      out.push({ ...x, d });
+    };
+    const mineTax = new Set();
+    allViews().forEach((m) => {
+      if (m.id === v.id) return;
+      const tax = String(m.taxId || '').replace(/\D/g, '');
+      if (tax.length === 8) mineTax.add(tax);
+      const skip = offLimits(m) || m.outcome === 'blocked' || warnLabels(tax, m.company).length > 0;
+      push({ mine: m, name: m.company, tax, b: bldgOf(m.addressActual || m.address), skip });
+    });
+    leads.forEach((x) => {
+      const tax = String(x.taxId || '').replace(/\D/g, '');
+      if (x.it.mine || (tax && mineTax.has(tax))) return;   // 名單上有的，上面已經用名單那筆
+      const skip = x.it.old || (window.deletedCompany && window.deletedCompany(x.name, tax)) || (window.srcHidden && window.srcHidden(tax))
+        || (x.it.signals || []).some((s) => /^⚠ /.test(s)) || warnLabels(tax, x.name).length > 0;
+      push({ lead: x, name: x.name, tax, b: x.b, skip });
+    });
+    const scoreOf = (x) => {
+      if (x.mine) return x.mine.chance === 'yes' ? 0 : (x.mine.phones || []).length ? 1 : 2;   // 名單上的先
+      const capOk = !x.lead.capital || (x.lead.capital >= 5e6 && x.lead.capital < 5e8);
+      return (x.lead.tel ? 3 : 5) + (capOk ? 0 : 1);   // 再來找名單有電話的、資本額在 500 萬～5 億的
+    };
+    const parity = (x) => (x.b.no % 2 === b.no % 2 ? 0 : 1);
+    const same = out.filter((x) => x.d === 0).sort((p, q) => scoreOf(p) - scoreOf(q) || String(p.b.floor).localeCompare(String(q.b.floor), 'zh-Hant', { numeric: true }) || p.name.localeCompare(q.name, 'zh-Hant'));
+    const near = out.filter((x) => x.d > 0).sort((p, q) => parity(p) - parity(q) || p.d - q.d || scoreOf(p) - scoreOf(q) || p.name.localeCompare(q.name, 'zh-Hant'));
+    return { b, same, near, units, bldgCount: [...units.values()].reduce((s, n) => s + n, 0) };
+  }
+  window.pickSameBldgFor = async (company) => {   // 測試用：名單上這家同一棟、附近的名稱
+    const v = allViews().find((x) => x.company === company);
+    if (!v) return null;
+    const r = pickSameBldg(v, await sameBldgLeads());
+    return { same: r.same.map((x) => x.name), near: r.near.map((x) => `${x.name}|${x.d}`), many: r.same.filter((x) => (r.units.get(x.b.unit) || 0) >= SAME_BLDG_UNIT_MANY).map((x) => x.name) };
+  };
+  function sameBldgRow(x, from, units) {
+    const many = (units && units.get(x.b.unit)) || 0;
+    const where = [x.b.sub ? `之${x.b.sub}` : '', x.b.floor].filter(Boolean).join(' ') || '樓層沒寫';
+    const diff = x.d ? `${x.b.no} 號（差 ${x.d} 號${x.d % 2 === 0 ? '・同一側' : '・對面'}）` : where;
+    if (x.mine) {
+      const m = x.mine;
+      const status = m.chance === 'yes' ? '有機會' : m.lastDate ? `打過（${calMd(m.lastDate)}）` : (m.phones || []).length ? '沒打過' : '沒電話';
+      return el('div', { className: 'nearby-row bldg-row is-mine' }, [
+        el('span', { className: 'badge badge-up', textContent: '名單上' }),
+        el('button', { className: 'link-btn walkin-name', type: 'button', textContent: m.company, onclick: () => openDetail(m.id) }),
+        el('span', { className: `badge ${m.chance === 'yes' ? 'badge-chance-yes' : 'badge-ind'}`, textContent: status }),
+        el('span', { className: 'muted', textContent: [diff, m.capital ? `資本額 ${kComma(m.capital)} 仟` : ''].filter(Boolean).join('・') }),
+        ...telLinks(m, 1),
+        x.d ? navLink(from, m.addressActual || m.address) : '',
+        logBtn(m),
+      ]);
+    }
+    const c = x.lead;
+    const capOk = !c.capital || (c.capital >= 5e6 && c.capital < 5e8);
+    return el('div', { className: 'nearby-row bldg-row' }, [
+      el('span', { className: 'badge badge-ind', textContent: c.src[0] || '找名單' }),
+      el('button', { className: 'link-btn walkin-name', type: 'button', textContent: `${c.name} ▸`, 'aria-expanded': 'false', title: '看這家的資料（負責人、資本額、做什麼…）', onclick: (e) => toggleWalkInInfo(e.currentTarget, c) }),
+      copyDot(c.name, `複製公司名稱 ${c.name}`, `已複製：${c.name}`),
+      many >= SAME_BLDG_UNIT_MANY ? el('span', { className: 'badge badge-warn', textContent: `⚠ 可能是登記地址（同號同樓 ${many} 家）`, title: '同一個門牌、同一層登記了很多家，多半是會計師事務所或商務中心，人不一定在這裡' }) : '',
+      el('span', { className: 'muted', textContent: [diff, c.capital ? `資本額 ${chattelMoney(c.capital)}${capOk ? '' : '（不在 500 萬～5 億）'}` : '', c.years != null ? `成立 ${c.years} 年` : ''].filter(Boolean).join('・') }),
+      c.tel ? el('span', { className: 'tel-group' }, [el('a', { className: 'tel', href: `tel:${String(c.tel).replace(/[^\d+#]/g, '')}`, textContent: `📞 ${c.tel}` }),
+        copyDot(String(c.tel).replace(/[^\d#]/g, ''), `複製電話 ${c.tel}`, `已複製 ${String(c.tel).replace(/[^\d#]/g, '')}`)]) : el('span', { className: 'muted', textContent: '沒電話' }),
+      x.d ? navLink(from, c.address) : '',
+      c.add ? el('button', { className: 'btn btn-tiny', type: 'button', textContent: '加入名單', onclick: async (e) => { e.target.disabled = true; try { await c.add(); e.target.textContent = '已加入'; } catch (err) { e.target.disabled = false; } } }) : '',
+      el('div', { className: 'walkin-info', hidden: true }),
+    ]);
+  }
+  /** 行事曆那一列底下展開的「同一棟」 */
+  function sameBldgPanel(v) {
+    const host = el('div', { className: 'bldg-panel' }, [el('p', { className: 'muted', textContent: '比對同一棟中…（第一次要下載找名單的資料，會久一點）' })]);
+    sameBldgLeads().then((leads) => {
+      host.textContent = '';
+      const r = pickSameBldg(v, leads);
+      if (!r.b) { host.append(el('p', { className: 'muted', textContent: '這家的地址沒寫到幾號，比不出同一棟。' })); return; }
+      const from = visitAddr(v);
+      const here = `${r.b.street}${r.b.no}號`;
+      const mineN = r.same.filter((x) => x.mine).length;
+      host.append(el('div', { className: 'cal-cap', textContent: `🏢 同一棟（${here}）：${r.same.length ? `名單上 ${mineN} 家、找名單 ${r.same.length - mineN} 家` : '沒有其他可以拜訪的'}` }));
+      if (r.bldgCount >= 20) host.append(el('p', { className: 'bldg-warn', textContent: `⚠ 這個門牌登記了 ${r.bldgCount} 家，可能是商辦大樓或商務中心；標「可能是登記地址」的人不一定在這裡，先打電話問。` }));
+      else if (r.same.length) host.append(el('p', { className: 'muted walkin-tip', textContent: '名單上的先、有電話的先。拜訪完上下樓順路進去，或先打一通「我剛好在你們樓下」。' }));
+      r.same.forEach((x) => host.append(sameBldgRow(x, from, r.units)));
+      if (r.near.length) {
+        const det = el('details', { className: 'bldg-near' }, [el('summary', { textContent: `📍 同一條路附近（前後 ${SAME_BLDG_NEAR} 號內，${r.near.length} 家）` })]);
+        let shown = 0;
+        const more = el('button', { className: 'btn walkin-more', type: 'button' });
+        const drawMore = (n) => {
+          r.near.slice(shown, shown + n).forEach((x) => more.before(sameBldgRow(x, from)));
+          shown = Math.min(r.near.length, shown + n);
+          more.hidden = shown >= r.near.length;
+          more.textContent = `看更多（還有 ${r.near.length - shown} 家）`;
+        };
+        more.onclick = () => drawMore(10);
+        det.append(el('p', { className: 'muted walkin-tip', textContent: '同一側（單雙號一樣）、號碼近的先。' }), more);
+        det.ontoggle = () => { if (det.open && !shown) drawMore(10); };
+        host.append(det);
+      }
+    });
+    return host;
+  }
+  /** 行事曆每一列的「🏢 同一棟」：點了在那一列底下展開，再點收起來 */
+  const sameBldgBtn = (x) => el('button', { className: 'btn btn-tiny bldg-btn', type: 'button', textContent: '🏢 同一棟', 'aria-expanded': 'false', title: '同一個門牌（不管幾樓）登記的其他公司，名單上和找名單的都列', onclick: (e) => {
+    const btn = e.currentTarget; const row = btn.closest('.cal-row');
+    const open = row.nextElementSibling && row.nextElementSibling.classList.contains('bldg-panel') ? row.nextElementSibling : null;
+    if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
+    row.after(sameBldgPanel(x.v)); btn.setAttribute('aria-expanded', 'true');
+  } });
+
+  /*
    * 行事曆旅遊手帳（版本 588；使用者 2026/12/20「都做」第二項）：選到的那天，每場拜訪一張拍立得照片框（自己畫的貼紙當風景、
    * 寫幾點、哪家、哪一區），去過的蓋一個「到此一遊」章。點照片框打開那家。只是畫面，不改任何紀錄。
    */
@@ -7745,6 +7936,7 @@
         addrOf(x.v) ? navLink('', addrOf(x.v)) : '',
         logBtn(x.v),
         x.done ? '' : el('button', { className: 'btn btn-tiny', type: 'button', textContent: '🧳 小卡', title: '出門前十秒看完：誰接過、上次結果、講過什麼', onclick: () => openBrief(x.v, x) }),
+        sameBldgBtn(x),
         errandBtn(x),
         el('button', { className: 'btn btn-tiny cal-move', type: 'button', textContent: '改期', title: '改哪天去、出發／抵達時間', onclick: () => scheduleVisit(iso, x) }),
         // 刪除：從行事曆拿掉這次拜訪（使用者：「幫我在行事曆上新增刪除的選項」）
@@ -7763,6 +7955,7 @@
         openBtn(x.v),
         // 去過的也能改期、刪除（版本 545；使用者 12/11：「上面的統台拜訪我誤植了」「為甚麼我不能手動刪除」）：
         // 日期填錯、約的那天已經過了就掉到這裡，以前只有「打開」，拿不掉也改不了，本週／本月拜訪場數會多算
+        sameBldgBtn(x),
         errandBtn(x),
         el('button', { className: 'btn btn-tiny cal-move', type: 'button', textContent: '改期', title: '日期填錯了：改哪天去、出發／抵達時間', onclick: () => scheduleVisit(iso, x) }),
         el('button', { className: 'btn btn-tiny cal-del', type: 'button', textContent: '刪除', title: '誤植的拜訪：從行事曆拿掉（取消約到拜訪，紀錄留著，不算拜訪場數）', onclick: () => cancelVisit(x) }),
