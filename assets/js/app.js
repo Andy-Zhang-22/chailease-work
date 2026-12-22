@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261222-610';
+  const APP_VERSION = '20261223-611';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1397,6 +1397,7 @@
         }
         let golden = null;
         try { golden = renderGolden(); } catch (e) { console.error('黃金時段', e); }   // 版本 582
+        try { renderTicker({ p, items, calls: calls[today] || 0, nv, today, dayLabel, golden }); } catch (e) { console.error('跑馬燈', e); }   // 版本 610
         window.Effects.refresh({ today, calls, week: p.week, goalWeek: p.goalWeek, month: p.month, goalMonth: p.goalMonth, visits: visitTally().map((x) => x.date), golden: golden && golden.slots.length ? golden.slots.map((x) => [x.wd, x.h]) : [] });
         // 儀式感（版本 584，assets/js/rituals.js）：開工、收工、票根夾、月份大章都用這些數字
         if (window.Rituals) {
@@ -1411,6 +1412,94 @@
       }
     } catch (e) { console.error('特效', e); }
   }
+  /*
+   * 戰況跑馬燈（版本 610；使用者 2026/12/22 從特效清單選「5 跑馬燈」：頁首一條像新聞台的跑馬燈，輪流播即時戰況）。
+   * 放在三格海報上面，內容全是系統本來就在算的：本週／本月拜訪（visitProgress）、今天已打幾通、今天要打還有幾家（remindItems）、
+   * 下一個行程（nextTrip）、約好時間的回撥、14 天內談過的熱客戶、盯時機的新事件、名單上得標變多的公司、黃金時段。
+   * 跟公司有關的那則點了直接開那家；不動名單排序與挑選。效能：只有一條 transform 動畫，內容沒變就不重畫（動畫不會一直重來），
+   * 捲出畫面、詳細頁打開（html.is-still）、系統設定減少動態時都停。
+   */
+  const TICKER_SPEED = 55;   // 每秒跑幾 px
+  let tickerKey = '';
+  function tickerItems(ctx) {
+    const out = [];
+    const add = (icon, text, go, hot) => out.push({ icon, text, go, hot: !!hot });
+    const p = ctx.p;
+    const left = Math.max(0, p.goalWeek - p.week);
+    const goal = () => { visitGoalOpen = true; renderVisitGoal(); const b = $('#visitGoalBar'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    add('🗓', `本週已約 ${p.week} 場${left ? `，還差 ${left} 場達標` : '，本週達標！'}`, goal, !left);
+    add('🏝', `本月拜訪 ${p.month}／${p.goalMonth} 場`, goal);
+    const toList = () => { const t = $('#remindBar'); if (t && !t.hidden) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    add('📞', `今天已打 ${ctx.calls} 通${ctx.items.length ? `，今天要打還有 ${ctx.items.length} 家` : '，今天要打的都清空了'}`, toList);
+    const nv = ctx.nv;
+    if (nv) {
+      const kind = nv.x.kind === 'errand' ? (nv.x.card ? '留名片' : '庶務') : '拜訪';
+      const t = nv.x.arrive || nv.x.depart || '';
+      add('🚗', `下一個行程：${ctx.dayLabel(nv.date)}${t ? ` ${t}` : ''} ${kind} ${shortCo(nv.x.v.company)}`, () => openDetail(nv.x.v.id), nv.date === ctx.today);
+    }
+    const hm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    ctx.items.filter((x) => x.kind === 'timed').slice(0, 2).forEach((x) => add('⏰', x.due ? `該回撥了：${shortCo(x.r.company)}（約 ${hm(x.at)}）` : `${hm(x.at)} 約好回撥 ${shortCo(x.r.company)}`, () => openDetail(x.r.id), x.due));
+    // 今天就要去的那家不再叫你回撥
+    ctx.items.filter((x) => x.kind !== 'timed' && x.tier === 1 && !(nv && nv.date === ctx.today && nv.x.v.id === x.r.id)).slice(0, 3).forEach((x) => {
+      const ago = -x.sub;
+      add('🔥', `${shortCo(x.r.company)} ${ago ? `${ago} 天前` : '今天'}談過，趁熱回撥`, () => openDetail(x.r.id));
+    });
+    ctx.items.filter((x) => x.r.watchHits && x.r.watchHits.length).slice(0, 3).forEach((x) => add('👁', `盯時機 ${shortCo(x.r.company)}：${watchHitText(x.r.watchHits[0])}`, () => openDetail(x.r.id), true));
+    if (window.Pcc && window.Pcc.surgeLabelsOf) {
+      const surge = [];
+      allViews().forEach((v) => {
+        if (offLimits(v) || !v.taxId) return;
+        const s = window.Pcc.surgeLabelsOf(v.taxId)[0];
+        if (!s) return;
+        const m = /([\d.,]+) 倍/.exec(s);
+        surge.push({ v, times: m ? Number(m[1].replace(/,/g, '')) : Infinity, first: !m });
+      });
+      surge.sort((a, b) => b.times - a.times).slice(0, 2).forEach((s) => add('📊', s.first ? `${shortCo(s.v.company)} 今年得標，前兩年都沒得標` : `${shortCo(s.v.company)} 今年得標是前兩年平均的 ${s.times} 倍`, () => openDetail(s.v.id)));
+    }
+    if (ctx.golden && ctx.golden.now) add('⭐', '現在是黃金時段，老闆最常自己接', toList, true);
+    return out;
+  }
+  function renderTicker(ctx) {
+    const box = $('#ticker');
+    if (!box) return;
+    if (!state.records.length) { box.hidden = true; tickerKey = ''; return; }
+    const list = tickerItems(ctx);
+    const key = list.map((x) => `${x.icon}${x.text}${x.hot ? '!' : ''}`).join('|');
+    box.hidden = false;
+    if (key === tickerKey) { box._go = list; return; }   // 一樣的內容不重畫，動畫才不會一直從頭跑
+    tickerKey = key;
+    box._go = list;
+    box.textContent = '';
+    const track = el('div', { className: 'ticker-track' });
+    const lane = (copy) => {
+      const g = el('div', { className: 'ticker-lane' });
+      if (copy) g.setAttribute('aria-hidden', 'true');
+      list.forEach((x, i) => {
+        const b = el('button', { className: `ticker-item${x.hot ? ' is-hot' : ''}`, type: 'button' }, [el('i', { textContent: x.icon }), el('span', { textContent: x.text })]);
+        b.dataset.i = String(i);
+        if (copy) b.tabIndex = -1;
+        g.append(b);
+      });
+      return g;
+    };
+    track.append(lane(false), lane(true));
+    track.addEventListener('click', (e) => {
+      const b = e.target.closest('.ticker-item');
+      const x = b && box._go && box._go[Number(b.dataset.i)];
+      if (x && x.go) x.go();
+    });
+    box.append(el('span', { className: 'ticker-tag' }, [el('i', { className: 'ticker-dot' }), el('b', { textContent: '即時戰況' })]), el('div', { className: 'ticker-win' }, [track]));
+    // 速度固定：內容越長跑越久
+    requestAnimationFrame(() => {
+      const w = track.firstChild ? track.firstChild.scrollWidth : 0;
+      track.style.setProperty('--tk-dur', `${Math.max(12, Math.round(w / TICKER_SPEED))}s`);
+    });
+    if (!box._io && 'IntersectionObserver' in window) {
+      box._io = new IntersectionObserver((es) => es.forEach((en) => box.classList.toggle('is-off', !en.isIntersecting)));
+      box._io.observe(box);
+    }
+  }
+  window.tickerItems = () => { const b = $('#ticker'); return b && b._go ? b._go.map((x) => `${x.icon} ${x.text}`) : []; };   // 測試用
   /** 票根夾（版本 584）：勾了「約到拜訪」的紀錄，同一家同一天算一張；新的在前 */
   function ticketList() {
     const byId = new Map(allViews().map((v) => [v.id, v]));
