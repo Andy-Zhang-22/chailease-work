@@ -31,8 +31,14 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  await ctx.route('**/leads/pcc/pcc.csv*',r=>r.fulfill({status:200,contentType:'text/csv',body:CSV}));
  // 版本 508：近年每年得標金額——舊客戶後台算好了；補電話還沒，打開時瀏覽器自己去標案 API 算（這裡接假的 API）
  await ctx.route('**/leads/pcc/yearly.json*',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({by:{'22222222':{at:'2026-10-03',last:'2026-10-01',y:{2026:{n:15000000,c:2,o:12000000,x:500000,xc:1},2025:{n:9000000,c:3,o:0,x:0,xc:0}}}}})}));
- let apiCalls=0;
- await ctx.route('https://pcc-api.openfun.app/**',r=>{ apiCalls++; const u=r.request().url();
+ let apiCalls=0, termCalls=0;
+ // 版本 605：標案條件——詳細頁打開時用統編搜（不帶 page）＋查明細（案號 JT）；跟近年得標（帶 page）分開算
+ const T_NOTICE={'領投開標:是否須繳納押標金:押標金額度':'新臺幣40萬元整','領投開標:是否須繳納押標金':'是','其他:履約期限':'決標次日起150日曆天內交貨','其他:契約是否訂有依物價指數調整價金規定':'否，招標文件未訂物價指數調整條款'};
+ const T_AWARD={'投標廠商:投標廠商1:廠商代碼':'22222222','投標廠商:投標廠商1:是否得標':'是','投標廠商:投標廠商1:履約起迄日期':''};
+ await ctx.route('https://pcc-api.openfun.app/**',r=>{ const u=r.request().url();
+   if(u.includes('searchbycompanyid')&&!u.includes('page=')){ termCalls++; return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({records:[{date:20261002,filename:'BT',job_number:'JT',unit_id:'UT',brief:{type:'決標公告',title:'辦公設備採購'}}]})}); }
+   if(u.includes('job_number=JT')){ termCalls++; return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({records:[{date:20260901,filename:'TT',brief:{type:'公開招標公告'},detail:T_NOTICE},{date:20261002,filename:'BT',brief:{type:'決標公告'},detail:T_AWARD}]})}); }
+   apiCalls++;
    const b=u.includes('searchbycompanyid')?{total_pages:1,records:[{date:20260915,filename:'F1',job_number:'J1',unit_id:'U1',award_amount:1200000,brief:{type:'決標公告',title:'清潔服務',companies:{ids:['33333333'],names:['補電話股份有限公司'],id_key:{'33333333':['投標廠商:投標廠商1:廠商代碼']},name_key:{'補電話股份有限公司':['投標廠商:投標廠商1:廠商名稱','決標品項:第1品項:得標廠商1:得標廠商']}}}}]}:{records:[]};
    return r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(b)}); });
  const pg=await ctx.newPage({viewport:{width:1300,height:1100}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
@@ -82,7 +88,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  const ob=await pg.locator('#cards .card:has-text("舊客戶") .badge-opp:has-text("📈")').textContent().catch(()=>'');
  chk(/📈 得標 8,000 仟/.test(ob), `聯絡過（9/29）之後得標（10/01）→ 有新變化：${ob}`);
  chk((await pg.locator('#cards .card:has-text("老客戶") .badge-opp:has-text("📈")').count())===0, '沒聯絡過的（new）不標有新變化，本來就在待打清單');
- const calls0=apiCalls;   // 前面「名祿」單張加入時打開過詳細頁，它剛得標、後台沒算過，會當場查一次
+ const calls0=apiCalls, tcalls0=termCalls;   // 前面「名祿」單張加入時打開過詳細頁，它剛得標、後台沒算過，會當場查一次
  await pg.evaluate(()=>{ const c=[...document.querySelectorAll('#cards .card')].find(x=>x.textContent.includes('舊客戶')); c.querySelector('.card-name').click(); }); await pg.waitForTimeout(500);
  const al=(await pg.locator('#drawerBody .award-line').textContent().catch(()=>'')).replace(/\s+/g,' ');
  chk(/🏆 政府標案得標 2026\/10\/01：某局「辦公設備採購」，決標 8,000 仟/.test(al), `詳細頁一行得標：${al}`);
@@ -93,6 +99,11 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  const yl=(await pg.locator('#drawerBody .award-yearly').textContent().catch(()=>'')).replace(/\s+/g,' ');
  chk(/📊 近年得標（只算它自己得標的）：2026 到 10\/3 15,000 仟（2 件）｜2025 9,000 仟（3 件）｜2024 0｜2023 0/.test(yl) && /另有變更設計追加（沒算進上面）：2026 500 仟/.test(yl) && /大多是預約／開口契約，金額是上限/.test(yl), `詳細頁近年每年得標金額：${yl}`);
  chk(apiCalls===calls0, '後台算好的不再去查標案 API');
+ // 版本 605：標案條件——第一件下面兩行（讀得到的＋估算），前兩件在搜尋第一頁找不到就不寫
+ await pg.waitForFunction(()=>/押標金/.test((document.querySelector('#drawerBody .award-terms')||{textContent:''}).textContent),null,{timeout:8000}).catch(()=>{});
+ const tl=(await pg.locator('#drawerBody .award-terms-line').allTextContents()).map(x=>x.replace(/\s+/g,' ').trim());
+ chk(tl.length===2 && /📋 條件：押標金 400 仟・工期 150 日曆天・物價調整：無/.test(tl[0]) && /🧮 估算：每月估驗約 1,600 仟・履約保證金約 400 仟～800 仟・保留款約 400 仟/.test(tl[1]) && /實際看契約/.test(tl[1]), `詳細頁標案條件：${tl.join(' / ')}`);
+ chk(termCalls-tcalls0===2 && await pg.evaluate(()=>!!JSON.parse(localStorage.getItem('pcc-terms-live-v1')||'{}')['22222222']), `查了 ${termCalls-tcalls0} 次、存在這台裝置`);
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
  // 版本 409：沒電話的打開詳細頁，從公開資料（標案）貼上手機
  await pg.evaluate(()=>{ const c=[...document.querySelectorAll('#cards .card')].find(x=>x.textContent.includes('補電話')); c.querySelector('.card-name').click(); }); await pg.waitForTimeout(1500);

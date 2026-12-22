@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261222-605';
+  const APP_VERSION = '20261222-606';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -8617,7 +8617,27 @@
       const a = r.newAward;
       body.append(el('p', { className: 'muted award-line', textContent: `🏆 政府標案得標 ${awardDateLabel(a)}：${[a.agency, a.tender ? `「${a.tender}」` : ''].filter(Boolean).join('')}${a.amount ? `，決標 ${wanLabel(a.amount)}` : ''}${a.awards > 1 ? `（共 ${a.awards} 件）` : ''}` }));
       // 近三件（版本 425；使用者：「能查到他歷史決標的案件有哪些嗎」→「近期三個標案就好」）：第一件就是上面那行，再列第二、三件
-      (a.recent || []).slice(1).forEach((x) => body.append(el('p', { className: 'muted award-prev', textContent: `　↳ ${awardDateLabel(x)}：${[x.agency, x.tender ? `「${x.tender}」` : ''].filter(Boolean).join('')}${x.amount ? `，決標 ${wanLabel(x.amount)}` : ''}` })));
+      // 標案條件（版本 605；使用者 12/22「我想知道標案的條件細節」→「合併」）：每件下面一行讀得到的（押標金、工期、物價調整、後續擴充）、
+      // 一行估算（每月估驗、保證金、保留款；一般慣例）。打開時才查歐噴標案 API，存在這台裝置。
+      const TT = window.TenderTerms;
+      const items = (a.recent && a.recent.length ? a.recent : [a]).map((x) => ({ tender: x.tender, y: x.ym && x.ym.y, m: x.ym && x.ym.m, amount: x.amount }));
+      const termBoxes = items.map(() => el('div', { className: 'award-terms' }));
+      const paintTerms = (by) => items.forEach((it, i) => {
+        const raw = TT && by[TT.keyOf(it)];
+        termBoxes[i].textContent = '';
+        if (raw) TT.lines(raw, it.amount, it.tender, wanLabel).forEach((t) => termBoxes[i].append(el('p', { className: 'muted award-terms-line', textContent: `　${t}` })));
+      });
+      body.append(termBoxes[0]);
+      (a.recent || []).slice(1).forEach((x, i) => {
+        body.append(el('p', { className: 'muted award-prev', textContent: `　↳ ${awardDateLabel(x)}：${[x.agency, x.tender ? `「${x.tender}」` : ''].filter(Boolean).join('')}${x.amount ? `，決標 ${wanLabel(x.amount)}` : ''}` }));
+        if (termBoxes[i + 1]) body.append(termBoxes[i + 1]);
+      });
+      if (TT && taxOnly(r.taxId).length === 8) {
+        const tax = taxOnly(r.taxId);
+        const have = TT.cached(tax);
+        paintTerms(have);
+        if (items.some((it) => !have[TT.keyOf(it)])) TT.live(tax, items).then(paintTerms).catch(() => {});
+      }
     }
     // 工程款訴訟（版本 562；使用者 12/17「作為一個訊號讓我參考」）：近一年北北桃四個地院，一份文件一行，最新的在前
     if (window.Lawsuit) window.Lawsuit.linesOf(r.company).forEach((t) => body.append(el('p', { className: 'muted suit-line', textContent: t })));
