@@ -6,10 +6,10 @@
 <title>電話推廣名單系統</title>
 <meta name="description" content="把電話推廣名單 PDF 轉成可搜尋、可撥號、可追蹤的工作台。資料只存在本機瀏覽器。">
 <meta name="theme-color" content="#a3167a">
-<link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg?v=20261222-605">
+<link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg?v=20261222-606">
 <!-- 加到主畫面（PWA）：圖示、App 名稱、離線快取在 sw.js -->
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=20261222-605">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=20261222-606">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="電推名單">
@@ -17,10 +17,10 @@
 <!-- 中文字型：只有沒有蘋方的裝置（Windows）會真的下載（見 app.css 的字型說明） -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..700&display=swap">
-<link rel="stylesheet" href="assets/css/app.css?v=20261222-605">
+<link rel="stylesheet" href="assets/css/app.css?v=20261222-606">
 <!-- 密碼鎖要在畫面畫出來之前就生效，不然會先閃一下內容 -->
 <style>html[data-locked] body > *:not(.lock-gate) { display: none !important; }</style>
-<script src="assets/js/lock.js?v=20261222-605"></script>
+<script src="assets/js/lock.js?v=20261222-606"></script>
 </head>
 <body data-theme="auto">
 
@@ -310,6 +310,26 @@
       <button id="btnSyncSignOut" class="btn">登出 Google</button>
     </div>
     <p id="syncStatus" class="muted"></p>
+    <!-- 寫進 Google 日曆（版本 606）：同一把 Google 授權多要日曆權限；開關只存這台裝置 -->
+    <details id="gcalBox" class="gcal-box" open>
+      <summary>📅 約到拜訪寫進手機日曆</summary>
+      <p id="gcalStatus" class="muted"></p>
+      <div class="card-actions">
+        <button id="btnGcalOn" class="btn btn-primary">接上 Google 日曆</button>
+        <button id="btnGcalNow" class="btn btn-tiny" hidden>現在對一次</button>
+        <button id="btnGcalOff" class="btn btn-tiny" hidden>這台不寫了</button>
+      </div>
+      <details class="sync-help">
+        <summary>手機要怎麼看到？</summary>
+        <ol>
+          <li>手機裝 <strong>Google 日曆</strong> App，登入你同步用的那個 Gmail，打開通知。</li>
+          <li>約到的拜訪會自動出現（🚗 拜訪、📋 庶務、🪪 留名片），出發前 15 分和該出發時各跳一次提醒；點地址可以直接導航。</li>
+          <li>不想多裝 App 也行：iPhone「設定 → 行事曆 → 帳號 → 加入帳號 → Google」，打開「行事曆」，內建行事曆就看得到。</li>
+        </ol>
+        <p class="muted">第一次按「接上 Google 日曆」前，Google Cloud 主控台要先啟用 <strong>Google Calendar API</strong>（「API 和服務 → 程式庫」搜尋後按啟用）；
+          同意畫面上出現「查看及編輯你所有日曆中的活動」要打勾。改期、取消請在系統裡改，日曆會跟著變；在日曆上手動改的會被系統蓋回去。</p>
+      </details>
+    </details>
     <!-- Google 地圖金鑰（版本 315）：填了每日新名單沒電話的會自動補；只存這台裝置，不進同步檔 -->
     <div class="filter-group">
       <label for="placesKeyInput">Google 地圖金鑰（新名單沒電話的自動補；只存這台裝置）</label>
@@ -395,46 +415,47 @@
 })();
 </script>
 
-<script src="assets/vendor/pdfjs/pdf.min.js?v=20261222-605"></script>
-<script src="assets/vendor/xlsx/xlsx.min.js?v=20261222-605"></script>
+<script src="assets/vendor/pdfjs/pdf.min.js?v=20261222-606"></script>
+<script src="assets/vendor/xlsx/xlsx.min.js?v=20261222-606"></script>
 <script src="assets/vendor/tesseract/tesseract.min.js"></script>
-<script src="assets/js/pdf-table.js?v=20261222-605"></script>
-<script src="assets/js/normalize.js?v=20261222-605"></script>
-<script src="assets/js/money-input.js?v=20261222-605"></script>
-<script src="assets/js/date-ime.js?v=20261222-605"></script>
-<script src="assets/js/holidays.js?v=20261222-605"></script>
-<script src="assets/js/registry.js?v=20261222-605"></script>
-<script src="assets/js/ocr.js?v=20261222-605"></script>
-<script src="assets/js/rules.js?v=20261222-605"></script>
-<script src="assets/js/store.js?v=20261222-605"></script>
-<script src="assets/js/sync.js?v=20261222-605"></script>
-<script src="assets/js/leads.js?v=20261222-605"></script>
-<script src="assets/js/chattel.js?v=20261222-605"></script>
-<script src="assets/js/listed.js?v=20261222-605"></script>
-<script src="assets/js/biz.js?v=20261222-605"></script>
-<script src="assets/js/trade.js?v=20261222-605"></script>
-<script src="assets/js/nhi.js?v=20261222-605"></script>
-<script src="assets/js/einv.js?v=20261222-605"></script>
-<script src="assets/js/factory.js?v=20261222-605"></script>
-<script src="assets/js/industry.js?v=20261222-605"></script>
-<script src="assets/js/pcc-yearly.js?v=20261222-605"></script>
-<script src="assets/js/tender-terms.js?v=20261222-605"></script>
-<script src="assets/js/pcc.js?v=20261222-605"></script>
-<script src="assets/js/hire104.js?v=20261222-605"></script>
-<script src="assets/js/exclusion.js?v=20261222-605"></script>
-<script src="assets/js/fx.js?v=20261222-605"></script>
-<script src="assets/js/govnews.js?v=20261222-605"></script>
-<script src="assets/js/openfun.js?v=20261222-605"></script>
-<script src="assets/js/lawsuit.js?v=20261222-605"></script>
-<script src="assets/js/taxind.js?v=20261222-605"></script>
-<script src="assets/js/why.js?v=20261222-605"></script>
-<script src="assets/js/mix.js?v=20261222-605"></script>
-<script src="assets/js/hud-art.js?v=20261222-605"></script>
-<script src="assets/js/cinema.js?v=20261222-605"></script>
-<script src="assets/js/effects.js?v=20261222-605"></script>
-<script src="assets/js/rituals.js?v=20261222-605"></script>
-<script src="assets/js/weather.js?v=20261222-605"></script>
-<script src="assets/js/travel.js?v=20261222-605"></script>
-<script src="assets/js/app.js?v=20261222-605"></script>
+<script src="assets/js/pdf-table.js?v=20261222-606"></script>
+<script src="assets/js/normalize.js?v=20261222-606"></script>
+<script src="assets/js/money-input.js?v=20261222-606"></script>
+<script src="assets/js/date-ime.js?v=20261222-606"></script>
+<script src="assets/js/holidays.js?v=20261222-606"></script>
+<script src="assets/js/registry.js?v=20261222-606"></script>
+<script src="assets/js/ocr.js?v=20261222-606"></script>
+<script src="assets/js/rules.js?v=20261222-606"></script>
+<script src="assets/js/store.js?v=20261222-606"></script>
+<script src="assets/js/sync.js?v=20261222-606"></script>
+<script src="assets/js/leads.js?v=20261222-606"></script>
+<script src="assets/js/chattel.js?v=20261222-606"></script>
+<script src="assets/js/listed.js?v=20261222-606"></script>
+<script src="assets/js/biz.js?v=20261222-606"></script>
+<script src="assets/js/trade.js?v=20261222-606"></script>
+<script src="assets/js/nhi.js?v=20261222-606"></script>
+<script src="assets/js/einv.js?v=20261222-606"></script>
+<script src="assets/js/factory.js?v=20261222-606"></script>
+<script src="assets/js/industry.js?v=20261222-606"></script>
+<script src="assets/js/pcc-yearly.js?v=20261222-606"></script>
+<script src="assets/js/tender-terms.js?v=20261222-606"></script>
+<script src="assets/js/pcc.js?v=20261222-606"></script>
+<script src="assets/js/hire104.js?v=20261222-606"></script>
+<script src="assets/js/exclusion.js?v=20261222-606"></script>
+<script src="assets/js/fx.js?v=20261222-606"></script>
+<script src="assets/js/govnews.js?v=20261222-606"></script>
+<script src="assets/js/openfun.js?v=20261222-606"></script>
+<script src="assets/js/lawsuit.js?v=20261222-606"></script>
+<script src="assets/js/taxind.js?v=20261222-606"></script>
+<script src="assets/js/why.js?v=20261222-606"></script>
+<script src="assets/js/mix.js?v=20261222-606"></script>
+<script src="assets/js/hud-art.js?v=20261222-606"></script>
+<script src="assets/js/cinema.js?v=20261222-606"></script>
+<script src="assets/js/effects.js?v=20261222-606"></script>
+<script src="assets/js/rituals.js?v=20261222-606"></script>
+<script src="assets/js/weather.js?v=20261222-606"></script>
+<script src="assets/js/travel.js?v=20261222-606"></script>
+<script src="assets/js/gcal.js?v=20261222-606"></script>
+<script src="assets/js/app.js?v=20261222-606"></script>
 </body>
 </html>
