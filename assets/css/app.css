@@ -2156,3 +2156,6 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .mail-box input, .mail-box textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line, #d8cfc0); border-radius: 10px; background: #fff; }
 .mail-box textarea { min-height: 220px; resize: vertical; line-height: 1.6; }
 .mail-box .mail-status { min-height: 1.2em; margin: 6px 0 0; }
+.mail-box .ask-actions { flex-wrap: wrap; gap: 8px; }
+.mail-box .ask-actions .btn { flex: 1 1 auto; white-space: nowrap; min-width: 0; }
+.mail-box .ask-actions .btn-primary { flex-basis: 100%; order: 3; background: var(--primary); border-color: var(--primary); color: var(--primary-ink, #fff); }

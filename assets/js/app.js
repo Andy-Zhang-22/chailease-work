@@ -11914,6 +11914,7 @@ export default {
     const overlay = el('div', { className: 'ask-overlay', 'aria-modal': 'true' }, [box]);
     overlay.setAttribute('role', 'dialog');
     const close = () => overlay.remove();
+    to.addEventListener('input', () => { status.textContent = ''; });
     cancel.onclick = close;
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
     // 存範本：把這封裡的公司名、稱呼換回 {公司}、{稱呼}，以後每家自動帶

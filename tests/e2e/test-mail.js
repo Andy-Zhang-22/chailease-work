@@ -45,6 +45,7 @@ const mk=(id,company,extra)=>({id,source:'A.csv',company,aliases:[],taxId:'10000
  await pg.fill('.mail-to','boss@example.com');
  await pg.fill('.mail-sign','新莊分公司 小張 0900-000-000'); await pg.dispatchEvent('.mail-sign','change');
  chk(/小張 0900-000-000\s*$/.test(await pg.inputValue('.mail-body')), '填署名：內文最後帶上');
+ if (process.env.MAIL_DEBUG) console.log(await pg.evaluate(()=>{const b=document.querySelector('.mail-box .btn-primary'); const c=getComputedStyle(b); return b.outerHTML+' '+c.color+' '+c.backgroundColor+' '+c.opacity;}));
  if (SHOT) await pg.screenshot({path:`${SHOT}/1-手機-寄應備資料.png`});
  await pg.click('.mail-box .btn-primary'); await pg.waitForTimeout(800);
  const sent=await pg.evaluate(()=>window.__sent);
