@@ -14,6 +14,17 @@
   const SCOPE = 'https://www.googleapis.com/auth/drive.file';
   const GIS_SRC = 'https://accounts.google.com/gsi/client';
   const CLIENT_ID_KEY = 'driveClientId';
+  /*
+   * 開了「寫進 Google 日曆」（版本 606，gcal.js）就多要 calendar.events：同一把授權、同一次同意，
+   * 同步拿到的 token 也拿來寫日曆，不用另外登入。沒開就跟以前一樣只要 drive.file。
+   */
+  const CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+  // 用 Gmail 寄應備資料清單（版本 607，mail.js）：開了才多要 gmail.send（只能寄，不能讀信）
+  const MAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+  const EXTRA = [['gcal-on', CAL_SCOPE], ['gmail-on', MAIL_SCOPE]];
+  const flagOn = (k) => { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } };
+  const extraScopes = () => EXTRA.filter(([k]) => flagOn(k)).map(([, sc]) => sc);
+  const scopeNow = () => [SCOPE, ...extraScopes()].join(' ');
 
   /* ---------------- 合併（純函式，與 Google 無關） ---------------- */
 
@@ -327,6 +338,7 @@
   let tokenClient = null;
   let accessToken = null;
   let tokenExpiry = 0;
+  let tokenScope = '';   // 這把 token 拿到哪些權限（Google 回的 scope，空白分隔）
 
   const clientId = () => localStorage.getItem(CLIENT_ID_KEY) || '';
   const setClientId = (id) => {
@@ -335,6 +347,17 @@
     accessToken = null;
   };
   const isConfigured = () => !!clientId();
+  /** 手上這把 token 有沒有某個權限（同意畫面上沒勾就沒有） */
+  const hasScope = (sc) => !!accessToken && tokenScope.split(/\s+/).includes(sc);
+  const hasCalScope = () => hasScope(CAL_SCOPE);
+  /** 拿有某個權限的 token；interactive 才會跳同意視窗。拿到了卻沒有那個權限回 '' */
+  async function scopedToken(sc, { interactive }) {
+    if (interactive && !hasScope(sc)) { accessToken = null; tokenExpiry = 0; }
+    const t = await getToken({ interactive });
+    return hasScope(sc) ? t : '';
+  }
+  const calendarToken = (o) => scopedToken(CAL_SCOPE, o);
+  const mailToken = (o) => scopedToken(MAIL_SCOPE, o);
 
   function loadGis() {
     if (global.google && global.google.accounts && global.google.accounts.oauth2) {
@@ -362,16 +385,22 @@
    */
   async function getToken({ interactive }) {
     if (!isConfigured()) throw new Error('尚未設定 Google 用戶端 ID');
-    if (accessToken && Date.now() < tokenExpiry - 60000) return accessToken;
+    // 開了寫日曆／Gmail、手上這把卻沒有那個權限：重拿一把（版本 606、607）
+    const missingCal = !!accessToken && extraScopes().some((sc) => !hasScope(sc));
+    if (accessToken && !missingCal && Date.now() < tokenExpiry - 60000) return accessToken;
     await loadGis();
 
     return new Promise((resolve, reject) => {
       tokenClient = global.google.accounts.oauth2.initTokenClient({
         client_id: clientId(),
-        scope: SCOPE,
+        scope: scopeNow(),
+        include_granted_scopes: true,
         callback: (res) => {
           if (res && res.access_token) {
             accessToken = res.access_token;
+            tokenScope = String(res.scope || '');
+            // 要了沒給（同意畫面上沒勾日曆／Gmail）：那個功能在這台先關掉，免得每次同步都重要一次
+            EXTRA.forEach(([k, sc]) => { if (flagOn(k) && !tokenScope.split(/\s+/).includes(sc)) { try { localStorage.removeItem(k); } catch (e) { /* 無痕 */ } } });
             tokenExpiry = Date.now() + (Number(res.expires_in || 3600) * 1000);
             resolve(accessToken);
           } else {
@@ -390,6 +419,7 @@
   function signOut() {
     accessToken = null;
     tokenExpiry = 0;
+    tokenScope = '';
   }
 
   /* ---------------- Drive 存取 ---------------- */
@@ -493,6 +523,33 @@
     const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&pageSize=5`, {}, token);
     const found = ((await res.json()).files || [])[0];
     return uploadFile(found ? found.id : null, obj, token, name);
+  }
+
+  /*
+   * 每月月報寫成 Google 試算表（版本 609）：CSV 上傳時請雲端硬碟轉成 Google 試算表。
+   * 用的是同一個 drive.file 權限（只碰這個網站自己建的檔），同名的已經有就整份換掉內容（網址不變）。
+   * @returns {Promise<{id:string, url:string, created:boolean}>}
+   */
+  const SHEET_MIME = 'application/vnd.google-apps.spreadsheet';
+  async function writeSheet(name, csv, options) {
+    const token = await getToken({ interactive: !!(options && options.interactive) });
+    const q = encodeURIComponent(`name='${name.replace(/'/g, "\\'")}' and mimeType='${SHEET_MIME}' and trashed=false`);
+    const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&pageSize=5`, {}, token);
+    const found = ((await res.json()).files || [])[0];
+    const body = `\ufeff${csv}`;
+    if (found) {
+      await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${found.id}?uploadType=media`,
+        { method: 'PATCH', headers: { 'Content-Type': 'text/csv; charset=UTF-8' }, body }, token);
+      return { id: found.id, url: `https://docs.google.com/spreadsheets/d/${found.id}/edit`, created: false };
+    }
+    const boundary = 'tmsheet' + Math.random().toString(36).slice(2);
+    const payload = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`
+      + `${JSON.stringify({ name, mimeType: SHEET_MIME })}\r\n--${boundary}\r\n`
+      + `Content-Type: text/csv; charset=UTF-8\r\n\r\n${body}\r\n--${boundary}--`;
+    const r2 = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
+      { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body: payload }, token);
+    const id = (await r2.json()).id;
+    return { id, url: `https://docs.google.com/spreadsheets/d/${id}/edit`, created: true };
   }
 
   /* ---------------- 每週備份與找回某天的資料 ---------------- */
@@ -632,7 +689,7 @@
 
   global.DriveSync = {
     sync, mergeDumps, diffSummary, mergeTombstones, mergeState, mergeRegChanges, regHistoryOf, regDateISO,
-    isConfigured, clientId, setClientId, signOut, getToken, describeAuthError,
-    FILE_NAME, SCOPE, listBackups, backupNow, restoreBackup, BACKUP_PREFIX, writeSummary, SUMMARY_PREFIX,
+    isConfigured, clientId, setClientId, signOut, getToken, describeAuthError, calendarToken, hasCalScope, CAL_SCOPE, mailToken, MAIL_SCOPE,
+    FILE_NAME, SCOPE, listBackups, backupNow, restoreBackup, BACKUP_PREFIX, writeSummary, SUMMARY_PREFIX, writeSheet,
   };
 })(window);

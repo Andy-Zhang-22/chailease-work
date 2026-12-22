@@ -2142,3 +2142,26 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .bldg-near { margin-top: 6px; font-size: 14px; }
 .bldg-near summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
 .bldg-btn[aria-expanded="true"] { background: var(--primary); color: var(--primary-ink); }
+
+/* 寫進 Google 日曆（版本 606） */
+.gcal-box { margin: 14px 0 6px; padding: 10px 12px; border: 1px dashed var(--line, #d8cfc0); border-radius: 12px; }
+.gcal-box > summary { cursor: pointer; font-weight: 700; }
+.gcal-box #gcalStatus.is-warn { color: #b3261e; }
+.gcal-btn.is-on { opacity: .85; }
+
+/* 用 Gmail 寄應備資料（版本 607） */
+.mail-box { max-width: 560px; width: calc(100vw - 32px); display: flex; flex-direction: column; gap: 4px; max-height: 92vh; overflow: auto; }
+.mail-box h3 { margin: 0 0 6px; }
+.mail-box label { font-size: 13px; color: var(--muted, #6b6258); margin-top: 6px; }
+.mail-box input, .mail-box textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line, #d8cfc0); border-radius: 10px; background: #fff; }
+.mail-box textarea { min-height: 220px; resize: vertical; line-height: 1.6; }
+.mail-box .mail-status { min-height: 1.2em; margin: 6px 0 0; }
+.mail-box .ask-actions { flex-wrap: wrap; gap: 8px; }
+.mail-box .ask-actions .btn { flex: 1 1 auto; white-space: nowrap; min-width: 0; }
+.mail-box .ask-actions .btn-primary { flex-basis: 100%; order: 3; background: var(--primary); border-color: var(--primary); color: var(--primary-ink, #fff); }
+
+/* 用講的記（版本 608） */
+.voice-row { gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
+.voice-btn.is-on { background: #b3261e; border-color: #b3261e; color: #fff; animation: voicePulse 1.2s ease-in-out infinite; }
+@keyframes voicePulse { 50% { box-shadow: 0 0 0 6px rgba(179, 38, 30, .18); } }
+.when-chip { background: #fff7d6; border-color: #e3c35a; white-space: normal; text-align: left; max-width: 100%; line-height: 1.4; height: auto; }

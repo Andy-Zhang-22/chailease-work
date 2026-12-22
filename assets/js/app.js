@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261222-606';
+  const APP_VERSION = '20261222-610';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -564,7 +564,7 @@
     // 自動補電話做好很久了，但要有 Google 金鑰才會動：今天的新名單有沒電話的、又還沒設金鑰，提一句（版本 315）
     if (!placesKey() && fresh.some((v) => !v.phones.length)) {
       bar.append(el('button', { className: 'btn btn-tiny feed-key', type: 'button', textContent: '設定 Google 金鑰，沒電話的自動補', title: '每天挑完新名單，沒電話的用 Google 地圖自動查一次（在 Google 的免費額度內）',
-        onclick: () => { $('#clientId').value = window.DriveSync.clientId(); $('#placesKeyInput').value = placesKey(); $('#syncSetup').hidden = false; } }));
+        onclick: () => { $('#clientId').value = window.DriveSync.clientId(); $('#placesKeyInput').value = placesKey(); $('#syncSetup').hidden = false; renderGcalBox(); } }));
     }
     /*
      * 今天不打了：把今天排著的全部挪到下一個上班日（使用者：「把今日提醒的 18 通名單退回去，明天再發送給我，今天不想工作了」）。
@@ -7254,6 +7254,9 @@
       el('h2', { textContent: `${y} 年 ${m} 月` }),
       el('button', { className: 'btn btn-tiny', type: 'button', textContent: '▶', title: '下個月', onclick: () => shift(1) }),
       el('button', { className: 'btn btn-tiny', type: 'button', textContent: '今天', onclick: () => { cal.sel = today; cal.month = calYm(today); renderCal(); } }),
+      // 版本 606：寫進 Google 日曆的入口（還沒接上才顯示「📅 放進手機日曆」，接上了顯示小勾）
+      window.GCal ? el('button', { className: `btn btn-tiny gcal-btn${window.GCal.isOn() ? ' is-on' : ''}`, type: 'button', textContent: window.GCal.isOn() ? (gcalErr ? '📅 手機日曆 ⚠' : '📅 手機日曆 ✓') : '📅 放進手機日曆',
+        title: '約到拜訪自動寫進 Google 日曆', onclick: () => { $('#clientId').value = window.DriveSync.clientId(); $('#placesKeyInput').value = placesKey(); $('#syncSetup').hidden = false; renderGcalBox(); const b = $('#gcalBox'); if (b) { b.open = true; b.scrollIntoView({ block: 'center' }); } } }) : '',
       el('span', { className: 'cal-legend' }, ['🚗 拜訪　', el('span', { className: 'cal-ico is-folder', textContent: '📋' }), ' 庶務處理　', el('span', { className: 'cal-ico is-card', textContent: '🪪' }), ' 留名片　✓ 去過了']),   // 版本 600：小圖
     ]);
     host.append(head);
@@ -8523,6 +8526,7 @@
         chanceBtn('yes'),
         chanceBtn('no'),
         watchBtn,
+        window.Mail && !r.blocked ? el('button', { className: 'btn btn-tiny mail-btn', type: 'button', textContent: '✉️ 寄應備資料', title: '用你的 Gmail 寄應備資料清單給這家，寄過的記在紀錄裡', onclick: () => openMailDocs(r) }) : '',   // 版本 607
         editBtn,
         notTargetBtn(r),
         deleteBtn(r),
@@ -9310,6 +9314,7 @@
     });
     const save = el('button', { className: 'btn btn-primary', type: 'button', textContent: '儲存紀錄' });
     save.onclick = async () => {
+      if (stopVoice) { stopVoice(); stopVoice = null; paintVoice(); }   // 版本 608：還在聽就先停
       saveErr.hidden = true;            // 上一次失敗的原因先收起來，不然會分不清是哪一次
       const text = memo.value.trim();
       // 禁止推廣不需要內容或下次聯絡日：判定了就是判定了，之後也不會再打
@@ -9499,8 +9504,49 @@
       else openNextDue(spot, r.id);
       scheduleSync();
     };
+    /*
+     * 用講的記（版本 608；使用者 12/22「拜訪後講話就記好」→「其他做」）：🎤 按了開始聽、再按停，講的話接在訪談內容後面；
+     * 內容裡講到日期（下週三、12/28、兩週後…）就出一顆「📅 聽到 … → 帶進下次聯絡」，按了才填（時間帶進抵達）。
+     * 打字、用鍵盤上的麥克風講的也一樣會抓。不自動勾約到拜訪，只提醒。
+     */
+    const voiceBtn = el('button', { className: 'btn btn-tiny voice-btn', type: 'button', textContent: '🎤 用講的', title: '按了開始聽，講完再按一次；講到日期會建議下次聯絡日' });
+    const whenChip = el('button', { className: 'btn btn-tiny when-chip', type: 'button', hidden: true });
+    const voiceRow = el('div', { className: 'row voice-row' }, [voiceBtn, whenChip]);
+    let stopVoice = null;
+    let chipFor = '';
+    const suggestWhen = () => {
+      const V = window.Voice; if (!V) return;
+      const w = V.parseWhen(memo.value, todayISO());
+      const key = `${w.date}|${w.time}`;
+      if (!w.date || key === chipFor || (w.date === nextInput.value && (!w.time || arriveInput.value === w.time))) { if (!w.date || w.date === nextInput.value) whenChip.hidden = true; return; }
+      whenChip.hidden = false;
+      whenChip.textContent = `📅 聽到 ${dateLabel(w.date)}${w.time ? ` ${w.time}` : ''} → 帶進下次聯絡${w.meet && !booking() ? '（像是約到拜訪，要的話勾 🚗）' : ''}`;
+      whenChip.onclick = () => {
+        nextInput.value = w.date; nextInput.dispatchEvent(new Event('change'));
+        if (w.time) { arriveInput.value = w.time; arriveInput.dispatchEvent(new Event('change')); }
+        chipFor = key; whenChip.hidden = true;
+        toast(`下次聯絡帶好了：${dateLabel(w.date)}${w.time ? `（抵達 ${w.time}）` : ''}`);
+      };
+    };
+    memo.addEventListener('input', suggestWhen);
+    const paintVoice = () => { voiceBtn.textContent = stopVoice ? '⏹ 講完了' : '🎤 用講的'; voiceBtn.classList.toggle('is-on', !!stopVoice); };
+    voiceBtn.onclick = () => {
+      const V = window.Voice;
+      if (stopVoice) { stopVoice(); stopVoice = null; paintVoice(); suggestWhen(); return; }
+      if (!V || !V.supported()) { toast('這個瀏覽器不能直接聽寫：點訪談內容，按鍵盤上的 🎤 麥克風一樣可以用講的'); memo.focus(); return; }
+      const base = memo.value.trim() ? `${memo.value.replace(/\s+$/, '')}\n` : '';
+      let finals = '';
+      try {
+        stopVoice = V.listen({
+          onText: (fin, tmp) => { finals += fin; memo.value = base + finals + tmp; memo.dispatchEvent(new Event('input')); },
+          onEnd: () => { stopVoice = null; paintVoice(); suggestWhen(); },
+          onError: (msg) => { stopVoice = null; paintVoice(); toast(msg); },
+        });
+      } catch (err) { stopVoice = null; toast(String(err.message || err)); }
+      paintVoice();
+    };
     // 「讓 AI 整理」「訊息草稿」拿掉了（使用者：「把詳細頁裡的訊息草稿跟讓ai整理刪掉，我用不到」）
-    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, draftNote, saveErr, el('div', { className: 'row' }, [
+    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, voiceRow, draftNote, saveErr, el('div', { className: 'row' }, [
       el('span', { className: 'muted', textContent: '狀態' }), outcomeSel,
       el('span', { className: 'muted', textContent: '下次聯絡' }), withDateHint(nextInput, true), meetLabel, errandLabel, cardLabel, meetTimes, pinLabel, save,
     ]));
@@ -11879,6 +11925,238 @@ export default {
     btn.title = title || '與雲端硬碟同步';
   }
 
+  /*
+   * 每月月報寫成 Google 試算表（版本 609；使用者 12/22 同意「每月自動把通數、拜訪、送件整理成一張表，交給主管時可以直接用」→「其他做」）。
+   * 一個月一份「電話推廣月報 YYYY-MM」，放在自己的雲端硬碟：本月合計、每天的通數、拜訪明細。
+   * 每月第一次同步成功後自動做上個月的（每台裝置一次，同名的整份換掉，不會多一份）；選單「📊 月報」可以隨時做這個月／上個月。
+   * 送件系統沒有記，表上不列（要記再加）。
+   */
+  const csvCell = (v) => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const csvLine = (arr) => arr.map(csvCell).join(',');
+  function monthReportCsv(ym) {
+    const [y, m] = ym.split('-').map(Number);
+    const days = new Date(y, m, 0).getDate();
+    const inMonth = (d) => String(d || '').slice(0, 7) === ym;
+    const logs = state.logs.filter((l) => inMonth(l.date));
+    const byDay = new Map();
+    logs.forEach((l) => { if (!byDay.has(l.date)) byDay.set(l.date, []); byDay.get(l.date).push(l); });
+    const visits = visitTally(false).filter((x) => inMonth(x.date));
+    const errands = visitTally(true).filter((x) => inMonth(x.date));
+    const cards = visitTally('card').filter((x) => inMonth(x.date));
+    const visitsOn = (d) => visits.filter((x) => x.date === d);
+    const all = callStats(logs);
+    const deals = allViews().filter((v) => inMonth(v.dealWon)).length;
+    const W = ['日', '一', '二', '三', '四', '五', '六'];
+    const out = [];
+    out.push(csvLine([`電話推廣月報 ${y} 年 ${m} 月`, '', `產生時間 ${new Date().toLocaleString('zh-TW')}`]));
+    out.push('');
+    out.push(csvLine(['本月合計']));
+    out.push(csvLine(['撥出（通）', '有人接', '講到老闆', '約到拜訪（通）', '拜訪場數（去過）', '拜訪場數（含已排）', '庶務處理', '留名片／收件', '成交（家）']));
+    out.push(csvLine([all.dials, all.talked, all.boss, all.meetings, visits.filter((x) => x.done).length, visits.length, errands.length, cards.length, deals]));
+    out.push('');
+    out.push(csvLine(['每天']));
+    out.push(csvLine(['日期', '星期', '撥出', '有人接', '講到老闆', '約到拜訪', '拜訪（去過）']));
+    for (let d = 1; d <= days; d += 1) {
+      const iso = `${ym}-${String(d).padStart(2, '0')}`;
+      const t = callStats(byDay.get(iso) || []);
+      const went = visitsOn(iso).filter((x) => x.done).length;
+      const wd = new Date(y, m - 1, d).getDay();
+      if (!t.logs && !went && (wd === 0 || wd === 6)) continue;   // 假日沒做事的不列
+      out.push(csvLine([`${m}/${d}`, W[wd], t.dials, t.talked, t.boss, t.meetings, went]));
+    }
+    out.push('');
+    out.push(csvLine(['拜訪明細']));
+    out.push(csvLine(['日期', '時間', '公司', '種類', '狀態']));
+    const ev = calEvents();
+    [...ev.keys()].filter(inMonth).sort().forEach((iso) => (ev.get(iso) || []).forEach((x) => {
+      out.push(csvLine([iso.slice(5).replace('-', '/'), x.time || '', x.v.company, x.kind === 'errand' ? (x.card ? '留名片／收件' : '庶務') : '拜訪', x.done ? '去過' : '已排']));
+    }));
+    return out.join('\n');
+  }
+  const prevYm = (ym) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  async function writeMonthSheet(ym, opts) {
+    const { interactive = false } = opts || {};
+    const r = await window.DriveSync.writeSheet(`電話推廣月報 ${ym}`, monthReportCsv(ym), { interactive });
+    try { localStorage.setItem('month-sheet-done', ym); } catch (e) { /* 無痕 */ }
+    return r;
+  }
+  /** 每月第一次同步成功後：上個月的月報還沒做就做（安靜做，失敗下次同步再試） */
+  async function monthSheetMaybe() {
+    if (BACKEND_RUN || !window.DriveSync.writeSheet) return;
+    const last = prevYm(todayISO().slice(0, 7));
+    let done = ''; try { done = localStorage.getItem('month-sheet-done') || ''; } catch (e) { /* 無痕 */ }
+    if (done >= last) return;
+    if (!state.logs.some((l) => String(l.date || '').slice(0, 7) === last)) return;   // 上個月沒紀錄（新裝置）就不做
+    try { await writeMonthSheet(last); } catch (err) { console.warn('月報寫不上去', err); }
+  }
+  async function openMonthSheet() {
+    if (!window.DriveSync.isConfigured()) { toast('要先到「設定：雲端同步、Google 金鑰」接上 Google'); return; }
+    const now = todayISO().slice(0, 7);
+    const lab = (ym) => `${Number(ym.slice(5))} 月`;
+    const pick = await askPick('做哪個月的月報？會存成你雲端硬碟裡的 Google 試算表，同一個月再做一次會更新同一份。', [`這個月（${lab(now)}）`, `上個月（${lab(prevYm(now))}）`]);
+    if (!pick) return;
+    const ym = /^這/.test(pick) ? now : prevYm(now);
+    const win = window.open('', '_blank');   // 先開視窗：iPhone 等非同步做完才開會被擋
+    toast('月報做中…');
+    try {
+      const r = await writeMonthSheet(ym, { interactive: true });
+      if (win) win.location.href = r.url; else window.location.href = r.url;
+      toast(`${lab(ym)}月報${r.created ? '做好了' : '更新好了'}：在你的雲端硬碟「電話推廣月報 ${ym}」`);
+    } catch (err) {
+      if (win) win.close();
+      console.error('月報', err);
+      toast(`月報做不出來：${err.message || err}`);
+    }
+  }
+
+  /*
+   * 用 Gmail 寄應備資料清單（版本 607；使用者 2026/12/22「其他做」）：詳細頁「✉️ 寄應備資料」→ 填收件信箱、看一下信（範本帶好公司名）→ 用自己的 Gmail 寄出，
+   * 寄完在這家記一筆備註（不算通數、不改狀態）。範本可以改、存成自己的（會同步）；每家寄過的信箱記著，下次自動帶。
+   */
+  function openMailDocs(r) {
+    const M = window.Mail;
+    if (!M) return;
+    const tpl = M.template();
+    const vars = { 公司: r.company, 稱呼: r.keyman || r.owner || '', 負責人: r.owner || '', 署名: tpl.sign || '' };
+    const box = el('div', { className: 'ask-box mail-box' });
+    const to = el('input', { type: 'email', className: 'mail-to', placeholder: '對方的 Email', value: M.toMap()[r.id] || '', autocomplete: 'off' });
+    const subj = el('input', { type: 'text', className: 'mail-subj', value: M.fill(tpl.subject, vars) });
+    const body = el('textarea', { className: 'mail-body', rows: 14, value: M.fill(tpl.body, vars) });
+    body.value = M.fill(tpl.body, vars);
+    const sign = el('input', { type: 'text', className: 'mail-sign', placeholder: '署名（例如：中租 新莊分公司 某某 0900-000-000）', value: tpl.sign || '' });
+    const status = el('p', { className: 'muted mail-status' });
+    const cancel = el('button', { className: 'btn', type: 'button', textContent: '取消' });
+    const saveTpl = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '存成我的範本' });
+    const sendBtn = el('button', { className: 'btn btn-primary', type: 'button', textContent: '用我的 Gmail 寄出' });
+    box.append(
+      el('h3', { textContent: `✉️ 寄應備資料給「${shortCo(r.company)}」` }),
+      el('label', { textContent: '收件人' }), to,
+      el('label', { textContent: '主旨' }), subj,
+      el('label', { textContent: '內容（可以直接改，只改這一封）' }), body,
+      el('label', { textContent: '署名（存成範本時一起存）' }), sign,
+      status,
+      el('div', { className: 'ask-actions' }, [saveTpl, cancel, sendBtn]),
+    );
+    const overlay = el('div', { className: 'ask-overlay', 'aria-modal': 'true' }, [box]);
+    overlay.setAttribute('role', 'dialog');
+    const close = () => overlay.remove();
+    to.addEventListener('input', () => { status.textContent = ''; });
+    cancel.onclick = close;
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    // 存範本：把這封裡的公司名、稱呼換回 {公司}、{稱呼}，以後每家自動帶
+    saveTpl.onclick = async () => {
+      const back = (t) => {
+        let out = String(t || '');
+        if (vars.署名 && sign.value.trim() !== vars.署名) out = out.split(vars.署名).join('{署名}');
+        [['公司', r.company], ['稱呼', vars.稱呼], ['負責人', vars.負責人]].forEach(([k, v]) => { if (v) out = out.split(v).join(`{${k}}`); });
+        if (sign.value.trim() && !/\{署名\}/.test(out)) out = out.split(sign.value.trim()).join('{署名}');
+        return out;
+      };
+      const next = { subject: back(subj.value), body: back(body.value), sign: sign.value.trim() };
+      await window.Store.setSetting(M.TEMPLATE_KEY, JSON.stringify(next));
+      scheduleSync();
+      toast('範本存好了，之後每一家都用這個（公司名會自動換）');
+    };
+    sign.addEventListener('change', () => {
+      const old = vars.署名; const now = sign.value.trim();
+      if (old && body.value.includes(old)) body.value = body.value.split(old).join(now);
+      else if (!old && now && !body.value.includes(now)) body.value = `${body.value.replace(/\s+$/, '')}\n\n${now}`;
+      vars.署名 = now;
+    });
+    sendBtn.onclick = async () => {
+      const addr = to.value.trim();
+      if (!M.isEmail(addr)) { status.textContent = '⚠ 收件信箱看起來不對'; to.focus(); return; }
+      if (!window.DriveSync.isConfigured()) { status.textContent = '⚠ 要先到「設定：雲端同步、Google 金鑰」接上 Google，才能用你的 Gmail 寄'; return; }
+      sendBtn.disabled = true; status.textContent = '寄送中…';
+      try {
+        M.setOn(true);
+        const token = await window.DriveSync.mailToken({ interactive: true });
+        if (!token) throw new Error('同意畫面上沒有勾「代表您傳送電子郵件」，請再按一次寄出並勾選');
+        await M.send({ to: addr, subject: subj.value, body: body.value }, token);
+        // 署名改了：記進範本（範本內容不動），下一封自動帶
+        if (sign.value.trim() !== (tpl.sign || '')) await window.Store.setSetting(M.TEMPLATE_KEY, JSON.stringify({ ...M.template(), sign: sign.value.trim() }));
+        const map = M.toMap(); map[r.id] = addr;
+        await window.Store.setSetting(M.TO_KEY, JSON.stringify(map));
+        await window.Store.addLog({ recordId: r.id, date: todayISO(), text: `✉️ 寄應備資料清單給 ${addr}（${subj.value.slice(0, 30)}）`, kind: 'note', createdAt: Date.now() });
+        await reload(); render(); scheduleSync();
+        close(); openDetail(r.id);
+        toast(`寄出了：${addr}，紀錄裡記了一筆`);
+      } catch (err) {
+        console.error('Gmail 寄信', err);
+        status.textContent = `⚠ ${err.message || err}`;
+        sendBtn.disabled = false;
+      }
+    };
+    document.body.append(overlay);
+    (to.value ? sendBtn : to).focus();
+  }
+
+  /*
+   * 寫進 Google 日曆（版本 606；使用者 2026/12/22：約到拜訪自動寫進手機日曆、出發前提醒、改期跟著改）。
+   * 想要的＝行事曆（calEvents）今天以後的拜訪／庶務；gcal.js 跟日曆上這個系統寫過的對帳。
+   * 每次同步成功後跑一次（同步就是在記紀錄、改期之後幾秒跑的），也可以在設定裡按「現在對一次」。
+   */
+  function gcalItems() {
+    const today = todayISO();
+    const out = [];
+    calEvents().forEach((list, iso) => {
+      if (iso < today) return;
+      list.forEach((x) => {
+        if (!x.log || !x.log.logId) return;
+        const d = departOf(x);
+        const leg = d.leg;
+        const phones = (x.v.phones || []).map((p) => p.display || p.digits).filter(Boolean);
+        const person = [x.v.keyman, x.v.owner ? `負責人 ${x.v.owner}` : ''].filter(Boolean)[0] || '';
+        out.push({
+          logId: x.log.logId, date: iso, kind: x.kind, card: !!x.card, company: shortCo(x.v.company),
+          arrive: x.arrive || '', depart: (x.arrive || x.depart) ? (d.hm || '') : '',
+          travelMin: leg ? leg.min : 0, travelHow: leg ? (leg.src === 'google' ? '照路況' : '照區估') : '',
+          address: visitAddr(x.v), phones, person, note: x.note || '',
+          link: `${location.origin}${location.pathname}`,
+        });
+      });
+    });
+    return out;
+  }
+  let gcalErr = '';
+  /** @param {{interactive?:boolean, quiet?:boolean}} [opts] */
+  async function pushCalendar(opts) {
+    const { interactive = false, quiet = true } = opts || {};
+    const G = window.GCal;
+    if (!G || !G.isOn() || !window.DriveSync.isConfigured()) return null;
+    try {
+      const token = await window.DriveSync.calendarToken({ interactive });
+      if (!token) throw Object.assign(new Error('同意畫面上沒有勾「日曆」，請再按一次「接上 Google 日曆」並勾選'), { auth: true });
+      const r = await G.reconcile(gcalItems(), token, todayISO());
+      gcalErr = '';
+      if (!quiet) toast(`Google 日曆對好了：今天以後 ${r.total} 場${r.added ? `，新增 ${r.added}` : ''}${r.changed ? `，改了 ${r.changed}` : ''}${r.removed ? `，拿掉 ${r.removed}` : ''}`);
+      renderGcalBox();
+      return r;
+    } catch (err) {
+      console.error('寫進 Google 日曆', err);
+      gcalErr = String(err.message || err);
+      if (!quiet) toast(`寫進 Google 日曆失敗：${gcalErr}`);
+      renderGcalBox();
+      return null;
+    }
+  }
+  /** 雲端同步設定裡那一塊：開關、上次對帳、錯誤 */
+  function renderGcalBox() {
+    const box = $('#gcalBox');
+    if (!box || !window.GCal) return;
+    const G = window.GCal;
+    const on = G.isOn();
+    const last = G.lastRun();
+    $('#btnGcalOn').hidden = on;
+    $('#btnGcalNow').hidden = !on;
+    $('#btnGcalOff').hidden = !on;
+    const st = $('#gcalStatus');
+    st.textContent = !on ? '還沒接上。接上後，約到拜訪、庶務會自動出現在你手機的 Google 日曆，出發前跳提醒。'
+      : gcalErr ? `⚠ ${gcalErr}`
+        : last ? `已接上 ✓ 上次對帳 ${new Date(last.at).toLocaleString('zh-TW')}：今天以後 ${last.total} 場` : '已接上，下次同步時會寫進日曆。';
+    st.classList.toggle('is-warn', !!(on && gcalErr));
+  }
+
   async function showSyncTime() {
     const at = await window.Store.getMeta('lastSyncAt');
     if (at) setSyncButton('idle', `上次同步 ${new Date(at).toLocaleString('zh-TW')}`);
@@ -11909,6 +12187,8 @@ export default {
       await showSyncTime();
       applyHiring().catch((e) => console.error('套用 104 徵才結果', e));   // Mac 查好的 104 結果（版本 387）
       autoRegistryTick();   // 今天的自動查核等同步成功才跑（見 maybeAutoRegistry）
+      pushCalendar({ quiet: true });   // 版本 606：約到的拜訪寫進 Google 日曆（有接上才跑）
+      monthSheetMaybe();   // 版本 609：每月第一次同步後做上個月的月報（Google 試算表）
       writeSummaryMaybe();   // 雲端硬碟上的小摘要檔（使用統計＋成效數字），最多半小時一次
       if (!quiet) {
         const g = result.gained;
@@ -12564,6 +12844,20 @@ export default {
       setSyncButton('idle');
       await runSync({ interactive: true });
     };
+    // 寫進 Google 日曆（版本 606）：接上＝多要一個日曆權限（跳一次 Google 同意畫面），之後每次同步自動對帳
+    $('#btnGcalOn').onclick = async () => {
+      if (!window.DriveSync.isConfigured()) { toast('請先填 Google 用戶端 ID、接上雲端同步'); return; }
+      window.GCal.setOn(true);
+      const r = await pushCalendar({ interactive: true, quiet: false });
+      if (!r && /沒有勾|拒絕|access_denied|取消/.test(gcalErr)) window.GCal.setOn(false);
+      renderGcalBox();
+    };
+    $('#btnGcalNow').onclick = () => pushCalendar({ interactive: true, quiet: false });
+    $('#btnGcalOff').onclick = () => {
+      window.GCal.setOn(false); gcalErr = '';
+      toast('這台裝置不再寫 Google 日曆；已經寫進去的留著（別台有接上的照樣會更新）');
+      renderGcalBox();
+    };
     $('#btnSyncSignOut').onclick = () => {
       window.DriveSync.signOut();
       toast('已登出，下次同步會重新要求授權');
@@ -12680,10 +12974,12 @@ export default {
       if (act === 'export-xlsx') exportMenu();
       if (act === 'mascot') { openMascot(); return; }
       if (act === 'stickers') { if (window.Effects) window.Effects.book(); return; }
+      if (act === 'month-sheet') { openMonthSheet(); return; }   // 版本 609
       if (act === 'sync-setup') {
         $('#clientId').value = window.DriveSync.clientId();
         $('#placesKeyInput').value = placesKey();
         $('#syncSetup').hidden = false;
+        renderGcalBox();
         showSyncTime().then((at) => {
           $('#syncStatus').textContent = at
             ? `上次同步：${new Date(at).toLocaleString('zh-TW')}`
