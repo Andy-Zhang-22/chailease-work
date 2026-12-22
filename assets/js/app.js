@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261222-607';
+  const APP_VERSION = '20261222-608';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -9314,6 +9314,7 @@
     });
     const save = el('button', { className: 'btn btn-primary', type: 'button', textContent: '儲存紀錄' });
     save.onclick = async () => {
+      if (stopVoice) { stopVoice(); stopVoice = null; paintVoice(); }   // 版本 608：還在聽就先停
       saveErr.hidden = true;            // 上一次失敗的原因先收起來，不然會分不清是哪一次
       const text = memo.value.trim();
       // 禁止推廣不需要內容或下次聯絡日：判定了就是判定了，之後也不會再打
@@ -9503,8 +9504,49 @@
       else openNextDue(spot, r.id);
       scheduleSync();
     };
+    /*
+     * 用講的記（版本 608；使用者 12/22「拜訪後講話就記好」→「其他做」）：🎤 按了開始聽、再按停，講的話接在訪談內容後面；
+     * 內容裡講到日期（下週三、12/28、兩週後…）就出一顆「📅 聽到 … → 帶進下次聯絡」，按了才填（時間帶進抵達）。
+     * 打字、用鍵盤上的麥克風講的也一樣會抓。不自動勾約到拜訪，只提醒。
+     */
+    const voiceBtn = el('button', { className: 'btn btn-tiny voice-btn', type: 'button', textContent: '🎤 用講的', title: '按了開始聽，講完再按一次；講到日期會建議下次聯絡日' });
+    const whenChip = el('button', { className: 'btn btn-tiny when-chip', type: 'button', hidden: true });
+    const voiceRow = el('div', { className: 'row voice-row' }, [voiceBtn, whenChip]);
+    let stopVoice = null;
+    let chipFor = '';
+    const suggestWhen = () => {
+      const V = window.Voice; if (!V) return;
+      const w = V.parseWhen(memo.value, todayISO());
+      const key = `${w.date}|${w.time}`;
+      if (!w.date || key === chipFor || (w.date === nextInput.value && (!w.time || arriveInput.value === w.time))) { if (!w.date || w.date === nextInput.value) whenChip.hidden = true; return; }
+      whenChip.hidden = false;
+      whenChip.textContent = `📅 聽到 ${dateLabel(w.date)}${w.time ? ` ${w.time}` : ''} → 帶進下次聯絡${w.meet && !booking() ? '（像是約到拜訪，要的話勾 🚗）' : ''}`;
+      whenChip.onclick = () => {
+        nextInput.value = w.date; nextInput.dispatchEvent(new Event('change'));
+        if (w.time) { arriveInput.value = w.time; arriveInput.dispatchEvent(new Event('change')); }
+        chipFor = key; whenChip.hidden = true;
+        toast(`下次聯絡帶好了：${dateLabel(w.date)}${w.time ? `（抵達 ${w.time}）` : ''}`);
+      };
+    };
+    memo.addEventListener('input', suggestWhen);
+    const paintVoice = () => { voiceBtn.textContent = stopVoice ? '⏹ 講完了' : '🎤 用講的'; voiceBtn.classList.toggle('is-on', !!stopVoice); };
+    voiceBtn.onclick = () => {
+      const V = window.Voice;
+      if (stopVoice) { stopVoice(); stopVoice = null; paintVoice(); suggestWhen(); return; }
+      if (!V || !V.supported()) { toast('這個瀏覽器不能直接聽寫：點訪談內容，按鍵盤上的 🎤 麥克風一樣可以用講的'); memo.focus(); return; }
+      const base = memo.value.trim() ? `${memo.value.replace(/\s+$/, '')}\n` : '';
+      let finals = '';
+      try {
+        stopVoice = V.listen({
+          onText: (fin, tmp) => { finals += fin; memo.value = base + finals + tmp; memo.dispatchEvent(new Event('input')); },
+          onEnd: () => { stopVoice = null; paintVoice(); suggestWhen(); },
+          onError: (msg) => { stopVoice = null; paintVoice(); toast(msg); },
+        });
+      } catch (err) { stopVoice = null; toast(String(err.message || err)); }
+      paintVoice();
+    };
     // 「讓 AI 整理」「訊息草稿」拿掉了（使用者：「把詳細頁裡的訊息草稿跟讓ai整理刪掉，我用不到」）
-    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, draftNote, saveErr, el('div', { className: 'row' }, [
+    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, voiceRow, draftNote, saveErr, el('div', { className: 'row' }, [
       el('span', { className: 'muted', textContent: '狀態' }), outcomeSel,
       el('span', { className: 'muted', textContent: '下次聯絡' }), withDateHint(nextInput, true), meetLabel, errandLabel, cardLabel, meetTimes, pinLabel, save,
     ]));
