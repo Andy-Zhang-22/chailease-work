@@ -19,8 +19,12 @@
    * 同步拿到的 token 也拿來寫日曆，不用另外登入。沒開就跟以前一樣只要 drive.file。
    */
   const CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
-  const wantsCal = () => { try { return localStorage.getItem('gcal-on') === '1'; } catch (e) { return false; } };
-  const scopeNow = () => (wantsCal() ? `${SCOPE} ${CAL_SCOPE}` : SCOPE);
+  // 用 Gmail 寄應備資料清單（版本 607，mail.js）：開了才多要 gmail.send（只能寄，不能讀信）
+  const MAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+  const EXTRA = [['gcal-on', CAL_SCOPE], ['gmail-on', MAIL_SCOPE]];
+  const flagOn = (k) => { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } };
+  const extraScopes = () => EXTRA.filter(([k]) => flagOn(k)).map(([, sc]) => sc);
+  const scopeNow = () => [SCOPE, ...extraScopes()].join(' ');
 
   /* ---------------- 合併（純函式，與 Google 無關） ---------------- */
 
@@ -343,14 +347,17 @@
     accessToken = null;
   };
   const isConfigured = () => !!clientId();
-  /** 手上這把 token 有沒有寫日曆的權限（同意畫面上沒勾日曆就沒有） */
-  const hasCalScope = () => !!accessToken && tokenScope.split(/\s+/).includes(CAL_SCOPE);
-  /** 拿有日曆權限的 token；interactive 才會跳同意視窗。拿到了卻沒有日曆權限回 '' */
-  async function calendarToken({ interactive }) {
-    if (interactive && !hasCalScope()) { accessToken = null; tokenExpiry = 0; }
+  /** 手上這把 token 有沒有某個權限（同意畫面上沒勾就沒有） */
+  const hasScope = (sc) => !!accessToken && tokenScope.split(/\s+/).includes(sc);
+  const hasCalScope = () => hasScope(CAL_SCOPE);
+  /** 拿有某個權限的 token；interactive 才會跳同意視窗。拿到了卻沒有那個權限回 '' */
+  async function scopedToken(sc, { interactive }) {
+    if (interactive && !hasScope(sc)) { accessToken = null; tokenExpiry = 0; }
     const t = await getToken({ interactive });
-    return hasCalScope() ? t : '';
+    return hasScope(sc) ? t : '';
   }
+  const calendarToken = (o) => scopedToken(CAL_SCOPE, o);
+  const mailToken = (o) => scopedToken(MAIL_SCOPE, o);
 
   function loadGis() {
     if (global.google && global.google.accounts && global.google.accounts.oauth2) {
@@ -378,8 +385,8 @@
    */
   async function getToken({ interactive }) {
     if (!isConfigured()) throw new Error('尚未設定 Google 用戶端 ID');
-    // 開了寫日曆、手上這把卻沒有日曆權限：重拿一把（版本 606）
-    const missingCal = wantsCal() && accessToken && !hasCalScope();
+    // 開了寫日曆／Gmail、手上這把卻沒有那個權限：重拿一把（版本 606、607）
+    const missingCal = !!accessToken && extraScopes().some((sc) => !hasScope(sc));
     if (accessToken && !missingCal && Date.now() < tokenExpiry - 60000) return accessToken;
     await loadGis();
 
@@ -392,6 +399,8 @@
           if (res && res.access_token) {
             accessToken = res.access_token;
             tokenScope = String(res.scope || '');
+            // 要了沒給（同意畫面上沒勾日曆／Gmail）：那個功能在這台先關掉，免得每次同步都重要一次
+            EXTRA.forEach(([k, sc]) => { if (flagOn(k) && !tokenScope.split(/\s+/).includes(sc)) { try { localStorage.removeItem(k); } catch (e) { /* 無痕 */ } } });
             tokenExpiry = Date.now() + (Number(res.expires_in || 3600) * 1000);
             resolve(accessToken);
           } else {
@@ -653,7 +662,7 @@
 
   global.DriveSync = {
     sync, mergeDumps, diffSummary, mergeTombstones, mergeState, mergeRegChanges, regHistoryOf, regDateISO,
-    isConfigured, clientId, setClientId, signOut, getToken, describeAuthError, calendarToken, hasCalScope, CAL_SCOPE,
+    isConfigured, clientId, setClientId, signOut, getToken, describeAuthError, calendarToken, hasCalScope, CAL_SCOPE, mailToken, MAIL_SCOPE,
     FILE_NAME, SCOPE, listBackups, backupNow, restoreBackup, BACKUP_PREFIX, writeSummary, SUMMARY_PREFIX,
   };
 })(window);

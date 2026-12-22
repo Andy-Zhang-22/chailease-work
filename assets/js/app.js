@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261222-606';
+  const APP_VERSION = '20261222-607';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -8526,6 +8526,7 @@
         chanceBtn('yes'),
         chanceBtn('no'),
         watchBtn,
+        window.Mail && !r.blocked ? el('button', { className: 'btn btn-tiny mail-btn', type: 'button', textContent: '✉️ 寄應備資料', title: '用你的 Gmail 寄應備資料清單給這家，寄過的記在紀錄裡', onclick: () => openMailDocs(r) }) : '',   // 版本 607
         editBtn,
         notTargetBtn(r),
         deleteBtn(r),
@@ -11880,6 +11881,87 @@ export default {
     btn.classList.toggle('is-error', stateName === 'error');
     btn.textContent = stateName === 'busy' ? '⋯' : '⟳';
     btn.title = title || '與雲端硬碟同步';
+  }
+
+  /*
+   * 用 Gmail 寄應備資料清單（版本 607；使用者 2026/12/22「其他做」）：詳細頁「✉️ 寄應備資料」→ 填收件信箱、看一下信（範本帶好公司名）→ 用自己的 Gmail 寄出，
+   * 寄完在這家記一筆備註（不算通數、不改狀態）。範本可以改、存成自己的（會同步）；每家寄過的信箱記著，下次自動帶。
+   */
+  function openMailDocs(r) {
+    const M = window.Mail;
+    if (!M) return;
+    const tpl = M.template();
+    const vars = { 公司: r.company, 稱呼: r.keyman || r.owner || '', 負責人: r.owner || '', 署名: tpl.sign || '' };
+    const box = el('div', { className: 'ask-box mail-box' });
+    const to = el('input', { type: 'email', className: 'mail-to', placeholder: '對方的 Email', value: M.toMap()[r.id] || '', autocomplete: 'off' });
+    const subj = el('input', { type: 'text', className: 'mail-subj', value: M.fill(tpl.subject, vars) });
+    const body = el('textarea', { className: 'mail-body', rows: 14, value: M.fill(tpl.body, vars) });
+    body.value = M.fill(tpl.body, vars);
+    const sign = el('input', { type: 'text', className: 'mail-sign', placeholder: '署名（例如：中租 新莊分公司 某某 0900-000-000）', value: tpl.sign || '' });
+    const status = el('p', { className: 'muted mail-status' });
+    const cancel = el('button', { className: 'btn', type: 'button', textContent: '取消' });
+    const saveTpl = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '存成我的範本' });
+    const sendBtn = el('button', { className: 'btn btn-primary', type: 'button', textContent: '用我的 Gmail 寄出' });
+    box.append(
+      el('h3', { textContent: `✉️ 寄應備資料給「${shortCo(r.company)}」` }),
+      el('label', { textContent: '收件人' }), to,
+      el('label', { textContent: '主旨' }), subj,
+      el('label', { textContent: '內容（可以直接改，只改這一封）' }), body,
+      el('label', { textContent: '署名（存成範本時一起存）' }), sign,
+      status,
+      el('div', { className: 'ask-actions' }, [saveTpl, cancel, sendBtn]),
+    );
+    const overlay = el('div', { className: 'ask-overlay', 'aria-modal': 'true' }, [box]);
+    overlay.setAttribute('role', 'dialog');
+    const close = () => overlay.remove();
+    cancel.onclick = close;
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    // 存範本：把這封裡的公司名、稱呼換回 {公司}、{稱呼}，以後每家自動帶
+    saveTpl.onclick = async () => {
+      const back = (t) => {
+        let out = String(t || '');
+        if (vars.署名 && sign.value.trim() !== vars.署名) out = out.split(vars.署名).join('{署名}');
+        [['公司', r.company], ['稱呼', vars.稱呼], ['負責人', vars.負責人]].forEach(([k, v]) => { if (v) out = out.split(v).join(`{${k}}`); });
+        if (sign.value.trim() && !/\{署名\}/.test(out)) out = out.split(sign.value.trim()).join('{署名}');
+        return out;
+      };
+      const next = { subject: back(subj.value), body: back(body.value), sign: sign.value.trim() };
+      await window.Store.setSetting(M.TEMPLATE_KEY, JSON.stringify(next));
+      scheduleSync();
+      toast('範本存好了，之後每一家都用這個（公司名會自動換）');
+    };
+    sign.addEventListener('change', () => {
+      const old = vars.署名; const now = sign.value.trim();
+      if (old && body.value.includes(old)) body.value = body.value.split(old).join(now);
+      else if (!old && now && !body.value.includes(now)) body.value = `${body.value.replace(/\s+$/, '')}\n\n${now}`;
+      vars.署名 = now;
+    });
+    sendBtn.onclick = async () => {
+      const addr = to.value.trim();
+      if (!M.isEmail(addr)) { status.textContent = '⚠ 收件信箱看起來不對'; to.focus(); return; }
+      if (!window.DriveSync.isConfigured()) { status.textContent = '⚠ 要先到「設定：雲端同步、Google 金鑰」接上 Google，才能用你的 Gmail 寄'; return; }
+      sendBtn.disabled = true; status.textContent = '寄送中…';
+      try {
+        M.setOn(true);
+        const token = await window.DriveSync.mailToken({ interactive: true });
+        if (!token) throw new Error('同意畫面上沒有勾「代表您傳送電子郵件」，請再按一次寄出並勾選');
+        await M.send({ to: addr, subject: subj.value, body: body.value }, token);
+        // 署名改了：記進範本（範本內容不動），下一封自動帶
+        if (sign.value.trim() !== (tpl.sign || '')) await window.Store.setSetting(M.TEMPLATE_KEY, JSON.stringify({ ...M.template(), sign: sign.value.trim() }));
+        const map = M.toMap(); map[r.id] = addr;
+        await window.Store.setSetting(M.TO_KEY, JSON.stringify(map));
+        await window.Store.addLog({ recordId: r.id, date: todayISO(), text: `✉️ 寄應備資料清單給 ${addr}（${subj.value.slice(0, 30)}）`, kind: 'note', createdAt: Date.now() });
+        await reload(); render(); scheduleSync();
+        close(); openDetail(r.id);
+        toast(`寄出了：${addr}，紀錄裡記了一筆`);
+      } catch (err) {
+        console.error('Gmail 寄信', err);
+        status.textContent = `⚠ ${err.message || err}`;
+        sendBtn.disabled = false;
+      }
+    };
+    document.body.append(overlay);
+    (to.value ? sendBtn : to).focus();
   }
 
   /*

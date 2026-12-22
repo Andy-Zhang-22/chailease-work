@@ -2148,3 +2148,11 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .gcal-box > summary { cursor: pointer; font-weight: 700; }
 .gcal-box #gcalStatus.is-warn { color: #b3261e; }
 .gcal-btn.is-on { opacity: .85; }
+
+/* 用 Gmail 寄應備資料（版本 607） */
+.mail-box { max-width: 560px; width: calc(100vw - 32px); display: flex; flex-direction: column; gap: 4px; max-height: 92vh; overflow: auto; }
+.mail-box h3 { margin: 0 0 6px; }
+.mail-box label { font-size: 13px; color: var(--muted, #6b6258); margin-top: 6px; }
+.mail-box input, .mail-box textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line, #d8cfc0); border-radius: 10px; background: #fff; }
+.mail-box textarea { min-height: 220px; resize: vertical; line-height: 1.6; }
+.mail-box .mail-status { min-height: 1.2em; margin: 6px 0 0; }
