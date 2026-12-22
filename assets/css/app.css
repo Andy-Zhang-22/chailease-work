@@ -2165,3 +2165,39 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .voice-btn.is-on { background: #b3261e; border-color: #b3261e; color: #fff; animation: voicePulse 1.2s ease-in-out infinite; }
 @keyframes voicePulse { 50% { box-shadow: 0 0 0 6px rgba(179, 38, 30, .18); } }
 .when-chip { background: #fff7d6; border-color: #e3c35a; white-space: normal; text-align: left; max-width: 100%; line-height: 1.4; height: auto; }
+
+/* ── 戰況跑馬燈（版本 610；使用者 2026/12/22「做5跑馬燈」）──
+ * 三格海報上面一條像新聞台的快訊。亮底、深紫框、左邊夕陽色的「即時戰況」牌；只有 .ticker-track 一條 transform 動畫，
+ * 手指／滑鼠停在上面就暫停（方便點），捲出畫面、詳細頁打開、減少動態時都停。 */
+.ticker { position: relative; display: flex; align-items: stretch; height: 34px; margin: 2px 6px 10px 0; background: #fffaf0; border: 3px solid var(--ink); box-shadow: 4px 4px 0 #ff8a3c; overflow: hidden; font-family: var(--hud-font); }
+.ticker[hidden] { display: none; }
+.ticker-tag { position: relative; z-index: 2; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 18px 0 10px; background: var(--sunset); color: #fff; font-style: italic; font-size: 13px; letter-spacing: .04em; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.ticker-tag b { font-weight: 900; text-shadow: 0 1px 0 rgba(43, 20, 87, .35); white-space: nowrap; }
+.ticker-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #ff4fa3; animation: tickerDot 1.4s ease-in-out infinite; }
+@keyframes tickerDot { 50% { opacity: .25; } }
+.ticker-win { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.ticker-win::before, .ticker-win::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; width: 22px; pointer-events: none; }
+.ticker-win::before { left: 0; background: linear-gradient(90deg, #fffaf0, rgba(255, 250, 240, 0)); }
+.ticker-win::after { right: 0; background: linear-gradient(270deg, #fffaf0, rgba(255, 250, 240, 0)); }
+.ticker-track { display: flex; width: max-content; height: 100%; will-change: transform; animation: tickerRun var(--tk-dur, 40s) linear infinite; }
+.ticker-lane { display: flex; align-items: center; flex: none; padding-right: 8px; }
+@keyframes tickerRun { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+.ticker:hover .ticker-track, .ticker:focus-within .ticker-track, .ticker.is-off .ticker-track { animation-play-state: paused; }
+.ticker-item { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 26px; margin: 0; padding: 0 12px 0 10px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; cursor: pointer; }
+.ticker-item::before { content: "✦"; margin-right: 8px; color: #e0346f; font-size: 12px; }
+.ticker-item i { font-style: normal; }
+.ticker-item:hover span { text-decoration: underline; text-decoration-color: #ff8a3c; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.ticker-item.is-hot span { color: #a3167a; background: linear-gradient(transparent 58%, #ffd6ea 58%); }
+.ticker-item:focus-visible { outline: 2px solid #a3167a; outline-offset: -2px; }
+@media (max-width: 600px) {
+  .ticker { height: 32px; margin: 0 4px 8px 0; box-shadow: 3px 3px 0 #ff8a3c; }
+  .ticker-tag { padding: 0 14px 0 8px; font-size: 12px; }
+  .ticker-item { font-size: 13px; padding: 0 10px 0 8px; }
+}
+/* 不動的時候：改成可以用手指左右滑的一排 */
+.no-motion .ticker-track, html.is-still .ticker-track { animation-play-state: paused !important; }
+.no-motion .ticker-track { animation: none; }
+.no-motion .ticker-win { overflow-x: auto; scrollbar-width: none; }
+.no-motion .ticker-lane[aria-hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } .ticker-win { overflow-x: auto; scrollbar-width: none; } .ticker-lane[aria-hidden] { display: none; } .ticker-dot { animation: none; } }
+@media print { .ticker { display: none; } }

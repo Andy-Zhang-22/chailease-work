@@ -41,7 +41,7 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  const bar=pg.locator('#visitGoalBar');
  // 版本 569：最上面是三格海報（今天要打、下一場拜訪、本週拜訪的星星）；原本那張進度收著，點第三格才展開
  const hud=await pg.evaluate(()=>{ const h=document.querySelector('#hudBar'); const n=(c)=>h.querySelector('.hud-stars '+c).textContent.length;
-   return { first:h.parentElement.firstElementChild===h, next:h.nextElementSibling.id, cells:h.querySelectorAll('.hud-cell').length, art:h.querySelectorAll('.hud-art svg').length,
+   return { first:h.previousElementSibling.id==='ticker' && h.parentElement.firstElementChild.id==='ticker', next:h.nextElementSibling.id, cells:h.querySelectorAll('.hud-cell').length, art:h.querySelectorAll('.hud-art svg').length,
      c:h.querySelector('.hud-c .hud-sub').textContent, done:n('.is-done'), booked:n('.is-booked'), left:n('.is-left'), nv:window.nextVisit() }; });
  chk(hud.first && hud.next==='visitGoalBar' && hud.cells===3 && hud.art===3 && await bar.isVisible() && await pg.locator('#hudBar .hud-c').getAttribute('aria-expanded')==='true', `三格海報在名單頁最上面、各有一幅插畫，底下那張進度一打開就展開（版本 593）：${JSON.stringify(hud)}`);
  chk(hud.c==='4/5 場・本月 6/18' && hud.done===2 && hud.booked===2 && hud.left===1, `第三格：去過 2 顆實心、已排 2 顆、還差 1 顆，數字跟進度一樣：${JSON.stringify(hud)}`);
