@@ -2164,4 +2164,4 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .voice-row { gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
 .voice-btn.is-on { background: #b3261e; border-color: #b3261e; color: #fff; animation: voicePulse 1.2s ease-in-out infinite; }
 @keyframes voicePulse { 50% { box-shadow: 0 0 0 6px rgba(179, 38, 30, .18); } }
-.when-chip { background: #fff7d6; border-color: #e3c35a; }
+.when-chip { background: #fff7d6; border-color: #e3c35a; white-space: normal; text-align: left; max-width: 100%; line-height: 1.4; height: auto; }

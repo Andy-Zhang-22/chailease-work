@@ -48,7 +48,7 @@ const mk=(id,company)=>({id,source:'A.csv',company,aliases:[],taxId:'1000000'+id
  const chip=await pg.textContent('#drawerBody .when-chip');
  chk(/聽到 .*12\/30.* 14:30/.test(chip) && /勾 🚗/.test(chip), `抓到下週三 14:30、提醒像是約到拜訪：${chip}`);
  chk(!(await pg.isChecked('#drawerBody .meet-check')), '不自動勾約到拜訪');
- if (SHOT) { await memo.scrollIntoViewIfNeeded(); await pg.screenshot({path:`${SHOT}/1-手機-用講的.png`}); }
+ if (SHOT) { await pg.waitForTimeout(4000); await memo.scrollIntoViewIfNeeded(); await pg.screenshot({path:`${SHOT}/1-手機-用講的.png`}); }
  await pg.click('#drawerBody .when-chip'); await pg.waitForTimeout(200);
  chk(await pg.inputValue('#drawerBody .logform input[type="date"]')==='2026-12-30', `按了帶進下次聯絡：${await pg.inputValue('#drawerBody .logform input[type="date"]')}`);
  await pg.check('#drawerBody .meet-check'); await pg.waitForTimeout(100);
