@@ -1,12 +1,12 @@
 {
- "dailyAt": "2026-12-21T01:19:38.882Z",
- "newsAt": "2026-12-20",
- "newsCount": 8509,
+ "dailyAt": "2026-12-22T03:20:30.487Z",
+ "newsAt": "2026-12-21",
+ "newsCount": 7937,
  "revenueYm": "2026-11",
- "generatedAt": "2026-12-21T01:17:56.001Z",
- "total": 2381,
+ "generatedAt": "2026-12-22T03:20:01.117Z",
+ "total": 2380,
  "markets": {
-  "上市": 1102,
+  "上市": 1101,
   "上櫃": 903,
   "興櫃": 376
  },
@@ -17,18 +17,18 @@
  "files": [
   {
    "path": "companies.csv",
-   "rows": 2381
+   "rows": 2380
   },
   {
    "path": "owners.json"
   },
   {
    "path": "changes.json",
-   "rows": 620
+   "rows": 627
   },
   {
    "path": "news.json",
-   "rows": 8509
+   "rows": 7937
   },
   {
    "path": "revenue.json",
