@@ -2142,3 +2142,9 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .bldg-near { margin-top: 6px; font-size: 14px; }
 .bldg-near summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
 .bldg-btn[aria-expanded="true"] { background: var(--primary); color: var(--primary-ink); }
+
+/* 寫進 Google 日曆（版本 606） */
+.gcal-box { margin: 14px 0 6px; padding: 10px 12px; border: 1px dashed var(--line, #d8cfc0); border-radius: 12px; }
+.gcal-box > summary { cursor: pointer; font-weight: 700; }
+.gcal-box #gcalStatus.is-warn { color: #b3261e; }
+.gcal-btn.is-on { opacity: .85; }

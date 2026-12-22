@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261222-605';
+  const APP_VERSION = '20261222-606';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -564,7 +564,7 @@
     // 自動補電話做好很久了，但要有 Google 金鑰才會動：今天的新名單有沒電話的、又還沒設金鑰，提一句（版本 315）
     if (!placesKey() && fresh.some((v) => !v.phones.length)) {
       bar.append(el('button', { className: 'btn btn-tiny feed-key', type: 'button', textContent: '設定 Google 金鑰，沒電話的自動補', title: '每天挑完新名單，沒電話的用 Google 地圖自動查一次（在 Google 的免費額度內）',
-        onclick: () => { $('#clientId').value = window.DriveSync.clientId(); $('#placesKeyInput').value = placesKey(); $('#syncSetup').hidden = false; } }));
+        onclick: () => { $('#clientId').value = window.DriveSync.clientId(); $('#placesKeyInput').value = placesKey(); $('#syncSetup').hidden = false; renderGcalBox(); } }));
     }
     /*
      * 今天不打了：把今天排著的全部挪到下一個上班日（使用者：「把今日提醒的 18 通名單退回去，明天再發送給我，今天不想工作了」）。
@@ -7254,6 +7254,9 @@
       el('h2', { textContent: `${y} 年 ${m} 月` }),
       el('button', { className: 'btn btn-tiny', type: 'button', textContent: '▶', title: '下個月', onclick: () => shift(1) }),
       el('button', { className: 'btn btn-tiny', type: 'button', textContent: '今天', onclick: () => { cal.sel = today; cal.month = calYm(today); renderCal(); } }),
+      // 版本 606：寫進 Google 日曆的入口（還沒接上才顯示「📅 放進手機日曆」，接上了顯示小勾）
+      window.GCal ? el('button', { className: `btn btn-tiny gcal-btn${window.GCal.isOn() ? ' is-on' : ''}`, type: 'button', textContent: window.GCal.isOn() ? (gcalErr ? '📅 手機日曆 ⚠' : '📅 手機日曆 ✓') : '📅 放進手機日曆',
+        title: '約到拜訪自動寫進 Google 日曆', onclick: () => { $('#clientId').value = window.DriveSync.clientId(); $('#placesKeyInput').value = placesKey(); $('#syncSetup').hidden = false; renderGcalBox(); const b = $('#gcalBox'); if (b) { b.open = true; b.scrollIntoView({ block: 'center' }); } } }) : '',
       el('span', { className: 'cal-legend' }, ['🚗 拜訪　', el('span', { className: 'cal-ico is-folder', textContent: '📋' }), ' 庶務處理　', el('span', { className: 'cal-ico is-card', textContent: '🪪' }), ' 留名片　✓ 去過了']),   // 版本 600：小圖
     ]);
     host.append(head);
@@ -11879,6 +11882,72 @@ export default {
     btn.title = title || '與雲端硬碟同步';
   }
 
+  /*
+   * 寫進 Google 日曆（版本 606；使用者 2026/12/22：約到拜訪自動寫進手機日曆、出發前提醒、改期跟著改）。
+   * 想要的＝行事曆（calEvents）今天以後的拜訪／庶務；gcal.js 跟日曆上這個系統寫過的對帳。
+   * 每次同步成功後跑一次（同步就是在記紀錄、改期之後幾秒跑的），也可以在設定裡按「現在對一次」。
+   */
+  function gcalItems() {
+    const today = todayISO();
+    const out = [];
+    calEvents().forEach((list, iso) => {
+      if (iso < today) return;
+      list.forEach((x) => {
+        if (!x.log || !x.log.logId) return;
+        const d = departOf(x);
+        const leg = d.leg;
+        const phones = (x.v.phones || []).map((p) => p.display || p.digits).filter(Boolean);
+        const person = [x.v.keyman, x.v.owner ? `負責人 ${x.v.owner}` : ''].filter(Boolean)[0] || '';
+        out.push({
+          logId: x.log.logId, date: iso, kind: x.kind, card: !!x.card, company: shortCo(x.v.company),
+          arrive: x.arrive || '', depart: (x.arrive || x.depart) ? (d.hm || '') : '',
+          travelMin: leg ? leg.min : 0, travelHow: leg ? (leg.src === 'google' ? '照路況' : '照區估') : '',
+          address: visitAddr(x.v), phones, person, note: x.note || '',
+          link: `${location.origin}${location.pathname}`,
+        });
+      });
+    });
+    return out;
+  }
+  let gcalErr = '';
+  /** @param {{interactive?:boolean, quiet?:boolean}} [opts] */
+  async function pushCalendar(opts) {
+    const { interactive = false, quiet = true } = opts || {};
+    const G = window.GCal;
+    if (!G || !G.isOn() || !window.DriveSync.isConfigured()) return null;
+    try {
+      const token = await window.DriveSync.calendarToken({ interactive });
+      if (!token) throw Object.assign(new Error('同意畫面上沒有勾「日曆」，請再按一次「接上 Google 日曆」並勾選'), { auth: true });
+      const r = await G.reconcile(gcalItems(), token, todayISO());
+      gcalErr = '';
+      if (!quiet) toast(`Google 日曆對好了：今天以後 ${r.total} 場${r.added ? `，新增 ${r.added}` : ''}${r.changed ? `，改了 ${r.changed}` : ''}${r.removed ? `，拿掉 ${r.removed}` : ''}`);
+      renderGcalBox();
+      return r;
+    } catch (err) {
+      console.error('寫進 Google 日曆', err);
+      gcalErr = String(err.message || err);
+      if (!quiet) toast(`寫進 Google 日曆失敗：${gcalErr}`);
+      renderGcalBox();
+      return null;
+    }
+  }
+  /** 雲端同步設定裡那一塊：開關、上次對帳、錯誤 */
+  function renderGcalBox() {
+    const box = $('#gcalBox');
+    if (!box || !window.GCal) return;
+    const G = window.GCal;
+    const on = G.isOn();
+    const last = G.lastRun();
+    $('#btnGcalOn').hidden = on;
+    $('#btnGcalNow').hidden = !on;
+    $('#btnGcalOff').hidden = !on;
+    const st = $('#gcalStatus');
+    st.textContent = !on ? '還沒接上。接上後，約到拜訪、庶務會自動出現在你手機的 Google 日曆，出發前跳提醒。'
+      : gcalErr ? `⚠ ${gcalErr}`
+        : last ? `已接上 ✓ 上次對帳 ${new Date(last.at).toLocaleString('zh-TW')}：今天以後 ${last.total} 場` : '已接上，下次同步時會寫進日曆。';
+    st.classList.toggle('is-warn', !!(on && gcalErr));
+  }
+
   async function showSyncTime() {
     const at = await window.Store.getMeta('lastSyncAt');
     if (at) setSyncButton('idle', `上次同步 ${new Date(at).toLocaleString('zh-TW')}`);
@@ -11909,6 +11978,7 @@ export default {
       await showSyncTime();
       applyHiring().catch((e) => console.error('套用 104 徵才結果', e));   // Mac 查好的 104 結果（版本 387）
       autoRegistryTick();   // 今天的自動查核等同步成功才跑（見 maybeAutoRegistry）
+      pushCalendar({ quiet: true });   // 版本 606：約到的拜訪寫進 Google 日曆（有接上才跑）
       writeSummaryMaybe();   // 雲端硬碟上的小摘要檔（使用統計＋成效數字），最多半小時一次
       if (!quiet) {
         const g = result.gained;
@@ -12564,6 +12634,20 @@ export default {
       setSyncButton('idle');
       await runSync({ interactive: true });
     };
+    // 寫進 Google 日曆（版本 606）：接上＝多要一個日曆權限（跳一次 Google 同意畫面），之後每次同步自動對帳
+    $('#btnGcalOn').onclick = async () => {
+      if (!window.DriveSync.isConfigured()) { toast('請先填 Google 用戶端 ID、接上雲端同步'); return; }
+      window.GCal.setOn(true);
+      const r = await pushCalendar({ interactive: true, quiet: false });
+      if (!r && /沒有勾|拒絕|access_denied|取消/.test(gcalErr)) window.GCal.setOn(false);
+      renderGcalBox();
+    };
+    $('#btnGcalNow').onclick = () => pushCalendar({ interactive: true, quiet: false });
+    $('#btnGcalOff').onclick = () => {
+      window.GCal.setOn(false); gcalErr = '';
+      toast('這台裝置不再寫 Google 日曆；已經寫進去的留著（別台有接上的照樣會更新）');
+      renderGcalBox();
+    };
     $('#btnSyncSignOut').onclick = () => {
       window.DriveSync.signOut();
       toast('已登出，下次同步會重新要求授權');
@@ -12684,6 +12768,7 @@ export default {
         $('#clientId').value = window.DriveSync.clientId();
         $('#placesKeyInput').value = placesKey();
         $('#syncSetup').hidden = false;
+        renderGcalBox();
         showSyncTime().then((at) => {
           $('#syncStatus').textContent = at
             ? `上次同步：${new Date(at).toLocaleString('zh-TW')}`

@@ -14,6 +14,13 @@
   const SCOPE = 'https://www.googleapis.com/auth/drive.file';
   const GIS_SRC = 'https://accounts.google.com/gsi/client';
   const CLIENT_ID_KEY = 'driveClientId';
+  /*
+   * 開了「寫進 Google 日曆」（版本 606，gcal.js）就多要 calendar.events：同一把授權、同一次同意，
+   * 同步拿到的 token 也拿來寫日曆，不用另外登入。沒開就跟以前一樣只要 drive.file。
+   */
+  const CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+  const wantsCal = () => { try { return localStorage.getItem('gcal-on') === '1'; } catch (e) { return false; } };
+  const scopeNow = () => (wantsCal() ? `${SCOPE} ${CAL_SCOPE}` : SCOPE);
 
   /* ---------------- 合併（純函式，與 Google 無關） ---------------- */
 
@@ -327,6 +334,7 @@
   let tokenClient = null;
   let accessToken = null;
   let tokenExpiry = 0;
+  let tokenScope = '';   // 這把 token 拿到哪些權限（Google 回的 scope，空白分隔）
 
   const clientId = () => localStorage.getItem(CLIENT_ID_KEY) || '';
   const setClientId = (id) => {
@@ -335,6 +343,14 @@
     accessToken = null;
   };
   const isConfigured = () => !!clientId();
+  /** 手上這把 token 有沒有寫日曆的權限（同意畫面上沒勾日曆就沒有） */
+  const hasCalScope = () => !!accessToken && tokenScope.split(/\s+/).includes(CAL_SCOPE);
+  /** 拿有日曆權限的 token；interactive 才會跳同意視窗。拿到了卻沒有日曆權限回 '' */
+  async function calendarToken({ interactive }) {
+    if (interactive && !hasCalScope()) { accessToken = null; tokenExpiry = 0; }
+    const t = await getToken({ interactive });
+    return hasCalScope() ? t : '';
+  }
 
   function loadGis() {
     if (global.google && global.google.accounts && global.google.accounts.oauth2) {
@@ -362,16 +378,20 @@
    */
   async function getToken({ interactive }) {
     if (!isConfigured()) throw new Error('尚未設定 Google 用戶端 ID');
-    if (accessToken && Date.now() < tokenExpiry - 60000) return accessToken;
+    // 開了寫日曆、手上這把卻沒有日曆權限：重拿一把（版本 606）
+    const missingCal = wantsCal() && accessToken && !hasCalScope();
+    if (accessToken && !missingCal && Date.now() < tokenExpiry - 60000) return accessToken;
     await loadGis();
 
     return new Promise((resolve, reject) => {
       tokenClient = global.google.accounts.oauth2.initTokenClient({
         client_id: clientId(),
-        scope: SCOPE,
+        scope: scopeNow(),
+        include_granted_scopes: true,
         callback: (res) => {
           if (res && res.access_token) {
             accessToken = res.access_token;
+            tokenScope = String(res.scope || '');
             tokenExpiry = Date.now() + (Number(res.expires_in || 3600) * 1000);
             resolve(accessToken);
           } else {
@@ -390,6 +410,7 @@
   function signOut() {
     accessToken = null;
     tokenExpiry = 0;
+    tokenScope = '';
   }
 
   /* ---------------- Drive 存取 ---------------- */
@@ -632,7 +653,7 @@
 
   global.DriveSync = {
     sync, mergeDumps, diffSummary, mergeTombstones, mergeState, mergeRegChanges, regHistoryOf, regDateISO,
-    isConfigured, clientId, setClientId, signOut, getToken, describeAuthError,
+    isConfigured, clientId, setClientId, signOut, getToken, describeAuthError, calendarToken, hasCalScope, CAL_SCOPE,
     FILE_NAME, SCOPE, listBackups, backupNow, restoreBackup, BACKUP_PREFIX, writeSummary, SUMMARY_PREFIX,
   };
 })(window);
