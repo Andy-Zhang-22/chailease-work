@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261222-608';
+  const APP_VERSION = '20261222-609';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -11926,6 +11926,90 @@ export default {
   }
 
   /*
+   * 每月月報寫成 Google 試算表（版本 609；使用者 12/22 同意「每月自動把通數、拜訪、送件整理成一張表，交給主管時可以直接用」→「其他做」）。
+   * 一個月一份「電話推廣月報 YYYY-MM」，放在自己的雲端硬碟：本月合計、每天的通數、拜訪明細。
+   * 每月第一次同步成功後自動做上個月的（每台裝置一次，同名的整份換掉，不會多一份）；選單「📊 月報」可以隨時做這個月／上個月。
+   * 送件系統沒有記，表上不列（要記再加）。
+   */
+  const csvCell = (v) => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const csvLine = (arr) => arr.map(csvCell).join(',');
+  function monthReportCsv(ym) {
+    const [y, m] = ym.split('-').map(Number);
+    const days = new Date(y, m, 0).getDate();
+    const inMonth = (d) => String(d || '').slice(0, 7) === ym;
+    const logs = state.logs.filter((l) => inMonth(l.date));
+    const byDay = new Map();
+    logs.forEach((l) => { if (!byDay.has(l.date)) byDay.set(l.date, []); byDay.get(l.date).push(l); });
+    const visits = visitTally(false).filter((x) => inMonth(x.date));
+    const errands = visitTally(true).filter((x) => inMonth(x.date));
+    const cards = visitTally('card').filter((x) => inMonth(x.date));
+    const visitsOn = (d) => visits.filter((x) => x.date === d);
+    const all = callStats(logs);
+    const deals = allViews().filter((v) => inMonth(v.dealWon)).length;
+    const W = ['日', '一', '二', '三', '四', '五', '六'];
+    const out = [];
+    out.push(csvLine([`電話推廣月報 ${y} 年 ${m} 月`, '', `產生時間 ${new Date().toLocaleString('zh-TW')}`]));
+    out.push('');
+    out.push(csvLine(['本月合計']));
+    out.push(csvLine(['撥出（通）', '有人接', '講到老闆', '約到拜訪（通）', '拜訪場數（去過）', '拜訪場數（含已排）', '庶務處理', '留名片／收件', '成交（家）']));
+    out.push(csvLine([all.dials, all.talked, all.boss, all.meetings, visits.filter((x) => x.done).length, visits.length, errands.length, cards.length, deals]));
+    out.push('');
+    out.push(csvLine(['每天']));
+    out.push(csvLine(['日期', '星期', '撥出', '有人接', '講到老闆', '約到拜訪', '拜訪（去過）']));
+    for (let d = 1; d <= days; d += 1) {
+      const iso = `${ym}-${String(d).padStart(2, '0')}`;
+      const t = callStats(byDay.get(iso) || []);
+      const went = visitsOn(iso).filter((x) => x.done).length;
+      const wd = new Date(y, m - 1, d).getDay();
+      if (!t.logs && !went && (wd === 0 || wd === 6)) continue;   // 假日沒做事的不列
+      out.push(csvLine([`${m}/${d}`, W[wd], t.dials, t.talked, t.boss, t.meetings, went]));
+    }
+    out.push('');
+    out.push(csvLine(['拜訪明細']));
+    out.push(csvLine(['日期', '時間', '公司', '種類', '狀態']));
+    const ev = calEvents();
+    [...ev.keys()].filter(inMonth).sort().forEach((iso) => (ev.get(iso) || []).forEach((x) => {
+      out.push(csvLine([iso.slice(5).replace('-', '/'), x.time || '', x.v.company, x.kind === 'errand' ? (x.card ? '留名片／收件' : '庶務') : '拜訪', x.done ? '去過' : '已排']));
+    }));
+    return out.join('\n');
+  }
+  const prevYm = (ym) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 2, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  async function writeMonthSheet(ym, opts) {
+    const { interactive = false } = opts || {};
+    const r = await window.DriveSync.writeSheet(`電話推廣月報 ${ym}`, monthReportCsv(ym), { interactive });
+    try { localStorage.setItem('month-sheet-done', ym); } catch (e) { /* 無痕 */ }
+    return r;
+  }
+  /** 每月第一次同步成功後：上個月的月報還沒做就做（安靜做，失敗下次同步再試） */
+  async function monthSheetMaybe() {
+    if (BACKEND_RUN || !window.DriveSync.writeSheet) return;
+    const last = prevYm(todayISO().slice(0, 7));
+    let done = ''; try { done = localStorage.getItem('month-sheet-done') || ''; } catch (e) { /* 無痕 */ }
+    if (done >= last) return;
+    if (!state.logs.some((l) => String(l.date || '').slice(0, 7) === last)) return;   // 上個月沒紀錄（新裝置）就不做
+    try { await writeMonthSheet(last); } catch (err) { console.warn('月報寫不上去', err); }
+  }
+  async function openMonthSheet() {
+    if (!window.DriveSync.isConfigured()) { toast('要先到「設定：雲端同步、Google 金鑰」接上 Google'); return; }
+    const now = todayISO().slice(0, 7);
+    const lab = (ym) => `${Number(ym.slice(5))} 月`;
+    const pick = await askPick('做哪個月的月報？會存成你雲端硬碟裡的 Google 試算表，同一個月再做一次會更新同一份。', [`這個月（${lab(now)}）`, `上個月（${lab(prevYm(now))}）`]);
+    if (!pick) return;
+    const ym = /^這/.test(pick) ? now : prevYm(now);
+    const win = window.open('', '_blank');   // 先開視窗：iPhone 等非同步做完才開會被擋
+    toast('月報做中…');
+    try {
+      const r = await writeMonthSheet(ym, { interactive: true });
+      if (win) win.location.href = r.url; else window.location.href = r.url;
+      toast(`${lab(ym)}月報${r.created ? '做好了' : '更新好了'}：在你的雲端硬碟「電話推廣月報 ${ym}」`);
+    } catch (err) {
+      if (win) win.close();
+      console.error('月報', err);
+      toast(`月報做不出來：${err.message || err}`);
+    }
+  }
+
+  /*
    * 用 Gmail 寄應備資料清單（版本 607；使用者 2026/12/22「其他做」）：詳細頁「✉️ 寄應備資料」→ 填收件信箱、看一下信（範本帶好公司名）→ 用自己的 Gmail 寄出，
    * 寄完在這家記一筆備註（不算通數、不改狀態）。範本可以改、存成自己的（會同步）；每家寄過的信箱記著，下次自動帶。
    */
@@ -12104,6 +12188,7 @@ export default {
       applyHiring().catch((e) => console.error('套用 104 徵才結果', e));   // Mac 查好的 104 結果（版本 387）
       autoRegistryTick();   // 今天的自動查核等同步成功才跑（見 maybeAutoRegistry）
       pushCalendar({ quiet: true });   // 版本 606：約到的拜訪寫進 Google 日曆（有接上才跑）
+      monthSheetMaybe();   // 版本 609：每月第一次同步後做上個月的月報（Google 試算表）
       writeSummaryMaybe();   // 雲端硬碟上的小摘要檔（使用統計＋成效數字），最多半小時一次
       if (!quiet) {
         const g = result.gained;
@@ -12889,6 +12974,7 @@ export default {
       if (act === 'export-xlsx') exportMenu();
       if (act === 'mascot') { openMascot(); return; }
       if (act === 'stickers') { if (window.Effects) window.Effects.book(); return; }
+      if (act === 'month-sheet') { openMonthSheet(); return; }   // 版本 609
       if (act === 'sync-setup') {
         $('#clientId').value = window.DriveSync.clientId();
         $('#placesKeyInput').value = placesKey();

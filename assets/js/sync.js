@@ -525,6 +525,33 @@
     return uploadFile(found ? found.id : null, obj, token, name);
   }
 
+  /*
+   * 每月月報寫成 Google 試算表（版本 609）：CSV 上傳時請雲端硬碟轉成 Google 試算表。
+   * 用的是同一個 drive.file 權限（只碰這個網站自己建的檔），同名的已經有就整份換掉內容（網址不變）。
+   * @returns {Promise<{id:string, url:string, created:boolean}>}
+   */
+  const SHEET_MIME = 'application/vnd.google-apps.spreadsheet';
+  async function writeSheet(name, csv, options) {
+    const token = await getToken({ interactive: !!(options && options.interactive) });
+    const q = encodeURIComponent(`name='${name.replace(/'/g, "\\'")}' and mimeType='${SHEET_MIME}' and trashed=false`);
+    const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&pageSize=5`, {}, token);
+    const found = ((await res.json()).files || [])[0];
+    const body = `\ufeff${csv}`;
+    if (found) {
+      await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${found.id}?uploadType=media`,
+        { method: 'PATCH', headers: { 'Content-Type': 'text/csv; charset=UTF-8' }, body }, token);
+      return { id: found.id, url: `https://docs.google.com/spreadsheets/d/${found.id}/edit`, created: false };
+    }
+    const boundary = 'tmsheet' + Math.random().toString(36).slice(2);
+    const payload = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`
+      + `${JSON.stringify({ name, mimeType: SHEET_MIME })}\r\n--${boundary}\r\n`
+      + `Content-Type: text/csv; charset=UTF-8\r\n\r\n${body}\r\n--${boundary}--`;
+    const r2 = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
+      { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body: payload }, token);
+    const id = (await r2.json()).id;
+    return { id, url: `https://docs.google.com/spreadsheets/d/${id}/edit`, created: true };
+  }
+
   /* ---------------- 每週備份與找回某天的資料 ---------------- */
 
   /*
@@ -663,6 +690,6 @@
   global.DriveSync = {
     sync, mergeDumps, diffSummary, mergeTombstones, mergeState, mergeRegChanges, regHistoryOf, regDateISO,
     isConfigured, clientId, setClientId, signOut, getToken, describeAuthError, calendarToken, hasCalScope, CAL_SCOPE, mailToken, MAIL_SCOPE,
-    FILE_NAME, SCOPE, listBackups, backupNow, restoreBackup, BACKUP_PREFIX, writeSummary, SUMMARY_PREFIX,
+    FILE_NAME, SCOPE, listBackups, backupNow, restoreBackup, BACKUP_PREFIX, writeSummary, SUMMARY_PREFIX, writeSheet,
   };
 })(window);
