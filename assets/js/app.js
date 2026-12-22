@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261222-609';
+  const APP_VERSION = '20261222-610';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -437,10 +437,11 @@
   function dueSpot(id) {
     const q = dueQueue().map((r) => r.id);
     const i = q.indexOf(id);
-    return { wasDue: i >= 0, after: i >= 0 ? [...q.slice(i + 1), ...q.slice(0, i)] : [] };
+    return { wasDue: i >= 0, after: i >= 0 ? [...q.slice(i + 1), ...q.slice(0, i)] : [], flip: flip.active && flip.ids.includes(id) ? { ids: flip.ids.slice() } : null };
   }
   /** 動手之後：開下一家，回有沒有開。沒有下一家就講一聲 */
   function openNextDue(spot, doneId) {
+    if (spot && spot.flip) return flipAfter(spot.flip.ids, doneId);   // 版本 610：一頁一家打的時候，存完翻到下一張
     if (!spot || !spot.wasDue) return false;
     const still = new Set(dueQueue().map((r) => r.id));
     still.delete(doneId);
@@ -448,6 +449,171 @@
     if (!next) { toast('今天要打的都打完了'); return false; }
     openDetail(next, { queueLeft: still.size });
     return true;
+  }
+  /*
+   * 一頁一家打（版本 610；使用者 2026/12/22 從好用程度五項裡選「一頁一家、滑動換下一家」：「先做2就好」，又問「電腦上應該沒效果吧」）。
+   * 「今天要打」照提醒列的先後（todayTier）排成一疊卡片：手機左滑下一家、右滑上一家；電腦按 ← →、兩側大箭頭、寬螢幕右邊並排整份名單點了就跳。
+   * 卡片就是詳細頁本身（同一份 openDetailBody，存檔、一按就記、過總機小卡、拒絕小抄、特效都照舊），只是換個排法：
+   *   最上面負責人／為什麼打／上次講到，接著電話、上次他用哪句拒絕、開場白、拒絕小抄，再來直接是「記錄這通電話」與回撥提醒；
+   *   其他（同老闆、動保、更多資料、附近順訪、往來、訪談紀錄）收進最下面「其他資料」，點開還在。
+   * 開始那一刻把名單記下來：打過的不會從這一疊裡消失，往回滑看得到；存完自動翻到下一張（不管它是不是今天已經打過）。
+   * 只是換個看法：不改誰排在今天、先後、下次聯絡日。
+   */
+  const flip = { active: false, ids: [], i: 0 };
+  let flipAnim = '';
+  function flipQueue() {
+    let items = [];
+    try { items = remindItems(); } catch (e) { items = []; }
+    return items.filter((x) => !offLimits(x.r)).map((x) => x.r);
+  }
+  function flipStart(startId) {
+    const list = flipQueue();
+    if (!list.length) { toast('今天要打的都打完了'); return; }
+    const today = todayISO();
+    let i = startId ? list.findIndex((r) => r.id === startId) : -1;
+    if (i < 0) i = Math.max(0, list.findIndex((r) => r.lastDate !== today));
+    flip.active = true;
+    flip.ids = list.map((r) => r.id);
+    flipAnim = '';
+    flipGo(i);
+  }
+  function flipStop() {
+    flip.active = false;
+    flip.ids = [];
+    const d = $('#drawer');
+    if (d) { d.classList.remove('is-flip'); d.querySelectorAll('.flip-chrome').forEach((n) => n.remove()); }
+  }
+  /** 名單裡還在的（刪掉、空號收起來的就跳過） */
+  function flipAlive(ids) {
+    const have = new Set(state.records.map((r) => r.id));
+    return ids.filter((id) => have.has(id));
+  }
+  function flipGo(i, dir) {
+    flip.ids = flipAlive(flip.ids);
+    if (!flip.ids.length) { flipStop(); closeOverlays(); toast('今天要打的都打完了'); return; }
+    flip.i = Math.min(Math.max(0, i), flip.ids.length - 1);
+    flipAnim = dir || '';
+    openDetail(flip.ids[flip.i]);
+  }
+  function flipStep(d) {
+    if (!flip.active) return;
+    const j = flip.i + d;
+    if (j < 0) { toast('這是第一家'); return; }
+    if (j >= flip.ids.length) { toast(`這是最後一家（今天要打共 ${flip.ids.length} 家）`); return; }
+    flipGo(j, d > 0 ? 'next' : 'prev');
+  }
+  /** 存完／刪完（詳細頁已經關了）：接著翻下一張 */
+  function flipAfter(ids, doneId) {
+    const at = ids.indexOf(doneId);
+    const alive = new Set(flipAlive(ids));
+    const next = ids.slice(at + 1).find((id) => alive.has(id));
+    if (!next) { toast(`今天要打的 ${alive.size} 家翻完了`); return false; }
+    flip.active = true;
+    flip.ids = ids.filter((id) => alive.has(id));
+    flipGo(flip.ids.indexOf(next), 'next');
+    return true;
+  }
+  function openDetail(id, opts) {
+    if (flip.active && !flip.ids.includes(id)) flipStop();   // 從卡片裡點去別家（附近順訪、同老闆）：回到一般詳細頁
+    openDetailBody(id, opts);
+    try { flipDecorate(id); } catch (e) { console.error('一頁一家', e); }
+  }
+  const FLIP_KEEP = '.detail-back, .detail-head, .blocked-warning, .obj-recall, .card-actions, .group-phones, .closed-line, .web-line, .obj-sheet, .log-section, .remind-section';
+  function flipDecorate(id) {
+    const drawer = $('#drawer');
+    const panel = drawer && drawer.querySelector('.drawer-panel');
+    const body = $('#drawerBody');
+    if (!panel || !body) return;
+    drawer.querySelectorAll('.flip-chrome').forEach((n) => n.remove());
+    const on = flip.active && !drawer.hidden && body.dataset.id === id && flip.ids.includes(id);
+    drawer.classList.toggle('is-flip', on);
+    if (!on) return;
+    flip.i = flip.ids.indexOf(id);
+    const n = flip.ids.length;
+    // 重排：該看的留在上面（記錄這通電話接在小抄後面），其他收進「其他資料」
+    const kids = [...body.children];
+    const keep = kids.filter((k) => k.matches(FLIP_KEEP));
+    const log = keep.filter((k) => k.matches('.log-section, .remind-section'));
+    const rest = kids.filter((k) => !keep.includes(k));
+    body.querySelectorAll(':scope > .next-hint').forEach((k) => k.remove());
+    const top = el('div', { className: 'flip-top flip-chrome' }, [
+      el('b', { textContent: `📇 今天要打 第 ${flip.i + 1}／${n} 家` }),
+      el('span', { className: 'muted flip-hint-touch', textContent: '左右滑換下一家／上一家' }),
+      el('span', { className: 'muted flip-hint-key', textContent: '按 ← → 換家' }),
+    ]);
+    body.prepend(top);
+    log.forEach((k) => body.append(k));
+    const restNodes = rest.filter((k) => !k.matches('.next-hint'));
+    if (restNodes.length) {
+      const more = el('details', { className: 'detail-section flip-more flip-chrome' }, [el('summary', {}, [el('h3', { textContent: '其他資料（同老闆、動保、往來、訪談紀錄…）' })])]);
+      restNodes.forEach((k) => more.append(k));
+      body.append(more);
+    }
+    // 下面一條：上一家｜第幾家｜下一家（手機大拇指按得到）
+    const prev = el('button', { className: 'btn flip-prev', type: 'button', textContent: '‹ 上一家', disabled: flip.i === 0, onclick: () => flipStep(-1) });
+    const next = el('button', { className: 'btn btn-primary flip-next', type: 'button', textContent: flip.i < n - 1 ? '下一家 ›' : '最後一家', disabled: flip.i >= n - 1, onclick: () => flipStep(1) });
+    body.append(el('div', { className: 'flip-nav flip-chrome' }, [prev, el('span', { className: 'flip-count', textContent: `${flip.i + 1}／${n}` }), next]));
+    // 兩側大箭頭（電腦）
+    drawer.append(
+      el('button', { className: 'flip-arrow flip-arrow-prev flip-chrome', type: 'button', 'aria-label': '上一家', title: '上一家（←）', textContent: '‹', disabled: flip.i === 0, onclick: () => flipStep(-1) }),
+      el('button', { className: 'flip-arrow flip-arrow-next flip-chrome', type: 'button', 'aria-label': '下一家', title: '下一家（→）', textContent: '›', disabled: flip.i >= n - 1, onclick: () => flipStep(1) }),
+    );
+    // 寬螢幕右邊並排：今天要打整份，點了就跳
+    const today = todayISO();
+    const views = new Map(allViews().map((v) => [v.id, v]));
+    const side = el('aside', { className: 'flip-side flip-chrome' }, [el('p', { className: 'flip-side-cap', textContent: `今天要打（${n}）` })]);
+    flip.ids.forEach((fid, i) => {
+      const v = views.get(fid);
+      if (!v) return;
+      const done = v.lastDate === today || v.dueDoneOn === today;
+      side.append(el('button', { className: `flip-side-row${i === flip.i ? ' is-on' : ''}${done ? ' is-done' : ''}`, type: 'button', onclick: () => flipGo(i, i > flip.i ? 'next' : 'prev') }, [
+        el('span', { className: 'flip-side-no', textContent: done ? '✓' : String(i + 1) }),
+        el('span', { className: 'flip-side-name', textContent: v.company }),
+      ]));
+    });
+    panel.append(side);
+    if (flipAnim) {
+      panel.scrollTop = 0;
+      body.classList.remove('flip-in-next', 'flip-in-prev');
+      void body.offsetWidth;
+      body.classList.add(`flip-in-${flipAnim}`);
+      flipAnim = '';
+    }
+    const on2 = side.querySelector('.is-on');
+    if (on2 && side.scrollHeight > side.clientHeight) on2.scrollIntoView({ block: 'nearest' });
+  }
+  /** 左右滑（手機）：橫的比直的明顯、夠長才算；打字、改內容、可以橫捲的地方不算 */
+  function flipSwipeInit() {
+    const panel = $('#drawer .drawer-panel');
+    const body = $('#drawerBody');
+    if (!panel || !body) return;
+    let sx = 0; let sy = 0; let st = 0; let live = false; let horiz = null;
+    const editable = (t) => t && t.closest && t.closest('input, textarea, select, [contenteditable="true"], .flip-side, .flip-nav, .no-swipe');
+    const hscroll = (t) => { for (let n = t; n && n !== panel; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; } return false; };
+    panel.addEventListener('touchstart', (e) => {
+      live = false; horiz = null;
+      if (!flip.active || e.touches.length !== 1 || editable(e.target) || hscroll(e.target)) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); live = true;
+    }, { passive: true });
+    panel.addEventListener('touchmove', (e) => {
+      if (!live) return;
+      const dx = e.touches[0].clientX - sx; const dy = e.touches[0].clientY - sy;
+      if (horiz === null && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) horiz = Math.abs(dx) > Math.abs(dy) * 1.3;
+      if (horiz && !document.documentElement.classList.contains('no-motion')) body.style.transform = `translateX(${dx * 0.35}px)`;
+    }, { passive: true });
+    const end = (e) => {
+      if (!live) return;
+      live = false;
+      body.style.transform = '';
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t || !horiz) return;
+      const dx = t.clientX - sx; const dy = t.clientY - sy;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.3 || Date.now() - st > 900) return;
+      if (window.getSelection && String(window.getSelection())) return;
+      flipStep(dx < 0 ? 1 : -1);
+    };
+    panel.addEventListener('touchend', end, { passive: true });
+    panel.addEventListener('touchcancel', () => { live = false; body.style.transform = ''; }, { passive: true });
   }
   function checkDueToday() {
     const today = todayISO();
@@ -1628,6 +1794,8 @@
     const head = el('div', { className: 'remind-head' }, [title]);
     // 13:00～15:00 先做功課（版本 550）：2026/10/1～12/11 這段打了 141 通、一場都沒約到；15～18 點每 100 通約到 7 場
     if (inQuietHours()) head.append(el('span', { className: 'muted remind-quiet', textContent: '13～15 點先查本餘、整理名單，15 點再打' }));
+    // 一頁一家打（版本 610）：照這一條的先後翻卡片，手機左右滑、電腦 ← →
+    head.append(el('button', { className: 'btn btn-tiny btn-primary flip-start', type: 'button', textContent: '📇 一頁一家打', title: '照今天要打的先後，一頁一家：手機左右滑、電腦按 ← → 換家，存完自動翻下一張', onclick: () => flipStart() }));
     // 「開通知」按鈕版本 325 拿掉（一週用 1 次）；以前已經允許通知的裝置照樣會跳。
     // 「只看今天到期」版本 495 拿掉（10 月 7 次、11 月 0 次；這一條本來就只列今天的，存完會自動開下一家）
     bar.append(head);
@@ -8431,7 +8599,7 @@
     paint();
     return box;
   }
-  function openDetail(id, opts) {
+  function openDetailBody(id, opts) {
     const raw = state.records.find((r) => r.id === id);
     if (!raw) return;
     // 用 allViews 的版本：關係企業連動後的日期在那裡
@@ -8967,7 +9135,7 @@
     }
 
     // 通話紀錄表單
-    const section = el('div', { className: 'detail-section' }, [el('h3', { textContent: '記錄這通電話' })]);
+    const section = el('div', { className: 'detail-section log-section' }, [el('h3', { textContent: '記錄這通電話' })]);
     const form = el('div', { className: 'logform' });
     const memo = el('textarea', { placeholder: '這通電話聊了什麼？（例如：總機轉接財務長，約下週三拜訪）' });
     const outcomeSel = el('select');
@@ -9852,6 +10020,7 @@
 
   function closeOverlays() {
     $('#drawer').hidden = true;
+    flipStop();   // 版本 610：存完要接著翻的，dueSpot 先記好了
     nearbyBack = null; nearbySeen = { id: '', ids: new Set() };   // 關掉詳細頁，「回到附近順訪名單」與「看過」都忘掉（版本 468）
     $('#importer').hidden = true;
     $('#syncSetup').hidden = true;
@@ -12954,6 +13123,7 @@ export default {
     }));
     dz.addEventListener('drop', (e) => importFiles(e.dataTransfer.files));
 
+    flipSwipeInit();   // 版本 610
     document.addEventListener('click', (e) => {
       if (e.target.closest('[data-close]')) closeOverlays();
       if (!e.target.closest('#menu') && !e.target.closest('#btnMenu')) $('#menu').hidden = true;
@@ -13042,6 +13212,12 @@ export default {
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeOverlays();
+      // 一頁一家打（版本 610）：← 上一家、→ 下一家；打字中、有確認視窗時不算
+      if (flip.active && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !$('#drawer').hidden && !e.altKey && !e.ctrlKey && !e.metaKey
+        && !(e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) && !document.querySelector('.ask-overlay')) {
+        e.preventDefault();
+        flipStep(e.key === 'ArrowRight' ? 1 : -1);
+      }
       if (e.key === '/' && document.activeElement !== $('#search')) {
         e.preventDefault();
         $('#search').focus();

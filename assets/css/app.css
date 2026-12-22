@@ -2165,3 +2165,61 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .voice-btn.is-on { background: #b3261e; border-color: #b3261e; color: #fff; animation: voicePulse 1.2s ease-in-out infinite; }
 @keyframes voicePulse { 50% { box-shadow: 0 0 0 6px rgba(179, 38, 30, .18); } }
 .when-chip { background: #fff7d6; border-color: #e3c35a; white-space: normal; text-align: left; max-width: 100%; line-height: 1.4; height: auto; }
+
+/* 一頁一家打（版本 610）：詳細頁改成置中的卡片，下面一條上一家／下一家，電腦兩側大箭頭，寬螢幕右邊並排今天要打 */
+.drawer.is-flip { --fw: min(640px, 100vw); }
+.drawer.is-flip > .drawer-panel { left: 0; right: 0; margin: 0 auto; width: var(--fw); border-left: 0; padding-bottom: 0; }
+.drawer.is-flip #drawerBody { touch-action: pan-y; }
+.flip-top { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 10px; font-size: 14px; }
+.flip-top .flip-hint-key { display: none; }
+@media (hover: hover) and (pointer: fine) { .flip-top .flip-hint-touch { display: none; } .flip-top .flip-hint-key { display: inline; } }
+.flip-top b { font-size: 15px; color: var(--primary); }
+.flip-top .muted { font-size: 12px; }
+.drawer.is-flip .log-section { border-top: 3px solid var(--primary); padding-top: 12px; }
+.flip-more > summary { cursor: pointer; }
+.flip-nav {
+  position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 10px;
+  margin: 18px -26px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -6px 16px rgba(43, 20, 87, .08);
+}
+.flip-nav .btn { flex: 1 1 0; min-height: 48px; font-size: 17px; font-weight: 700; }
+.flip-nav .flip-count { flex: 0 0 auto; min-width: 54px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.flip-nav .btn:disabled { opacity: .45; }
+.flip-arrow, .flip-side { display: none; }
+@media (min-width: 780px) {
+  .flip-arrow {
+    display: grid; place-items: center; position: absolute; top: 50%; z-index: 2; width: 58px; height: 58px; margin-top: -29px;
+    border-radius: 50%; border: 0; cursor: pointer; font-size: 40px; line-height: 1; padding-bottom: 6px;
+    background: rgba(255, 255, 255, .92); color: var(--primary); box-shadow: 0 6px 20px rgba(43, 20, 87, .3);
+  }
+  .flip-arrow:hover:not(:disabled) { background: #fff; transform: scale(1.06); }
+  .flip-arrow:disabled { opacity: .35; cursor: default; }
+  .flip-arrow-prev { left: max(10px, calc(50% - var(--fw) / 2 - 76px)); }
+  .flip-arrow-next { right: max(10px, calc(50% - var(--fw) / 2 - 76px)); }
+}
+@media (min-width: 1100px) {
+  .drawer.is-flip { --fw: min(1060px, calc(100vw - 170px)); }
+  .drawer.is-flip > .drawer-panel { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 0 28px; align-items: start; }
+  .drawer.is-flip #drawerBody { grid-column: 1; min-width: 0; }
+  .flip-side {
+    display: block; grid-column: 2; grid-row: 1; position: sticky; top: 0; max-height: calc(100vh - 100px); overflow: auto;
+    border-left: 1px solid var(--border); padding: 0 0 12px 14px;
+  }
+  .flip-nav { margin-right: 0; }
+}
+.flip-side-cap { font-weight: 700; margin: 0 0 8px; }
+.flip-side-row {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 8px; margin-bottom: 2px;
+  border: 0; border-radius: 8px; background: transparent; cursor: pointer; font: inherit; font-size: 14px; color: inherit;
+}
+.flip-side-row:hover { background: var(--surface-2); }
+.flip-side-row.is-on { background: var(--primary); color: #fff; }
+.flip-side-row.is-done:not(.is-on) { color: var(--muted); }
+.flip-side-no { flex: 0 0 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--surface-2); color: var(--primary); }
+.flip-side-row.is-on .flip-side-no { background: rgba(255, 255, 255, .25); color: #fff; }
+.flip-side-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:not(.no-motion) #drawerBody.flip-in-next { animation: flip-in-next .22s ease-out; }
+html:not(.no-motion) #drawerBody.flip-in-prev { animation: flip-in-prev .22s ease-out; }
+@keyframes flip-in-next { from { opacity: .2; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes flip-in-prev { from { opacity: .2; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+@media print { .flip-chrome { display: none !important; } }
