@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261222-602';
+  const APP_VERSION = '20261222-604';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -977,7 +977,13 @@
     if (m.dataset.mode !== mode || (own && m.dataset.own !== String(own.length) + own.slice(-24))) {
       m.textContent = '';
       const img = own ? el('img', { alt: '', src: mode === 'cut' && mascotClean.src === own && mascotClean.url ? mascotClean.url : own }) : null;
-      m.append(el('i'), img || el('span', { textContent: '＋吉祥物' }));
+      let fig = null;
+      if (img) {
+        fig = el('span', { className: 'mascot-fig' });   // 照片＋圍巾／草帽一起晃、一起跳
+        fig.append(img);
+        img.addEventListener('load', () => fitMascotWear(fig, img, mode));
+      }
+      m.append(el('i'), fig || el('span', { textContent: '＋吉祥物' }));
       m.dataset.mode = mode;
       m.dataset.own = own ? String(own.length) + own.slice(-24) : '';
       if (img && mode === 'cut') mascotShownUrl(own).then((u) => { if (img.isConnected && u && img.src !== u) img.src = u; });
@@ -988,6 +994,59 @@
     document.documentElement.classList.add('has-mascot');
   }
   window.renderMascot = renderMascot;   // 測試用
+  // 圍巾、草帽的位置：從去背照片的輪廓找頭頂與脖子（頭最寬那排以下最窄的地方），算一次記著；圓形照片固定在下緣
+  const wearCache = new Map();
+  function mascotWear(img, mode) {
+    if (mode !== 'cut') return { neckY: 78, neckX: 50, neckW: 86, headY: 2, headX: 50, headW: 96 };
+    const key = img.currentSrc || img.src;
+    if (wearCache.has(key)) return wearCache.get(key);
+    let out = { neckY: 40, neckX: 50, neckW: 70, headY: 0, headX: 50, headW: 90 };
+    try {
+      const W = 48; const H = Math.max(8, Math.round(W * img.naturalHeight / Math.max(1, img.naturalWidth)));
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0, W, H);
+      const px = g.getImageData(0, 0, W, H).data;
+      const rows = [];
+      for (let y = 0; y < H; y++) {
+        let l = -1; let r = -1;
+        for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 60) { if (l < 0) l = x; r = x; }
+        rows.push(l < 0 ? null : { l, r, w: r - l + 1 });
+      }
+      const top = rows.findIndex(Boolean);
+      let bot = H - 1; while (bot > top && !rows[bot]) bot--;
+      if (top >= 0 && bot - top > 6) {
+        const span = bot - top + 1;
+        const at = (f) => top + Math.round(span * f);
+        let head = at(0.05);
+        for (let y = at(0.05); y <= at(0.45); y++) if (rows[y] && rows[y].w > (rows[head] ? rows[head].w : 0)) head = y;
+        let neck = -1;
+        for (let y = head + 1; y <= at(0.62); y++) if (rows[y] && (neck < 0 || rows[y].w < rows[neck].w)) neck = y;
+        if (neck >= 0) { let e = neck; while (rows[e + 1] && rows[e + 1].w === rows[neck].w) e++; neck = Math.round((neck + e) / 2); }   // 一樣細的一段取中間
+        const hw = rows[head] ? rows[head].w : W;
+        if (neck < 0 || rows[neck].w > hw * 0.9) neck = at(0.38);   // 看不出脖子（圓滾滾的）就放在上面約四成
+        const n = rows[neck] || { l: 0, r: W - 1, w: W };
+        const t = rows[top];
+        const pct = (v, of) => Math.round(v / of * 1000) / 10;
+        out = {
+          neckY: pct(neck, H), neckX: pct((n.l + n.r + 1) / 2, W), neckW: Math.min(130, Math.max(80, pct(n.w * 2.4, W))),
+          headY: pct(top, H), headX: pct((t.l + t.r + 1) / 2, W), headW: Math.min(110, Math.max(55, pct(hw * 1.25, W))),
+        };
+      }
+    } catch (e) { /* 讀不到像素就用預設位置 */ }
+    wearCache.set(key, out);
+    return out;
+  }
+  function fitMascotWear(fig, img, mode) {
+    const w = mascotWear(img, mode);
+    fig.style.setProperty('--neck-y', w.neckY + '%');
+    fig.style.setProperty('--neck-x', w.neckX + '%');
+    fig.style.setProperty('--neck-w', w.neckW + '%');
+    fig.style.setProperty('--head-y', w.headY + '%');
+    fig.style.setProperty('--head-x', w.headX + '%');
+    fig.style.setProperty('--head-w', w.headW + '%');
+  }
+  window.mascotWear = mascotWear;   // 測試用
   function openMascot() {
     const host = $('#editorBody');
     const VIEW = 260; const OUT = 128; const CUT = 144;
@@ -3894,9 +3953,9 @@
         try { await saveState(v.id, { watch: { ...v.watch, known: watchEventsOf(v).map((e) => e.key) } }); saved += 1; } catch (e) { watchFailed.add(v.id); console.error('盯時機記不下來', e); }   // 存不進去的這次開著就不再自動試，免得一直重畫
       }
       if (saved) scheduleSync();
-      render();
     })();
-    watchRefreshing.finally(() => { watchRefreshing = null; });
+    // 版本 603：先放開再重畫。以前在還沒放開時重畫，重畫時才看到的（例如剛好在載資料時放進盯時機的）不會再記，known 就一直沒記
+    watchRefreshing.finally(() => { watchRefreshing = null; render(); });
     return watchRefreshing;
   }
   /** 放進／拿出盯時機。放進去：清掉下次聯絡日（固定日期、約好回撥的不動），資料都載好了就當場記 known */

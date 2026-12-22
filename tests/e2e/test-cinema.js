@@ -1,4 +1,4 @@
-// 電影感（版本 600）：直通老闆字卡與墨鏡、之後的老闆是徽章；準時回撥連擊；行事曆庶務／留名片小圖；冷天圍巾；環境光；開工片頭黑邊。
+// 電影感（版本 600）：直通老闆字卡與墨鏡、之後的老闆是徽章；準時回撥連擊；行事曆庶務／留名片小圖；冷天圍巾（版本 603：圍在脖子上）；環境光；開工片頭黑邊。
 // 都只是畫面：蓋在上面的不擋點擊、播完自己拿掉，平常沒有一直在跑的鏡頭。
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -31,9 +31,17 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
  },SEED);
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(900);
  // 環境光、冷天圍巾
- const env=await pg.evaluate(()=>{ const a=document.querySelector('.cine-amb'); const m=document.querySelector('#mascot'); return { amb:!!a, pe:a?getComputedStyle(a).pointerEvents:'', bg:a?getComputedStyle(a).backgroundImage:'', anim:a?getComputedStyle(a).animationName:'', temp:document.documentElement.dataset.temp||'', scarf:m?getComputedStyle(m,'::before').backgroundImage:'' }; });
+ const env=await pg.evaluate(()=>{ const a=document.querySelector('.cine-amb'); const m=document.querySelector('#mascot'); return { amb:!!a, pe:a?getComputedStyle(a).pointerEvents:'', bg:a?getComputedStyle(a).backgroundImage:'', anim:a?getComputedStyle(a).animationName:'', temp:document.documentElement.dataset.temp||'', scarf:m&&m.querySelector('.mascot-fig')?getComputedStyle(m.querySelector('.mascot-fig'),'::after').backgroundImage:'' }; });
  chk(env.amb && env.pe==='none' && /radial-gradient/.test(env.bg) && env.anim==='none', `環境光是一層不擋點擊、不會動的光：${JSON.stringify({...env,bg:env.bg.slice(0,60),scarf:env.scarf.slice(0,30)})}`);
  chk(env.temp==='cold' && /svg/.test(env.scarf), `12 度 → 吉祥物圍圍巾：${env.temp}`);
+ // 去背的站姿玩偶：圍巾要落在脖子（頭最寬那排下面最窄的地方），不是腳下
+ const wear=await pg.evaluate(async()=>{ const c=document.createElement('canvas'); c.width=40; c.height=100; const g=c.getContext('2d'); g.fillStyle='#e08a3c';
+   g.beginPath(); g.arc(20,18,16,0,Math.PI*2); g.fill(); g.fillRect(15,30,10,10); g.fillRect(6,40,28,50);
+   const img=new Image(); img.src=c.toDataURL('image/png'); await img.decode(); const w=window.mascotWear(img,'cut');
+   const cold=document.querySelector('#mascot .mascot-fig'); const r=cold.getBoundingClientRect(); const ps=getComputedStyle(cold,'::after');
+   return { w, round:window.mascotWear(img,'photo'), figH:r.height, top:ps.top, width:ps.width }; });
+ chk(wear.w.neckY>=30 && wear.w.neckY<=41 && wear.w.neckW>=80 && wear.w.headY<3, `站姿玩偶：圍巾在脖子（約 30～40%）、草帽在頭頂：${JSON.stringify(wear.w)}`);
+ chk(wear.round.neckY===78 && parseFloat(wear.top)>wear.figH*0.7 && parseFloat(wear.width)>20, `圓形照片：圍巾在照片下緣、寬度跟著照片：${JSON.stringify(wear)}`);
  const tf=await pg.evaluate(()=>[window.Weather.tempFeel(12),window.Weather.tempFeel(22),window.Weather.tempFeel(31),window.Weather.tempFeel(null)].join(','));
  chk(tf==='cold,,hot,', `15 度以下冷、30 度以上熱、查不到不穿：${tf}`);
  // 回撥倒數時鐘：丙三約 10:05 → 「還有 5 分」；乙二 9:30 已經過了 10 分鐘以上 → 不亮
