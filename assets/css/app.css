@@ -462,6 +462,8 @@ details.remind-fold[open] > summary::before { content: '▾ '; }
 .sync-help a { color: var(--primary); }
 #btnSync.is-busy { opacity: .6; }
 #btnSync.is-error { color: var(--danger); border-color: var(--danger); }
+/* 版本 631：這台很久沒同步成功——同步鈕上多寫「N 小時沒同步」，不跳視窗 */
+#btnSync.is-stale { font-size: 12px; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
 
 /* ---------- 規則頁 ---------- */
 .rules { display: grid; gap: 16px; }

@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261224-631';
+  const APP_VERSION = '20261224-632';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -12187,6 +12187,27 @@ export default {
     btn.classList.toggle('is-error', stateName === 'error');
     btn.textContent = stateName === 'busy' ? '⋯' : '⟳';
     btn.title = title || '與雲端硬碟同步';
+    btn.classList.remove('is-stale');
+  }
+  /*
+   * 這台很久沒同步成功（版本 631）：背景同步失敗以前只有按鈕外框變紅，手機上幾乎看不出來，
+   * Google 登入過期時這台其實沒在同步、記的東西別台看不到，也不會知道。
+   * 同步失敗、而且離上次成功已經超過 SYNC_STALE_MIN 分鐘，才在同步鈕上多寫「N 小時沒同步」；不跳視窗、不擋畫面，
+   * 按下去就是平常的同步（會帶 Google 登入）。同步成功就恢復原樣。剛失敗一兩次（網路抖一下）照舊只變紅。
+   */
+  const SYNC_STALE_MIN = 30;
+  const staleLabel = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? `${m} 分鐘` : m < 2880 ? `${Math.floor(m / 60)} 小時` : `${Math.floor(m / 1440)} 天`; };
+  async function markSyncStale(reason) {
+    const btn = $('#btnSync');
+    if (!btn || btn.hidden) return;
+    let at = 0;
+    try { at = Number(await window.Store.getMeta('lastSyncAt')) || 0; } catch (e) { at = 0; }
+    const gap = at ? Date.now() - at : Infinity;
+    if (gap < SYNC_STALE_MIN * 60000) return;
+    if (!btn.classList.contains('is-error')) return;   // 這段時間已經同步成功了
+    btn.classList.add('is-stale');
+    btn.textContent = at ? `⟳ ${staleLabel(gap)}沒同步` : '⟳ 還沒同步';
+    btn.title = `這台${at ? `從 ${new Date(at).toLocaleString('zh-TW')} 起` : ''}沒有同步成功，這段時間記的東西別台看不到。按一下重新同步（可能要重新登入 Google）。原因：${reason}`;
   }
 
   /*
@@ -12507,6 +12528,7 @@ export default {
     } catch (err) {
       console.error(err);
       setSyncButton('error', String(err.message || err));
+      markSyncStale(String(err.message || err)).catch(() => {});
       try { await reload(); render(); } catch (e) { /* 上傳失敗前本機可能已換成雲端的新資料（版本 361），畫面要跟上 */ }
       if (!quiet) toast(`同步失敗：${err.message || err}`);
       // 版本 611：「沒辦法確認雲端檔有沒有被改過」多半是網路抖一下，半分鐘後自己再試（最多連試 3 次，成功就歸零）
