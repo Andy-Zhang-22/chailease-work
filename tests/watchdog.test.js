@@ -16,7 +16,7 @@ const run = (created, extra = {}) => ({ id: 1, created_at: new Date(at(created))
 test('每天的：到了該完成的時間還沒成功才補跑', async () => {
   const W = await load();
   const job = { every: 'day', due: 12 };
-  assert.equal(W.judge(job, [], at('2026-12-08T11:00:00')).state, 'wait');
+  assert.equal(W.judge(job, [run('2026-12-07T10:37:00')], at('2026-12-08T11:00:00')).state, 'wait');
   assert.equal(W.judge(job, [], at('2026-12-08T12:30:00')).state, 'dispatch');
   assert.equal(W.judge(job, [run('2026-12-08T10:37:00')], at('2026-12-08T12:30:00')).state, 'ok');
   // 昨天成功的不算今天
@@ -108,7 +108,9 @@ test('排程分支只多了 leads/ 資料就叫自動合併，有程式就不動
   const W = await load();
   assert.equal(W.judgeLeadsMerge({ ahead_by: 0, files: [] }).state, 'ok');
   assert.equal(W.judgeLeadsMerge({ ahead_by: 3, files: [{ filename: 'leads/11511/a.csv' }, { filename: 'leads/index.json' }] }).state, 'merge');
-  assert.equal(W.judgeLeadsMerge({ ahead_by: 2, files: [{ filename: 'leads/index.json' }, { filename: 'tools/x.mjs' }] }).state, 'ok');
+  // 版本 611：有程式又有資料＝資料被卡住，要標出來；只有程式沒有資料才是正常等合併
+  assert.equal(W.judgeLeadsMerge({ ahead_by: 2, files: [{ filename: 'leads/index.json' }, { filename: 'tools/x.mjs' }] }).state, 'late');
+  assert.equal(W.judgeLeadsMerge({ ahead_by: 1, files: [{ filename: 'tools/x.mjs' }] }).state, 'ok');
 });
 
 test('一個月好幾次的（版本 525）：看今天以前最近的那一次', async () => {
@@ -120,4 +122,53 @@ test('一個月好幾次的（版本 525）：看今天以前最近的那一次'
   assert.equal(W.judge(job, [run('2026-12-03T11:00:00')], at('2026-12-13T14:00:00')).state, 'dispatch');
   assert.equal(W.judge(job, [run('2026-12-13T11:00:00')], at('2026-12-20T09:00:00')).state, 'ok');
   assert.equal(W.judge(job, [run('2026-12-13T11:00:00')], at('2026-12-20T14:00:00')).state, 'dispatch');
+});
+
+/* ---------------- 版本 611：全系統查錯 ---------------- */
+
+test('看門狗自己被拖到半夜才跑：看昨天那一期，沒成功就補', async () => {
+  const W = await load();
+  const job = { every: 'day', due: 12 };
+  // 凌晨 2 點：昨天整天沒有成功 → 補跑（以前回「還沒到」，等於永遠不補）
+  assert.equal(W.judge(job, [run('2026-12-06T10:00:00')], at('2026-12-08T02:00:00')).state, 'dispatch');
+  assert.equal(W.judge(job, [run('2026-12-07T09:00:00', { conclusion: 'failure' })], at('2026-12-08T02:00:00')).state, 'dispatch');
+  // 昨天有成功 → 等今天的
+  assert.equal(W.judge(job, [run('2026-12-07T09:00:00')], at('2026-12-08T02:00:00')).state, 'wait');
+  // 今天凌晨已經成功（手動提早觸發）→ 也不用補
+  assert.equal(W.judge(job, [run('2026-12-08T00:30:00', { event: 'workflow_dispatch' })], at('2026-12-08T02:00:00')).state, 'wait');
+  // 正在跑的不重複補
+  assert.equal(W.judge(job, [run('2026-12-08T01:50:00', { status: 'in_progress', conclusion: null })], at('2026-12-08T02:00:00')).state, 'running');
+});
+
+test('程式合併時 push 觸發的那一次不算抓到資料', async () => {
+  const W = await load();
+  const job = { every: 'day', due: 12 };
+  assert.equal(W.judge(job, [run('2026-12-08T10:00:00', { event: 'push' })], at('2026-12-08T12:30:00')).state, 'dispatch');
+  assert.equal(W.judge(job, [run('2026-12-08T10:00:00', { event: 'workflow_dispatch' })], at('2026-12-08T12:30:00')).state, 'ok');
+  // 一週兩次的工程款訴訟：五天內要有一次排程或手動的成功
+  const law = W.JOBS.find((j) => j.file === 'weekly-lawsuit.yml');
+  assert.equal(W.judge(law, [run('2026-12-21T07:52:00', { conclusion: 'failure' }), run('2026-12-17T16:52:00', { event: 'push' }), run('2026-12-14T08:00:00')], at('2026-12-23T13:23:00')).state, 'dispatch');
+  assert.equal(W.judge(law, [run('2026-12-21T07:52:00')], at('2026-12-23T13:23:00')).state, 'ok');
+});
+
+test('每一支有排程的 workflow 不是在盯的清單裡，就是明列不用盯', async () => {
+  const W = await load();
+  const fs = require('node:fs');
+  const dir = path.join(ROOT, '.github/workflows');
+  const known = new Set([...W.JOBS.map((j) => j.file), ...W.RERUN_ON_FAIL.map((j) => j.file), ...W.UNWATCHED]);
+  const scheduled = fs.readdirSync(dir).filter((f) => /\.ya?ml$/.test(f) && /^\s+schedule:/m.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  assert.ok(scheduled.length >= 15, `找得到有排程的 workflow（${scheduled.length} 支）`);
+  assert.deepEqual(scheduled.filter((f) => !known.has(f)), [], '新排程要加進 tools/watchdog.mjs 的 JOBS（或 UNWATCHED）');
+});
+
+test('晚上那次挑名單被拖到過午夜：挑今天的，不是後天', async () => {
+  const L = await import(pathToFileURL(path.join(ROOT, 'tools/drive-lib.mjs')).href);
+  assert.equal(L.feedDayOf('next', at('2026-12-23T21:07:00')), '2026-12-24', '準時跑：挑明天');
+  assert.equal(L.feedDayOf('next', at('2026-12-23T23:59:00')), '2026-12-24');
+  assert.equal(L.feedDayOf('next', at('2026-12-24T03:33:00')), '2026-12-24', '拖到凌晨：挑今天（以前會挑成 12/25）');
+  assert.equal(L.feedDayOf('next', at('2026-12-24T11:59:00')), '2026-12-24');
+  assert.equal(L.feedDayOf('next', at('2026-12-24T12:00:00')), '2026-12-25');
+  assert.equal(L.feedDayOf('today', at('2026-12-24T03:33:00')), '2026-12-24');
+  assert.equal(L.feedDayOf('2026-12-30', at('2026-12-24T03:33:00')), '2026-12-30');
+  assert.equal(L.feedDayOf('亂打', at('2026-12-24T03:33:00')), '2026-12-24');
 });

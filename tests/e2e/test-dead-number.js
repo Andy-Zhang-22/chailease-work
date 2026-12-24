@@ -58,7 +58,8 @@ const SEED=[mk('1','甲範例精密有限公司','11111111','02-0000-1234'),mk('
  const nextTitle=(await pg.isHidden('#drawer'))?'':(await pg.textContent('#drawerBody h2')).replace(/\s+/g,'');
  chk(nextTitle && !/丙範例/.test(nextTitle), `存完通話紀錄不用按關閉：直接開今天要打的下一家（${nextTitle}）`);
  await pg.evaluate(()=>document.querySelectorAll('.drawer-close').forEach(b=>{ if(b.offsetParent) b.click(); })); await pg.waitForTimeout(200);
- chk(/已儲存通話紀錄/.test(await pg.textContent('#toast')), `有提示：${await pg.textContent('#toast')}`);
+ // 版本 611：今天到期的公司，內容寫了「下週再聊」會照內容帶下次聯絡日，提示也跟著寫；這裡只驗有跳「已儲存」
+ chk(/已儲存/.test(await pg.textContent('#toast')), `有提示：${await pg.textContent('#toast')}`);
  chk((await pg.evaluate(async()=>(await window.Store.allLogs()).length))===1, '紀錄有存到');
 
  // 3. Google 金鑰

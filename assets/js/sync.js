@@ -98,6 +98,9 @@
     return mergeRegChanges(st.regChanges, st.regChange ? [st.regChange] : []);
   }
 
+  /** 各自有時間戳、不走 fieldAt 的欄位（後台的 registry-drive 也讀這份，別在那邊另抄一份）。 */
+  const STATE_SPECIAL = new Set(['recordId', 'updatedAt', 'fieldAt', 'edits', 'editsAt', 'editsFieldAt', 'group', 'groupIds', 'groupAt', 'regAt', 'regError', 'regChanges', 'regChange', 'chance', 'chanceAt', 'remindAt', 'remindNote', 'remindSetAt']);
+
   /** 合併同一筆客戶的兩份追蹤狀態。 */
   function mergeState(a, b) {
     const newer = (b.updatedAt || 0) >= (a.updatedAt || 0) ? b : a;
@@ -107,6 +110,27 @@
     if ((older.editsAt || 0) > (newer.editsAt || 0)) {
       out.edits = older.edits;
       out.editsAt = older.editsAt;
+      if (older.editsFieldAt) out.editsFieldAt = older.editsFieldAt; else delete out.editsFieldAt;
+    }
+    /*
+     * 改過的欄位逐欄比（editsFieldAt，版本 611）。以前整包看 editsAt：手機改了電話、電腦改了負責人，
+     * 或手機改了電話還沒上傳、後台查到地址變更，同步後只剩後改的那一包，另一邊改的欄位無聲不見。
+     * 有記 editsFieldAt 的那份沒記某一欄＝它沒動過那一欄（算 0）；整份沒有 editsFieldAt 的是舊版寫的，每一欄都拿 editsAt 當時間。
+     */
+    if (a.editsFieldAt || b.editsFieldAt) {
+      const stamp = (side, k) => (side.editsFieldAt ? (side.editsFieldAt[k] != null ? side.editsFieldAt[k] : 0) : (side.editsAt || 0));
+      const tie = (b.editsAt || 0) > (a.editsAt || 0) ? b : (a.editsAt || 0) > (b.editsAt || 0) ? a : newer;
+      const ed = {}; const at = {};
+      new Set([...Object.keys(a.edits || {}), ...Object.keys(b.edits || {}), ...Object.keys(a.editsFieldAt || {}), ...Object.keys(b.editsFieldAt || {})]).forEach((k) => {
+        const ta = stamp(a, k); const tb = stamp(b, k);
+        const win = tb > ta ? b : ta > tb ? a : tie;
+        const v = (win.edits || {})[k];
+        if (v !== undefined) ed[k] = v;
+        at[k] = Math.max(ta, tb);
+      });
+      out.edits = Object.keys(ed).length ? ed : undefined;
+      out.editsFieldAt = at;
+      out.editsAt = Math.max(a.editsAt || 0, b.editsAt || 0);
     }
     if (!out.edits) delete out.edits;
     // 同老闆的公司連結也一樣：解除（把 group 清掉）也算一次改動
@@ -151,7 +175,7 @@
      * 這樣手機按的「完成」（dueDoneOn）、改的下次聯絡日，不會因為電腦那份 updatedAt 比較新（背景查商工登記寫了 regAt）
      * 就整筆被蓋掉。上面已經各自處理的欄位不在這裡再比一次。
      */
-    const SPECIAL = new Set(['recordId', 'updatedAt', 'fieldAt', 'edits', 'editsAt', 'group', 'groupIds', 'groupAt', 'regAt', 'regError', 'regChanges', 'regChange', 'chance', 'chanceAt', 'remindAt', 'remindNote', 'remindSetAt']);
+    const SPECIAL = STATE_SPECIAL;
     const fa = a.fieldAt || {}; const fb = b.fieldAt || {};
     // 有 fieldAt 的那份（新版寫的）沒記某個欄位＝它沒動過那個欄位，算 0；整筆連 fieldAt 都沒有的是舊版寫的，只能拿 updatedAt 當時間
     const stampOf = (side, k) => (side.fieldAt ? (side.fieldAt[k] != null ? side.fieldAt[k] : 0) : (side.updatedAt || 0));
@@ -207,6 +231,7 @@
       // 後匯入的版本比較新（解析邏輯可能已經改良過）
       if (!seen || (r.importedAt || 0) >= (seen.importedAt || 0)) records.set(r.id, r);
     });
+    const killedTax = new Map();   // 統編 → 這家被刪掉的時間
     for (const [id, r] of records) {
       // 整份名單被刪掉
       const sourceKilled = tombstones.sources[r.source];
@@ -214,7 +239,24 @@
       // 單一筆客戶被刪掉。比墓碑新的匯入可以回來——那是使用者自己又匯入了一次，
       // 不是同步把刪掉的東西救回來。
       const selfKilled = tombstones.records[id];
-      if (selfKilled && selfKilled > (r.importedAt || 0)) records.delete(id);
+      if (selfKilled && selfKilled > (r.importedAt || 0)) {
+        records.delete(id);
+        const tax = String(r.taxId || '').replace(/\D/g, '');
+        if (tax.length === 8) killedTax.set(tax, Math.max(killedTax.get(tax) || 0, selfKilled));
+      }
+    }
+    /*
+     * 刪掉的那家，另一台用別的 id 存著同一個統編的也一起刪（版本 611）。兩台還沒同步就各自挑進同一家（兩個 id），
+     * 手機把它刪了：以前墓碑只擋得住手機那個 id，電腦那筆照樣留著，刪掉的公司同步後又出現在兩台。
+     * 比刪除還晚才匯入的照舊留著（那是使用者自己又加回來的）。
+     */
+    for (const [id, r] of records) {
+      const tax = String(r.taxId || '').replace(/\D/g, '');
+      if (tax.length !== 8) continue;
+      // 刪的那台多半已經沒有那筆了，看「這家公司」的墓碑（刪除時記的，收回過的不算）
+      const co = tombstones.companies[`tax:${tax}`];
+      const at = Math.max(killedTax.get(tax) || 0, co && !(co && co.lifted) ? tombAt(co) : 0);
+      if (at && at > (r.importedAt || 0)) records.delete(id);
     }
 
     /*
@@ -471,18 +513,51 @@
 
   /*
    * 雲端檔現在的修改時間（版本 474）：用來確認「下載之後、上傳之前」有沒有別台裝置或後台寫過。
-   * 查不到（網路、權限、舊的測試替身）就回 null，呼叫端當作沒辦法確認、照以前的方式上傳，不擋同步。
+   * 查不到（網路抖一下）就再試一次，還是不行就丟錯（版本 611）：以前回 null、呼叫端不檢查直接上傳，
+   * 手機切到背景再回來最容易碰到，剛好後台在那段時間寫過就會被蓋掉。
    */
   async function remoteModifiedTime(fileId, token) {
-    try {
+    const ask = async () => {
       const res = await driveFetch(
         `https://www.googleapis.com/drive/v3/files/${fileId}?fields=modifiedTime`, {}, token
       );
       const data = await res.json();
-      return (data && data.modifiedTime) || null;
-    } catch (e) {
-      return null;
+      if (!data || !data.modifiedTime) throw new Error('查不到雲端檔的修改時間');
+      return data.modifiedTime;
+    };
+    try { return await ask(); } catch (e) {
+      await new Promise((r) => setTimeout(r, 800));
+      try { return await ask(); } catch (e2) {
+        throw new Error(`沒辦法確認雲端檔有沒有被別台改過，這次先不上傳（${e2.message}）`);
+      }
     }
+  }
+
+  /*
+   * 兩份資料內容是不是一樣（版本 611）：不看 exportedAt、通話紀錄的 logId（各台自己編的流水號）、
+   * 陣列的先後與物件鍵的先後。用來判斷「合併完跟雲端一樣就不用上傳」，所以寧可說不一樣（多傳一次），不能把不一樣說成一樣。
+   */
+  function canon(v) {
+    if (Array.isArray(v)) return `[${v.map(canon).join(',')}]`;
+    if (v && typeof v === 'object') {
+      return `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}`;
+    }
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  function sameContent(a, b) {
+    const rows = (list, key, drop) => (list || []).map((x) => {
+      if (!drop) return [String(x[key] || ''), canon(x)];
+      const y = { ...x }; delete y[drop];
+      return [String(x[key] || ''), canon(y)];
+    }).sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : (p[1] < q[1] ? -1 : p[1] > q[1] ? 1 : 0))).map((p) => p[1]).join('\n');
+    const A = a || {}; const B = b || {};
+    if ((A.records || []).length !== (B.records || []).length || (A.logs || []).length !== (B.logs || []).length
+      || (A.states || []).length !== (B.states || []).length) return false;
+    return canon(A.settings || {}) === canon(B.settings || {})
+      && canon(mergeTombstones(A.tombstones, null)) === canon(mergeTombstones(B.tombstones, null))
+      && rows(A.states, 'recordId') === rows(B.states, 'recordId')
+      && rows(A.logs, 'uid', 'logId') === rows(B.logs, 'uid', 'logId')
+      && rows(A.records, 'id') === rows(B.records, 'id');
   }
 
   async function uploadFile(fileId, dump, token, name) {
@@ -609,8 +684,10 @@
     const prev = (settings['restore-window'] && Array.isArray(settings['restore-window'].v)) ? settings['restore-window'].v : [];
     const now = Date.now();
     settings['restore-window'] = { v: [...prev, { from, to: now }].slice(-10), at: now };
-    const merged = mergeDumps({ ...local, settings }, backup);
-    await global.Store.replaceAll(merged);
+    const was = fingerprint(local);
+    const target = mergeDumps({ ...local, settings }, backup);
+    // 寫回時本機若又有變動（版本 611），拿現況再合併一次，不要用舊快照蓋掉剛存的
+    const merged = await global.Store.replaceAll(target, (cur) => (fingerprint(cur) === was ? target : mergeDumps({ ...cur, settings: { ...(cur.settings || {}), 'restore-window': settings['restore-window'] } }, backup)));
     return { gained: diffSummary(local, merged), from };
   }
 
@@ -632,44 +709,54 @@
       const token = await getToken({ interactive });
       const local = await global.Store.exportAll();
       const file = await findFile(token);
-      const remote = file ? await downloadFile(file.id, token) : null;
+      let remote = file ? await downloadFile(file.id, token) : null;
 
       const merged = mergeDumps(local, remote);
       /*
        * 下載、合併要一點時間；這段時間本機又有變動（刪掉一家、記一通電話）的話，
        * 不能拿開始時的快照整個蓋回去——使用者回報「刪名單時有時都需要再重按一次」就是這個：
-       * 刪掉的被同步用刪除前的快照蓋回來。改成用當下的本機再合併一次才寫，
-       * 這些變動還沒上雲端，回報 changedDuring 讓呼叫端接著再同步一次。
-       */
-      const latest = await global.Store.exportAll();
-      let final = fingerprint(latest) !== fingerprint(local) ? mergeDumps(latest, merged) : merged;
-      /*
+       * 刪掉的被同步用刪除前的快照蓋回來。寫回本機時在同一個交易裡看本機現在的樣子（Store.replaceAll 的 reconcile，
+       * 版本 611；以前是寫之前再讀一次快照，但讀完到寫進去之間還是有空窗），跟開始時不一樣就拿現況再合併一次才寫。
+       *
        * 先把合併結果寫進本機，再上傳（版本 361）。以前是上傳成功才寫本機：Google 儲存空間滿了那幾天，
        * Mac 每次上傳都失敗、本機就一直停在 10/15 的舊資料，使用者在它上面按「挪到下個上班日」，
        * 把手機上改好的 2027 年日期整批蓋回 10/19。上傳失敗還是算同步失敗（丟錯、lastSyncAt 不更新），
        * 但本機至少拿到雲端最新的，不會拿舊資料繼續做事。
        */
-      await global.Store.replaceAll(final);
+      const settle = (snapshot, target) => {
+        const was = fingerprint(snapshot);
+        return global.Store.replaceAll(target, (cur) => (fingerprint(cur) === was ? target : mergeDumps(cur, target)));
+      };
+      let final = await settle(local, merged);
       let base = await global.Store.exportAll();   // 寫進本機後的樣子（通話紀錄的 logId 會重編，要拿這份比才準）
       /*
        * 上傳前先確認雲端檔沒被別人改過（版本 474）。手機、電腦、後台（每日新名單、商工登記更新、名單匯入）都寫同一個檔，
        * 以前是下載、合併、直接上傳：別台剛好在這中間上傳的話，這台會把它那份蓋掉，要等它下次同步才補回來。
        * 現在上傳前看一下修改時間，跟下載時不一樣就重新下載、跟本機再合併一次才上傳；最多重來 3 次，
-       * 還是一直在變就照樣上傳（合併是聯集，被蓋到的那台下次同步會補回來，跟以前一樣）。查不到修改時間就照以前的方式上傳。
+       * 還是一直在變就照樣上傳（合併是聯集，被蓋到的那台下次同步會補回來，跟以前一樣）。
+       * 查不到修改時間（版本 611）：以前是照樣上傳，但後台寫的沒有本機可以補、被蓋掉就永遠沒了，
+       * 現在這次同步算失敗（本機已經拿到合併結果，下次同步再推）。
        */
       let seenAt = file ? (file.modifiedTime || null) : null;
       let rebased = 0;
       while (file && seenAt && rebased < 3) {
         const nowAt = await remoteModifiedTime(file.id, token);
-        if (!nowAt || nowAt === seenAt) break;
+        if (nowAt === seenAt) break;
         const fresher = await downloadFile(file.id, token);
         seenAt = nowAt;
         rebased += 1;
-        final = mergeDumps(await global.Store.exportAll(), fresher);
-        await global.Store.replaceAll(final);
+        remote = fresher;
+        const mine = await global.Store.exportAll();
+        final = await settle(mine, mergeDumps(mine, fresher));
         base = await global.Store.exportAll();
       }
-      const fileId = await uploadFile(file ? file.id : null, final, token);
+      /*
+       * 合併完跟雲端那份一模一樣就不上傳（版本 611）。以前每次同步都整份上傳——開網站、切回分頁、跨日都會——
+       * 一台什麼都沒改的裝置也可能在上傳的那幾秒把後台剛寫的每日新名單、查到的電話蓋掉，
+       * 雲端硬碟的版本紀錄也堆得很快。沒有東西要推的裝置現在只下載、不寫雲端。
+       */
+      const upToDate = !!(file && remote && sameContent(final, remote));
+      const fileId = upToDate ? file.id : await uploadFile(file ? file.id : null, final, token);
       try { await weeklyBackup(final, token, false); } catch (e) { console.error('每週備份失敗', e); }   // 備份失敗不擋同步
       // 上傳途中本機又有變動（刪掉一家、記一通電話）：已經在本機了、但還沒上雲端，回報 changedDuring 讓呼叫端接著再同步一次
       const changedDuring = fingerprint(await global.Store.exportAll()) !== fingerprint(base);
@@ -682,13 +769,14 @@
         firstTime: !file,
         changedDuring,
         rebased,
+        uploaded: !upToDate,
       };
     })().finally(() => { running = null; });
     return running;
   }
 
   global.DriveSync = {
-    sync, mergeDumps, diffSummary, mergeTombstones, mergeState, mergeRegChanges, regHistoryOf, regDateISO,
+    sync, mergeDumps, sameContent, STATE_SPECIAL, diffSummary, mergeTombstones, mergeState, mergeRegChanges, regHistoryOf, regDateISO,
     isConfigured, clientId, setClientId, signOut, getToken, describeAuthError, calendarToken, hasCalScope, CAL_SCOPE, mailToken, MAIL_SCOPE,
     FILE_NAME, SCOPE, listBackups, backupNow, restoreBackup, BACKUP_PREFIX, writeSummary, SUMMARY_PREFIX, writeSheet,
   };
