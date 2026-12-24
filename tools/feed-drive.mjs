@@ -68,6 +68,7 @@ const FOUND_PHONES = opt('found-phones', '');
 // 版本 493：使用者給的成交客戶補記成交日。檔案是 [{ taxId, dealWon: 'YYYY-MM-DD', note?（版本 497：來源與用途，寫進訪談內容）}]
 const DEALS = opt('deals', '');
 const WEB_CHECK = opt('web-check', '');   // 版本 496：新名單上網查到在做什麼 [{ taxId, ok, what, opener, src, parent }]
+const CALL_BRIEF = opt('call-brief', '');   // 版本 616：名單逐家整理的通話重點 [{ id, v, when, why, stuck, opener, boss, bw }]
 const POOL_INDUSTRIES = opt('pool-industries', 'no') === 'yes';
 const QUEUE_REPLACE = opt('queue-replace', 'no') === 'yes';   // 預設把新的排在前面、舊的還沒帶完的接在後面；yes＝整份換掉
 const QUEUE_LIMIT = Math.max(1, Math.min(1000, Number(opt('queue-limit', '1000')) || 1000));   // 這次最多放幾家（檔裡的順序，前面的先）
@@ -280,6 +281,42 @@ async function main() {
         await nap(6000);
         await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
         out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。明天挑新名單時，查不到的會跳過。`);
+      } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
+
+    // 2-000. 通話重點（版本 616）：整份換成檔裡的（名單上已經沒有的不寫）就寫回，其他都不跑。只印家數，不印公司
+    if (CALL_BRIEF) {
+      const list = JSON.parse(fs.readFileSync(CALL_BRIEF, 'utf8'));
+      if (!Array.isArray(list)) throw new Error('--call-brief 的檔案要是陣列 [{ id, v, when, why, stuck, opener, boss, bw }]');
+      const res = await page.evaluate(async ({ rows }) => {
+        let before = 0;
+        try { const j = JSON.parse(localStorage.getItem('call-brief') || 'null'); if (j && j.by && typeof j.by === 'object') before = Object.keys(j.by).length; } catch (e) { before = 0; }
+        const have = new Set(window.customerViews().map((v) => v.id));
+        const V = ['現在打', '等到期再打', '排後面', '先放掉', '成交客戶'];
+        const cut = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n);
+        const by = {}; let set = 0; let bad = 0; let gone = 0;
+        const now = Date.now();
+        for (const r of rows) {
+          const id = String((r && r.id) || '');
+          if (!id || !V.includes(r.v)) { bad += 1; continue; }
+          if (!have.has(id)) { gone += 1; continue; }
+          by[id] = { v: r.v, when: /^\d{4}-\d{2}$/.test(r.when || '') ? r.when : '', why: cut(r.why, 60), stuck: cut(r.stuck, 80), opener: cut(r.opener, 120), boss: ['會', '可能', '不太會'].includes(r.boss) ? r.boss : '', bw: cut(r.bw, 30), at: now };
+          set += 1;
+        }
+        if (set) await window.Store.setSetting('call-brief', JSON.stringify({ at: now, by }));
+        return { before, set, bad, gone };
+      }, { rows: list });
+      out(`通話重點：檔裡 ${list.length} 家，寫進 ${res.set} 家${res.gone ? `、名單上已經沒有的略過 ${res.gone}` : ''}${res.bad ? `、格式不對略過 ${res.bad}` : ''}；設定裡 ${res.before} → ${res.set} 家`);
+      if (MODE === 'write' && res.set) {
+        const pinned = await pinCurrentRevision(token, file.id);
+        const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
+        if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+        await nap(6000);
+        await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+        out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。打開詳細頁就看得到。`);
       } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
       if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
       await writeSummary(summary);
