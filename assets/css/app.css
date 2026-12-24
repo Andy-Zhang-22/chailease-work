@@ -2204,7 +2204,95 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } .ticker-win { overflow-x: auto; scrollbar-width: none; } .ticker-lane[aria-hidden] { display: none; } .ticker-dot { animation: none; } }
 @media print { .ticker { display: none; } }
 
-/* 版本 612：標案條件與估算預設收著，這顆點了才展開 */
+/* ── 手感升級（版本 612；使用者 2026/12/24 同意外觀與特效再升級一輪）──
+ * 按鈕變成貼紙（深紫框＋偏移色塊，按下去會壓下去）、按的那一點散開一圈、今天要打的公路進度、清空時的收工海報、
+ * 詳細頁資料列與狀態鈕上色、名單卡片狀態上色、回頂端衝浪板、提示改成海報字條。
+ * 新加的動態只動 transform／opacity，沒有一直在跑的動畫；版面大小都沒動（框還是 1～1.5px，多的是不佔位置的偏移色塊）。 */
+/* 一、貼紙按鈕 */
+.btn:not(.btn-ghost), .tel, .remind-tel, .chip { border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); transition: transform .07s ease-out, box-shadow .07s ease-out, border-color .15s, background .15s; }
+.btn:not(.btn-ghost):hover, .chip:hover { border-color: var(--ink); background: var(--primary-soft); }
+.btn-primary:not(.btn-ghost):hover { background: var(--primary); }
+.tel, .remind-tel { background: var(--primary-soft); box-shadow: 2px 2px 0 var(--primary); border-color: var(--primary); }
+.tel:hover, .remind-tel:hover { background: #fff; }
+.btn:not(.btn-ghost):active, .tel:active, .remind-tel:active, .chip:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
+.topbar .btn-primary, .topbar .btn-primary:active, .lock-box .btn, .mascot-box .btn { box-shadow: none; }
+.topbar .btn-primary:active { transform: scale(.94); }
+.btn:disabled { box-shadow: none; }
+.btn.danger { border-color: var(--danger); box-shadow: 2px 2px 0 var(--danger); }
+.btn.danger:active { box-shadow: 0 0 0 var(--danger); }
+.btn.is-on, .chip[aria-pressed="true"] { box-shadow: 2px 2px 0 var(--ink); }
+.btn-done { color: var(--ok); border-color: var(--ok) !important; box-shadow: 2px 2px 0 var(--ok); background: #f1fbf9; }
+.btn-done::before { content: "✓ "; font-weight: 900; }
+.btn-done:active { box-shadow: 0 0 0 var(--ok); }
+/* 詳細頁的狀態鈕：還沒按也看得出各是什麼 */
+.chance-is-yes:not(.is-on) { color: var(--ok); border-color: var(--ok); box-shadow: 2px 2px 0 var(--ok); }
+.chance-is-no:not(.is-on) { color: var(--muted); }
+.watch-btn:not(.is-on) { color: #5b2bb8; border-color: #5b2bb8; box-shadow: 2px 2px 0 #5b2bb8; }
+.mail-btn { color: var(--accent); border-color: var(--accent); box-shadow: 2px 2px 0 var(--accent); }
+@media (prefers-reduced-motion: reduce) { .btn:not(.btn-ghost):active, .tel:active, .remind-tel:active, .chip:active { transform: none; } }
+/* 按的那一點散開一圈（feel.js tap；兩個重複用的元素，平常看不見） */
+.feel-ring { position: fixed; z-index: 95; left: 0; top: 0; width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--primary); opacity: 0; pointer-events: none; transform: translate(-50%, -50%) scale(.2); will-change: transform, opacity; }
+.feel-ring.is-tel { border-color: var(--accent); border-width: 4px; }
+
+/* 二、今天要打的公路進度（feel.js road） */
+.road { display: flex; align-items: center; gap: 12px; margin: 2px 0 10px; }
+.road-lane { position: relative; flex: 1; min-width: 0; height: 26px; margin-right: 14px; background: repeating-linear-gradient(90deg, var(--border-strong) 0 10px, transparent 10px 18px) left 17px / 100% 2px no-repeat; border-bottom: 3px solid var(--ink); }
+.road-fill { position: absolute; left: 0; right: 0; bottom: -3px; height: 3px; background: var(--sunset); transform-origin: left center; transform: scaleX(0); }
+.road-car { position: absolute; left: 0; right: 40px; bottom: 0; height: 20px; pointer-events: none; }
+.road-car svg { display: block; width: 40px; height: 20px; }
+.road-lane.is-go .road-fill, .road-lane.is-go .road-car { transition: transform .9s cubic-bezier(.3, .8, .3, 1); }
+.road-flag { position: absolute; bottom: 0; width: 13px; height: 19px; color: #fff; }
+.road-flag svg { display: block; width: 100%; height: 100%; }
+.road-half { left: 50%; }
+.road-end { right: -14px; }
+.road-flag.is-hit { color: #ffb347; }
+.road-end.is-hit { color: #ff5fa2; }
+.road-txt { flex: none; font-size: 12.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .road { flex-direction: column; align-items: stretch; gap: 5px; margin-top: 12px; } .road-lane { margin-right: 16px; } .road-txt { font-size: 12px; } }
+
+/* 三、清空了的收工小海報（feel.js clear） */
+.day-clear { display: grid; grid-template-columns: minmax(130px, 34%) 1fr; margin: 6px 0 14px; border: 2.5px solid var(--ink); box-shadow: 5px 5px 0 var(--primary); background: #fff; overflow: hidden; }
+.clear-art { position: relative; min-height: 118px; overflow: hidden; border-right: 2.5px solid var(--ink); }
+.clear-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.clear-me { position: absolute; left: 50%; bottom: 4px; height: 62%; max-width: 60%; object-fit: contain; transform: translateX(-50%) rotate(-5deg); filter: drop-shadow(2px 2px 0 rgba(43, 20, 87, .45)); }
+.clear-me.is-photo { height: 54%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 3px solid #fff; }
+.clear-body { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding: 14px 18px; min-width: 0; }
+.clear-title { font-family: var(--hud-font); font-style: italic; font-weight: 900; font-size: 22px; letter-spacing: .03em; color: var(--ink); padding-bottom: 8px; background: var(--sunset) left bottom / 88px 5px no-repeat; }
+.clear-sub { font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+html:not(.no-motion) .day-clear.is-new { animation: fx-pop .32s cubic-bezier(.2, .9, .3, 1.2); }
+@media (max-width: 600px) { .day-clear { grid-template-columns: 1fr; box-shadow: 4px 4px 0 var(--primary); } .clear-art { min-height: 96px; border-right: 0; border-bottom: 2.5px solid var(--ink); } .clear-title { font-size: 20px; } .clear-body { padding: 12px 14px 14px; } .clear-sub { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .day-clear.is-new { animation: none !important; } }
+
+/* 四、詳細頁：資料一列一條線、欄名加粗；小標題前面一塊斜切色塊 */
+.drawer .detail-grid { row-gap: 0; }
+.drawer .detail-grid > dt, .drawer .detail-grid > dd { padding: 7px 0; border-bottom: 1px dashed var(--border-strong); }
+.drawer .detail-grid > dt { color: var(--ink); font-weight: 700; font-size: 12.5px; letter-spacing: .04em; }
+.drawer .detail-section h3::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; background: var(--sunset); transform: skewX(-12deg); vertical-align: -1px; }
+
+/* 五、名單卡片：狀態一眼分得出來 */
+.badge.out-new { background: #fff; border-style: dashed; border-color: var(--border-strong); color: var(--muted); }
+.badge.out-contacted { background: #e9f7f5; border-color: #7cc7bf; color: var(--ok); }
+.badge.out-noanswer { background: #fff6e8; }
+.badge.out-meeting, .badge.out-interested { background: #fff3c4; border-color: #d99a00; color: #8a5a00; font-weight: 700; }
+.badge.badge-chance-yes { background: var(--ok); border-color: var(--ok); color: #fff; }
+.badge.badge-chance-yes::before { content: "★ "; }
+.card:has(> .card-top > .badge-chance-yes) { border-left-color: var(--ok); box-shadow: inset 5px 0 0 -2px #bfeee7; }
+.card:has(> .card-top > .out-meeting) { border-left-color: #d99a00; }
+
+/* 六、回頂端（feel.js topBtn；捲超過一個半畫面才出現，詳細頁開著時收起來） */
+.feel-mark { position: absolute; left: 0; top: 0; width: 1px; height: 150vh; pointer-events: none; visibility: hidden; }
+.feel-top { position: fixed; z-index: 40; right: 14px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: 50px; height: 50px; padding: 0; display: grid; place-items: center; border: 2.5px solid var(--ink); border-radius: 50%; background: linear-gradient(160deg, #ffe27a, #ff8a3c 55%, #e0346f); box-shadow: 3px 3px 0 var(--ink); cursor: pointer; transition: transform .07s ease-out, box-shadow .07s ease-out; }
+.feel-top[hidden] { display: none; }
+.feel-top svg { width: 30px; height: 30px; grid-area: 1 / 1; transform: translateY(-4px); }
+.feel-top span { grid-area: 1 / 1; align-self: end; margin-bottom: 2px; font-size: 9.5px; font-weight: 900; color: var(--ink); letter-spacing: .05em; }
+.feel-top:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+html.is-still .feel-top { display: none; }
+@media (max-width: 600px) { .feel-top { width: 44px; height: 44px; right: 8px; } .feel-top svg { width: 26px; height: 26px; } }
+@media print { .feel-top, .feel-ring, .road, .day-clear { display: none !important; } }
+
+/* 七、底下的提示改成海報字條（方的、深紫框、偏移色塊） */
+.toast { border-radius: 0; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); font-weight: 700; }
+/* 版本 613：標案條件與估算預設收著，這顆點了才展開 */
 .award-terms-more { margin: 2px 0 6px; }
 .award-terms-more:has(.award-terms-toggle[hidden]) { display: none; }
 .award-terms-toggle { background: none; border: 0; box-shadow: none; clip-path: none; padding: 6px 0; min-height: 32px; color: var(--primary); font-weight: 600; cursor: pointer; font-size: 14px; font-family: inherit; }
