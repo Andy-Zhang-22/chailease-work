@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261224-621';
+  const APP_VERSION = '20261224-623';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -98,12 +98,12 @@
   const remindNoteDrafts = new Map();
   const remindNoteFlush = new Map();
 
-  /** 算通數、拜訪場數用的紀錄：名單上的＋刪掉的公司留下來的（版本 621） */
+  /** 算通數、拜訪場數用的紀錄：名單上的＋刪掉的公司留下來的（版本 623） */
   const statLogs = () => (state.ghosts && state.ghosts.length ? state.logs.concat(state.ghosts) : state.logs);
   const state = {
     records: [],
     logs: [],
-    ghosts: [],   // 版本 621：公司刪掉後留著算數的紀錄（只算通數、拜訪場數，不掛在任何公司底下）
+    ghosts: [],   // 版本 623：公司刪掉後留著算數的紀錄（只算通數、拜訪場數，不掛在任何公司底下）
     userStates: new Map(),
     tab: 'all',
     search: '',
@@ -778,7 +778,7 @@
     const groupIds = new Map();
     byId.forEach((v) => { if (!v.group) return; if (!groupIds.has(v.group)) groupIds.set(v.group, []); groupIds.get(v.group).push(v.id); });
     const idsOf = (v) => (v.group ? (groupIds.get(v.group) || [v.id]) : [v.id]);
-    const meets = statLogs().filter((l) => l && l.meeting && tripKindOf(l) === kind && l.meetingDate && (byId.has(l.recordId) || l.ghost));   // 版本 621：刪掉的公司去過的也算
+    const meets = statLogs().filter((l) => l && l.meeting && tripKindOf(l) === kind && l.meetingDate && (byId.has(l.recordId) || l.ghost));   // 版本 623：刪掉的公司去過的也算
     const lastMeet = new Map();
     meets.forEach((l) => { const cur = lastMeet.get(l.recordId); if (!cur || (l.createdAt || 0) > (cur.createdAt || 0)) lastMeet.set(l.recordId, l); });
     const seen = new Map();   // 組（或那家）|日期 → { date, done }
@@ -4574,6 +4574,7 @@
     const fixedFresh = new Map();   // 其中是新名單的
     let overdue = 0;
     let beyond = 0;
+    const pinShift = [];
     allViews().forEach((v) => {
       // 今天已經在提醒列按過「完成」的不佔額度，跟 dueToday 同一條規則
       if (!v.nextDate || offLimits(v) || v.dueDoneOn === today) return;
@@ -4583,10 +4584,15 @@
       const day = days[i];
       const fresh = isFreshLead(v);
       // 已經跟客戶約好回撥時間的、使用者固定的日期、約到拜訪的那天不動，但要算進那天的額度裡
-      if (v.remindAt || v.pinDate || visitBooked(v)) { fixed.set(day, (fixed.get(day) || 0) + 1); if (fresh) fixedFresh.set(day, (fixedFresh.get(day) || 0) + 1); return; }
+      if (v.remindAt || v.pinDate || visitBooked(v)) {
+        fixed.set(day, (fixed.get(day) || 0) + 1); if (fresh) fixedFresh.set(day, (fixedFresh.get(day) || 0) + 1);
+        // 版本 620：固定的日期落在週末假日、或那天過了沒打，今天要打只看「等於今天」的，會一直看不到：移到它算進去的那個上班日（照舊固定）
+        if (v.pinDate && !v.remindAt && !visitBooked(v) && v.nextDate !== day) pinShift.push({ v, day });
+        return;
+      }
       movable.push({ v, from: v.nextDate, day, pick: scorePick(v), fresh });
     });
-    return { movable, fixed, fixedFresh, overdue, beyond };
+    return { movable, fixed, fixedFresh, overdue, beyond, pinShift };
   }
 
   /** 每個上班日各有幾家「完全新的」（逾期的算第一天，跟 bucketByWorkday 同一條規則）。 */
@@ -4727,7 +4733,7 @@
     // 例行回訪限量後可能放不完：放不完就把天數加倍再排一次（最多一年）
     for (let len = Math.min(260, Math.max(30, need)); ; len = Math.min(260, len * 2)) {
       const days = workdaysFromToday(len);
-      const { movable, fixed, fixedFresh, overdue } = bucketByWorkday(days);
+      const { movable, fixed, fixedFresh, overdue, pinShift } = bucketByWorkday(days);
       const byDay = new Map();
       movable.forEach((m) => {
         if (!byDay.has(m.day)) byDay.set(m.day, []);
@@ -4761,7 +4767,10 @@
         keepMain.concat(keepFresh).forEach((m) => { if (m.v.nextDate !== d) moves.push({ id: m.v.id, from: m.v.nextDate, to: d }); });
       });
       const leftover = carryMain.length + carryFresh.length;
-      if (!leftover || len >= 260) return { moves, days, counts, leftover, total: movable.length, overdue };
+      if (!leftover || len >= 260) {
+        pinShift.forEach((p) => moves.push({ id: p.v.id, from: p.v.nextDate, to: p.day }));   // 版本 620：固定的只換到上班日，不換天
+        return { moves, days, counts, leftover, total: movable.length, overdue };
+      }
     }
   }
 
@@ -6061,7 +6070,7 @@
       ]));
       const autoReb = el('input', { type: 'checkbox', className: 'auto-rebalance', checked: autoRebalanceOn() });
       autoReb.onchange = () => { registryPref('auto-rebalance', autoReb.checked ? '' : '0'); };
-      host.append(el('label', { className: 'cap-auto' }, [autoReb, ' 每天第一次開網站時自動照上限重排：哪天超過，就把最不急的往後推（📌 固定的、約好回撥的、🚗 約到拜訪的不動；只往後不往前；選單「復原剛才的重排」可以還原）。14 天內談過的排最前；45 天以上沒進展的例行回訪（沒標有機會、沒約到過、不是中租往來）一天最多 ' + ROUTINE_CAP + ' 家']));
+      host.append(el('label', { className: 'cap-auto' }, [autoReb, ' 每天第一次開網站時自動照上限重排：哪天超過，就把最不急的往後推（📌 固定的（自己在日期欄選的日期會自動固定）、約好回撥的、🚗 約到拜訪的不動；只往後不往前；選單「復原剛才的重排」可以還原）。14 天內談過的排最前；45 天以上沒進展的例行回訪（沒標有機會、沒約到過、不是中租往來）一天最多 ' + ROUTINE_CAP + ' 家']));
       const quotaInput = el('input', { type: 'number', min: '0', max: '500', value: String(quota), className: 'cap-input' });
       quotaInput.onchange = () => {
         const n = Math.max(0, Math.min(500, Math.round(Number(quotaInput.value) || 0)));
@@ -9216,7 +9225,21 @@
      * 都跳過這家；卡片標 📌。下次再記一通沒勾就解除。
      */
     const pin = el('input', { type: 'checkbox', className: 'pin-check', checked: !!r.pinDate });
-    const pinLabel = el('label', { className: 'meet-label', title: '這天一定要打：照上限重排、挪到下個上班日、移到下週都不會動到這家' }, [pin, document.createTextNode(' 📌 固定這天')]);
+    const pinLabel = el('label', { className: 'meet-label', title: '這天一定要打：照上限重排、挪到下個上班日、移到下週都不會動到這家。自己在日期欄選的日期會自動勾，不要固定就取消' }, [pin, document.createTextNode(' 📌 固定這天')]);
+    /*
+     * 自己選的日期自動固定（版本 620；使用者 2026/12/24 問「主力名單填下次聯絡日的都有如實出現嗎?」，
+     * 查到每天清晨照上限重排會把沒勾 📌 的往後推（12/17～12/24 有 324 家親手排的日期被改掉）→ 選「做，親手填的一律固定」）。
+     * 日期欄改成跟原本不一樣的日期（自己點、按「明天／一週後…」、講話帶進來的）就自動勾；
+     * 系統帶的（沒成原因自動帶幾個月後）不勾。使用者取消勾選的，同一次就照他的。
+     */
+    let pinTouched = false;
+    pin.addEventListener('change', () => { pinTouched = true; });
+    nextInput.addEventListener('change', () => {
+      if (pinTouched) return;
+      const v = nextInput.value;
+      if (!v || v === (r.nextDate || '') || v === nextInput.dataset.longAuto) { pin.checked = !!r.pinDate && v === (r.nextDate || ''); return; }
+      pin.checked = true;
+    });
     /*
      * 沒成的原因（版本 496）：被拒絕、送件沒過不結案。選了原因，日期欄沒自己改過就自動帶幾個月後（額度不夠、銀行還借得到、送件沒過 6 個月，時機未到 3 個月），
      * 卡片標 ⏳，到期排回來（一天最多 LONG_CAP 家，不擠新名單）；這段期間有增資、遷址、得標等新動靜會提早提醒。
@@ -9668,7 +9691,8 @@
           // 備註不是聯絡：洽談狀態、最近聯絡日不動，只記今天處理過了（今天要打的那一列才會收起來）
           ...(noteOnly ? { dueDoneOn: today } : { outcome: outcomeSel.value, lastDate: today }),
           nextDate: picked || null,
-          pinDate: !!(pin.checked && picked),
+          // 版本 620：自己選的日期自動固定；內容裡寫的日期（「約10/20再拜訪」）也是自己定的，一樣固定。照分級、降溫、打 4 通排三個月這些系統排的不固定
+          pinDate: !!(picked && (pin.checked || (auto && !auto.grade && picked === auto.iso))),
           ...(noteOnly ? {} : cooled === 'cold' ? { cold: today } : outcomeSel.value !== 'noanswer' ? { cold: '' } : {}),
           ...(longSel.value === 'off' ? { longTrack: null }
             : LONG_REASONS[longSel.value] && (!r.longTrack || r.longTrack.reason !== longSel.value) ? { longTrack: { reason: longSel.value, since: today } } : {}),
@@ -9948,7 +9972,7 @@
                 auto = window.Normalize.findFollowUp(text, todayISO());
                 if (auto) next = auto.iso;
               }
-              if ((next || null) !== (r.nextDate || null)) await saveState(r.id, { nextDate: next });
+              if ((next || null) !== (r.nextDate || null)) await saveState(r.id, { nextDate: next, pinDate: !!next });   // 版本 620：自己改的日期固定
               touch();
               render();
               openDetail(r.id);
@@ -12635,7 +12659,7 @@ export default {
     {
       const buckets = {};
       const freshIds = new Set(views.filter(isFresh).map((v) => v.id));
-      const ghostFresh = (l) => !!l.ghost && /^每日新名單/.test(String(l.ghostSrc || ''));   // 版本 621：刪掉的公司照它原本的來源分
+      const ghostFresh = (l) => !!l.ghost && /^每日新名單/.test(String(l.ghostSrc || ''));   // 版本 623：刪掉的公司照它原本的來源分
       statLogs().forEach((l) => {
         const m = month(l.date); if (!m) return;
         const b = buckets[m] || (buckets[m] = { all: [], fresh: [], main: [] });
