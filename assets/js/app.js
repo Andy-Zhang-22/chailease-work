@@ -1709,7 +1709,26 @@
     const items = remindItems();
     bar.hidden = !items.length;
     bar.textContent = '';
-    if (bar.hidden) return;
+    /*
+     * 版本 612（手感升級）：今天處理掉幾家——今天記過通話的（lastDate）或按了「完成」的（dueDoneOn），還排在清單上的不算。
+     * 清單清空時原本整塊消失，改放一張收工海灘的小海報（feel.js clear）；只是顯示，不動誰排在今天。
+     */
+    const feelToday = todayISO();
+    const feelLeft = new Set(items.map((x) => x.r.id));
+    const feelDone = allViews().filter((v) => (v.lastDate === feelToday || v.dueDoneOn === feelToday) && !feelLeft.has(v.id)).length;
+    const oldClear = $('#dayClear');
+    if (oldClear) oldClear.remove();
+    if (bar.hidden) {
+      if (feelDone && window.Feel) {
+        try {
+          const own = mascotData();
+          const scene = window.Feel.clear({ done: feelDone, today: feelToday, mascot: '', onFind: () => switchTab('sources') });
+          bar.after(scene);
+          if (own) mascotShownUrl(own).then((u) => { const art = scene.querySelector('.clear-art'); if (!u || !scene.isConnected) return; const im = el('img', { className: `clear-me${/^data:image\/jpeg/.test(own) ? ' is-photo' : ''}`, alt: '' }); im.src = u; art.append(im); }).catch(() => {});   // 吉祥物是他自己放的照片，只在他的裝置上
+        } catch (e) { console.error('清空海報', e); }
+      }
+      return;
+    }
     const dueCount = items.filter((x) => x.due).length;
     bar.classList.toggle('is-due', dueCount > 0);
     // 固定展開：以前可以收起來，使用次數顯示三天內展開／收合點了一百多次，等於每次都要先點開才看得到（版本 314 拿掉）
@@ -1720,6 +1739,7 @@
     // 「開通知」按鈕版本 325 拿掉（一週用 1 次）；以前已經允許通知的裝置照樣會跳。
     // 「只看今天到期」版本 495 拿掉（10 月 7 次、11 月 0 次；這一條本來就只列今天的，存完會自動開下一家）
     bar.append(head);
+    try { if (window.Feel) bar.append(window.Feel.road({ left: items.length, done: feelDone, today: feelToday })); } catch (e) { console.error('公路進度', e); }   // 版本 612
 
     const list = el('div', { className: 'remind-list' });
     items.forEach(({ r, kind, due, mates = [] }) => {
@@ -1759,7 +1779,7 @@
         render();
         toast(`「${r.company}」${mates.length ? `與 ${mates.length} 家關係企業` : ''}今天不再提醒`);
       };
-      const done = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '完成', title: mates.length ? '今天不再提醒這一組關係企業（下次聯絡日不變）' : '今天不再提醒這一家（下次聯絡日不變）' });
+      const done = el('button', { className: 'btn btn-tiny btn-done', type: 'button', textContent: '完成', title: mates.length ? '今天不再提醒這一組關係企業（下次聯絡日不變）' : '今天不再提醒這一家（下次聯絡日不變）' });
       done.onclick = doneToday;
       actions.append(done);
       if (kind === 'timed') {
@@ -8609,7 +8629,7 @@
       const own = r.chanceFrom ? '' : r.chance;
       const on = own === value;
       const b = el('button', {
-        className: `btn btn-tiny chance-btn${on ? ` is-on chance-${value}` : ''}`,
+        className: `btn btn-tiny chance-btn chance-is-${value}${on ? ` is-on chance-${value}` : ''}`,
         type: 'button',
         textContent: CHANCE_LABEL[value],
         title: on ? `再按一次取消，回到未判斷` : `標記為${CHANCE_LABEL[value]}`,
