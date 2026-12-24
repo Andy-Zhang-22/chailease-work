@@ -57,6 +57,7 @@ const mk=(id,company)=>({id,source:'A.csv',company,aliases:[],taxId:'',grade:'',
  // 第二次同步：上傳卡住的時候刪掉甲一、替乙二記一通電話
  const res=await pg.evaluate(async()=>{
    let release; window.__gate=new Promise((r)=>{ release=r; });
+   await window.Store.addLog({recordId:'r2',date:'2026-10-05',text:'同步前記的',outcome:'contacted'});   // 版本 611：有新東西才會上傳
    const p=window.DriveSync.sync({interactive:true});
    for (let i=0;i<200 && !window.__uploading;i++) await new Promise((r)=>setTimeout(r,10));
    const uploading=!!window.__uploading;

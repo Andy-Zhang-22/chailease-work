@@ -626,6 +626,7 @@
    * 今天沒跑就講明：「104 今天還沒查（最近 2026/10/28）」「標案今天還沒抓（資料到 2026/10/29）」。
    * 標案那段是抓完推上 GitHub、Pages 部署完才看得到，會慢個幾分鐘。
    */
+  let pccIdxAsk = null;   // { at, p }：標案索引檔上次什麼時候問的、問到什麼
   async function deviceStatus(today) {
     const parts = [];
     const res = await settingJson('hiring-results');
@@ -637,8 +638,14 @@
       } else parts.push(`104 今天還沒查（最近 ${dateLabel(isoOfMs(res.at))}）`);
     }
     try {
-      const r = await fetch(`leads/pcc/index.json?t=${Date.now()}`, { cache: 'no-store' });
-      const idx = r.ok ? await r.json() : null;
+      /*
+       * 五分鐘內問過就用上次的（版本 611）。這個函式每次重畫名單都會被叫到——搜尋每打一個字、點篩選、存紀錄——
+       * 以前每次都重新上網抓一次標案的索引檔（不走快取），開站 7 秒內就抓了 13 次，手機一直被叫醒上網、耗電耗流量。
+       */
+      if (!pccIdxAsk || Date.now() - pccIdxAsk.at > 5 * 60000) {
+        pccIdxAsk = { at: Date.now(), p: fetch(`leads/pcc/index.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => { pccIdxAsk = null; return null; }) };
+      }
+      const idx = await pccIdxAsk.p;
       const at = idx && Date.parse(idx.generatedAt || '');
       if (at > 0 && idx.latestDate) {
         parts.push(isoOfMs(at) === today ? `標案：${timeLabel(at)} 抓了，資料到 ${dateLabel(idx.latestDate)}` : `標案今天還沒抓（資料到 ${dateLabel(idx.latestDate)}）`);
@@ -2029,7 +2036,11 @@
     // 紀錄本身通常還在，就從最新一則紀錄把結果與最近聯絡日補回來。
     const lastLog = latestLog(record.id);
     const edits = (mine && mine.edits) || null;
-    const base = edits ? { ...record, ...edits } : record;
+    const base = edits ? { ...record, ...edits } : { ...record };
+    // 缺欄位的舊資料（手改過的備份檔、很早期匯入的）補成空的（版本 611）：少了這幾欄，下面排序、搜尋會丟錯，整頁名單空白
+    if (typeof base.company !== 'string') base.company = String(base.company == null ? '' : base.company);
+    if (!Array.isArray(base.aliases)) base.aliases = [];
+    if (!Array.isArray(base.phones)) base.phones = [];
     // 檔案裡「下次聯絡日」跟「最近聯絡日」填同一天，是使用者的習慣寫法，
     // 意思是那次沒有約下一次；照字面收會讓 19 筆沒約的客戶掛著逾期好幾個月。
     // 只套在檔案帶進來的值，使用者自己在網站上記的下次聯絡日照原樣。
@@ -3303,6 +3314,16 @@
      */
     if (!soft) Object.keys(patch).forEach((k) => { fieldAt[k] = now; });
     const merged = { ...base, ...patch, recordId, updatedAt: now, fieldAt };
+    /*
+     * 改過的欄位（edits）逐欄記時間（editsFieldAt，版本 611）：同步合併時才分得出「手機改電話、電腦改負責人」，
+     * 不會整包二選一丟掉一邊。第一次記的時候，原本就在 edits 裡的欄位補上舊的 editsAt。
+     */
+    if ('edits' in patch) {
+      const was = base.edits || {}; const will = patch.edits || {};
+      const eAt = base.editsFieldAt ? { ...base.editsFieldAt } : Object.fromEntries(Object.keys(was).map((k) => [k, base.editsAt || 0]));
+      new Set([...Object.keys(was), ...Object.keys(will)]).forEach((k) => { if (was[k] !== will[k]) eAt[k] = now; });
+      merged.editsFieldAt = eAt;
+    }
     await window.Store.setState(merged);
     state.userStates.set(recordId, merged);
     touch();
@@ -5302,7 +5323,15 @@
   const srcTaxKey = (t) => String(t || '').replace(/\D/g, '');
   const readSet = (key) => { try { return new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch (e) { return new Set(); } };
   let srcHiddenRaw = null; let srcHiddenSet = new Set();
+  /*
+   * 同一輪只讀一次 localStorage（版本 611）。找名單合併頁一次要問上萬家「這家藏起來了嗎」，以前每問一家就讀兩次
+   * localStorage 再比一次字串，第一次開合併頁光這裡就卡將近一秒（藏的越多越慢）。讀過之後到這一輪事件跑完之前直接用，
+   * 下一輪（同步寫回、別的分頁改過）照舊重新看。
+   */
+  let srcHiddenFresh = false;
   const srcHiddenLoad = () => {
+    if (srcHiddenFresh) return srcHiddenSet;
+    srcHiddenFresh = true; setTimeout(() => { srcHiddenFresh = false; }, 0);
     let raw = ''; try { raw = `${localStorage.getItem(SRC_HIDDEN_KEY) || ''}|${localStorage.getItem(SRC_HIDDEN_LOCAL_KEY) || ''}`; } catch (e) { raw = ''; }
     if (raw !== srcHiddenRaw) { srcHiddenRaw = raw; srcHiddenSet = new Set([...readSet(SRC_HIDDEN_KEY), ...readSet(SRC_HIDDEN_LOCAL_KEY)]); }
     return srcHiddenSet;
@@ -5312,7 +5341,7 @@
   const srcHiddenSave = (all, local) => {
     const json = JSON.stringify([...all]);
     try { localStorage.setItem(SRC_HIDDEN_KEY, json); localStorage.setItem(SRC_HIDDEN_LOCAL_KEY, JSON.stringify([...local])); } catch (e) { /* 無痕 */ }
-    srcHiddenRaw = null; window.srcHiddenVersion += 1;
+    srcHiddenRaw = null; srcHiddenFresh = false; window.srcHiddenVersion += 1;
     if (window.Store && window.Store.setSetting) window.Store.setSetting(SRC_HIDDEN_KEY, json).then(() => scheduleSync()).catch(() => {});
   };
   window.srcHide = (tax) => { const k = srcTaxKey(tax); if (k.length !== 8) return; const all = new Set(srcHiddenLoad()); const local = readSet(SRC_HIDDEN_LOCAL_KEY); all.add(k); local.add(k); srcHiddenSave(all, local); };
@@ -7404,7 +7433,7 @@
       el('button', { className: 'btn btn-tiny', type: 'button', textContent: '▶', title: '下個月', onclick: () => shift(1) }),
       el('button', { className: 'btn btn-tiny', type: 'button', textContent: '今天', onclick: () => { cal.sel = today; cal.month = calYm(today); renderCal(); } }),
       // 版本 606：寫進 Google 日曆的入口（還沒接上才顯示「📅 放進手機日曆」，接上了顯示小勾）
-      window.GCal ? el('button', { className: `btn btn-tiny gcal-btn${window.GCal.isOn() ? ' is-on' : ''}`, type: 'button', textContent: window.GCal.isOn() ? (gcalErr ? '📅 手機日曆 ⚠' : '📅 手機日曆 ✓') : '📅 放進手機日曆',
+      window.GCal ? el('button', { className: `btn btn-tiny gcal-btn${window.GCal.isOn() ? ' is-on' : ''}`, type: 'button', textContent: window.GCal.isOn() ? (gcalErr ? '📅 手機日曆 ⚠ 沒寫進去' : '📅 手機日曆 ✓') : (window.GCal.notHere() === '2' ? '📅 手機日曆 ⚠ 這台還沒接上' : '📅 放進手機日曆'),
         title: '約到拜訪自動寫進 Google 日曆', onclick: () => { $('#clientId').value = window.DriveSync.clientId(); $('#placesKeyInput').value = placesKey(); $('#syncSetup').hidden = false; renderGcalBox(); const b = $('#gcalBox'); if (b) { b.open = true; b.scrollIntoView({ block: 'center' }); } } }) : '',
       el('span', { className: 'cal-legend' }, ['🚗 拜訪　', el('span', { className: 'cal-ico is-folder', textContent: '📋' }), ' 庶務處理　', el('span', { className: 'cal-ico is-card', textContent: '🪪' }), ' 留名片　✓ 去過了']),   // 版本 600：小圖
     ]);
@@ -9449,7 +9478,8 @@
       memo.value = draft.text || '';
       if (draft.objection && (OBJECTIONS[draft.objection] || draft.objection === 'other')) { setObjection(draft.objection); replyIn.value = draft.reply || ''; }
       if (draft.outcome) outcomeSel.value = draft.outcome;
-      if (draft.nextDate) nextInput.value = draft.nextDate;
+      // 草稿裡的日期已經過了（幾天前打到一半的）就不帶回來（版本 611）：以前會帶回來，直接存就把下次聯絡日寫成過去的日期、從今天要打掉出去
+      if (draft.nextDate && draft.nextDate >= todayISO()) nextInput.value = draft.nextDate;
       meet.checked = !!draft.meet;
       errandChk.checked = !draft.meet && !!draft.errand;
       cardChk.checked = !draft.meet && !draft.errand && !!draft.card;
@@ -9538,7 +9568,16 @@
        * 那筆客戶因此永遠不會出現在今日待打——寫了等於沒寫。
        * 只在日期欄是空的時候才補，使用者自己填的一律尊重。
        */
-      let picked = nextInput.value;
+      // 日期欄預設帶著原本的下次聯絡日，那不算「自己填的」；跟原本不一樣才是
+      const userPicked = !!nextInput.value && nextInput.value !== (r.nextDate || '');
+      /*
+       * 日期欄帶著的是「原本的、已經到期的」下次聯絡日（今天或更早），而且不是在約拜訪／庶務（版本 611）：
+       * 當成沒填，讓內容裡寫的日期、分級每月這兩個自動帶入照常作用。以前只有日期欄空白才會帶，
+       * 但從「今天要打」點進來的公司日期欄一定帶著今天，所以內容寫了「約1/20再拜訪」存完還是今天，
+       * 隔天變逾期又被挪回來排最前面。什麼都沒帶到的話，最後照舊留著原本的日期。
+       */
+      const stale = !userPicked && !!r.nextDate && r.nextDate <= today && !booking() && !errandAny();
+      let picked = stale ? '' : nextInput.value;
       let auto = null;
       if (!picked) {
         auto = window.Normalize.findFollowUp(text, today);
@@ -9554,8 +9593,6 @@
        * 滿 COOL_AFTER 次、沒自己填日期 → 排到 COOL_DAYS 天後。自己填了日期一律尊重。不是未接就把冷名單清掉。
        */
       const streak = outcomeSel.value === 'noanswer' && !noteOnly ? missedStreak(r.id) + 1 : 0;
-      // 日期欄預設帶著原本的下次聯絡日，那不算「自己填的」；跟原本不一樣才是
-      const userPicked = !!nextInput.value && nextInput.value !== (r.nextDate || '');
       /*
        * 依分級建議下次聯絡日（版本 475）：談過（已聯絡）卻沒排下次、內容裡也沒寫日期，而這家有分級——
        * 問一聲要不要照分級排（S、A 一個月，B 三個月，C 半年）。按「不排」就照舊空著。未接、禁止推廣不問。
@@ -9593,6 +9630,7 @@
       // 老闆幾點會在（版本 599）：有填就照那天回撥，蓋過自動排的日期（自己改過日期欄的照自己的）
       const boss = !noteOnly && !blocking && !bossRow.hidden ? bossWhen() : null;
       if (boss && !userPicked && !booking()) { picked = boss.iso; auto = null; parked = ''; cooled = ''; }
+      if (stale && !picked && cooled !== 'cold') picked = nextInput.value;   // 沒有任何自動帶入：照舊留著原本的日期
       /*
        * 寫進去之後要讀回來確認。
        *
@@ -12305,13 +12343,18 @@ export default {
     calEvents().forEach((list, iso) => {
       if (iso < today) return;
       list.forEach((x) => {
-        if (!x.log || !x.log.logId) return;
+        if (!x.log || !(x.log.uid || x.log.logId)) return;
         const d = departOf(x);
         const leg = d.leg;
         const phones = (x.v.phones || []).map((p) => p.display || p.digits).filter(Boolean);
         const person = [x.v.keyman, x.v.owner ? `負責人 ${x.v.owner}` : ''].filter(Boolean)[0] || '';
         out.push({
-          logId: x.log.logId, date: iso, kind: x.kind, card: !!x.card, company: shortCo(x.v.company),
+          /*
+           * 日曆事件的編號用通話紀錄的 uid（版本 611）。以前用 logId，但 logId 是每台裝置自己編的流水號、每次同步都重編：
+           * 同一場拜訪在日曆上每同步一次就刪掉重建，手機跟電腦的號碼不同還會互刪。uid 跨裝置固定。
+           * 換過來的那一次，舊編號的事件會照對帳規則刪掉、用新編號重建一次。
+           */
+          logId: x.log.uid || x.log.logId, date: iso, kind: x.kind, card: !!x.card, company: shortCo(x.v.company),
           arrive: x.arrive || '', depart: (x.arrive || x.depart) ? (d.hm || '') : '',
           travelMin: leg ? leg.min : 0, travelHow: leg ? (leg.src === 'google' ? '照路況' : '照區估') : '',
           address: visitAddr(x.v), phones, person, note: x.note || '',
@@ -12322,24 +12365,53 @@ export default {
     return out;
   }
   let gcalErr = '';
+  let gcalWarned = '';   // 自動對帳失敗只提醒一次（同一個原因），不要每次同步都跳
+  /*
+   * 開關跟著雲端同步（版本 625；使用者 2026/12/24：「手機行事曆沒有跟著我的系統行事曆即時做更新」）。
+   * 查到的原因：開關只存在按「接上」的那台（手機）；在電腦上改了拜訪時間，同步檔有了、日曆卻要等手機打開系統才會變。
+   * 現在 gcal-on 寫進同步設定，每台同步下來都會開；以前接上的那台第一次跑到這裡時把開關補登記上去。
+   */
+  let gcalShared = false;
+  async function gcalShareSwitch() {
+    if (gcalShared || !window.GCal.wanted()) return;
+    gcalShared = true;
+    try {
+      const all = (await window.Store.getMeta('settings')) || {};
+      if (!(all['gcal-on'] && all['gcal-on'].v === '1')) { await window.Store.setSetting('gcal-on', '1'); scheduleSync(); }
+    } catch (e) { gcalShared = false; }
+  }
   /** @param {{interactive?:boolean, quiet?:boolean}} [opts] */
   async function pushCalendar(opts) {
     const { interactive = false, quiet = true } = opts || {};
     const G = window.GCal;
-    if (!G || !G.isOn() || !window.DriveSync.isConfigured()) return null;
+    if (!G || !window.DriveSync.isConfigured()) return null;
+    if (!G.isOn()) {
+      // 別台接上了、這台卻拿不到日曆權限：講一次，請他在這台按一下「接上」
+      if (G.notHere() === '2' && gcalWarned !== 'not-here') { gcalWarned = 'not-here'; if (quiet) toast('這台還沒接上 Google 日曆，在這台改的拜訪不會寫進手機日曆：到行事曆按「📅 手機日曆」→「接上 Google 日曆」'); if (state.tab === 'cal') render(); }
+      return null;
+    }
     try {
       const token = await window.DriveSync.calendarToken({ interactive });
       if (!token) throw Object.assign(new Error('同意畫面上沒有勾「日曆」，請再按一次「接上 Google 日曆」並勾選'), { auth: true });
       const r = await G.reconcile(gcalItems(), token, todayISO());
-      gcalErr = '';
+      const hadErr = !!gcalErr;
+      gcalErr = ''; gcalWarned = '';
+      if (hadErr && state.tab === 'cal') render();   // 行事曆上那顆按鈕從 ⚠ 變回 ✓
+      gcalShareSwitch();   // 寫成功了才把開關登記到同步設定，別台跟著開
       if (!quiet) toast(`Google 日曆對好了：今天以後 ${r.total} 場${r.added ? `，新增 ${r.added}` : ''}${r.changed ? `，改了 ${r.changed}` : ''}${r.removed ? `，拿掉 ${r.removed}` : ''}`);
       renderGcalBox();
       return r;
     } catch (err) {
       console.error('寫進 Google 日曆', err);
+      const hadErr = !!gcalErr;
       gcalErr = String(err.message || err);
-      if (!quiet) toast(`寫進 Google 日曆失敗：${gcalErr}`);
+      if (!G.isOn()) gcalErr = '';   // 這台拿不到日曆權限（sync.js 已記成「這台還沒接上」）：下面那句提醒就夠了
+      if (!quiet) toast(`寫進 Google 日曆失敗：${gcalErr || '這台沒有拿到日曆權限，請再按一次「接上 Google 日曆」並勾選日曆'}`);
+      // 自動對帳失敗以前完全沒聲音，日曆沒跟上也不知道：同一個原因提醒一次
+      else if (gcalErr && gcalWarned !== gcalErr) { gcalWarned = gcalErr; toast(`⚠ 手機日曆沒寫進去：${gcalErr}`); }
+      else if (!gcalErr && G.notHere() === '2' && gcalWarned !== 'not-here') { gcalWarned = 'not-here'; toast('這台還沒接上 Google 日曆，在這台改的拜訪不會寫進手機日曆：到行事曆按「📅 手機日曆」→「接上 Google 日曆」'); }
       renderGcalBox();
+      if (state.tab === 'cal' && (!hadErr || !gcalErr)) render();   // 行事曆上那顆按鈕要跟著變 ⚠
       return null;
     }
   }
@@ -12354,10 +12426,13 @@ export default {
     $('#btnGcalNow').hidden = !on;
     $('#btnGcalOff').hidden = !on;
     const st = $('#gcalStatus');
-    st.textContent = !on ? '還沒接上。接上後，約到拜訪、庶務會自動出現在你手機的 Google 日曆，出發前跳提醒。'
+    const nh = G.notHere();
+    st.textContent = !on ? (G.wanted() && nh === '2' ? '⚠ 別台已經接上，但這台還沒拿到日曆權限：在這台改的拜訪不會寫進手機日曆。請按「接上 Google 日曆」並勾選日曆。'
+      : G.wanted() && nh === '1' ? '這台設成不寫日曆（別台照寫）。要這台也寫，按「接上 Google 日曆」。'
+        : '還沒接上。接上後，約到拜訪、庶務會自動出現在你手機的 Google 日曆，出發前跳提醒。')
       : gcalErr ? `⚠ ${gcalErr}`
-        : last ? `已接上 ✓ 上次對帳 ${new Date(last.at).toLocaleString('zh-TW')}：今天以後 ${last.total} 場` : '已接上，下次同步時會寫進日曆。';
-    st.classList.toggle('is-warn', !!(on && gcalErr));
+        : last ? `已接上 ✓ 手機、電腦都會寫。這台上次對帳 ${new Date(last.at).toLocaleString('zh-TW')}：今天以後 ${last.total} 場` : '已接上，下次同步時會寫進日曆。';
+    st.classList.toggle('is-warn', !!((on && gcalErr) || (!on && nh === '2')));
   }
 
   async function showSyncTime() {
@@ -12372,6 +12447,7 @@ export default {
    *   interactive：允許跳出 Google 授權視窗（使用者主動按的時候才可以）
    *   quiet：失敗時不要吵使用者
    */
+  let syncRetries = 0;
   async function runSync(opts) {
     const { interactive = false, quiet = false } = opts || {};
     if (!window.DriveSync.isConfigured()) {
@@ -12381,6 +12457,7 @@ export default {
     setSyncButton('busy');
     try {
       const result = await window.DriveSync.sync({ interactive });
+      syncRetries = 0;
       await reload();
       render();
       await chanceWatchRev583().catch((e) => console.error('有機會放進盯時機', e));   // 版本 583：一次性，同步完名單是最新的才跑
@@ -12409,6 +12486,8 @@ export default {
       setSyncButton('error', String(err.message || err));
       try { await reload(); render(); } catch (e) { /* 上傳失敗前本機可能已換成雲端的新資料（版本 361），畫面要跟上 */ }
       if (!quiet) toast(`同步失敗：${err.message || err}`);
+      // 版本 611：「沒辦法確認雲端檔有沒有被改過」多半是網路抖一下，半分鐘後自己再試（最多連試 3 次，成功就歸零）
+      if (/沒辦法確認雲端檔/.test(String(err.message || err)) && syncRetries < 3) { syncRetries += 1; setTimeout(() => { runSync({ quiet: true }); }, 30000); }
       const status = $('#syncStatus');
       if (status && !quiet) status.textContent = `同步失敗：${err.message || err}`;
       return null;
@@ -12831,7 +12910,12 @@ export default {
        */
       const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       const busy = BACKEND_RUN || !$('#drawer').hidden || !$('#editor').hidden || !$('#importer').hidden || typing || registryJob.running || !!document.querySelector('#btnSync.is-busy');
-      if (!busy) { go(); return; }
+      /*
+       * 已經換過這個版本的網址、載到的卻還是舊版（版本 611）：多半是網路慢、離線快取先給了存著的舊首頁。
+       * 以前會再換一次同一個網址、又載到舊的、再換……一直轉。這種情況不自動換，改跳提示條讓人自己按。
+       */
+      let tried = ''; try { tried = new URLSearchParams(location.search).get('v') || ''; } catch (e) { tried = ''; }
+      if (!busy && tried !== data.version) { go(); return; }
       const bar = $('#updateBar');
       bar.hidden = false;
       $('#btnUpdate').onclick = go;
@@ -12930,7 +13014,14 @@ export default {
     return out;
   }
   window.demotedOrigins = () => [...demotedOrigins()];   // 測試用
-  window.deletedCompany = (company, taxId) => window.Normalize.companyKeys({ company, taxId }).some((k) => deletedKeys.has(k));
+  // 版本 611：合併頁一次問上萬家，跟 Normalize.companyKeys 同一套鍵（統編、去空白的公司名），直接查不另外組陣列
+  window.deletedCompany = (company, taxId) => {
+    if (!deletedKeys.size) return false;
+    const tax = String(taxId || '').replace(/\D/g, '');
+    if (tax && deletedKeys.has(`tax:${tax}`)) return true;
+    const name = String(company || '').replace(/\s/g, '');
+    return !!name && deletedKeys.has(`name:${name}`);
+  };
   window.liftCompany = async (company, taxId) => {
     const keys = window.Normalize.companyKeys({ company, taxId });
     if (!keys.length) return;
@@ -13050,16 +13141,22 @@ export default {
     // 寫進 Google 日曆（版本 606）：接上＝多要一個日曆權限（跳一次 Google 同意畫面），之後每次同步自動對帳
     $('#btnGcalOn').onclick = async () => {
       if (!window.DriveSync.isConfigured()) { toast('請先填 Google 用戶端 ID、接上雲端同步'); return; }
-      window.GCal.setOn(true);
+      const G = window.GCal;
+      const before = { wanted: G.wanted(), nh: G.notHere() };
+      G.setOn(true);   // 這台：開、清掉「這台不要寫」
       const r = await pushCalendar({ interactive: true, quiet: false });
-      if (!r && /沒有勾|拒絕|access_denied|取消/.test(gcalErr)) window.GCal.setOn(false);
-      renderGcalBox();
+      if (!r && (!G.isOn() || /沒有勾|拒絕|access_denied|取消/.test(gcalErr))) {
+        // 沒接成：回到按之前的樣子（別台本來就接上的不動；本來都沒接的整個關掉）
+        if (before.wanted) G.setNotHere(before.nh || '2'); else { await window.Store.setSetting('gcal-on', ''); G.setNotHere(''); }
+        gcalErr = '';
+      }
+      renderGcalBox(); if (state.tab === 'cal') render();
     };
     $('#btnGcalNow').onclick = () => pushCalendar({ interactive: true, quiet: false });
     $('#btnGcalOff').onclick = () => {
       window.GCal.setOn(false); gcalErr = '';
       toast('這台裝置不再寫 Google 日曆；已經寫進去的留著（別台有接上的照樣會更新）');
-      renderGcalBox();
+      renderGcalBox(); if (state.tab === 'cal') render();
     };
     $('#btnSyncSignOut').onclick = () => {
       window.DriveSync.signOut();

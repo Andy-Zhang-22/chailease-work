@@ -67,7 +67,8 @@ const SEED=[
  await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(900);
  const t1=await title();
  chk(t1 && !/甲範例/.test(t1) && expect1.startsWith(t1.slice(0,3)), `存完直接開今天要打的下一家（名單順序 ${dueOrder.map(n=>n.slice(0,3)).join('→')}）：開的是 ${t1}`);
- chk(/已儲存通話紀錄/.test(await pg.textContent('#toast')), `照樣有提示：${await pg.textContent('#toast')}`);
+ // 版本 611：今天到期的公司，內容寫「下週再聊」會照內容帶下次聯絡日，提示也跟著寫；這裡只驗有跳「已儲存」
+ chk(/已儲存/.test(await pg.textContent('#toast')), `照樣有提示：${await pg.textContent('#toast')}`);
  const brief2=await pg.locator('#drawerBody .detail-brief').count()?(await pg.textContent('#drawerBody .detail-brief')).replace(/\s+/g,' '):'';
  chk(/資本額 20,000 仟元/.test(brief2) && !/挑它的原因/.test(brief2) && !/做 /.test(brief2), `沒產業別、沒挑選原因的只顯示有的：${brief2}`);
 
