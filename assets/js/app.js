@@ -1564,8 +1564,8 @@
     if (hint) bar.append(el('div', { className: 'vg-hint', textContent: hint }));
     try { bar.append(islandMap(p)); } catch (e) { console.error('跳島地圖', e); }   // 版本 582
     if (visitGoalEditing) {
-      const wk = el('input', { type: 'number', min: '1', max: '50', value: String(p.goalWeek), className: 'cap-input vg-in-week' });
-      const mo = el('input', { type: 'number', min: '1', max: '200', value: String(p.goalMonth), className: 'cap-input vg-in-month' });
+      const wk = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', maxLength: 3, value: String(p.goalWeek), className: 'cap-input num-input vg-in-week' });
+      const mo = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', maxLength: 3, value: String(p.goalMonth), className: 'cap-input num-input vg-in-month' });
       const save = el('button', { className: 'btn btn-tiny btn-primary', type: 'button', textContent: '存', onclick: () => {
         const w = Math.max(1, Math.min(50, Math.round(Number(wk.value) || VISIT_GOAL_WEEK)));
         const m = Math.max(1, Math.min(200, Math.round(Number(mo.value) || VISIT_GOAL_MONTH)));
@@ -6055,7 +6055,7 @@
       host.append(el('h2', { textContent: '每天打得完幾家' }));
 
       // 主力、新名單各一個額度（使用者：「主力名單上限就是 15 通、其餘 25 通都是新名單」），總數是加出來的
-      const capInput = el('input', { type: 'number', min: '1', max: '500', value: String(cap), className: 'cap-input' });
+      const capInput = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', maxLength: 3, value: String(cap), className: 'cap-input num-input' });
       const replan = el('button', { className: 'btn btn-primary', type: 'button', textContent: '照上限重排' });
       capInput.onchange = () => {
         const n = Math.max(1, Math.min(500, Math.round(Number(capInput.value) || 0)));
@@ -6071,7 +6071,7 @@
       const autoReb = el('input', { type: 'checkbox', className: 'auto-rebalance', checked: autoRebalanceOn() });
       autoReb.onchange = () => { registryPref('auto-rebalance', autoReb.checked ? '' : '0'); };
       host.append(el('label', { className: 'cap-auto' }, [autoReb, ' 每天第一次開網站時自動照上限重排：哪天超過，就把最不急的往後推（📌 固定的（自己在日期欄選的日期會自動固定）、約好回撥的、🚗 約到拜訪的不動；只往後不往前；選單「復原剛才的重排」可以還原）。14 天內談過的排最前；45 天以上沒進展的例行回訪（沒標有機會、沒約到過、不是中租往來）一天最多 ' + ROUTINE_CAP + ' 家']));
-      const quotaInput = el('input', { type: 'number', min: '0', max: '500', value: String(quota), className: 'cap-input' });
+      const quotaInput = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', maxLength: 3, value: String(quota), className: 'cap-input num-input' });
       quotaInput.onchange = () => {
         const n = Math.max(0, Math.min(500, Math.round(Number(quotaInput.value) || 0)));
         quotaInput.value = String(n);
