@@ -157,3 +157,19 @@ test('版本 564：沒寫訴訟標的金額的裁定——起訴請求給付、�
   assert.match(a[1], /115補8（剛起訴）：被 假甲工程有限公司 告要工程款，請求 1,802 仟$/);
   assert.match(a[2], /被 假丙水電有限公司 告要工程款，這份裁定沒寫金額$/);
 });
+
+test('版本 631：法院網站 503 時先快速重試兩次，再長等 30、60、120、300 秒；404 不長等；長等總額用完就放棄', async () => {
+  const { retryWait, retryable, LONG_BUDGET_SEC } = await tool();
+  const e503 = Object.assign(new Error('HTTP 503'), { status: 503 });
+  const e404 = Object.assign(new Error('HTTP 404'), { status: 404 });
+  const net = new TypeError('fetch failed');
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((k) => retryWait(k, e503, LONG_BUDGET_SEC)?.sec ?? null), [3, 6, 30, 60, 120, 300, null]);
+  assert.equal(retryWait(2, e503, LONG_BUDGET_SEC).long, true);
+  assert.equal(retryWait(0, e404, LONG_BUDGET_SEC).sec, 3);   // 快速重試照舊
+  assert.equal(retryWait(2, e404, LONG_BUDGET_SEC), null);
+  assert.equal(retryWait(2, net, LONG_BUDGET_SEC).sec, 30);
+  assert.equal(retryWait(3, e503, 59), null);   // 剩的長等不夠就不等
+  assert.equal(retryable(Object.assign(new Error('x'), { status: 429 })), true);
+  assert.equal(retryable(new SyntaxError('bad')), false);
+  assert.equal(LONG_BUDGET_SEC, 900);
+});
