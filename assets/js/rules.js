@@ -1020,8 +1020,8 @@
     const box = el('div', { className: 'rule-checker' }, [el('h3', { textContent: '案件檢核' })]);
     const form = el('div', { className: 'rule-form' });
 
-    const principal = el('input', { type: 'text', inputMode: 'numeric', placeholder: '例如 5,000,000' });
-    const months = el('input', { type: 'number', min: '1', placeholder: '例如 60' });
+    const principal = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '例如 5,000,000' });
+    const months = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', maxLength: 3, className: 'num-input', placeholder: '例如 60' });
     const method = select(METHOD_OPTIONS, '頭小尾大');
     const freq = select(FREQ_OPTIONS, 1);
 
@@ -1129,8 +1129,8 @@
   function shareCalculator() {
     const box = el('div', { className: 'rule-checker' }, [el('h3', { textContent: '分享比例試算' })]);
     const scenario = select(Object.entries(SHARE_SCENARIOS).map(([k, v]) => [k, v.label]), 'general-cross');
-    const amount = el('input', { type: 'text', inputMode: 'numeric', placeholder: '例如 5,000' });
-    const profit = el('input', { type: 'text', inputMode: 'numeric', placeholder: '例如 600' });
+    const amount = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '例如 5,000' });
+    const profit = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '例如 600' });
 
     box.append(el('div', { className: 'rule-form' }, [
       field('情境', scenario),
@@ -1175,9 +1175,10 @@
 
   function unitRouter() {
     const box = el('div', { className: 'rule-checker' }, [el('h3', { textContent: '承作單位與協銷／移交判定' })]);
-    const capital = el('input', { type: 'text', inputMode: 'numeric', placeholder: '例如 5,000' });
-    const exposure = el('input', { type: 'text', inputMode: 'numeric', placeholder: '例如 6,000' });
-    const spread = el('input', { type: 'text', inputMode: 'decimal', placeholder: '例如 9.5' });
+    const capital = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '例如 5,000' });
+    const exposure = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input', placeholder: '例如 6,000' });
+    const spread = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', className: 'num-input', placeholder: '例如 9.5' });
+    spread.dataset.dec = '1';
     const currentUnit = select(['新戶', '一般組', '微企處'], '新戶');
     const handoverType = select(['不適用', '主動移交', '被動移交'], '不適用');
     const sameRegion = select([['true', '是'], ['false', '否']], 'true');

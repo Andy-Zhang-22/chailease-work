@@ -56,3 +56,30 @@ test('小數點以後不要：貼上 30,000.00 是 30,000，不是 3,000,000（�
   assert.equal(MoneyInput.num('1,500.'), 1500);
   assert.equal(MoneyInput.fmt('50,000'), '50,000');
 });
+
+test('時間框注音打數字：12 小時制順便猜上午下午（版本 628）', () => {
+  const { DateIme } = loadModules(['date-ime']);
+  const ZH = ['dayPeriod', 'hour', 'minute'];
+  const run = (s, order, h12, seg = 0, v = '') => { const st = { seg, buf: '' }; for (const d of s) v = DateIme.typeTimeDigit(st, v, d, order, h12); return v; };
+  assert.equal(run('230', ZH, true), '14:30');     // 2 點半＝下午
+  assert.equal(run('930', ZH, true), '09:30');     // 9 點半＝上午
+  assert.equal(run('1030', ZH, true), '10:30');
+  assert.equal(run('1245', ZH, true), '12:45');
+  assert.equal(run('130', ZH, true), '13:30');     // 1 點半，不是 13 點
+  assert.equal(run('1500', ZH, true), '15:00');    // 連打四碼照 24 小時
+  assert.equal(run('2015', ZH, true), '20:15');
+  assert.equal(run('1205', ZH, true), '12:05');
+  assert.equal(run('0730', ZH, true), '07:30');    // 前面補 0 照字面
+  assert.equal(run('45', ZH, true, 2, '14:00'), '14:45');   // 只改分
+  assert.equal(run('1545', ['hour', 'minute', 'dayPeriod'], true), '15:45');   // 英文語系上午/下午排最後
+  assert.equal(run('1430', ['hour', 'minute'], false), '14:30');   // 24 小時制的語系
+  assert.equal(run('9', ['hour', 'minute'], false), '09:00');
+});
+
+test('不是金額的數字框：注音鍵位、全形換回數字，小數點只留一個（版本 628）', () => {
+  assert.equal(MoneyInput.cleanNum('ㄅㄓ', false), '15');
+  assert.equal(MoneyInput.cleanNum('１８場', false), '18');
+  assert.equal(MoneyInput.cleanNum('ㄞㄡㄓ', true), '9.5');
+  assert.equal(MoneyInput.cleanNum('9.5.1', true), '9.51');
+  assert.equal(MoneyInput.toAscii('ㄢㄉ-ㄉㄉ˙˙-ㄚㄚㄞㄞ#ㄅㄉ'), '02-2277-8899#12');
+});
