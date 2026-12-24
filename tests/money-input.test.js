@@ -49,7 +49,7 @@ test('日期框格子順序照語系：英文是月/日/年（版本 542）', ()
   assert.equal(iso, '2026-07-01');
 });
 
-test('時間框注音打數字：12 小時制順便猜上午下午（版本 621）', () => {
+test('時間框注音打數字：12 小時制順便猜上午下午（版本 624）', () => {
   const { DateIme } = loadModules(['date-ime']);
   const ZH = ['dayPeriod', 'hour', 'minute'];
   const run = (s, order, h12, seg = 0, v = '') => { const st = { seg, buf: '' }; for (const d of s) v = DateIme.typeTimeDigit(st, v, d, order, h12); return v; };
@@ -68,7 +68,7 @@ test('時間框注音打數字：12 小時制順便猜上午下午（版本 621�
   assert.equal(run('9', ['hour', 'minute'], false), '09:00');
 });
 
-test('不是金額的數字框：注音鍵位、全形換回數字，小數點只留一個（版本 621）', () => {
+test('不是金額的數字框：注音鍵位、全形換回數字，小數點只留一個（版本 624）', () => {
   assert.equal(MoneyInput.cleanNum('ㄅㄓ', false), '15');
   assert.equal(MoneyInput.cleanNum('１８場', false), '18');
   assert.equal(MoneyInput.cleanNum('ㄞㄡㄓ', true), '9.5');
