@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261224-626';
+  const APP_VERSION = '20261224-628';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -98,9 +98,12 @@
   const remindNoteDrafts = new Map();
   const remindNoteFlush = new Map();
 
+  /** 算通數、拜訪場數用的紀錄：名單上的＋刪掉的公司留下來的（版本 627） */
+  const statLogs = () => (state.ghosts && state.ghosts.length ? state.logs.concat(state.ghosts) : state.logs);
   const state = {
     records: [],
     logs: [],
+    ghosts: [],   // 版本 627：公司刪掉後留著算數的紀錄（只算通數、拜訪場數，不掛在任何公司底下）
     userStates: new Map(),
     tab: 'all',
     search: '',
@@ -775,12 +778,12 @@
     const groupIds = new Map();
     byId.forEach((v) => { if (!v.group) return; if (!groupIds.has(v.group)) groupIds.set(v.group, []); groupIds.get(v.group).push(v.id); });
     const idsOf = (v) => (v.group ? (groupIds.get(v.group) || [v.id]) : [v.id]);
-    const meets = state.logs.filter((l) => l && l.meeting && tripKindOf(l) === kind && l.meetingDate && byId.has(l.recordId));
+    const meets = statLogs().filter((l) => l && l.meeting && tripKindOf(l) === kind && l.meetingDate && (byId.has(l.recordId) || l.ghost));   // 版本 627：刪掉的公司去過的也算
     const lastMeet = new Map();
     meets.forEach((l) => { const cur = lastMeet.get(l.recordId); if (!cur || (l.createdAt || 0) > (cur.createdAt || 0)) lastMeet.set(l.recordId, l); });
     const seen = new Map();   // 組（或那家）|日期 → { date, done }
     [...meets].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).forEach((l) => {
-      const v = byId.get(l.recordId);
+      const v = byId.get(l.recordId) || { id: l.recordId };   // 刪掉的公司：沒有下次聯絡日，還沒到的約不算、過去的照算
       const ids = idsOf(v);
       const k = `${v.group || v.id}|${l.meetingDate}`;
       if (seen.has(k) && seen.get(k).done) return;
@@ -1208,7 +1211,7 @@
   /** 黃金時段：{ n, need, slots: [{ wd, h, n, boss, rate }], rate, now } */
   function goldenHours(nowDate) {
     const slots = new Map(); let n = 0; let boss = 0;
-    for (const l of state.logs || []) {
+    for (const l of statLogs()) {
       if (!l || isNoteLog(l) || !WHO[l.who] || !l.createdAt) continue;
       const d = new Date(l.createdAt);
       // 事後補記的不算：要是紀錄那天當下記的、而且在上班時段
@@ -1395,7 +1398,7 @@
     try {
       if (window.Effects) {
         const calls = {}; const boss = {}; const meets = {}; const bossSeen = new Set(); const meetSeen = new Set();
-        for (const l of state.logs || []) {
+        for (const l of statLogs()) {
           if (!l || !l.date || l.kind === 'note') continue;
           calls[l.date] = (calls[l.date] || 0) + 1;
           // 版本 584 儀式感：講到老闆（同一天同一家算一位）、約到拜訪（那天記下的、同一家同一場算一場）
@@ -9735,7 +9738,7 @@
       const bossNote = boss ? `；老闆 ${whenLabel(boss.ts)} 會在，到時間跳到今天要打最上面` : '';
       toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : noteOnly ? `已記下備註（不算一通）${extra}` : `已儲存通話紀錄${extra}`) + coolNote + bossNote + (booking() ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的${errandAny() ? '行程' : '拜訪'}：` : errandAny() ? '排了 ' : '約到 '}${dateLabel(picked)} ${cardChk.checked ? '留名片／收件 🪪' : errandChk.checked ? '庶務處理 📋' : '拜訪 🚗'}${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
       fxFire('call', { meeting: meet.checked, note: noteOnly, refused: !noteOnly && !meet.checked && result === 'no', who, ontime: onTime, cbLabel, company: shortCo(r.company),   // 版本 600：直通老闆、準時回撥
-        count: state.logs.filter((l) => l && l.date === today && l.kind !== 'note').length,   // 版本 596：今天第幾通直接算，不靠三格海報
+        count: statLogs().filter((l) => l && l.date === today && l.kind !== 'note').length,   // 版本 596：今天第幾通直接算，不靠三格海報
         ticket: meet.checked ? { company: shortCo(logTarget !== r.id && groupVisit ? groupVisit.company : r.company), date: picked || '', time: arriveInput.value || departInput.value || '' } : null });   // 版本 576：蓋章／彩帶，只是畫面
       // 存完直接回到名單（版本 315；使用次數顯示每存一次就要再按一次關閉）。要設回撥提醒的再點開那一家
       // 版本 447：這一家是今天要打的 → 直接開下一家，不用回名單再點
@@ -12140,7 +12143,7 @@ export default {
     if (!pick) return;
     if (pick !== a) { exportXlsx(); return; }
     exportXlsx(todays, `電推日報_${today}.xlsx`);
-    const logs = state.logs.filter((l) => l.date === today);
+    const logs = statLogs().filter((l) => l.date === today);
     const cs = callStats(logs);
     toast(`已匯出今天的日報：${todays.length} 家、${cs.dials} 通（接通 ${cs.talked}${cs.boss ? `、講到老闆 ${cs.boss}` : ''}、約到拜訪 ${cs.meetings}${cs.errands ? `、排庶務 ${cs.errands}` : ''}${cs.cards ? `、排留名片 ${cs.cards}` : ''}）${cs.notes ? `，另有備註 ${cs.notes} 則` : ''}`);
   }
@@ -12178,7 +12181,7 @@ export default {
     const [y, m] = ym.split('-').map(Number);
     const days = new Date(y, m, 0).getDate();
     const inMonth = (d) => String(d || '').slice(0, 7) === ym;
-    const logs = state.logs.filter((l) => inMonth(l.date));
+    const logs = statLogs().filter((l) => inMonth(l.date));
     const byDay = new Map();
     logs.forEach((l) => { if (!byDay.has(l.date)) byDay.set(l.date, []); byDay.get(l.date).push(l); });
     const visits = visitTally(false).filter((x) => inMonth(x.date));
@@ -12696,7 +12699,7 @@ export default {
     const met = new Set(state.logs.filter(isVisitLog).map((l) => l.recordId));
     const isFresh = (v) => /^每日新名單/.test(String(v.source || ''));
     const logsByMonth = {};
-    state.logs.forEach((l) => {
+    statLogs().forEach((l) => {
       const m = month(l.date); if (!m) return;
       const t = logsByMonth[m] || (logsByMonth[m] = { calls: 0, contacted: 0, meetings: 0 });
       t.calls += 1; if (l.outcome === 'contacted') t.contacted += 1; if (isVisitLog(l)) t.meetings += 1;
@@ -12709,10 +12712,11 @@ export default {
     {
       const buckets = {};
       const freshIds = new Set(views.filter(isFresh).map((v) => v.id));
-      state.logs.forEach((l) => {
+      const ghostFresh = (l) => !!l.ghost && /^每日新名單/.test(String(l.ghostSrc || ''));   // 版本 627：刪掉的公司照它原本的來源分
+      statLogs().forEach((l) => {
         const m = month(l.date); if (!m) return;
         const b = buckets[m] || (buckets[m] = { all: [], fresh: [], main: [] });
-        b.all.push(l); (freshIds.has(l.recordId) ? b.fresh : b.main).push(l);
+        b.all.push(l); (freshIds.has(l.recordId) || ghostFresh(l) ? b.fresh : b.main).push(l);
       });
       Object.keys(buckets).forEach((m) => { callsByMonth[m] = { ...callStats(buckets[m].all), fresh: callStats(buckets[m].fresh), main: callStats(buckets[m].main) }; });
     }
@@ -12740,11 +12744,11 @@ export default {
     });
     const srcOf = new Map(views.map((v) => [v.id, isFresh(v) ? 'fresh' : 'main']));
     const meetByMonth = {};
-    state.logs.forEach((l) => {
+    statLogs().forEach((l) => {
       if (!isVisitLog(l)) return;
       const m = month(l.date); if (!m) return;
       const t = meetByMonth[m] || (meetByMonth[m] = { fresh: 0, main: 0 });
-      t[srcOf.get(l.recordId) || 'main'] += 1;
+      t[srcOf.get(l.recordId) || (l.ghost && /^每日新名單/.test(String(l.ghostSrc || '')) ? 'fresh' : 'main')] += 1;
     });
     /*
      * 版本 597：每月出門幾次，照約的那天算、同一組同一天算一次（跟名單頁本週／本月同一個算法）：
@@ -12794,7 +12798,7 @@ export default {
     const longTrack = { n: 0, byReason: {} };
     views.forEach((v) => { if (!v.longTrack) return; longTrack.n += 1; const k = LONG_REASONS[v.longTrack.reason][0]; longTrack.byReason[k] = (longTrack.byReason[k] || 0) + 1; });
     const askRefByMonth = {};
-    state.logs.forEach((l) => {
+    statLogs().forEach((l) => {
       if (!l.askRef) return;
       const mo = month(l.date); if (!mo) return;
       const o = askRefByMonth[mo] || (askRefByMonth[mo] = { no: 0, asked: 0, gave: 0 });
@@ -12944,11 +12948,12 @@ export default {
 
   async function reload() {   // 同步拉下來、匯入後都走這條把名單重讀進來；window.reloadRecords 給測試模擬「別台裝置同步下來」
     touch();
-    const [records, logs, states] = await Promise.all([
-      window.Store.allRecords(), window.Store.allLogs(), window.Store.allStates(),
+    const [records, raw, states] = await Promise.all([
+      window.Store.allRecords(), window.Store.rawLogs(), window.Store.allStates(),
     ]);
     state.records = records;
-    state.logs = logs;
+    state.logs = raw.filter((l) => !l.ghost);
+    state.ghosts = raw.filter((l) => l.ghost);
     state.userStates = new Map(states.map((s) => [s.recordId, s]));
     await refreshDeleted();
   }
