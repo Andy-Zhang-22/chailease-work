@@ -13,6 +13,7 @@
 #   deals ＝使用者給的成交客戶補記成交日（版本 493）；檔案是 [{ taxId, dealWon: 'YYYY-MM-DD', note }]（note＝來源與用途，版本 497 寫進訪談內容；channel＝怎麼來的，版本 501，代號或中文都可以），只動名單上已經有的那幾家的成交日
 #   web   ＝新名單上網查到在做什麼（版本 496）併進設定 web-check；檔案是 [{ taxId, ok, what, opener, src: [https 網址], why: 沒資料｜讀不到｜分不清 }]，查不到的每日新名單跳過
 #           Claude 每天晚上的排程任務自己跑（使用者 2026/12/06 要每天查新名單），不用等使用者開口
+#   brief ＝名單逐家整理的通話重點（版本 616）整份換進設定 call-brief；檔案是 [{ id: 名單 id, v, when, why, stuck, opener, boss, bw }]，只在詳細頁顯示
 # 先 mode=report 空跑看家數，再 write。使用者開口才用。
 name: 名單放進使用者的資料（經雲端硬碟暫存檔）
 
@@ -26,10 +27,10 @@ on:
         type: choice
         options: [report, write]
       kind:
-        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話；deals＝補記成交日；web＝新名單上網查到在做什麼'
+        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話；deals＝補記成交日；web＝新名單上網查到在做什麼；brief＝通話重點'
         required: true
         type: choice
-        options: [import, queue, phones, deals, web]
+        options: [import, queue, phones, deals, web, brief]
       file_id:
         description: '雲端硬碟暫存檔的 id'
         required: true
@@ -120,6 +121,8 @@ jobs:
               node tools/feed-drive.mjs --mode "$MODE" --deals list.json ;;
             web)
               node tools/feed-drive.mjs --mode "$MODE" --web-check list.json ;;
+            brief)
+              node tools/feed-drive.mjs --mode "$MODE" --call-brief list.json ;;
             *) echo "不認得的 kind：$KIND"; exit 1 ;;
           esac
 

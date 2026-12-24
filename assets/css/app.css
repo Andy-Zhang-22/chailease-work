@@ -2292,7 +2292,16 @@ html.is-still .feel-top { display: none; }
 
 /* 七、底下的提示改成海報字條（方的、深紫框、偏移色塊） */
 .toast { border-radius: 0; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); font-weight: 700; }
-/* 版本 613：標案條件與估算預設收著，這顆點了才展開 */
+/* 通話重點（版本 616）：詳細頁上方一張小卡，打之前看 */
+.call-brief { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border); border-left: 5px solid var(--accent); border-radius: var(--radius); background: var(--surface); line-height: 1.55; }
+.call-brief p { margin: 2px 0; overflow-wrap: anywhere; }
+.call-brief-cap { font-weight: 700; }
+.call-brief-v { display: inline-block; padding: 0 8px; border-radius: 999px; font-weight: 700; background: #e7e2da; color: #3b2f2f; }
+.call-brief-v0 { background: var(--accent); color: #fff; }
+.call-brief-v1 { background: #f6d98a; }
+.call-brief-v4 { background: #bfe3c6; }
+.call-brief-foot { font-size: 12px; }
+/* 版本 619：標案條件與估算預設收著，這顆點了才展開 */
 .award-terms-more { margin: 2px 0 6px; }
 .award-terms-more:has(.award-terms-toggle[hidden]) { display: none; }
 .award-terms-toggle { background: none; border: 0; box-shadow: none; clip-path: none; padding: 6px 0; min-height: 32px; color: var(--primary); font-weight: 600; cursor: pointer; font-size: 14px; font-family: inherit; }
