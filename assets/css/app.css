@@ -2203,3 +2203,13 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .no-motion .ticker-lane[aria-hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } .ticker-win { overflow-x: auto; scrollbar-width: none; } .ticker-lane[aria-hidden] { display: none; } .ticker-dot { animation: none; } }
 @media print { .ticker { display: none; } }
+
+/* 通話重點（版本 616）：詳細頁上方一張小卡，打之前看 */
+.call-brief { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border); border-left: 5px solid var(--accent); border-radius: var(--radius); background: var(--surface); line-height: 1.55; }
+.call-brief p { margin: 2px 0; overflow-wrap: anywhere; }
+.call-brief-cap { font-weight: 700; }
+.call-brief-v { display: inline-block; padding: 0 8px; border-radius: 999px; font-weight: 700; background: #e7e2da; color: #3b2f2f; }
+.call-brief-v0 { background: var(--accent); color: #fff; }
+.call-brief-v1 { background: #f6d98a; }
+.call-brief-v4 { background: #bfe3c6; }
+.call-brief-foot { font-size: 12px; }
