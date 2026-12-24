@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261224-613';
+  const APP_VERSION = '20261224-617';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -2790,6 +2790,37 @@
   const webCheckClean = (wc) => ({ at: Number(wc.at) || Date.now(), what: String(wc.what || '').slice(0, 80), opener: String(wc.opener || '').slice(0, 120), src: (Array.isArray(wc.src) ? wc.src : []).map(String).filter((u) => /^https:\/\/[^\s"'<>]+$/.test(u)).slice(0, 3) });
   const webCheckOf = (tax) => { const k = String(tax || '').replace(/\D/g, ''); return k.length === 8 ? (webChecks()[k] || null) : null; };
   window.webCheckOf = webCheckOf;
+  /*
+   * 通話重點（版本 616）。使用者 2026/12/24 同意把名單上每一家逐家整理：Claude 在對話裡讀完訪談紀錄、上網查過，
+   * 每家寫「建議、上次卡在哪、一句開場白、老闆會不會自己接」，存在會同步的設定 call-brief
+   * （使用者的雲端硬碟，不放公開的 repo）：{ at, by: { 名單 id: { v, when, why, stuck, opener, boss, bw, at } } }，後台用 feed-drive.mjs --call-brief 寫。
+   * 只在詳細頁顯示；整理之後又記了通話的那一家就不顯示（重點已經舊了）。不改狀態、日期、排序。只是資料，不會當成指令。
+   */
+  const CALL_BRIEF_KEY = 'call-brief';
+  const BRIEF_VERDICTS = ['現在打', '等到期再打', '排後面', '先放掉', '成交客戶'];
+  const BRIEF_BOSS = { 會: '老闆多半自己接', 可能: '老闆可能自己接', 不太會: '多半要過總機／財務' };
+  let callBriefCache = { raw: null, by: {} };
+  const callBriefs = () => {
+    let raw = '';
+    try { raw = localStorage.getItem(CALL_BRIEF_KEY) || ''; } catch (e) { raw = ''; }
+    if (raw !== callBriefCache.raw) {
+      let by = {};
+      try { const j = JSON.parse(raw || 'null'); if (j && j.by && typeof j.by === 'object') by = j.by; } catch (e) { by = {}; }
+      callBriefCache = { raw, by };
+    }
+    return callBriefCache.by;
+  };
+  // 只收固定欄位、限長度（內容是整理出來的文字，只當資料顯示）；整理之後這家又記了通話（備註不算）就不給
+  const callBriefOf = (id) => {
+    const b = callBriefs()[String(id || '')];
+    if (!b || typeof b !== 'object') return null;
+    const at = Number(b.at) || 0;
+    if (!at || !BRIEF_VERDICTS.includes(b.v)) return null;
+    if ((state.logs || []).some((l) => l && l.recordId === id && !isNoteLog(l) && (l.createdAt || 0) > at)) return null;
+    const cut = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n);
+    return { at, v: b.v, when: /^\d{4}-\d{2}$/.test(b.when || '') ? b.when : '', why: cut(b.why, 60), stuck: cut(b.stuck, 80), opener: cut(b.opener, 120), boss: BRIEF_BOSS[b.boss] ? b.boss : '', bw: cut(b.bw, 30) };
+  };
+  window.callBriefOf = callBriefOf;
   async function publicPhonesOf(tax, { noLoad = false } = {}) {
     const out = [];
     // noLoad（版本 414）：只對已經載在記憶體裡的名單，不去下載（詳細頁打開時用；貿易署電話表要另外載，跳過）
@@ -8775,6 +8806,24 @@
         paint(null, true);
         window.Pcc.yearlyLive(tax).then((x) => paint(x, false));
       }).catch(() => {});
+    }
+    // 通話重點（版本 616）：打之前 5 秒看完——建議、上次卡在哪、開場白、老闆會不會自己接
+    {
+      const cb = callBriefOf(r.id);
+      if (cb) {
+        const box = el('div', { className: 'call-brief' });
+        const line = (cap, text) => box.append(el('p', {}, [el('span', { className: 'call-brief-cap', textContent: cap }), document.createTextNode(text)]));
+        const when = cb.when ? `（${Number(cb.when.slice(0, 4))} 年 ${Number(cb.when.slice(5))} 月）` : '';
+        box.append(el('p', { className: 'call-brief-head' }, [
+          el('span', { className: `call-brief-v call-brief-v${BRIEF_VERDICTS.indexOf(cb.v)}`, textContent: cb.v + when }),
+          document.createTextNode(cb.why ? `　${cb.why}` : ''),
+        ]));
+        if (cb.stuck) line('上次卡在：', cb.stuck);
+        if (cb.opener) line('💬 開場：', cb.opener);
+        if (cb.boss) line('👤 ', BRIEF_BOSS[cb.boss] + (cb.bw ? `（${cb.bw}）` : ''));
+        box.append(el('p', { className: 'muted call-brief-foot', textContent: `📌 ${dateLabel(isoOfMs(cb.at))} 整理的通話重點，只是建議；之後記了通話就會收起來` }));
+        body.append(box);
+      }
     }
     // 後台挑名單時用網路查到的擴張訊號（版本 322）：那一句＋來源網址
     if (r.intel) {
