@@ -1,0 +1,185 @@
+/*
+ * 精品感（版本 634；使用者 2026/12/24 看了版本 633：「我覺得現在的系統風格不錯，我還想要有點精品感，可以怎麼調整」）
+ *
+ * 不換風格：熱帶海報插畫、夕陽頁首、三格海報、特效、儀式感、吉祥物照片、亮底都照舊。接在 luxe.css 後面，往精品品牌的做工收：
+ *  1. 顏色收斂：介面本身只剩深梅紫（字、主要按鈕）＋香檳金細線點綴，夕陽漸層只留在頁首與插畫；粉紅、橘色從按鈕與標籤退下來。
+ *  2. 襯線標題：中文標題用 Noto Serif TC、大數字用 Playfair Display，字距拉開；內文照舊黑體，粗細對比拉大。
+ *  3. 香檳金細線：面板、卡片、分頁底線、今天標籤、日期格的框都是 1px 的淡金線。
+ *  4. 更多留白、更淡更細的陰影；動態放慢（0.35 秒、緩出）。
+ * 效能與 luxe.css 同一套規矩：不掛新背景圖在會捲的面板、不用 backdrop-filter／mix-blend-mode、動態只動 transform／opacity。
+ * 只動外觀，不動資料、計算、排序與每日新名單的挑法。
+ */
+:root {
+  --bq-ink: #221335;
+  --bq-ink-2: #5d5168;
+  --bq-ink-3: #948a9c;
+  --bq-gold: #a8834e;
+  --bq-gold-2: #cfb07c;
+  --bq-gold-line: rgba(168, 131, 78, .30);
+  --bq-gold-line-2: rgba(168, 131, 78, .52);
+  --bq-ivory: #fdfbf7;
+  --bq-serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  --bq-num: "Playfair Display", "Noto Serif TC", Georgia, serif;
+  --bq-s1: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 1px 2px rgba(34, 19, 53, .04), 0 10px 26px -22px rgba(34, 19, 53, .45);
+  --bq-s2: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 2px 4px rgba(34, 19, 53, .04), 0 18px 40px -26px rgba(34, 19, 53, .5);
+  --bq-ease: cubic-bezier(.25, .7, .2, 1);
+  --lx-ink: var(--bq-ink);
+  --lx-ink-2: var(--bq-ink-2);
+  --lx-ink-3: var(--bq-ink-3);
+}
+
+/* ---------- 底：象牙白，夕陽霧面退成很淡的暖光 ---------- */
+body { background: #faf6f0; }
+body::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .13 0 0 0 0 .08 0 0 0 0 .2 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(1200px 640px at 10% -10%, rgba(255, 214, 170, .30), transparent 62%),
+    radial-gradient(900px 620px at 100% 0%, rgba(240, 200, 215, .20), transparent 60%),
+    linear-gradient(180deg, #fcf8f2 0%, #faf6f0 60%, #f7f2ec 100%);
+}
+
+/* ---------- 字：襯線標題、大數字 ---------- */
+h1, h2, h3, .remind-head .remind-title, .cal-agenda h3, .detail-head h2, .modal h2, .drawer-panel > h2, #editorBody h2, .clear-title, .vg-label {
+  font-family: var(--bq-serif); font-weight: 700; letter-spacing: .08em; color: var(--bq-ink);
+}
+.brand h1 { font-family: var(--bq-serif); font-weight: 700; letter-spacing: .1em; }
+.remind-head .remind-title { font-size: 24px; padding-bottom: 14px; background: linear-gradient(90deg, var(--bq-gold), var(--bq-gold-2)) left bottom / 42px 1.5px no-repeat; }
+.remind-name::before { font-family: var(--bq-num); font-weight: 600; font-size: 13px; color: var(--bq-gold); background: none; -webkit-background-clip: border-box; background-clip: border-box; letter-spacing: .06em; }
+.remind-name, .card-name { letter-spacing: .05em; }
+.card-name { font-weight: 700; }
+.hud-txt b, .vg-count b, .dp-owner b { font-family: var(--bq-num); font-weight: 700; letter-spacing: 0; }
+.hud-txt small { font-family: var(--bq-serif); letter-spacing: .22em; font-weight: 600; color: #f3dcab; }
+.vg-count b { color: var(--bq-ink); background: none; -webkit-background-clip: border-box; background-clip: border-box; }
+.dp-owner b { letter-spacing: .08em; }
+.detail-poster small { color: var(--bq-gold); letter-spacing: .2em; }
+
+/* ---------- 分頁：香檳金底線 ---------- */
+.tabs { background: var(--art-tabs) right 14px bottom / auto 44px no-repeat, rgba(252, 248, 242, .97); border-bottom: 1px solid var(--bq-gold-line); box-shadow: none; }
+@media (max-width: 600px) { .tabs { background: var(--art-island) right 4px bottom / auto 34px no-repeat, rgba(252, 248, 242, .97); } }
+.tab { letter-spacing: .1em; font-weight: 600; color: var(--bq-ink-3); transition: color .35s var(--bq-ease); }
+.tab.is-active { color: var(--bq-ink); font-weight: 700; }
+.tab::after { height: 2px; border-radius: 0; background: linear-gradient(90deg, var(--bq-gold), var(--bq-gold-2)); transition: transform .45s var(--bq-ease); }
+.pill, .tab.is-active .pill { background: transparent; color: var(--bq-gold); border: 1px solid var(--bq-gold-line-2); font-family: var(--bq-num); font-weight: 600; line-height: 1.45; }
+.tab.is-active .pill { background: var(--bq-ink); color: #f3dcab; border-color: var(--bq-ink); }
+
+/* ---------- 面板、卡片：香檳金細線＋很淡的陰影＋多一點留白 ---------- */
+.remind-bar, .visit-goal, .depart-bar, .opp-bar, .leads-filters, .rule-card, .cal-row, .day-clear, .load-scene, .ticker {
+  border-color: var(--bq-gold-line); background-color: var(--bq-ivory); box-shadow: var(--bq-s1);
+}
+@media (max-width: 600px) { .remind-bar, .visit-goal, .depart-bar, .opp-bar, .leads-filters, .rule-card, .cal-row, .day-clear { box-shadow: var(--bq-s1); } }
+.remind-bar { padding: 24px 28px 12px; }
+.visit-goal { padding-left: 24px; padding-right: 24px; }
+@media (max-width: 600px) { .remind-bar { padding: 20px 18px 8px; } }
+.remind-bar.is-due { box-shadow: inset 3px 0 0 #b4505e, var(--bq-s1); }
+.depart-bar { box-shadow: inset 3px 0 0 var(--bq-gold-2), var(--bq-s1); }
+.remind-row { border-top-color: rgba(168, 131, 78, .16); padding-top: 13px; padding-bottom: 13px; }
+.remind-row:hover { background: rgba(207, 176, 124, .08); }
+.cards { gap: 14px; }
+.card { border-color: rgba(168, 131, 78, .22); background-color: #fffefb; box-shadow: var(--bq-s1); padding-top: 18px; padding-bottom: 18px; transition: transform .45s var(--bq-ease), box-shadow .45s var(--bq-ease), border-color .35s; }
+.card.is-due { --lx-edge: var(--bq-gold-2); }
+.card.is-overdue { --lx-edge: #b4505e; }
+.card:has(> .card-top > .out-meeting) { --lx-edge: var(--bq-gold); }
+.card::before { width: 2px; left: 10px; }
+@media (hover: hover) {
+  .card:hover, .card:has(> .card-top > .badge-chance-yes):hover { border-color: var(--bq-gold-line-2); box-shadow: var(--bq-s2); transform: translateY(-1px); }
+}
+
+/* ---------- 三格海報：金色細框取代彩色光暈 ---------- */
+.hud { box-shadow: 0 0 0 1px rgba(207, 176, 124, .7), 0 0 0 5px rgba(253, 251, 247, .9), 0 0 0 6px var(--bq-gold-line), 0 22px 44px -28px rgba(34, 19, 53, .6); }
+@media (max-width: 600px) { .hud { box-shadow: 0 0 0 1px rgba(207, 176, 124, .7), 0 18px 36px -24px rgba(34, 19, 53, .6); } }
+.hud-txt b { text-shadow: 0 2px 16px rgba(20, 5, 40, .5); }
+
+/* ---------- 跑馬燈 ---------- */
+.ticker-tag { background: var(--bq-ink); color: #f3dcab; letter-spacing: .16em; }
+.ticker-tag b { font-family: var(--bq-serif); text-shadow: none; }
+.ticker-dot { background: #f3dcab; box-shadow: 0 0 0 2px rgba(243, 220, 171, .35); }
+.ticker-item { font-weight: 500; letter-spacing: .04em; }
+.ticker-item::before { content: "◆"; color: var(--bq-gold-2); font-size: 8px; }
+.ticker-win::before { background: linear-gradient(90deg, var(--bq-ivory), rgba(253, 251, 247, 0)); }
+.ticker-win::after { background: linear-gradient(270deg, var(--bq-ivory), rgba(253, 251, 247, 0)); }
+
+/* ---------- 按鈕：深梅紫主色＋香檳金細線 ---------- */
+.btn, .btn:not(.btn-ghost), .chip, .tel, .remind-tel {
+  transition: transform .3s var(--bq-ease), box-shadow .35s var(--bq-ease), background-color .35s var(--bq-ease), border-color .35s, color .35s;
+}
+.btn:not(.btn-ghost) { border-color: var(--bq-gold-line); color: var(--bq-ink); letter-spacing: .05em; font-weight: 600; box-shadow: 0 1px 2px rgba(34, 19, 53, .05); }
+.btn:not(.btn-ghost):hover { border-color: var(--bq-gold-line-2); box-shadow: 0 8px 18px -14px rgba(34, 19, 53, .55); }
+.btn-primary:not(.btn-ghost), .btn-primary:not(.btn-ghost):hover {
+  background: var(--bq-ink); background-size: auto; color: #fbf1dc; border-color: var(--bq-ink); letter-spacing: .1em; filter: none;
+  box-shadow: inset 0 0 0 1px rgba(207, 176, 124, .45), 0 10px 22px -14px rgba(34, 19, 53, .8);
+}
+.btn-primary:not(.btn-ghost):hover { background: #33204a; }
+.topbar .btn-primary:not(.btn-ghost), .topbar .btn-primary:not(.btn-ghost):hover { background: #fffdf8; color: var(--bq-ink); border-color: transparent; letter-spacing: .12em; font-family: var(--bq-serif); font-weight: 700; box-shadow: inset 0 0 0 1px rgba(207, 176, 124, .7), 0 10px 22px -12px rgba(40, 10, 60, .6); }
+.btn.danger, .btn.danger:not(.btn-ghost) { color: #9e3444; border-color: rgba(158, 52, 68, .28); background: #fffafa; }
+.btn.is-on { background: var(--bq-ink); border-color: var(--bq-ink); color: #fbf1dc; }
+.btn-done, .btn-done:not(.btn-ghost) { color: #2d6b62; background: #f3f8f6; border-color: rgba(45, 107, 98, .26) !important; }
+.chance-is-yes:not(.is-on) { color: #2d6b62; background: #f3f8f6; border-color: rgba(45, 107, 98, .26); }
+.watch-btn:not(.is-on) { color: #5a4380; background: #f7f4fb; border-color: rgba(90, 67, 128, .24); }
+.mail-btn { color: #8a5a2b; background: #fdf8f1; border-color: var(--bq-gold-line); }
+.btn:focus-visible, .chip:focus-visible, .tel:focus-visible, .remind-tel:focus-visible, .tab:focus-visible { outline: 2px solid var(--bq-gold-2); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--bq-gold) !important; box-shadow: 0 0 0 4px rgba(207, 176, 124, .22); }
+.chip, .chip:not(.btn-ghost) { border-color: var(--bq-gold-line); color: var(--bq-ink-2); letter-spacing: .04em; }
+.chip[aria-pressed="true"], .chip[aria-pressed="true"]:hover { background: var(--bq-ink); border-color: var(--bq-ink); color: #fbf1dc; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn-primary:not(.btn-ghost) { background-size: auto; }
+}
+
+/* 電話鈕：白底深梅紫字＋金細線，滑過變深梅紫 */
+.tel, .remind-tel { background: #fffefb; color: var(--bq-ink); border: 1px solid var(--bq-gold-line-2); letter-spacing: .06em; font-weight: 600; box-shadow: 0 1px 2px rgba(34, 19, 53, .05); }
+.tel .ic, .remind-tel .ic { color: var(--bq-gold); }
+.tel:hover, .remind-tel:hover { background: var(--bq-ink); color: #fbf1dc; border-color: var(--bq-ink); box-shadow: 0 10px 22px -14px rgba(34, 19, 53, .8); }
+.tel:hover .ic, .remind-tel:hover .ic { color: #f3dcab; }
+
+/* ---------- 標籤：細、淡、字距 ---------- */
+.badge { font-weight: 500; letter-spacing: .05em; padding: 0 9px; }
+.badge.out-meeting, .badge.out-interested { background: #fbf5ea; border-color: var(--bq-gold-line-2); color: #7d5a26; }
+.badge.badge-chance-yes { background: #2d6b62; border-color: #2d6b62; }
+.remind-row.is-today .remind-time { background: transparent; color: var(--bq-gold); border: 1px solid var(--bq-gold-line-2); box-shadow: none; font-weight: 600; letter-spacing: .18em; }
+.vg-left { background: transparent; color: var(--bq-gold); border: 1px solid var(--bq-gold-line-2); box-shadow: none; font-family: var(--bq-serif); letter-spacing: .14em; }
+.visit-goal.is-met .vg-left { background: #2d6b62; color: #fff; border-color: #2d6b62; }
+.vg-track { height: 6px; background: rgba(168, 131, 78, .12); }
+.vg-booked { background: repeating-linear-gradient(135deg, rgba(207, 176, 124, .55) 0 5px, rgba(207, 176, 124, .25) 5px 10px); }
+
+/* 今天要打的公路：金線 */
+.road-lane { border-bottom: 1px solid var(--bq-gold-line-2); background: repeating-linear-gradient(90deg, rgba(168, 131, 78, .25) 0 6px, transparent 6px 14px) left 17px / 100% 1px no-repeat; }
+.road-fill { height: 1.5px; bottom: -1.5px; background: linear-gradient(90deg, var(--bq-gold), var(--bq-gold-2)); }
+.road-txt { letter-spacing: .06em; }
+
+/* ---------- 詳細頁 ---------- */
+.drawer-backdrop { background: rgba(34, 19, 53, .28); }
+.drawer-panel { background-color: var(--bq-ivory); box-shadow: -1px 0 0 var(--bq-gold-line), -40px 0 70px -40px rgba(34, 19, 53, .45); }
+.drawer-close { border-color: var(--bq-gold-line-2); color: var(--bq-ink); transition: transform .45s var(--bq-ease), box-shadow .35s; }
+.detail-poster { border-color: var(--bq-gold-line) !important; box-shadow: var(--bq-s1) !important; }
+.dp-owner { border-right-color: var(--bq-gold-line); }
+.drawer .detail-grid > dt, .drawer .detail-grid > dd { border-bottom-color: rgba(168, 131, 78, .22); padding-top: 9px; padding-bottom: 9px; }
+.drawer .detail-grid > dt { color: var(--bq-gold); font-weight: 600; letter-spacing: .14em; font-size: 12px; }
+.drawer .detail-section h3 { letter-spacing: .1em; }
+.drawer .detail-section h3::before { width: 14px; height: 1.5px; border-radius: 0; background: var(--bq-gold); vertical-align: 4px; }
+.call-brief { border-color: var(--bq-gold-line); box-shadow: inset 2px 0 0 var(--bq-gold-2), var(--bq-s1); }
+.modal { border-color: var(--bq-gold-line); box-shadow: var(--bq-s2); background-color: var(--bq-ivory); }
+
+/* ---------- 行事曆 ---------- */
+.cal-day { border-color: rgba(168, 131, 78, .2); transition: box-shadow .35s var(--bq-ease), border-color .35s; }
+.cal-day:hover { border-color: var(--bq-gold-line-2); box-shadow: var(--bq-s1); }
+.cal-day.is-today { box-shadow: 0 0 0 1.5px var(--bq-gold), var(--bq-s1); }
+.cal-day.is-sel { background-color: #fcf7ee; border-color: var(--bq-gold-line-2); box-shadow: 0 0 0 1.5px var(--bq-ink); }
+.cal-day.is-today.is-sel { box-shadow: 0 0 0 1.5px var(--bq-gold), 0 0 0 4px rgba(34, 19, 53, .12); }
+.jr-card, .desk-card { border-color: var(--bq-gold-line) !important; box-shadow: var(--bq-s1) !important; }
+
+/* ---------- 提示、新貼紙、回頂端 ---------- */
+.toast { background: rgba(34, 19, 53, .95); color: #fbf1dc; letter-spacing: .05em; font-weight: 500; box-shadow: inset 0 0 0 1px rgba(207, 176, 124, .4), 0 20px 44px -18px rgba(34, 19, 53, .7); }
+.fx-newsticker { border-color: var(--bq-gold-line-2); background: rgba(253, 251, 247, .98); box-shadow: var(--bq-s2); }
+.fx-newsticker b { color: var(--bq-ink); font-family: var(--bq-serif); letter-spacing: .1em; }
+.feel-top { border-color: var(--bq-gold-line-2); box-shadow: var(--bq-s2); }
+.mascot.is-empty span { border-color: var(--bq-gold-line-2); letter-spacing: .06em; }
+
+/* 選取與捲軸 */
+::selection { background: rgba(207, 176, 124, .35); color: var(--bq-ink); }
+::-webkit-scrollbar-thumb { background-color: rgba(168, 131, 78, .35); }
+* { scrollbar-color: rgba(168, 131, 78, .4) transparent; }
+
+/* 三格海報滑過的光：改成香檳色，慢一點 */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hud-cell::before { background: linear-gradient(100deg, transparent 0%, rgba(243, 220, 171, .22) 50%, transparent 100%); }
+  .hud-cell:hover::before { transition: transform 1.4s var(--bq-ease), opacity .3s; }
+}
