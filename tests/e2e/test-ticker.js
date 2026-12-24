@@ -67,6 +67,11 @@ const SEED=[mk('1','甲山拜訪有限公司'),mk('2','乙水回撥有限公司'
  chk(/丙火趁熱/.test(await pg.textContent('#drawerBody h2')), '點熱客戶那則就開那家的詳細頁');
  chk(await pg.evaluate(()=>document.documentElement.classList.contains('is-still') && getComputedStyle(document.querySelector('#ticker .ticker-track')).animationPlayState==='paused'), '詳細頁開著時跑馬燈停住');
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
+ // 寬螢幕並排（版本 611）：左右兩欄時跑馬燈也在最上面、橫跨兩欄（之前被格線排到兩欄下面）
+ await pg.setViewportSize({ width:1600, height:900 }); await pg.evaluate(()=>window.scrollTo(0,0)); await pg.waitForTimeout(200);
+ const w=await pg.evaluate(()=>{ const r=(s)=>document.querySelector(s).getBoundingClientRect(); const k=r('#ticker'),h=r('#hudBar'),m=r('#remindBar'),p=r('#paneList');
+   return { grid:getComputedStyle(document.querySelector('#paneList')).display, kb:Math.round(k.bottom), ht:Math.round(h.top), mt:Math.round(m.top), side:m.left>h.right, full:Math.round(k.width)>=Math.round(p.width)-1, kt:Math.round(k.top), vh:innerHeight }; });
+ chk(w.grid==='grid' && w.side && w.kb<=w.ht && w.kb<=w.mt && w.full && w.kt<w.vh/3, `寬螢幕並排時跑馬燈在兩欄上面、不用捲就看得到：${JSON.stringify(w)}`);
  // 手機：不撐破版面
  await pg.setViewportSize({ width:390, height:844 }); await pg.mouse.move(5,800); await pg.waitForTimeout(200);
  const m=await pg.evaluate(()=>{ const k=document.querySelector('#ticker').getBoundingClientRect(); return { w:k.width, right:k.right, sw:document.documentElement.scrollWidth, h:k.height }; });
