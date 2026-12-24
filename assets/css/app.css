@@ -2203,3 +2203,8 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .no-motion .ticker-lane[aria-hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } .ticker-win { overflow-x: auto; scrollbar-width: none; } .ticker-lane[aria-hidden] { display: none; } .ticker-dot { animation: none; } }
 @media print { .ticker { display: none; } }
+
+/* 版本 612：標案條件與估算預設收著，這顆點了才展開 */
+.award-terms-more { margin: 2px 0 6px; }
+.award-terms-more:has(.award-terms-toggle[hidden]) { display: none; }
+.award-terms-toggle { background: none; border: 0; box-shadow: none; clip-path: none; padding: 6px 0; min-height: 32px; color: var(--primary); font-weight: 600; cursor: pointer; font-size: 14px; font-family: inherit; }
