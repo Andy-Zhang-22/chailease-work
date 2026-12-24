@@ -22,7 +22,8 @@
   // 用 Gmail 寄應備資料清單（版本 607，mail.js）：開了才多要 gmail.send（只能寄，不能讀信）
   const MAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
   const EXTRA = [['gcal-on', CAL_SCOPE], ['gmail-on', MAIL_SCOPE]];
-  const flagOn = (k) => { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } };
+  // 版本 625：gcal-on 跟著雲端同步（一台接上、每台都寫）；「這台不要寫」另外記在 gcal-on-not-here
+  const flagOn = (k) => { try { return localStorage.getItem(k) === '1' && !localStorage.getItem(`${k}-not-here`); } catch (e) { return false; } };
   const extraScopes = () => EXTRA.filter(([k]) => flagOn(k)).map(([, sc]) => sc);
   const scopeNow = () => [SCOPE, ...extraScopes()].join(' ');
 
@@ -442,7 +443,8 @@
             accessToken = res.access_token;
             tokenScope = String(res.scope || '');
             // 要了沒給（同意畫面上沒勾日曆／Gmail）：那個功能在這台先關掉，免得每次同步都重要一次
-            EXTRA.forEach(([k, sc]) => { if (flagOn(k) && !tokenScope.split(/\s+/).includes(sc)) { try { localStorage.removeItem(k); } catch (e) { /* 無痕 */ } } });
+            // 日曆的開關是同步設定，不能在這台刪掉（會同步回來又再要一次）：改記「這台拿不到」（'2'），畫面上會提醒（版本 625）
+            EXTRA.forEach(([k, sc]) => { if (flagOn(k) && !tokenScope.split(/\s+/).includes(sc)) { try { if (k === 'gcal-on') localStorage.setItem('gcal-on-not-here', '2'); else localStorage.removeItem(k); } catch (e) { /* 無痕 */ } } });
             tokenExpiry = Date.now() + (Number(res.expires_in || 3600) * 1000);
             resolve(accessToken);
           } else {
