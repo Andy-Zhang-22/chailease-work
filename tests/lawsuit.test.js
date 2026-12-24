@@ -158,7 +158,7 @@ test('版本 564：沒寫訴訟標的金額的裁定——起訴請求給付、�
   assert.match(a[2], /被 假丙水電有限公司 告要工程款，這份裁定沒寫金額$/);
 });
 
-test('版本 628：法院網站 503 時先快速重試兩次，再長等 30、60、120、300 秒；404 不長等；長等總額用完就放棄', async () => {
+test('版本 629：法院網站 503 時先快速重試兩次，再長等 30、60、120、300 秒；404 不長等；長等總額用完就放棄', async () => {
   const { retryWait, retryable, LONG_BUDGET_SEC } = await tool();
   const e503 = Object.assign(new Error('HTTP 503'), { status: 503 });
   const e404 = Object.assign(new Error('HTTP 404'), { status: 404 });
