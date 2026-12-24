@@ -18,6 +18,9 @@
 (function (global) {
   'use strict';
 
+  // 逾時設定：AbortSignal.timeout 在 iPhone 系統 16 以前沒有，沒有就不設逾時，不要整個查詢丟錯（版本 611）
+  const timeoutOpt = (ms) => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {});
+
   /*
    * 商工行政資料開放平臺的資料集。
    *
@@ -373,7 +376,7 @@
       return { ok: false, stage: 'url', message: `「${base}」不是合法的網址，要像 https://xxx.workers.dev 這樣。` };
     }
     try {
-      const res = await fetch(url.toString(), { signal: AbortSignal.timeout(15000) });
+      const res = await fetch(url.toString(), timeoutOpt(15000));
       const body = (await res.text()).slice(0, 300);
       if (res.status === 400 && body.includes('data.gcis.nat.gov.tw')) {
         return { ok: true, stage: 'alive', status: res.status, body,
@@ -397,7 +400,7 @@
   async function request(url) {
     const res = await fetch(url, {
       headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(20000),
+      ...timeoutOpt(20000),
     });
     const text = await res.text();
     const type = res.headers.get('content-type') || '(沒有 Content-Type)';

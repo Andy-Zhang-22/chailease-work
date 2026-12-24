@@ -148,6 +148,10 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  const st1=await pg.evaluate(()=>{ const r=document.documentElement; const d=(k)=>/@keyframes/.test(decodeURIComponent(r.style.getPropertyValue(k))); const a=document.querySelector('#hudBar .hud-art .fx-crab');
    return { still:r.classList.contains('is-still'), top:d('--art-top'), strip:d('--art-strip'), drawer:d('--art-drawer'), crab:a?getComputedStyle(a).animationPlayState:'', gutter:getComputedStyle(r).scrollbarGutter, over:getComputedStyle(document.querySelector('#drawer .drawer-panel')).overscrollBehaviorY }; });
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
+ // 版本 611：三格海報捲出畫面時動畫先停（省電、捲動不頓），捲回來才繼續——所以先確認捲走時是停的，再捲回最上面看恢復
+ const offNow=await pg.evaluate(async()=>{ window.scrollTo(0, document.body.scrollHeight); await new Promise((r)=>setTimeout(r,400)); const h=document.querySelector('#hudBar'); const gone=h.getBoundingClientRect().bottom<0;
+   const o={ gone, off:h.classList.contains('fx-off'), crab:getComputedStyle(h.querySelector('.hud-art .fx-crab')).animationPlayState }; window.scrollTo(0,0); await new Promise((r)=>setTimeout(r,400)); return { ...o, back:!h.classList.contains('fx-off') }; });
+ chk(!offNow.gone || (offNow.off && offNow.crab==='paused' && offNow.back), `三格海報捲出畫面就先停、捲回來繼續：${JSON.stringify(offNow)}`);
  const st2={ top:await kf('--art-top'), strip:await kf('--art-strip'), still:await pg.evaluate(()=>document.documentElement.classList.contains('is-still')), crab:await pg.evaluate(()=>getComputedStyle(document.querySelector('#hudBar .hud-art .fx-crab')).animationPlayState) };
  chk(st0.top && st0.strip && !st0.still && st1.still && !st1.top && !st1.strip && !st1.drawer && st1.crab==='paused' && st2.top && st2.strip && !st2.still && st2.crab==='running' && st1.gutter==='stable' && st1.over==='contain',
    `詳細頁打開時後面不動、詳細頁背景圖不動，關掉恢復；留捲軸位置、滑到底不帶後面：${JSON.stringify({st0,st1,st2})}`);

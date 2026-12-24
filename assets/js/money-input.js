@@ -20,7 +20,11 @@
   const toAscii = (s) => String(s == null ? '' : s)
     .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFF10 + 48))
     .replace(/[ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ]/g, (c) => IME_KEYS[c]);
-  const digits = (s) => toAscii(s).replace(/[^\d]/g, '');
+  /*
+   * 小數點以後不要（版本 611）：從 Excel 貼上「30,000.00」以前會變成 3,000,000（小數點被當雜字拿掉、兩個 0 留下來），
+   * 「12.5」變 125。金額欄都是整數仟元，小數點（半形、全形）後面的直接丟掉。
+   */
+  const digits = (s) => toAscii(s).replace(/[.．][\d\s]*$/, '').replace(/[^\d]/g, '');
   const fmt = (v) => {
     const d = digits(v === 0 ? '0' : v).replace(/^0+(?=\d)/, '');
     return d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '';
@@ -58,7 +62,7 @@
   }
 
   /*
-   * 版本 624（使用者 2026/12/24「這種要填入數字的欄位，我不想一直切換輸入法」）：不是金額的數字框也一樣處理。
+   * 版本 628（使用者 2026/12/24「這種要填入數字的欄位，我不想一直切換輸入法」）：不是金額的數字框也一樣處理。
    * - class `num-input`：只收數字、不加逗號（一天幾家、目標場數、期數）；加 `data-dec="1"` 可以打小數點（Spread）。
    * - 電話框（type="tel"）與分機（class `phone-ext`）：只把注音鍵位、全形數字換回半形，其他字（-、#、轉）照留。
    * 這兩種框上面常掛「改完就存、整塊重畫」的 onchange，所以送出組字的那一下失焦不讓它傳出去，等真的離開框再補一次 change。

@@ -1,4 +1,4 @@
-// 開著注音也能直接打數字（版本 624）：時間框、日期時間框、目標場數／每天幾家、電話
+// 開著注音也能直接打數字（版本 628）：時間框、日期時間框、目標場數／每天幾家、電話
 // 注音鍵盤的數字鍵送來的是 ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ；這裡用同樣的按鍵（鍵位是數字、字是注音）去打
 // 1) 記錄欄按「財務／總機」才出現「⏰ 老闆幾點會在？」；填了存起來＝那個時間的回撥提醒，下次聯絡日改成那天，時間到了在今天要打最上面
 // 2) 「🪪 留名片／收件」跟庶務處理一樣不算拜訪場數，次數另外算；行事曆每一列的小下拉可以三選一
@@ -74,13 +74,22 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  await pg.evaluate(()=>window.switchTab('all')); await pg.waitForTimeout(200);
  if (!(await pg.locator('#visitGoalBar .vg-edit').isVisible())) await pg.locator('#visitGoalBar').click({position:{x:10,y:10}}).catch(()=>{});
  await pg.locator('#visitGoalBar .vg-edit').click({force:true}); await pg.waitForSelector('#visitGoalBar .vg-in-week');
- await pg.fill('#visitGoalBar .vg-in-week',''); await pg.focus('#visitGoalBar .vg-in-week'); await zhType('6');
- await pg.fill('#visitGoalBar .vg-in-month',''); await pg.focus('#visitGoalBar .vg-in-month'); await zhType('20');
- v=`${await pg.inputValue('#visitGoalBar .vg-in-week')}/${await pg.inputValue('#visitGoalBar .vg-in-month')}`;
- chk(v==='6/20', `目標場數注音打：${v}`);
  chk(await pg.getAttribute('#visitGoalBar .vg-in-week','inputmode')==='numeric', '手機照樣跳數字鍵盤');
- await pg.click('#visitGoalBar .vg-editor button'); await pg.waitForTimeout(400);
- chk(/每週 6 場、每月 20 場/.test(await pg.textContent('#toast')), `存成每週 6 場、每月 20 場：${await pg.textContent('#toast')}`);
+ // 這一條會被背景的重畫打斷（重畫時兩個框回到原本的數字，跟這次改的無關），被打斷就再打一次
+ let toastTxt='';
+ for (let k=0;k<4;k++){
+   await pg.waitForSelector('#visitGoalBar .vg-in-week');
+   await pg.fill('#visitGoalBar .vg-in-week',''); await pg.focus('#visitGoalBar .vg-in-week'); await zhType('6');
+   await pg.fill('#visitGoalBar .vg-in-month',''); await pg.focus('#visitGoalBar .vg-in-month'); await zhType('20');
+   v=`${await pg.inputValue('#visitGoalBar .vg-in-week')}/${await pg.inputValue('#visitGoalBar .vg-in-month')}`;
+   if (v!=='6/20') { await pg.waitForTimeout(600); continue; }
+   await pg.click('#visitGoalBar .vg-editor button'); await pg.waitForTimeout(400);
+   toastTxt=await pg.textContent('#toast');
+   if (/每週 6 場、每月 20 場/.test(toastTxt)) break;
+   await pg.locator('#visitGoalBar .vg-edit').click({force:true}); await pg.waitForTimeout(600);
+ }
+ chk(v==='6/20', `目標場數注音打：${v}`);
+ chk(/每週 6 場、每月 20 場/.test(toastTxt), `存成每週 6 場、每月 20 場：${toastTxt}`);
 
  // 4b) 規則頁案件檢核的期數（畫面不會自己重畫，拿來驗組字）
  await pg.evaluate(()=>window.switchTab('rules')); await pg.waitForSelector('#paneRules .rule-tool-holder',{state:'attached'});

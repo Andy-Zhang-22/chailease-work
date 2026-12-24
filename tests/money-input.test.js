@@ -49,7 +49,15 @@ test('日期框格子順序照語系：英文是月/日/年（版本 542）', ()
   assert.equal(iso, '2026-07-01');
 });
 
-test('時間框注音打數字：12 小時制順便猜上午下午（版本 624）', () => {
+test('小數點以後不要：貼上 30,000.00 是 30,000，不是 3,000,000（版本 611）', () => {
+  assert.equal(MoneyInput.fmt('30,000.00'), '30,000');
+  assert.equal(MoneyInput.fmt('12.5'), '12');
+  assert.equal(MoneyInput.num({ value: '３０，０００．００' }), 30000);
+  assert.equal(MoneyInput.num('1,500.'), 1500);
+  assert.equal(MoneyInput.fmt('50,000'), '50,000');
+});
+
+test('時間框注音打數字：12 小時制順便猜上午下午（版本 628）', () => {
   const { DateIme } = loadModules(['date-ime']);
   const ZH = ['dayPeriod', 'hour', 'minute'];
   const run = (s, order, h12, seg = 0, v = '') => { const st = { seg, buf: '' }; for (const d of s) v = DateIme.typeTimeDigit(st, v, d, order, h12); return v; };
@@ -68,7 +76,7 @@ test('時間框注音打數字：12 小時制順便猜上午下午（版本 624�
   assert.equal(run('9', ['hour', 'minute'], false), '09:00');
 });
 
-test('不是金額的數字框：注音鍵位、全形換回數字，小數點只留一個（版本 624）', () => {
+test('不是金額的數字框：注音鍵位、全形換回數字，小數點只留一個（版本 628）', () => {
   assert.equal(MoneyInput.cleanNum('ㄅㄓ', false), '15');
   assert.equal(MoneyInput.cleanNum('１８場', false), '18');
   assert.equal(MoneyInput.cleanNum('ㄞㄡㄓ', true), '9.5');

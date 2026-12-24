@@ -228,7 +228,7 @@
     for (let i = 1; i < rows.length; i++) {
       const row = rows[i] || [];
       const cell = (k) => (idx[k] >= 0 ? String(row[idx[k]] || '').trim() : '');
-      const taxId = cell('taxId').replace(/\D/g, '');
+      const taxId = toHalfWidth(cell('taxId')).replace(/\D/g, '');
       const company = cell('company');
       if (!company) continue;
 
@@ -717,7 +717,7 @@
 
   const VALIDATORS = {
     taxId: (t) => {
-      const s = squash(t);
+      const s = squash(toHalfWidth(t));   // 全形數字（１２３…）先轉半形（版本 611：以前整格被當成沒填）
       if (!s || s.length > 24) return '';
       const m = s.match(/(?:^|[^\d])(\d{8})(?![\d])/);
       return m ? m[1] : '';
@@ -869,7 +869,13 @@
       if (out[field] !== undefined) continue;
       const idx = map[field];
       if (idx === undefined || used.has(idx)) continue;
-      const value = validate(field, cells[idx]);
+      let value = validate(field, cells[idx]);
+      /*
+       * 統編那一欄剛好是 7 個數字（版本 611）：Excel 把統編存成數字格，開頭的 0 會不見（01234567 → 1234567），
+       * 以前整格被當成沒填——去重只能比公司名、查不到商工登記，之後補上統編重匯還會換一個編號、紀錄脫鉤。
+       * 只在表頭對得上的統編欄才補 0；用內容猜欄位的時候不補（7 碼也可能是市話）。
+       */
+      if (!value && field === 'taxId' && /^\d{7}$/.test(squash(toHalfWidth(cells[idx])))) value = `0${squash(toHalfWidth(cells[idx]))}`;
       if (value) { out[field] = value; used.add(idx); }
     }
 
@@ -1470,7 +1476,7 @@
 
     const out = {};
     if (got.company) out.company = got.company;
-    if (got.taxId && /^\d{8}$/.test(got.taxId.replace(/\D/g, ''))) out.taxId = got.taxId.replace(/\D/g, '');
+    { const tx = toHalfWidth(got.taxId || '').replace(/\D/g, ''); if (/^\d{8}$/.test(tx)) out.taxId = tx; }
     if (got.owner) out.owner = got.owner;
     if (got.address) out.address = got.address;
     if (got.phone || got.mobile) out.phoneRaw = [got.phone, got.mobile].filter(Boolean).join(' / ');
