@@ -162,18 +162,43 @@ export function mergeCases(oldCases, fresh, todayIso, keepDays = KEEP_DAYS) {
 }
 
 // ───── 連線（帶 cookie）─────
+/*
+ * 版本 631：2026/12/21 第一次排程跑，法院網站一開始就整段回 HTTP 503，原本只快速重試兩次（等 3、6 秒，共約 10 秒）就放棄，
+ * 這週的訴訟清單沒出來。改成：任何錯誤照舊先快速重試兩次；還是 5xx、429、連不上或逾時，再等 30、60、120、300 秒試；
+ * 一次執行的長等合計最多 15 分鐘（全文一份一份抓，網站整個掛掉時不會每份都等 8 分鐘把 90 分鐘用完）。
+ * 404 這類網站明說沒有的不長等。長等用完還是失敗就照舊失敗，下一次排程用 45 天的區間補回。
+ */
+export const QUICK_WAITS = [3, 6];
+export const LONG_WAITS = [30, 60, 120, 300];
+export const LONG_BUDGET_SEC = 900;
+export function retryable(err) {
+  const s = err && err.status;
+  if (s == null) return !(err instanceof SyntaxError);
+  return s >= 500 || s === 429;
+}
+// 第 k 次失敗（從 0 起）後要等幾秒；null 表示不再試。budget 是這次執行還剩的長等秒數。
+export function retryWait(k, err, budget) {
+  if (k < QUICK_WAITS.length) return { sec: QUICK_WAITS[k], long: false };
+  if (!retryable(err)) return null;
+  const sec = LONG_WAITS[k - QUICK_WAITS.length];
+  if (sec == null || sec > budget) return null;
+  return { sec, long: true };
+}
 const jar = new Map();
+let longLeft = LONG_BUDGET_SEC;
 async function req(url, opt = {}) {
   for (let k = 0; ; k += 1) {
     try {
       const res = await fetch(url, { ...opt, redirect: 'follow', signal: AbortSignal.timeout(60000),
         headers: { 'User-Agent': UA, 'Accept-Language': 'zh-TW,zh;q=0.9', ...(jar.size ? { Cookie: [...jar].map(([a, b]) => `${a}=${b}`).join('; ') } : {}), ...(opt.headers || {}) } });
       (res.headers.getSetCookie ? res.headers.getSetCookie() : []).forEach((c) => { const m = c.match(/^([^=;]+)=([^;]*)/); if (m) jar.set(m[1], m[2]); });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) { const e = new Error(`HTTP ${res.status}`); e.status = res.status; throw e; }
       return await res.text();
     } catch (e) {
-      if (k >= 2) throw e;
-      await sleep(3000 * (k + 1));
+      const w = retryWait(k, e, longLeft);
+      if (!w) throw e;
+      if (w.long) { longLeft -= w.sec; console.log(`法院網站 ${e.message}，等 ${w.sec} 秒再試（長等還剩 ${longLeft} 秒）`); }
+      await sleep(w.sec * 1000);
     }
   }
 }

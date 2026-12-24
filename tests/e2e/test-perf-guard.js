@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=require('path').resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
 const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index.html':decodeURIComponent(rq.url.split('?')[0]));
- fs.readFile(f,(e,b)=>{if(e){rs.writeHead(404);return rs.end();}rs.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});rs.end(b);});}).listen(9972);
+ fs.readFile(f,(e,b)=>{if(e){rs.writeHead(404);return rs.end();}rs.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});rs.end(b);});}).listen(9982);
 const TODAY='2026-12-24';
 const mk=(i,o)=>Object.assign({id:`r${i}`,source:'A.csv',company:`範例${String(i).padStart(3,'0')}有限公司`,aliases:[],taxId:'',grade:'',founded:'2019',capital:'12,000',phoneRaw:'02-2222-3333',phones:[{digits:'0222223333',ext:'',note:''}],owner:'',keyman:'',industry:'',address:'新北市新莊區中正路100號',city:'新北市',district:'新莊區',notesRaw:'',timeline:[],lastDate:null,nextDate:null,addedDate:null,importedAt:1},o||{});
 (async()=>{
@@ -22,7 +22,7 @@ const mk=(i,o)=>Object.assign({id:`r${i}`,source:'A.csv',company:`範例${String
  let pccHits=0;
  await ctx.route('**/leads/**',(r)=>{ if(/leads\/pcc\/index\.json/.test(r.request().url())) pccHits+=1; return r.fulfill({status:404,body:''}); });
  const pg=await ctx.newPage(); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
- await pg.goto('http://localhost:9972/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
+ await pg.goto('http://localhost:9982/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
  await pg.evaluate(async({recs,today})=>{ await window.Store.saveRecords(recs); localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('leads-hunt','0'); localStorage.setItem('auto-rebalance','0');
    const now=Date.now(); for (let i=0;i<8;i+=1) await window.Store.setState({recordId:`r${i}`,nextDate:today,updatedAt:now,fieldAt:{nextDate:now}}); },
    {recs:Array.from({length:120},(_,i)=>mk(i)),today:TODAY});

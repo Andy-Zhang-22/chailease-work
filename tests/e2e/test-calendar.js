@@ -126,6 +126,10 @@ const SEED=[
  const sch=await pg.evaluate(async()=>{ const v=window.customerViews().find(v=>v.company==='今天打電話有限公司'); const l=(await window.Store.allLogs()).filter(l=>l.recordId==='3').sort((a,b)=>b.createdAt-a.createdAt)[0]; return {next:v.nextDate,outcome:v.outcome,text:l.text,meeting:l.meeting,md:l.meetingDate,dep:l.meetingDepart,arr:l.meetingArrive,date:l.date}; });
  chk(sch.next==='2026-10-08' && sch.outcome==='contacted' && sch.text==='帶設備融資方案' && sch.meeting && sch.md==='2026-10-08' && sch.dep==='10:00' && sch.arr==='10:30' && sch.date===TODAY, `記成一則勾了約到拜訪的紀錄、下次聯絡日改成那天：${JSON.stringify(sch)}`);
  chk((await evs('2026-10-05')).length===2, '今天格不會多出它（原本是電話；今天還是乙＋去過的己）');
+ // 版本 632：在行事曆排拜訪是自己排的事、不是一通電話——不算撥出，拜訪場數照算
+ const cnt=await pg.evaluate(async()=>{ const l=(await window.Store.allLogs()).filter(l=>l.recordId==='3').sort((a,b)=>b.createdAt-a.createdAt)[0]; const c=window.callStats([l]); return {kind:l.kind,dials:c.dials,talked:c.talked,meetings:c.meetings}; });
+ chk(cnt.kind==='note' && cnt.dials===0 && cnt.talked===0 && cnt.meetings===1, `行事曆排的拜訪不算一通電話、算一場約到拜訪：${JSON.stringify(cnt)}`);
+
  // 改期：10/8 → 10/14、時間改 14:00
  await pg.click('#paneCal .cal-row button:has-text("改期")'); await pg.waitForSelector('#editorBody h2'); await pg.waitForTimeout(100);
  chk(/改期：今天打電話有限公司/.test(await pg.textContent('#editorBody h2')) && (await pg.inputValue('#editorBody input[type="time"] >> nth=1'))==='10:30' && (await pg.locator('#editorBody input[type="search"]').count())===0, '改期對話框帶原本的時間、不用再挑客戶');

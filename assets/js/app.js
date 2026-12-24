@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261224-630';
+  const APP_VERSION = '20261224-632';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -801,7 +801,7 @@
       if (l.meetingArrive && sameDay.some((o) => rebook(o) && clockOf(o.createdAt) < l.meetingArrive)) return;
       const went = visitWent(l, ids) || (l.meetingDate === today && v.dueDoneOn === today);
       if (!went && l.meetingDate < today) {
-        const calls = later.filter((o) => !isNoteLog(o));
+        const calls = later.filter((o) => !isNoteLog(o) || o.meeting);   // 在行事曆直接改約的那則是備註，也要看
         const lastBefore = calls.filter((o) => (o.date || '') < l.meetingDate).pop();
         if (lastBefore && !lastBefore.meeting && typeof lastBefore.next === 'string' && lastBefore.next !== l.meetingDate) return;
         const firstAfter = calls.find((o) => (o.date || '') > l.meetingDate);
@@ -7404,8 +7404,9 @@
         } else {
           const text = (memo.value || '').trim() || `行事曆排${TRIP_KIND[trip].label} ${dateLabel(day)}`;
           const createdAt = Date.now();
-          // 庶務是自己排的事、不是一通電話：記成備註（kind note），不算通數
-          await window.Store.addLog({ recordId: picked.id, date: todayISO(), text, outcome: isErr() ? '' : 'contacted', createdAt, meeting: true, meetingDate: day, meetingDepart: depart.value || '', meetingArrive: arrive.value || '', ...(isErr() ? { errand: true, kind: 'note', ...(trip === 'card' ? { errandType: 'card' } : {}) } : {}) });
+          // 在行事曆排行程是自己排的事、不是一通電話：記成備註（kind note），不算通數。
+          // 版本 632：排拜訪也一樣（以前只有庶務這樣記，排拜訪會多算一通撥出、一通接通）；拜訪場數照算，洽談狀態照舊改成已聯絡
+          await window.Store.addLog({ recordId: picked.id, date: todayISO(), text, outcome: '', kind: 'note', createdAt, meeting: true, meetingDate: day, meetingDepart: depart.value || '', meetingArrive: arrive.value || '', ...(isErr() ? { errand: true, ...(trip === 'card' ? { errandType: 'card' } : {}) } : {}) });
           await saveState(picked.id, isErr() ? { nextDate: day, pinDate: false } : { outcome: 'contacted', nextDate: day, pinDate: false, cold: '' });
         }
         state.logs = await window.Store.allLogs();
@@ -12008,8 +12009,45 @@ export default {
           dupNote += `，略過 ${hits.length} 筆已在名單上的公司（${byTax} 筆靠統編、${hits.length - byTax} 筆靠名稱比對）`;
         }
 
-        await window.Store.deleteSource(file.name, { keepTombstone: false });   // 同名重匯 = 更新
+        /*
+         * 同名重匯＝更新，但不悄悄弄丟東西（版本 632；使用者 2026/12/24「照你說的做」）：
+         *   - 同一家公司在新檔裡改了統編或名稱：id 是用檔名＋公司名＋統編算的，會變成另一個 id，以前舊的那筆被刪、
+         *     通話紀錄與下次聯絡日掛在沒人認領的舊 id 上，等於不見。現在在同一份名單裡用統編、再用公司名對回舊的那筆，沿用舊 id。
+         *   - 舊檔有、新檔沒有的公司：有通話紀錄的留著不動（要刪自己刪）；沒有紀錄的照舊拿掉，並留刪除記號，
+         *     以前沒留記號，下一次同步會從別台原封不動跑回來。
+         */
+        const oldOnes = (await window.Store.allRecords()).filter((r) => r.source === file.name);
+        let relinked = 0; let keptTrail = 0; let removed = 0;
+        if (oldOnes.length) {
+          const tax8 = (r) => { const t = String((r && r.taxId) || '').replace(/\D/g, ''); return t.length === 8 ? t : ''; };
+          const nameKey = (r) => String((r && r.company) || '').replace(/\s/g, '');
+          const newIds = new Set(toSave.map((r) => r.id));
+          const spare = oldOnes.filter((o) => !newIds.has(o.id));
+          const byTax = new Map(); const byName = new Map();
+          spare.forEach((o) => { const t = tax8(o); if (t && !byTax.has(t)) byTax.set(t, o); const n = nameKey(o); if (n && !byName.has(n)) byName.set(n, o); });
+          const used = new Set(); const oldIds = new Set(oldOnes.map((o) => o.id));
+          const newTaxes = new Set(toSave.map(tax8).filter(Boolean));
+          toSave.forEach((r) => {
+            if (oldIds.has(r.id)) return;
+            const t = tax8(r);
+            let o = t ? byTax.get(t) : null;
+            if (!o) { const c = byName.get(nameKey(r)); if (c && !(tax8(c) && tax8(c) !== t && newTaxes.has(tax8(c)))) o = c; }   // 名稱一樣、統編不同：舊統編在新檔裡另有其人才當成兩家，不然就是同一家改了統編
+            if (!o || used.has(o.id)) return;
+            used.add(o.id); r.id = o.id; relinked += 1;
+          });
+          const rest = spare.filter((o) => !used.has(o.id));
+          const hasTrail = new Set(state.logs.map((l) => l.recordId));
+          const keep = rest.filter((o) => hasTrail.has(o.id));
+          const drop = rest.filter((o) => !hasTrail.has(o.id));
+          keptTrail = keep.length; removed = drop.length;
+          const keepIds = new Set(keep.map((o) => o.id));
+          await window.Store.deleteRecordsById(oldOnes.filter((o) => !keepIds.has(o.id)).map((o) => o.id));
+          if (drop.length) await window.Store.addTombstones('records', drop.map((o) => o.id));
+        }
         await window.Store.saveRecords(toSave);
+        if (relinked) dupNote += `，${relinked} 筆改了統編或名稱的接回原本的紀錄`;
+        if (keptTrail) dupNote += `，舊檔有、這次沒有的 ${keptTrail} 家有通話紀錄，留著沒動`;
+        if (removed) dupNote += `，舊檔有、這次沒有又沒打過的 ${removed} 家已拿掉`;
         logLine(
           `✅ ${file.name}：${isXlsx ? 'Excel' : isCsv ? 'CSV' : `${pages} 頁`} → ${records.length} 筆客戶`
           + `${dupNote}`

@@ -6,7 +6,7 @@ name: 資料來源看門狗
 
 on:
   schedule:
-    - cron: '23 2,5,11 * * *'   # 台灣 10:23、13:23、19:23（GitHub 排程常延後；一天三次，前一次沒輪到的後面會補）
+    - cron: '23 0,2,5,11 * * *'   # 台灣 08:23、10:23、13:23、19:23（GitHub 排程常延後；一天四次，前一次沒輪到的後面會補；08:23 那次是版本 632 加的，補商工登記與上市櫃）
   push:
     branches: ['claude/telemarketing-website-hf2uwj']
     paths: ['tools/watchdog.mjs', '.github/workflows/watchdog.yml']   # 新的 workflow 要有 push 才會被 GitHub 登記（版本 481 的教訓）
