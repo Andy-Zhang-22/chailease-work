@@ -209,6 +209,8 @@
     doc.addEventListener('focusin', (e) => {
       if (!kindOf(e.target)) return;
       const s = stOf(e.target);
+      // 剛剛還在這個框裡打字、焦點不是從別的元件過來的（視窗閃一下、畫面重排讓框重新對焦）：接著原本那一格打，不要從頭來
+      if (!e.relatedTarget && Date.now() - (s.typedAt || 0) < 1500) return;
       if (Date.now() - (s.clickAt || 0) > 500) { s.seg = 0; s.buf = ''; s.raw = null; }
     }, true);
     doc.addEventListener('mousedown', (e) => {
@@ -228,6 +230,7 @@
       if (e.key === 'Backspace' || e.key === 'Delete' || e.key === 'ArrowUp' || e.key === 'ArrowDown') { s.buf = ''; s.raw = null; return; }
       const m = IME_DIGIT.exec(e.code || '');
       if (!m) return;
+      s.typedAt = Date.now();
       if (/^\d$/.test(e.key)) {   // 英文輸入：瀏覽器自己打，這裡只跟著算在哪一格
         typeInto(kind, s, t.value, m[1], todayISO());
         return;
