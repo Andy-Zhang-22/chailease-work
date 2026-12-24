@@ -1,0 +1,44 @@
+# 國定假日表自動更新（版本 634）：每月 1 日去抓人事行政總處的「政府行政機關辦公日曆表」（今年＋明年），
+# 寫進 leads/holidays-gov.json 推上分支；網站開的時候讀進來，那一年就以政府公告為準（不用每年手動補）。
+# 政府通常 5、6 月公告隔年的，每月抓一次，公告後一個月內就會進來。抓不到時檔案不動，網站照 holidays.js 的內建表。
+#
+# 使用者 2026/12/25：「紅字放假的話應該不會有要打的電話吧」；他不想做任何定期的手動步驟。
+name: 國定假日表（每月抓政府辦公日曆表）
+
+on:
+  schedule:
+    - cron: '41 1 1 * *'    # 台灣每月 1 日 09:41（非整點，整點常被 GitHub 延後）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: registry-drive   # 跟每日新名單、颱風假排同一條，不會同時推同一個分支
+  cancel-in-progress: false
+
+jobs:
+  holidays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: 抓政府辦公日曆表
+        run: |
+          node tools/fetch-holidays.mjs | tee holidays.log
+          printf '%s\n' "$(cat holidays.log)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 假日表有變就存回 repo
+        run: |
+          git add leads/holidays-gov.json
+          if git diff --cached --quiet; then echo "假日表沒變"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "國定假日表：$(date -u +%Y-%m-%d)"
+          git pull --rebase -X theirs origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

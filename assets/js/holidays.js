@@ -9,9 +9,11 @@
  *   work = 週末補班（為了連假調移的上班日，那天要上班）
  * 週六日本來就不上班，不用一天一天列，省掉九成的資料量。
  *
- * 每年年底人事行政總處公告隔年行事曆時要補一年進來。沒有資料的年份不猜，只避開
- * 週末，畫面上也會講明「那一年的行事曆還沒更新」，不要讓使用者以為網站幫他避開
- * 了國定假日。
+ * 版本 634（使用者 2026/12/25「紅字放假的話應該不會有要打的電話吧」，不想每年自己匯入行事曆）：
+ * 後台每月 1 日去抓人事行政總處的辦公日曆表（tools/fetch-holidays.mjs → leads/holidays-gov.json），
+ * 開網站時讀進來，那一年就以政府公告為準；下面這份內建表是退路（抓不到、檔案壞了都照這份）。
+ * 兩邊都沒有的年份不猜，只避開週末，畫面上也會講明「那一年的行事曆還沒更新」，不要讓使用者
+ * 以為網站幫他避開了國定假日。
  */
 (function (global) {
   'use strict';
@@ -82,13 +84,32 @@
     },
   };
 
-  const YEARS = Object.keys(DATA).map(Number);
-  const MIN_YEAR = Math.min.apply(null, YEARS);
-  const MAX_YEAR = Math.max.apply(null, YEARS);
-
   const yearOf = (iso) => Number(String(iso || '').slice(0, 4));
-  /** 這個日期的年份有沒有行事曆資料；沒有的話只能避開週末。 */
-  const covered = (iso) => { const y = yearOf(iso); return y >= MIN_YEAR && y <= MAX_YEAR; };
+  /** 這個日期的年份有沒有行事曆資料（內建或後台抓的）；沒有的話只能避開週末。 */
+  const covered = (iso) => !!DATA[yearOf(iso)];
+  const years = () => Object.keys(DATA).map(Number);
+
+  /*
+   * 後台抓的政府辦公日曆表（版本 634）：{ years: { '2028': { off: { 'YYYY-MM-DD': '名稱' }, work: ['YYYY-MM-DD'] } } }。
+   * 一年整份換掉（政府公告為準）；格式不對的那一年不收，照內建表。回傳收了幾年。
+   */
+  const isIso = (k) => /^\d{4}-\d{2}-\d{2}$/.test(k);
+  function addGov(json) {
+    const ys = (json && json.years) || {};
+    let n = 0;
+    for (const y of Object.keys(ys)) {
+      const v = ys[y];
+      if (!/^\d{4}$/.test(y) || !v || typeof v.off !== 'object' || !Array.isArray(v.work)) continue;
+      const off = {};
+      for (const k of Object.keys(v.off)) if (isIso(k) && k.startsWith(y)) off[k] = String(v.off[k] || '放假');
+      const work = v.work.filter((k) => isIso(k) && k.startsWith(y));
+      // 一年至少有幾天平日放假（元旦、春節…）；一天都沒有就是抓壞了，不收
+      if (Object.keys(off).length < 5) continue;
+      DATA[y] = { off, work };
+      n += 1;
+    }
+    return n;
+  }
 
   const WEEK_LABEL = ['日', '一', '二', '三', '四', '五', '六'];
   const dayOfWeek = (iso) => new Date(`${iso}T00:00:00`).getDay();   // 0=日 6=六
@@ -103,9 +124,14 @@
     for (const k of Object.keys(map || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && map[k]) EXTRA[k] = String(map[k]);
     return Object.keys(EXTRA).length;
   }
+  // 版本 634：政府辦公日曆表（後台每月抓）一起讀；兩個檔各自讀不到就當沒有，照內建表
+  const readJson = (url) => fetch(url, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const ready = (typeof fetch === 'function' && typeof document !== 'undefined')
     ? Promise.race([
-      fetch('leads/holidays-extra.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => addExtra(j)).catch(() => 0),
+      Promise.all([
+        readJson('leads/holidays-extra.json').then((j) => addExtra(j)),
+        readJson('leads/holidays-gov.json').then((j) => addGov(j)),
+      ]).then((a) => a[0]),
       new Promise((resolve) => setTimeout(() => resolve(0), 3000)),
     ])
     : Promise.resolve(0);
@@ -145,5 +171,9 @@
     return { iso: out, moved: out !== from, from, reason, covered: covered(from) };
   }
 
-  global.Holidays = { holidayName, isWorkday, weekLabel, nextWorkday, covered, addDays, addExtra, ready, MIN_YEAR, MAX_YEAR, DATA };
+  global.Holidays = {
+    holidayName, isWorkday, weekLabel, nextWorkday, covered, addDays, addExtra, addGov, ready, DATA,
+    get MIN_YEAR() { return Math.min.apply(null, years()); },
+    get MAX_YEAR() { return Math.max.apply(null, years()); },
+  };
 })(window);

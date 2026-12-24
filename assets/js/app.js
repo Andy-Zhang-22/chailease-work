@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261224-633';
+  const APP_VERSION = '20261225-634';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -505,11 +505,21 @@
    */
   function remindItems() {
     const now = Date.now();
-    const items = reminders().map((r) => ({ r, kind: 'timed', at: r.remindAt, due: r.remindAt <= now }));
+    /*
+     * 放假那天（週末、國定假日、補假、颱風假）今天要打只列「你自己排在今天的」（版本 634；使用者 2026/12/25：
+     * 「紅字放假的話應該不會有要打的電話吧」）：約在今天幾點的回撥、下次聯絡日就是今天的（固定的、約了拜訪的；
+     * 其他的後台清晨會挪到下個上班日）。前幾天約好但沒打的回撥、別天的回撥、盯時機的新事件先收著，
+     * 下個上班日打開就照舊出現。只動顯示，資料一個字都沒改。
+     */
+    const today = todayISO();
+    const off = !!(window.Holidays && !window.Holidays.isWorkday(today));
+    const dayStart = Date.parse(`${today}T00:00:00`);
+    const onToday = (ms) => ms >= dayStart && ms < Date.parse(`${addDays(today, 1)}T00:00:00`);
+    const items = reminders().filter((r) => !off || onToday(r.remindAt)).map((r) => ({ r, kind: 'timed', at: r.remindAt, due: r.remindAt <= now }));
     const seen = new Set(items.map((x) => x.r.id));
     dueToday().forEach((r) => { if (!seen.has(r.id)) { seen.add(r.id); items.push({ r, kind: 'date', at: 0, due: false }); } });
-    // 版本 572：盯時機的有新事件就列進來（按「完成」＝這些事件看過了，就沒有新事件、不會再列）
-    allViews().forEach((r) => { if (r.watchHits && r.watchHits.length && !seen.has(r.id)) { seen.add(r.id); items.push({ r, kind: 'watch', at: 0, due: false }); } });
+    // 版本 572：盯時機的有新事件就列進來（按「完成」＝這些事件看過了，就沒有新事件、不會再列）；放假那天不列（版本 634）
+    if (!off) allViews().forEach((r) => { if (r.watchHits && r.watchHits.length && !seen.has(r.id)) { seen.add(r.id); items.push({ r, kind: 'watch', at: 0, due: false }); } });
     // 到期的排最前，再來有時間的照時間，最後是只有日期的
     const hiringOf = (x) => Number((x.r.hiring && x.r.hiring.count) || 0);   // 104 有徵才的排前面、職缺多的先（版本 387）
     /*

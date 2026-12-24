@@ -121,3 +121,32 @@ test('颱風假（版本 370）：後台寫進 leads/holidays-extra.json 的日�
   assert.equal(Holidays.nextWorkday('2026-10-23').iso, '2026-10-27');   // 10/24、25 週末，10/26 補假
   assert.ok(Holidays.ready && typeof Holidays.ready.then === 'function');
 });
+
+test('政府辦公日曆表（版本 634）：後台抓的 leads/holidays-gov.json 讀進來，那一年整份照政府的；格式不對、天數太少的不收', () => {
+  assert.equal(Holidays.covered('2030-03-01'), false);
+  const off = { '2030-01-01': '開國紀念日', '2030-02-04': '春節', '2030-02-05': '春節', '2030-02-06': '春節', '2030-02-07': '春節', '2030-02-28': '和平紀念日' };
+  assert.equal(Holidays.addGov({ years: { 2030: { off, work: ['2030-02-16'] }, 2031: { off: { '2031-01-01': '開國紀念日' }, work: [] }, abc: { off, work: [] }, 2032: { off: 'x', work: [] } } }), 1);
+  assert.equal(Holidays.covered('2030-03-01'), true);
+  assert.equal(Holidays.covered('2031-03-01'), false);   // 只有一天＝抓壞了，不收
+  assert.equal(Holidays.holidayName('2030-02-05'), '春節');
+  assert.equal(Holidays.isWorkday('2030-02-16'), true);   // 週六補班
+  assert.equal(Holidays.nextWorkday('2030-02-04').iso, '2030-02-08');
+  assert.ok(Holidays.MAX_YEAR >= 2030);
+  assert.equal(Holidays.addGov(null), 0);
+  assert.equal(Holidays.addGov({}), 0);
+});
+
+test('政府辦公日曆表跟內建表對得上：leads/holidays-gov.json 每一年都是整年、而且跟內建表同一年的完全一樣', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const gov = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'leads', 'holidays-gov.json'), 'utf8'));
+  const { Holidays: fresh } = loadModules(['holidays']);
+  for (const [y, v] of Object.entries(gov.years)) {
+    for (const iso of Object.keys(v.off)) assert.ok(!isWeekend(iso) && validIso(iso) && iso.startsWith(y), `${iso} 不是 ${y} 年的平日`);
+    for (const iso of v.work) assert.ok(isWeekend(iso) && validIso(iso), `${iso} 補班不是週末`);
+    if (fresh.DATA[y]) {
+      assert.deepEqual(Object.keys(v.off).sort(), Object.keys(fresh.DATA[y].off).sort(), `${y} 年平日放假跟內建表不一樣`);
+      assert.deepEqual([...v.work].sort(), [...fresh.DATA[y].work].sort(), `${y} 年補班跟內建表不一樣`);
+    }
+  }
+});

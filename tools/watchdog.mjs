@@ -43,7 +43,8 @@ export const JOBS = [
   { file: 'monthly-factory.yml', name: '新設工廠（含剛買／剛租廠房）', every: 'month', days: [3, 13, 20, 23], due: 13, inputs: {} },
 ];
 // 有排程但不在上面清單的（版本 611：測試會逐一比對，新排程沒放進 JOBS 也沒列在這裡就會失敗）：看門狗自己、放颱風假（沒抓到不影響名單）、鏡像網站（每次推送也會跑）
-export const UNWATCHED = ['watchdog.yml', 'nightly-typhoon.yml', 'deploy-mirror.yml'];
+// holidays-gov.yml（版本 634）：每月一次，抓不到網站照內建假日表，不用盯
+export const UNWATCHED = ['watchdog.yml', 'nightly-typhoon.yml', 'deploy-mirror.yml', 'holidays-gov.yml'];
 // 失敗就重新執行同一次（輸入是電腦推上來的檔案）
 export const RERUN_ON_FAIL = [{ file: 'inbox-gcis.yml', name: '收電腦下載的清冊' }];
 export const MAX_BOT_DISPATCH_PER_DAY = 2;

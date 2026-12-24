@@ -215,7 +215,7 @@ def taipei_yesterday():
     return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8) - datetime.timedelta(days=1)).strftime("%Y%m%d")
 
 def taiwan_offdays(base=None):
-    """哪幾天不上班（版本 458）：讀網站的 assets/js/holidays.js（off＝平日放假、work＝週末補班）跟 leads/holidays-extra.json（颱風假）。
+    """哪幾天不上班（版本 458）：讀網站的 assets/js/holidays.js（off＝平日放假、work＝週末補班）、leads/holidays-gov.json（版本 634，政府辦公日曆表）跟 leads/holidays-extra.json（颱風假）。
     讀不到就只避週末。回 (off, work)，都是 {'YYYYMMDD'}。"""
     base = base or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     off, work = set(), set()
@@ -224,6 +224,18 @@ def taiwan_offdays(base=None):
         for kind, body in re.findall(r"(off|work):\s*\{([^}]*)\}", js):
             for d in re.findall(r"'(\d{4})-(\d{2})-(\d{2})'", body):
                 (off if kind == "off" else work).add("".join(d))
+    except Exception:
+        pass
+    try:
+        # 版本 634：後台每月抓的政府辦公日曆表，有的年份以它為準（整年換掉內建表的那一年）
+        gov = json.load(open(os.path.join(base, "leads", "holidays-gov.json"), encoding="utf-8")).get("years", {})
+        for y, v in gov.items():
+            if len(v.get("off", {})) < 5:
+                continue
+            off = {k for k in off if not k.startswith(y)}
+            work = {k for k in work if not k.startswith(y)}
+            off |= {k.replace("-", "") for k in v.get("off", {})}
+            work |= {k.replace("-", "") for k in v.get("work", [])}
     except Exception:
         pass
     try:
