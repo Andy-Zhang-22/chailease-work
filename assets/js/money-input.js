@@ -57,11 +57,47 @@
     try { input.setSelectionRange(pos, pos); } catch (_) { /* 有些框不支援 */ }
   }
 
-  const isMoney = (t) => !!(t && t.classList && t.classList.contains('money-input'));
+  /*
+   * 版本 621（使用者 2026/12/24「這種要填入數字的欄位，我不想一直切換輸入法」）：不是金額的數字框也一樣處理。
+   * - class `num-input`：只收數字、不加逗號（一天幾家、目標場數、期數）；加 `data-dec="1"` 可以打小數點（Spread）。
+   * - 電話框（type="tel"）與分機（class `phone-ext`）：只把注音鍵位、全形數字換回半形，其他字（-、#、轉）照留。
+   * 這兩種框上面常掛「改完就存、整塊重畫」的 onchange，所以送出組字的那一下失焦不讓它傳出去，等真的離開框再補一次 change。
+   */
+  const DOT_KEYS = { 'ㄡ': '.', '。': '.', '．': '.' };
+  const kindOf = (t) => {
+    if (!t || !t.classList || t.tagName !== 'INPUT') return '';
+    if (t.classList.contains('money-input')) return 'money';
+    if (t.classList.contains('num-input')) return 'num';
+    if (t.type === 'tel' || t.classList.contains('phone-ext')) return 'tel';
+    return '';
+  };
+  const cleanNum = (v, dec) => {
+    let s = toAscii(v);
+    if (!dec) return s.replace(/[^\d]/g, '');
+    s = s.replace(/[ㄡ。．]/g, (c) => DOT_KEYS[c]).replace(/[^\d.]/g, '');
+    const i = s.indexOf('.');
+    return i < 0 ? s : s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, '');
+  };
+  const cleanOf = (t, v) => (kindOf(t) === 'num' ? cleanNum(v, !!(t.dataset && t.dataset.dec)) : toAscii(v));
+  // 不是金額的框：換回數字，游標留在原本的字數後面
+  function tidy(input) {
+    const old = input.value;
+    const next = cleanOf(input, old);
+    if (next === old) return;
+    let caret = null;
+    try { caret = input.selectionStart; } catch (_) { caret = null; }
+    const pos = caret == null ? null : cleanOf(input, old.slice(0, caret)).length;
+    input.value = next;
+    if (pos == null || global.document.activeElement !== input) return;
+    try { input.setSelectionRange(pos, pos); } catch (_) { /* 有些框不支援 */ }
+  }
+  const isMoney = (t) => kindOf(t) === 'money';
+  const isPlain = (t) => { const k = kindOf(t); return k === 'num' || k === 'tel'; };
 
   if (global.document && typeof global.document.addEventListener === 'function') {
     global.document.addEventListener('input', (e) => {
       const t = e.target;
+      if (isPlain(t)) { if (!(e.isComposing || e.inputType === 'insertCompositionText')) tidy(t); return; }
       if (!isMoney(t)) return;
       // 輸入法組字中（底下有底線那段）不能動框裡的字：一改就把組字打斷，數字整個消失。等組字結束再排。
       if (e.isComposing || e.inputType === 'insertCompositionText') return;
@@ -76,13 +112,20 @@
     global.document.addEventListener('compositionupdate', (e) => {
       const t = e.target;
       // 安卓鍵盤打半形數字也會走組字，那種不用送（失焦會讓鍵盤收起來閃一下），組字結束自然就排好
-      if (!isMoney(t) || t.dataset.moneyFlush || /^[\d,]*$/.test(e.data || '')) return;
+      if (!kindOf(t) || t.dataset.moneyFlush || /^[\d,]*$/.test(e.data || '')) return;
+      // 電話框裡也會打國字以外的東西嗎？不會——但只在組的是數字鍵位（ㄅㄉˇ…、全形數字）時才送，別的字不管
+      if (isPlain(t) && toAscii(e.data || '') === (e.data || '') && !(t.dataset.dec && /[ㄡ。．]/.test(e.data || ''))) return;
       t.dataset.moneyFlush = '1';
       // 等這一下組字事件跑完再送，在事件裡面直接失焦有些瀏覽器不理
       setTimeout(() => { try { t.blur(); t.focus(); } finally { delete t.dataset.moneyFlush; } }, 0);
     }, true);
     global.document.addEventListener('compositionend', (e) => {
       const t = e.target;
+      if (isPlain(t)) {
+        const runPlain = () => { const before = t.value; tidy(t); if (t.value !== before) t.dispatchEvent(new Event('input', { bubbles: true })); };
+        runPlain(); setTimeout(runPlain, 0);
+        return;
+      }
       if (!isMoney(t)) return;
       // Chrome 在 compositionend 之後才補最後一個 input，Safari 相反；兩邊都排一次，排過的字再排不會變
       // 換完的字要補一個 input 事件，各頁的 oninput（篩選、營業額提示）才會用新數字重算
@@ -95,6 +138,36 @@
       run();
       setTimeout(run, 0);
     }, true);
+    /*
+     * 輸入法沒在組字、但數字鍵送來的就是注音符號（有些環境數字框不開輸入法，鍵位照樣是注音）：直接換成數字放進去。
+     * 正在組字的（key 是 Process、isComposing）不碰，走上面組字那條路。
+     */
+    global.document.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (!kindOf(t) || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code || '');
+      if (!m || !IME_KEYS[e.key] || e.keyCode === 229) return;
+      e.preventDefault();
+      try { t.setRangeText(m[1], t.selectionStart, t.selectionEnd, 'end'); } catch (_) { t.value += m[1]; }
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+    }, true);
+    // 送出組字的那一下失焦又對焦是假的：不讓框上的 onchange／onblur 以為使用者打完了；真的離開時補一次 change
+    ['change', 'blur', 'focusout', 'focus', 'focusin'].forEach((type) => {
+      global.document.addEventListener(type, (e) => {
+        const t = e.target;
+        if (!isPlain(t) || !t.dataset) return;
+        if (t.dataset.moneyFlush) {
+          e.stopImmediatePropagation();
+          if (type === 'change') t.dataset.numPending = '1';
+          return;
+        }
+        if (type === 'change') { delete t.dataset.numPending; return; }
+        if (type === 'focusout' && t.dataset.numPending) {
+          delete t.dataset.numPending;
+          t.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }, true);
+    });
     // 程式設的值（預設、重設）沒有 input 事件，點進框時補記一次「上一次的字」給退格用
     global.document.addEventListener('focusin', (e) => {
       const t = e.target;
@@ -102,5 +175,5 @@
     }, true);
   }
 
-  global.MoneyInput = { fmt, num, digits, reformat, toAscii };
+  global.MoneyInput = { fmt, num, digits, reformat, toAscii, cleanNum };
 })(window);
