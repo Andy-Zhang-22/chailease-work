@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261224-623';
+  const APP_VERSION = '20261224-627';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -98,12 +98,12 @@
   const remindNoteDrafts = new Map();
   const remindNoteFlush = new Map();
 
-  /** 算通數、拜訪場數用的紀錄：名單上的＋刪掉的公司留下來的（版本 623） */
+  /** 算通數、拜訪場數用的紀錄：名單上的＋刪掉的公司留下來的（版本 627） */
   const statLogs = () => (state.ghosts && state.ghosts.length ? state.logs.concat(state.ghosts) : state.logs);
   const state = {
     records: [],
     logs: [],
-    ghosts: [],   // 版本 623：公司刪掉後留著算數的紀錄（只算通數、拜訪場數，不掛在任何公司底下）
+    ghosts: [],   // 版本 627：公司刪掉後留著算數的紀錄（只算通數、拜訪場數，不掛在任何公司底下）
     userStates: new Map(),
     tab: 'all',
     search: '',
@@ -778,7 +778,7 @@
     const groupIds = new Map();
     byId.forEach((v) => { if (!v.group) return; if (!groupIds.has(v.group)) groupIds.set(v.group, []); groupIds.get(v.group).push(v.id); });
     const idsOf = (v) => (v.group ? (groupIds.get(v.group) || [v.id]) : [v.id]);
-    const meets = statLogs().filter((l) => l && l.meeting && tripKindOf(l) === kind && l.meetingDate && (byId.has(l.recordId) || l.ghost));   // 版本 623：刪掉的公司去過的也算
+    const meets = statLogs().filter((l) => l && l.meeting && tripKindOf(l) === kind && l.meetingDate && (byId.has(l.recordId) || l.ghost));   // 版本 627：刪掉的公司去過的也算
     const lastMeet = new Map();
     meets.forEach((l) => { const cur = lastMeet.get(l.recordId); if (!cur || (l.createdAt || 0) > (cur.createdAt || 0)) lastMeet.set(l.recordId, l); });
     const seen = new Map();   // 組（或那家）|日期 → { date, done }
@@ -7436,7 +7436,7 @@
       el('button', { className: 'btn btn-tiny', type: 'button', textContent: '▶', title: '下個月', onclick: () => shift(1) }),
       el('button', { className: 'btn btn-tiny', type: 'button', textContent: '今天', onclick: () => { cal.sel = today; cal.month = calYm(today); renderCal(); } }),
       // 版本 606：寫進 Google 日曆的入口（還沒接上才顯示「📅 放進手機日曆」，接上了顯示小勾）
-      window.GCal ? el('button', { className: `btn btn-tiny gcal-btn${window.GCal.isOn() ? ' is-on' : ''}`, type: 'button', textContent: window.GCal.isOn() ? (gcalErr ? '📅 手機日曆 ⚠' : '📅 手機日曆 ✓') : '📅 放進手機日曆',
+      window.GCal ? el('button', { className: `btn btn-tiny gcal-btn${window.GCal.isOn() ? ' is-on' : ''}`, type: 'button', textContent: window.GCal.isOn() ? (gcalErr ? '📅 手機日曆 ⚠ 沒寫進去' : '📅 手機日曆 ✓') : (window.GCal.notHere() === '2' ? '📅 手機日曆 ⚠ 這台還沒接上' : '📅 放進手機日曆'),
         title: '約到拜訪自動寫進 Google 日曆', onclick: () => { $('#clientId').value = window.DriveSync.clientId(); $('#placesKeyInput').value = placesKey(); $('#syncSetup').hidden = false; renderGcalBox(); const b = $('#gcalBox'); if (b) { b.open = true; b.scrollIntoView({ block: 'center' }); } } }) : '',
       el('span', { className: 'cal-legend' }, ['🚗 拜訪　', el('span', { className: 'cal-ico is-folder', textContent: '📋' }), ' 庶務處理　', el('span', { className: 'cal-ico is-card', textContent: '🪪' }), ' 留名片　✓ 去過了']),   // 版本 600：小圖
     ]);
@@ -12368,24 +12368,53 @@ export default {
     return out;
   }
   let gcalErr = '';
+  let gcalWarned = '';   // 自動對帳失敗只提醒一次（同一個原因），不要每次同步都跳
+  /*
+   * 開關跟著雲端同步（版本 625；使用者 2026/12/24：「手機行事曆沒有跟著我的系統行事曆即時做更新」）。
+   * 查到的原因：開關只存在按「接上」的那台（手機）；在電腦上改了拜訪時間，同步檔有了、日曆卻要等手機打開系統才會變。
+   * 現在 gcal-on 寫進同步設定，每台同步下來都會開；以前接上的那台第一次跑到這裡時把開關補登記上去。
+   */
+  let gcalShared = false;
+  async function gcalShareSwitch() {
+    if (gcalShared || !window.GCal.wanted()) return;
+    gcalShared = true;
+    try {
+      const all = (await window.Store.getMeta('settings')) || {};
+      if (!(all['gcal-on'] && all['gcal-on'].v === '1')) { await window.Store.setSetting('gcal-on', '1'); scheduleSync(); }
+    } catch (e) { gcalShared = false; }
+  }
   /** @param {{interactive?:boolean, quiet?:boolean}} [opts] */
   async function pushCalendar(opts) {
     const { interactive = false, quiet = true } = opts || {};
     const G = window.GCal;
-    if (!G || !G.isOn() || !window.DriveSync.isConfigured()) return null;
+    if (!G || !window.DriveSync.isConfigured()) return null;
+    if (!G.isOn()) {
+      // 別台接上了、這台卻拿不到日曆權限：講一次，請他在這台按一下「接上」
+      if (G.notHere() === '2' && gcalWarned !== 'not-here') { gcalWarned = 'not-here'; if (quiet) toast('這台還沒接上 Google 日曆，在這台改的拜訪不會寫進手機日曆：到行事曆按「📅 手機日曆」→「接上 Google 日曆」'); if (state.tab === 'cal') render(); }
+      return null;
+    }
     try {
       const token = await window.DriveSync.calendarToken({ interactive });
       if (!token) throw Object.assign(new Error('同意畫面上沒有勾「日曆」，請再按一次「接上 Google 日曆」並勾選'), { auth: true });
       const r = await G.reconcile(gcalItems(), token, todayISO());
-      gcalErr = '';
+      const hadErr = !!gcalErr;
+      gcalErr = ''; gcalWarned = '';
+      if (hadErr && state.tab === 'cal') render();   // 行事曆上那顆按鈕從 ⚠ 變回 ✓
+      gcalShareSwitch();   // 寫成功了才把開關登記到同步設定，別台跟著開
       if (!quiet) toast(`Google 日曆對好了：今天以後 ${r.total} 場${r.added ? `，新增 ${r.added}` : ''}${r.changed ? `，改了 ${r.changed}` : ''}${r.removed ? `，拿掉 ${r.removed}` : ''}`);
       renderGcalBox();
       return r;
     } catch (err) {
       console.error('寫進 Google 日曆', err);
+      const hadErr = !!gcalErr;
       gcalErr = String(err.message || err);
-      if (!quiet) toast(`寫進 Google 日曆失敗：${gcalErr}`);
+      if (!G.isOn()) gcalErr = '';   // 這台拿不到日曆權限（sync.js 已記成「這台還沒接上」）：下面那句提醒就夠了
+      if (!quiet) toast(`寫進 Google 日曆失敗：${gcalErr || '這台沒有拿到日曆權限，請再按一次「接上 Google 日曆」並勾選日曆'}`);
+      // 自動對帳失敗以前完全沒聲音，日曆沒跟上也不知道：同一個原因提醒一次
+      else if (gcalErr && gcalWarned !== gcalErr) { gcalWarned = gcalErr; toast(`⚠ 手機日曆沒寫進去：${gcalErr}`); }
+      else if (!gcalErr && G.notHere() === '2' && gcalWarned !== 'not-here') { gcalWarned = 'not-here'; toast('這台還沒接上 Google 日曆，在這台改的拜訪不會寫進手機日曆：到行事曆按「📅 手機日曆」→「接上 Google 日曆」'); }
       renderGcalBox();
+      if (state.tab === 'cal' && (!hadErr || !gcalErr)) render();   // 行事曆上那顆按鈕要跟著變 ⚠
       return null;
     }
   }
@@ -12400,10 +12429,13 @@ export default {
     $('#btnGcalNow').hidden = !on;
     $('#btnGcalOff').hidden = !on;
     const st = $('#gcalStatus');
-    st.textContent = !on ? '還沒接上。接上後，約到拜訪、庶務會自動出現在你手機的 Google 日曆，出發前跳提醒。'
+    const nh = G.notHere();
+    st.textContent = !on ? (G.wanted() && nh === '2' ? '⚠ 別台已經接上，但這台還沒拿到日曆權限：在這台改的拜訪不會寫進手機日曆。請按「接上 Google 日曆」並勾選日曆。'
+      : G.wanted() && nh === '1' ? '這台設成不寫日曆（別台照寫）。要這台也寫，按「接上 Google 日曆」。'
+        : '還沒接上。接上後，約到拜訪、庶務會自動出現在你手機的 Google 日曆，出發前跳提醒。')
       : gcalErr ? `⚠ ${gcalErr}`
-        : last ? `已接上 ✓ 上次對帳 ${new Date(last.at).toLocaleString('zh-TW')}：今天以後 ${last.total} 場` : '已接上，下次同步時會寫進日曆。';
-    st.classList.toggle('is-warn', !!(on && gcalErr));
+        : last ? `已接上 ✓ 手機、電腦都會寫。這台上次對帳 ${new Date(last.at).toLocaleString('zh-TW')}：今天以後 ${last.total} 場` : '已接上，下次同步時會寫進日曆。';
+    st.classList.toggle('is-warn', !!((on && gcalErr) || (!on && nh === '2')));
   }
 
   async function showSyncTime() {
@@ -12680,7 +12712,7 @@ export default {
     {
       const buckets = {};
       const freshIds = new Set(views.filter(isFresh).map((v) => v.id));
-      const ghostFresh = (l) => !!l.ghost && /^每日新名單/.test(String(l.ghostSrc || ''));   // 版本 623：刪掉的公司照它原本的來源分
+      const ghostFresh = (l) => !!l.ghost && /^每日新名單/.test(String(l.ghostSrc || ''));   // 版本 627：刪掉的公司照它原本的來源分
       statLogs().forEach((l) => {
         const m = month(l.date); if (!m) return;
         const b = buckets[m] || (buckets[m] = { all: [], fresh: [], main: [] });
@@ -13114,16 +13146,22 @@ export default {
     // 寫進 Google 日曆（版本 606）：接上＝多要一個日曆權限（跳一次 Google 同意畫面），之後每次同步自動對帳
     $('#btnGcalOn').onclick = async () => {
       if (!window.DriveSync.isConfigured()) { toast('請先填 Google 用戶端 ID、接上雲端同步'); return; }
-      window.GCal.setOn(true);
+      const G = window.GCal;
+      const before = { wanted: G.wanted(), nh: G.notHere() };
+      G.setOn(true);   // 這台：開、清掉「這台不要寫」
       const r = await pushCalendar({ interactive: true, quiet: false });
-      if (!r && /沒有勾|拒絕|access_denied|取消/.test(gcalErr)) window.GCal.setOn(false);
-      renderGcalBox();
+      if (!r && (!G.isOn() || /沒有勾|拒絕|access_denied|取消/.test(gcalErr))) {
+        // 沒接成：回到按之前的樣子（別台本來就接上的不動；本來都沒接的整個關掉）
+        if (before.wanted) G.setNotHere(before.nh || '2'); else { await window.Store.setSetting('gcal-on', ''); G.setNotHere(''); }
+        gcalErr = '';
+      }
+      renderGcalBox(); if (state.tab === 'cal') render();
     };
     $('#btnGcalNow').onclick = () => pushCalendar({ interactive: true, quiet: false });
     $('#btnGcalOff').onclick = () => {
       window.GCal.setOn(false); gcalErr = '';
       toast('這台裝置不再寫 Google 日曆；已經寫進去的留著（別台有接上的照樣會更新）');
-      renderGcalBox();
+      renderGcalBox(); if (state.tab === 'cal') render();
     };
     $('#btnSyncSignOut').onclick = () => {
       window.DriveSync.signOut();

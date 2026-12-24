@@ -1,4 +1,4 @@
-// 版本 623：刪掉公司，打過的電話、去過的拜訪照算（使用者 2026/12/24「好」）
+// 版本 627：刪掉公司，打過的電話、去過的拜訪照算（使用者 2026/12/24「好」）
 // 以前刪公司連紀錄一起刪：月報通數、本週／本月拜訪場數跟著變少。現在紀錄改標 ghost 留著算數，不掛在任何公司底下。
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
