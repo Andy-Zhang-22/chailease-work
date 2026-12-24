@@ -209,7 +209,8 @@
     doc.addEventListener('focusin', (e) => {
       if (!kindOf(e.target)) return;
       const s = stOf(e.target);
-      // 剛剛還在這個框裡打字、焦點不是從別的元件過來的（視窗閃一下、畫面重排讓框重新對焦）：接著原本那一格打，不要從頭來
+      // 程式設值的時候，有些版本的瀏覽器會重排框裡的格子、再對焦一次（focusin 又來一次）：那不是使用者重新進框，接著原本那一格打
+      if (s.setting || (e.relatedTarget === e.target && Date.now() - (s.typedAt || 0) < 1500)) return;
       if (!e.relatedTarget && Date.now() - (s.typedAt || 0) < 1500) return;
       if (Date.now() - (s.clickAt || 0) > 500) { s.seg = 0; s.buf = ''; s.raw = null; }
     }, true);
@@ -240,7 +241,8 @@
       const next = typeInto(kind, s, t.value, m[1], todayISO());
       if (kind === 'date' && t.max && next > t.max) return;
       if (next === t.value) return;
-      t.value = next;
+      s.setting = true;
+      try { t.value = next; } finally { s.setting = false; }
       t.dispatchEvent(new Event('input', { bubbles: true }));
       t.dispatchEvent(new Event('change', { bubbles: true }));
     }, true);
