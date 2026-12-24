@@ -1866,12 +1866,14 @@ html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cub
    「今天要打」放右邊並排，一眼看完；其他照舊在下面整排。手機、筆電窄螢幕不變。 */
 @media (min-width: 1360px) {
   .layout:not(.filters-open) > .content { max-width: 1500px; }
-  .layout:not(.filters-open) #paneList { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto auto auto 1fr; column-gap: 24px; align-items: start; }
+  .layout:not(.filters-open) #paneList { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto auto auto auto 1fr; column-gap: 24px; align-items: start; }
   .layout:not(.filters-open) #paneList > * { grid-column: 1 / -1; }
-  .layout:not(.filters-open) #paneList > #hudBar { grid-column: 1; grid-row: 1; }
-  .layout:not(.filters-open) #paneList > #visitGoalBar { grid-column: 1; grid-row: 2; }
-  .layout:not(.filters-open) #paneList > #departBar { grid-column: 1; grid-row: 3; }
-  .layout:not(.filters-open) #paneList > #remindBar { grid-column: 2; grid-row: 1 / span 4; margin-top: 4px; }
+  /* 版本 611：跑馬燈要明講放第一排、橫跨兩欄；沒寫的話格線會把它排到左右兩欄的下面（使用者：「放在上面，不然在下面根本沒意義」） */
+  .layout:not(.filters-open) #paneList > #ticker { grid-column: 1 / -1; grid-row: 1; margin-right: 0; }
+  .layout:not(.filters-open) #paneList > #hudBar { grid-column: 1; grid-row: 2; }
+  .layout:not(.filters-open) #paneList > #visitGoalBar { grid-column: 1; grid-row: 3; }
+  .layout:not(.filters-open) #paneList > #departBar { grid-column: 1; grid-row: 4; }
+  .layout:not(.filters-open) #paneList > #remindBar { grid-column: 2; grid-row: 2 / span 4; margin-top: 4px; }
   .layout:not(.filters-open) #paneList:has(> #remindBar[hidden]) { display: block; }   /* 今天沒有要打的就照原本一整排 */
 }
 
