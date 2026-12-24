@@ -177,7 +177,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     if (el.hidden && has) prev.remove();
   }
   // 沿著「今天要打」外框上緣開的小車
-  // 輪子轉、車身抖是這張圖自己裡面的動畫（MINI_ANIM）；詳細頁打開時要整段拿掉（版本 626，見下面 syncStill）
+  // 輪子轉、車身抖是這張圖自己裡面的動畫（MINI_ANIM）；詳細頁打開時要整段拿掉（版本 629，見下面 syncStill）
   const MINI_ANIM = `<style>${AUTO ? '*{animation:none!important}' : ''}.w{animation:mw .5s linear infinite}@keyframes mw{to{transform:rotate(360deg)}}.c{animation:mc .25s ease-in-out infinite alternate}@keyframes mc{to{transform:translateY(-1px)}}</style>`;
   const mini = box(46, 22, `${MINI_ANIM}<g class="c" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"><path d="M2,16 L8,9 L20,7 L25,2 L37,2 L36,7 L43,9 L45,16Z" fill="#ff5c98"/><path d="M26,3.500 L35,3.500 L34,7 L22,7Z" fill="#c9ecff"/></g><g class="w" style="transform-origin:12px 17px"><circle cx="12" cy="17" r="4" fill="${INK}"/><path d="M9,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g><g class="w" style="transform-origin:35px 17px"><circle cx="35" cy="17" r="4" fill="${INK}"/><path d="M32,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g>`);
   /*
@@ -252,7 +252,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
      */
     const ANIM_ENC = encodeURIComponent(ANIM);
     /*
-     * 版本 626（使用者 2026/12/24「現在在用滑鼠滑詳細頁時都會卡卡的」）：實測詳細頁打開後，「今天要打」上緣那台小車的圖還在動
+     * 版本 629（使用者 2026/12/24「現在在用滑鼠滑詳細頁時都會卡卡的」）：實測詳細頁打開後，「今天要打」上緣那台小車的圖還在動
      * （輪子轉、車身抖寫在它自己的 <style>，不是 ANIM，所以版本 594 沒換到），整個畫面每一格都跟著重算、重畫。一起換成不會動的。
      */
     const MINI_ENC = encodeURIComponent(MINI_ANIM);

@@ -174,9 +174,9 @@
        */
       if (dropTrail && ids.length) {
         const idSet = new Set(ids);
+        const srcOf = new Map(mine.map((r) => [r.id, r.source || '']));
         const logs = (await api.allLogs()).filter((l) => idSet.has(l.recordId));
-        await tx('logs', 'readwrite', (store) => logs.forEach((l) => store.delete(l.logId)));
-        await api.addTombstones('logs', logs.map((l) => l.uid).filter(Boolean));
+        await api.ghostLogsOf(logs, (l) => srcOf.get(l.recordId) || '');
         await tx('state', 'readwrite', (store) => ids.forEach((id) => store.delete(id)));
       }
       if (keepTombstone && ids.length) await api.addTombstone('sources', source);
@@ -228,8 +228,7 @@
 
       const logs = await api.allLogs();
       const mine = logs.filter((l) => l.recordId === id);
-      await tx('logs', 'readwrite', (store) => mine.forEach((l) => store.delete(l.logId)));
-      for (const l of mine) { if (l.uid) await api.addTombstone('logs', l.uid); }
+      await api.ghostLogsOf(mine, () => (before && before.source) || '');
 
       await tx('state', 'readwrite', (store) => store.delete(id));
       await api.addTombstone('records', id);
@@ -292,8 +291,32 @@
       if (row.uid) await api.addTombstone('logs', row.uid);
     },
 
-    allLogs() {
+    /** 掛在名單上的通話紀錄（畫面上用的）；公司已經刪掉、只留著算數的那些（ghost）不在裡面 */
+    async allLogs() {
+      return (await api.rawLogs()).filter((l) => !l.ghost);
+    },
+    /** 資料庫裡全部的紀錄，含只留著算數的（同步、備份用） */
+    rawLogs() {
       return tx('logs', 'readonly', (store) => req2promise(store.getAll()));
+    },
+    /** 公司刪掉後留著算數的紀錄：只拿來算通數、拜訪場數，不會出現在任何公司底下 */
+    async ghostLogs() {
+      return (await api.rawLogs()).filter((l) => l.ghost);
+    },
+    /*
+     * 刪公司時，它的通話紀錄不刪、改標 ghost（版本 627；使用者 2026/12/24「好」）。
+     *
+     * 以前連紀錄一起刪：打過的電話、去過的拜訪跟著從月報、本週／本月場數消失，一個月刪兩百多家，數字就比實際少。
+     * 標了 ghost 的不再掛在任何公司底下（allLogs 不回傳），所以同一份檔重新匯入、id 一樣時也不會跑回那家的紀錄欄；
+     * updatedAt 更新成現在，同步時贏過別台還沒標的那一份。ghostSrc 記這家原本的來源（每日新名單／其他名單分開算要用）。
+     * 沒有 uid 的舊紀錄同步認不得，照舊直接刪。
+     */
+    async ghostLogsOf(logs, srcOf) {
+      const now = Date.now();
+      await tx('logs', 'readwrite', (store) => logs.forEach((l) => {
+        if (!l.uid) { store.delete(l.logId); return; }
+        store.put({ ...l, ghost: true, ghostSrc: String(srcOf(l) || ''), updatedAt: now });
+      }));
     },
 
     setState(state) {
@@ -499,7 +522,7 @@
 
     async exportAll() {
       const [records, logs, states, tombstones, settings] = await Promise.all([
-        api.allRecords(), api.allLogs(), api.allStates(), api.getTombstones(), api.getMeta('settings'),
+        api.allRecords(), api.rawLogs(), api.allStates(), api.getTombstones(), api.getMeta('settings'),
       ]);
       return {
         version: 2,
@@ -532,7 +555,7 @@
      * 行為一致。
      */
     async wipe() {
-      const [records, logs] = await Promise.all([api.allRecords(), api.allLogs()]);
+      const [records, logs] = await Promise.all([api.allRecords(), api.rawLogs()]);
       const all = (await api.getMeta('tombstones')) || { logs: {}, sources: {}, records: {} };
       const now = Date.now();
       all.sources = all.sources || {};
