@@ -1,4 +1,4 @@
-// 手感升級（版本 611）：今天要打的公路進度、清空的收工小海報、回頂端、按下去散開一圈；只動外觀，不動誰排在今天
+// 手感升級（版本 612）：今天要打的公路進度、清空的收工小海報、回頂端、按下去散開一圈；只動外觀，不動誰排在今天
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};

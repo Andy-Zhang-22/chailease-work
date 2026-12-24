@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261224-611';
+  const APP_VERSION = '20261224-612';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1710,7 +1710,7 @@
     bar.hidden = !items.length;
     bar.textContent = '';
     /*
-     * 版本 611（手感升級）：今天處理掉幾家——今天記過通話的（lastDate）或按了「完成」的（dueDoneOn），還排在清單上的不算。
+     * 版本 612（手感升級）：今天處理掉幾家——今天記過通話的（lastDate）或按了「完成」的（dueDoneOn），還排在清單上的不算。
      * 清單清空時原本整塊消失，改放一張收工海灘的小海報（feel.js clear）；只是顯示，不動誰排在今天。
      */
     const feelToday = todayISO();
@@ -1739,7 +1739,7 @@
     // 「開通知」按鈕版本 325 拿掉（一週用 1 次）；以前已經允許通知的裝置照樣會跳。
     // 「只看今天到期」版本 495 拿掉（10 月 7 次、11 月 0 次；這一條本來就只列今天的，存完會自動開下一家）
     bar.append(head);
-    try { if (window.Feel) bar.append(window.Feel.road({ left: items.length, done: feelDone, today: feelToday })); } catch (e) { console.error('公路進度', e); }   // 版本 611
+    try { if (window.Feel) bar.append(window.Feel.road({ left: items.length, done: feelDone, today: feelToday })); } catch (e) { console.error('公路進度', e); }   // 版本 612
 
     const list = el('div', { className: 'remind-list' });
     items.forEach(({ r, kind, due, mates = [] }) => {
