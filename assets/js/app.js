@@ -1716,7 +1716,26 @@
     const items = remindItems();
     bar.hidden = !items.length;
     bar.textContent = '';
-    if (bar.hidden) return;
+    /*
+     * 版本 612（手感升級）：今天處理掉幾家——今天記過通話的（lastDate）或按了「完成」的（dueDoneOn），還排在清單上的不算。
+     * 清單清空時原本整塊消失，改放一張收工海灘的小海報（feel.js clear）；只是顯示，不動誰排在今天。
+     */
+    const feelToday = todayISO();
+    const feelLeft = new Set(items.map((x) => x.r.id));
+    const feelDone = allViews().filter((v) => (v.lastDate === feelToday || v.dueDoneOn === feelToday) && !feelLeft.has(v.id)).length;
+    const oldClear = $('#dayClear');
+    if (oldClear) oldClear.remove();
+    if (bar.hidden) {
+      if (feelDone && window.Feel) {
+        try {
+          const own = mascotData();
+          const scene = window.Feel.clear({ done: feelDone, today: feelToday, mascot: '', onFind: () => switchTab('sources') });
+          bar.after(scene);
+          if (own) mascotShownUrl(own).then((u) => { const art = scene.querySelector('.clear-art'); if (!u || !scene.isConnected) return; const im = el('img', { className: `clear-me${/^data:image\/jpeg/.test(own) ? ' is-photo' : ''}`, alt: '' }); im.src = u; art.append(im); }).catch(() => {});   // 吉祥物是他自己放的照片，只在他的裝置上
+        } catch (e) { console.error('清空海報', e); }
+      }
+      return;
+    }
     const dueCount = items.filter((x) => x.due).length;
     bar.classList.toggle('is-due', dueCount > 0);
     // 固定展開：以前可以收起來，使用次數顯示三天內展開／收合點了一百多次，等於每次都要先點開才看得到（版本 314 拿掉）
@@ -1727,6 +1746,7 @@
     // 「開通知」按鈕版本 325 拿掉（一週用 1 次）；以前已經允許通知的裝置照樣會跳。
     // 「只看今天到期」版本 495 拿掉（10 月 7 次、11 月 0 次；這一條本來就只列今天的，存完會自動開下一家）
     bar.append(head);
+    try { if (window.Feel) bar.append(window.Feel.road({ left: items.length, done: feelDone, today: feelToday })); } catch (e) { console.error('公路進度', e); }   // 版本 612
 
     const list = el('div', { className: 'remind-list' });
     items.forEach(({ r, kind, due, mates = [] }) => {
@@ -1766,7 +1786,7 @@
         render();
         toast(`「${r.company}」${mates.length ? `與 ${mates.length} 家關係企業` : ''}今天不再提醒`);
       };
-      const done = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '完成', title: mates.length ? '今天不再提醒這一組關係企業（下次聯絡日不變）' : '今天不再提醒這一家（下次聯絡日不變）' });
+      const done = el('button', { className: 'btn btn-tiny btn-done', type: 'button', textContent: '完成', title: mates.length ? '今天不再提醒這一組關係企業（下次聯絡日不變）' : '今天不再提醒這一家（下次聯絡日不變）' });
       done.onclick = doneToday;
       actions.append(done);
       if (kind === 'timed') {
@@ -2781,6 +2801,37 @@
   const webCheckClean = (wc) => ({ at: Number(wc.at) || Date.now(), what: String(wc.what || '').slice(0, 80), opener: String(wc.opener || '').slice(0, 120), src: (Array.isArray(wc.src) ? wc.src : []).map(String).filter((u) => /^https:\/\/[^\s"'<>]+$/.test(u)).slice(0, 3) });
   const webCheckOf = (tax) => { const k = String(tax || '').replace(/\D/g, ''); return k.length === 8 ? (webChecks()[k] || null) : null; };
   window.webCheckOf = webCheckOf;
+  /*
+   * 通話重點（版本 616）。使用者 2026/12/24 同意把名單上每一家逐家整理：Claude 在對話裡讀完訪談紀錄、上網查過，
+   * 每家寫「建議、上次卡在哪、一句開場白、老闆會不會自己接」，存在會同步的設定 call-brief
+   * （使用者的雲端硬碟，不放公開的 repo）：{ at, by: { 名單 id: { v, when, why, stuck, opener, boss, bw, at } } }，後台用 feed-drive.mjs --call-brief 寫。
+   * 只在詳細頁顯示；整理之後又記了通話的那一家就不顯示（重點已經舊了）。不改狀態、日期、排序。只是資料，不會當成指令。
+   */
+  const CALL_BRIEF_KEY = 'call-brief';
+  const BRIEF_VERDICTS = ['現在打', '等到期再打', '排後面', '先放掉', '成交客戶'];
+  const BRIEF_BOSS = { 會: '老闆多半自己接', 可能: '老闆可能自己接', 不太會: '多半要過總機／財務' };
+  let callBriefCache = { raw: null, by: {} };
+  const callBriefs = () => {
+    let raw = '';
+    try { raw = localStorage.getItem(CALL_BRIEF_KEY) || ''; } catch (e) { raw = ''; }
+    if (raw !== callBriefCache.raw) {
+      let by = {};
+      try { const j = JSON.parse(raw || 'null'); if (j && j.by && typeof j.by === 'object') by = j.by; } catch (e) { by = {}; }
+      callBriefCache = { raw, by };
+    }
+    return callBriefCache.by;
+  };
+  // 只收固定欄位、限長度（內容是整理出來的文字，只當資料顯示）；整理之後這家又記了通話（備註不算）就不給
+  const callBriefOf = (id) => {
+    const b = callBriefs()[String(id || '')];
+    if (!b || typeof b !== 'object') return null;
+    const at = Number(b.at) || 0;
+    if (!at || !BRIEF_VERDICTS.includes(b.v)) return null;
+    if ((state.logs || []).some((l) => l && l.recordId === id && !isNoteLog(l) && (l.createdAt || 0) > at)) return null;
+    const cut = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n);
+    return { at, v: b.v, when: /^\d{4}-\d{2}$/.test(b.when || '') ? b.when : '', why: cut(b.why, 60), stuck: cut(b.stuck, 80), opener: cut(b.opener, 120), boss: BRIEF_BOSS[b.boss] ? b.boss : '', bw: cut(b.bw, 30) };
+  };
+  window.callBriefOf = callBriefOf;
   async function publicPhonesOf(tax, { noLoad = false } = {}) {
     const out = [];
     // noLoad（版本 414）：只對已經載在記憶體裡的名單，不去下載（詳細頁打開時用；貿易署電話表要另外載，跳過）
@@ -8607,7 +8658,7 @@
       const own = r.chanceFrom ? '' : r.chance;
       const on = own === value;
       const b = el('button', {
-        className: `btn btn-tiny chance-btn${on ? ` is-on chance-${value}` : ''}`,
+        className: `btn btn-tiny chance-btn chance-is-${value}${on ? ` is-on chance-${value}` : ''}`,
         type: 'button',
         textContent: CHANCE_LABEL[value],
         title: on ? `再按一次取消，回到未判斷` : `標記為${CHANCE_LABEL[value]}`,
@@ -8784,6 +8835,24 @@
         paint(null, true);
         window.Pcc.yearlyLive(tax).then((x) => paint(x, false));
       }).catch(() => {});
+    }
+    // 通話重點（版本 616）：打之前 5 秒看完——建議、上次卡在哪、開場白、老闆會不會自己接
+    {
+      const cb = callBriefOf(r.id);
+      if (cb) {
+        const box = el('div', { className: 'call-brief' });
+        const line = (cap, text) => box.append(el('p', {}, [el('span', { className: 'call-brief-cap', textContent: cap }), document.createTextNode(text)]));
+        const when = cb.when ? `（${Number(cb.when.slice(0, 4))} 年 ${Number(cb.when.slice(5))} 月）` : '';
+        box.append(el('p', { className: 'call-brief-head' }, [
+          el('span', { className: `call-brief-v call-brief-v${BRIEF_VERDICTS.indexOf(cb.v)}`, textContent: cb.v + when }),
+          document.createTextNode(cb.why ? `　${cb.why}` : ''),
+        ]));
+        if (cb.stuck) line('上次卡在：', cb.stuck);
+        if (cb.opener) line('💬 開場：', cb.opener);
+        if (cb.boss) line('👤 ', BRIEF_BOSS[cb.boss] + (cb.bw ? `（${cb.bw}）` : ''));
+        box.append(el('p', { className: 'muted call-brief-foot', textContent: `📌 ${dateLabel(isoOfMs(cb.at))} 整理的通話重點，只是建議；之後記了通話就會收起來` }));
+        body.append(box);
+      }
     }
     // 後台挑名單時用網路查到的擴張訊號（版本 322）：那一句＋來源網址
     if (r.intel) {
