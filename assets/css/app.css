@@ -2305,3 +2305,15 @@ html.is-still .feel-top { display: none; }
 .award-terms-more { margin: 2px 0 6px; }
 .award-terms-more:has(.award-terms-toggle[hidden]) { display: none; }
 .award-terms-toggle { background: none; border: 0; box-shadow: none; clip-path: none; padding: 6px 0; min-height: 32px; color: var(--primary); font-weight: 600; cursor: pointer; font-size: 14px; font-family: inherit; }
+
+/* ── 詳細頁用滑鼠捲不卡（版本 626；使用者 2026/12/24「現在在用滑鼠滑詳細頁時都會卡卡的」）──
+ * 實測：詳細頁的兩張插畫（右上彩條、右下角淡淡的椰子樹）原本是面板自己的背景圖，一張跟著內容捲、一張釘在角落，
+ * 瀏覽器沒辦法把「捲動」交給顯示卡那層做，滾輪每動一下就把整面重畫一次（內容越長越重；版本 612、616 之後詳細頁變長、框線變多，更明顯）。
+ * 改成兩張獨立的圖：彩條是內容最上面的一張（跟著捲）、椰子樹黏在面板右下角（position: sticky），都墊在字後面，看起來一樣；
+ * 面板背景只剩純色，捲動就不用重畫。#drawerBody 撐滿一頁高，內容很短時椰子樹也還在最下面。
+ */
+.drawer-panel { background-image: none; isolation: isolate; }
+.drawer-panel > #drawerBody { min-height: 100%; }
+.drawer-panel::before { content: ""; position: absolute; z-index: -1; top: 6px; right: 18px; width: 330px; max-width: calc(100% - 36px); height: 44px; background: var(--art-strip) right top / auto 44px no-repeat; pointer-events: none; }
+.drawer-panel::after { content: ""; display: block; position: sticky; z-index: -1; bottom: 0; width: 170px; height: 155px; margin: -155px -26px 0 auto; transform: translateY(60px); background: var(--art-drawer) right bottom / 170px auto no-repeat; pointer-events: none; }
+@media print { .drawer-panel::before, .drawer-panel::after { display: none; } }
