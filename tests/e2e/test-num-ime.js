@@ -35,8 +35,10 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  // 1) 老闆幾點會在：注音打 230 → 下午 2 點半（14:30），提示跟著寫
  await open('財務擋下');
  await pg.click('#drawerBody .who-ask button:has-text("財務")');
+ await pg.evaluate(()=>{ window.__ev=[]; const el0=document.querySelector('#drawerBody .boss-time'); const rec=(e)=>{ const t=e.target; if(!t||!t.classList||!t.classList.contains('boss-time')) return; window.__ev.push(`${e.type}${e.type==='keydown'?'['+e.key+'/'+e.code+'/'+e.keyCode+(e.defaultPrevented?'/pd':'')+']':''}${t===el0?'':'(換了元件)'}=${t.value}`); }; ['focusin','focusout','keydown','input','change'].forEach((k)=>document.addEventListener(k,rec,false)); });
  await pg.focus('#drawerBody .boss-time'); await zhType('230');
  let v=await pg.inputValue('#drawerBody .boss-time');
+ if (v!=='14:30') console.log('診斷：', await pg.evaluate(()=>navigator.language+' '+JSON.stringify(new Intl.DateTimeFormat(navigator.language,{hour:'2-digit',minute:'2-digit'}).formatToParts(new Date()).map(p=>p.type))+' '+window.__ev.join(' → ')));
  chk(v==='14:30', `時間框注音打 230＝下午 2 點半：${v}`);
  if (process.env.E2E_SHOT) await pg.locator('#drawerBody .boss-ask').screenshot({path:process.env.E2E_SHOT});
  const hint=await pg.locator('#drawerBody .boss-hint').textContent();
