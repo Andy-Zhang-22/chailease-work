@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261224-629';
+  const APP_VERSION = '20261224-630';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -765,6 +765,8 @@
   };
   /** 存進紀錄的欄位：errand、errandType 一起寫，改來改去不會留舊值 */
   const tripPatch = (k) => ({ errand: k !== 'visit', errandType: k === 'card' ? 'card' : '' });
+  /** 那一刻是幾點幾分（HH:MM，裝置的時間），跟紀錄上約好的抵達時間比 */
+  const clockOf = (t) => { const d = new Date(t || 0); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const visitTallyCache = { visit: { key: '', list: null }, errand: { key: '', list: null }, card: { key: '', list: null } };
   /** 每一場拜訪：[{ date, done }]，同一組同一天只留一場；errand＝true 改算庶務處理（不含留名片）、'card' 算留名片／收件 */
   function visitTally(errand) {
@@ -787,7 +789,24 @@
       const ids = idsOf(v);
       const k = `${v.group || v.id}|${l.meetingDate}`;
       if (seen.has(k) && seen.get(k).done) return;
+      /*
+       * 版本 630（使用者 2026/12/24 同意「取消沒再約、當天改期、隔天才補記改期」這三種不算）：只看他在系統上選的，不看內容寫什麼。
+       *   - 當天改期：約的那天、在約好抵達的時間之前，就記了一則改約別天的 → 這場沒去。沒填抵達時間的分不出來，照舊算去過。
+       *   - 取消沒再約：約的那天之前最後一通電話把下次聯絡日改到別天、也沒再約（紀錄上的 next，這一版起才有記）→ 這場取消了。
+       *   - 隔天才補記改期：約的那天沒有任何紀錄，之後第一則紀錄就是改約別天 → 這場沒去。
+       */
+      const later = statLogs().filter((o) => o && o !== l && ids.includes(o.recordId) && (o.createdAt || 0) > (l.createdAt || 0)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      const rebook = (o) => !!o.meeting && !!o.meetingDate && o.meetingDate !== l.meetingDate && tripKindOf(o) === kind;
+      const sameDay = later.filter((o) => o.date === l.meetingDate);
+      if (l.meetingArrive && sameDay.some((o) => rebook(o) && clockOf(o.createdAt) < l.meetingArrive)) return;
       const went = visitWent(l, ids) || (l.meetingDate === today && v.dueDoneOn === today);
+      if (!went && l.meetingDate < today) {
+        const calls = later.filter((o) => !isNoteLog(o));
+        const lastBefore = calls.filter((o) => (o.date || '') < l.meetingDate).pop();
+        if (lastBefore && !lastBefore.meeting && typeof lastBefore.next === 'string' && lastBefore.next !== l.meetingDate) return;
+        const firstAfter = calls.find((o) => (o.date || '') > l.meetingDate);
+        if (firstAfter && rebook(firstAfter)) return;
+      }
       let done;
       if (went) done = true;
       else if (l.meetingDate >= today) {
@@ -9686,6 +9705,7 @@
         logTarget = booking() && groupVisit && groupVisit.owner !== r.id ? groupVisit.owner : r.id;
         await window.Store.addLog({
           recordId: logTarget, date: today, text, outcome: noteOnly ? '' : outcomeSel.value, createdAt,
+          ...(noteOnly ? {} : { next: picked || '' }),   // 版本 630：這通電話存完，下次聯絡日是哪天（算拜訪場數時看約的那場有沒有被取消）
           ...(noteOnly ? { kind: 'note' } : WHO[who] ? { who } : {}),
           ...(!noteOnly && CALL_RESULT[result] ? { result } : {}),
           ...(askRef ? { askRef } : {}),
