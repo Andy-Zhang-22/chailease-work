@@ -35,7 +35,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FILE_NAME, resolveAuth, findFile, modifiedTimeOf, pinCurrentRevision } from './drive-lib.mjs';
+import { FILE_NAME, resolveAuth, findFile, modifiedTimeOf, pinCurrentRevision, feedDayOf } from './drive-lib.mjs';
 import { researchCompanies, findPhones, emptyUsage, estimateUsd, pickModel } from './intel.mjs';
 
 const require = createRequire(import.meta.url);
@@ -119,14 +119,18 @@ const taipeiDate = () => new Date(Date.now() + 8 * 3600000);
  * 清晨 03:17 那次照舊挑今天的，當備援——晚上已經挑滿了它看到排滿就不動。也可以給 YYYY-MM-DD。
  */
 const FEED_DAY_RAW = String(process.env.FEED_DAY || opt('day', 'today')).trim();
-const FEED_DAY = FEED_DAY_RAW === 'next' ? new Date(Date.now() + 32 * 3600000).toISOString().slice(0, 10)
-  : (/^\d{4}-\d{2}-\d{2}$/.test(FEED_DAY_RAW) ? FEED_DAY_RAW : taipeiDate().toISOString().slice(0, 10));
+/*
+ * next 是晚上 21:07 那次用的；GitHub 常把它拖到過了午夜才跑（12/17～12/23 七天有六天落在 01:34～05:39），
+ * 那時候的「明天」已經是後天，今天那份反而沒人挑（版本 611）。台灣時間中午以前跑到的 next 就當成挑今天的。
+ */
+const FEED_DAY = feedDayOf(FEED_DAY_RAW, Date.now());
 
 async function main() {
   const summary = [];
   const out = (line) => { console.log(line); summary.push(line); };
   const auth = await resolveAuth();
-  if (!auth) { out(SETUP); await writeSummary(summary); return; }
+  // 版本 611：在 Actions 上拿不到 Google 的存取要算失敗（以前印完說明就綠燈結束，看門狗以為成功、名單沒挑也沒人知道）
+  if (!auth) { out(SETUP); await writeSummary(summary); if (process.env.GITHUB_ACTIONS && MODE === 'write') process.exitCode = 1; return; }
   const { token, saEmail } = auth;
   const file = await findFile(token);
   if (!file) throw new Error(`雲端硬碟裡找不到「${FILE_NAME}」，或還沒分享給服務帳號 ${saEmail || '（見設定）'}（要給「編輯者」權限）`);
@@ -567,6 +571,16 @@ async function main() {
       out(after !== before || !res || !res.picked
         ? `已寫回雲端硬碟（${after}）${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。使用者開網站同步就會看到，網站今天不會再挑一次。`
         : '※ 雲端硬碟的修改時間沒變，寫回可能沒成功，請看 Actions 紀錄。');
+      /*
+       * 過一會兒再同步一次當保險（版本 611）。後台寫回的那幾秒如果剛好有裝置也在上傳，後台寫的會被蓋掉，
+       * 而這個瀏覽器一關就沒有人能補（12/07 匯入的 4 家就是寫回後一分鐘被蓋掉）。這裡的資料還在，
+       * 等 40 秒再同步一次：雲端上還是完整的就只下載不寫；被蓋掉了，這一次會補回去。
+       */
+      await nap(40000);
+      const again = await page.evaluate(() => window.DriveSync.sync({ interactive: false }).then((r) => ({ up: !!r.uploaded }), (e) => ({ err: String((e && e.message) || e) })));
+      if (again.err) out(`※ 寫回後再確認的那次同步失敗：${again.err.slice(0, 80)}`);
+      else if (again.up) out('寫回後 40 秒再看：雲端上的跟這裡不一樣（這段時間有別台寫過），已經再合併、補寫一次。');
+      else out('寫回後 40 秒再看：雲端上的還是完整的。');
     } else {
       out('（report 模式：上傳都攔下來了，雲端硬碟沒動。確認筆數對了就把排程的模式改成 write。）');
     }

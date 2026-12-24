@@ -46,7 +46,18 @@ self.addEventListener('fetch', (event) => {
       return null;
     };
     const net = fetch(req).then((res) => {
-      if (res && res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => {});
+      if (res && res.ok && res.type === 'basic') {
+        /*
+         * 存新的同時，把同一個檔、不同版本號（?v=）的舊份刪掉（版本 611）。以前只進不出：每換一版多存約 3MB，
+         * 一天十幾版很快堆到幾百 MB，跟名單資料搶同一份瀏覽器空間；而且網路慢、退回用存著的那份時，
+         * 「不管版本號」會拿到最舊的那一版，新舊程式混在一起。現在每個檔只留最新抓到的一份。
+         */
+        const keep = req.url;
+        event.waitUntil(cache.put(req, res.clone()).then(async () => {
+          const same = await cache.keys(req, { ignoreSearch: true });
+          await Promise.all(same.filter((k) => k.url !== keep).map((k) => cache.delete(k)));
+        }).catch(() => {}));
+      }
       return res;
     });
     const SLOW = {};

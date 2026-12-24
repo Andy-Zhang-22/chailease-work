@@ -1543,7 +1543,10 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 /* 「今天要打」外框上緣：一台小車來回開（在框外面的空隙，不佔位置） */
 .remind-bar { position: relative; }
 .remind-bar::after { content: ""; position: absolute; top: -21px; left: 0; width: 44px; height: 21px; background: var(--art-mini) center / contain no-repeat; pointer-events: none; animation: fx-drive 26s linear infinite; }
-@keyframes fx-drive { 0% { left: 0; transform: scaleX(1); } 48% { left: calc(100% - 44px); transform: scaleX(1); } 50% { left: calc(100% - 44px); transform: scaleX(-1); } 98% { left: 0; transform: scaleX(-1); } 100% { left: 0; transform: scaleX(1); } }
+/* 版本 611：原本動的是 left，每一格都要重排版面（量到單這台車就占名單頁閒置時四成的運算）；改成 transform，路線、速度、掉頭都一樣。--bar-w＝框的寬度（hud-art.js 量的） */
+@keyframes fx-drive { 0% { transform: translateX(0) scaleX(1); } 48% { transform: translateX(calc(var(--bar-w, 92vw) - 44px)) scaleX(1); } 50% { transform: translateX(calc(var(--bar-w, 92vw) - 44px)) scaleX(-1); } 98% { transform: translateX(0) scaleX(-1); } 100% { transform: translateX(0) scaleX(1); } }
+/* 捲出畫面的動畫先停（版本 611，hud-art.js 加的 .fx-off）：三格海報、小車、跑馬燈 */
+.fx-off, .fx-off *, .fx-off::before, .fx-off::after, .fx-off *::before, .fx-off *::after { animation-play-state: paused !important; }
 /* 找名單各分頁的「下載資料…」：一條會跑的公路，字後面三個點輪流跳；載完整塊就收起來 */
 .leads-loading:not([hidden]) { display: block; padding: 0 0 8px; margin: 8px 0; color: var(--ink); font-weight: 800; font-style: italic; font-size: 14.5px; letter-spacing: .04em; text-align: center; }
 /* 場景（版本 580）：一層一層不會動的圖，只靠 transform／opacity 動，主執行緒在忙（合併名單）也照跑 */
@@ -2201,3 +2204,5 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .no-motion .ticker-lane[aria-hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } .ticker-win { overflow-x: auto; scrollbar-width: none; } .ticker-lane[aria-hidden] { display: none; } .ticker-dot { animation: none; } }
 @media print { .ticker { display: none; } }
+/* 版本 611：手機上多行輸入框（記錄這通電話）字級原本是瀏覽器預設的 13px，iPhone 點進去整個畫面會自動放大而且不會縮回來；手機寬度下改 16px 就不會 */
+@media (max-width: 600px) { textarea { font-size: 16px; } }

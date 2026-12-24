@@ -20,7 +20,11 @@
   const toAscii = (s) => String(s == null ? '' : s)
     .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFF10 + 48))
     .replace(/[ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ]/g, (c) => IME_KEYS[c]);
-  const digits = (s) => toAscii(s).replace(/[^\d]/g, '');
+  /*
+   * 小數點以後不要（版本 611）：從 Excel 貼上「30,000.00」以前會變成 3,000,000（小數點被當雜字拿掉、兩個 0 留下來），
+   * 「12.5」變 125。金額欄都是整數仟元，小數點（半形、全形）後面的直接丟掉。
+   */
+  const digits = (s) => toAscii(s).replace(/[.．][\d\s]*$/, '').replace(/[^\d]/g, '');
   const fmt = (v) => {
     const d = digits(v === 0 ? '0' : v).replace(/^0+(?=\d)/, '');
     return d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '';
