@@ -82,3 +82,16 @@ export async function resolveAuth() {
   if (!sa.client_email || !sa.private_key) throw new Error('GDRIVE_SERVICE_ACCOUNT 缺 client_email 或 private_key');
   return { token: await accessToken(sa), saEmail: sa.client_email };
 }
+
+/*
+ * 每日新名單要挑哪一天（feed-drive.mjs 用；放這裡是因為那支一載入就開跑，測試沒辦法單獨叫）。
+ * raw＝today｜next｜YYYY-MM-DD。next 是晚上 21:07 那次排程用的＝挑明天；但 GitHub 常把它拖到過了午夜才跑
+ * （12/17～12/23 七天有六天落在 01:34～05:39），那時候的「明天」已經是後天，今天那份反而沒人挑（版本 611）：
+ * 台灣時間中午以前跑到的 next 當成挑今天的。
+ */
+export function feedDayOf(raw, nowMs) {
+  const tp = new Date(nowMs + 8 * 3600000);
+  const today = tp.toISOString().slice(0, 10);
+  if (raw === 'next') return tp.getUTCHours() < 12 ? today : new Date(nowMs + 32 * 3600000).toISOString().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(raw || '')) ? raw : today;
+}

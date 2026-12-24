@@ -425,7 +425,6 @@
       };
     },
 
-    /** 直接覆寫成合併後的結果（同步用），不留墓碑。 */
     /*
      * 會跟著同步的設定（商工登記的代理網址、資料集網址、鏡像、每天自動更新）。
      * 這些原本只存在各台裝置的 localStorage，在電腦上設定好、手機打開還是空的，
@@ -446,19 +445,56 @@
       });
     },
 
-    async replaceAll(dump) {
-      if (dump.settings) { await api.setMeta('settings', dump.settings); api.applySettings(dump.settings); }
-      await tx(['records', 'logs', 'state'], 'readwrite', (records, logs, state) => {
-        records.clear(); logs.clear(); state.clear();
-        (dump.records || []).forEach((r) => records.put(r));
-        (dump.logs || []).forEach((l) => {
-          const row = { ...l };
-          delete row.logId;          // 讓本機重新配號，避免兩台裝置的流水號互撞
-          logs.add(row);
-        });
-        (dump.states || []).forEach((st) => state.put(st));
+    /*
+     * 直接覆寫成合併後的結果（同步用），不留墓碑。
+     *
+     * reconcile（版本 611）：同步把合併結果寫回本機時，要在「同一個交易」裡先看本機現在的樣子。
+     * 以前是先讀一份快照、算合併（8MB 在手機上要零點幾秒）、再清空重寫——這中間使用者剛存的一通電話、
+     * 剛改的下次聯絡日、剛刪的一家，會被不含它的合併結果整個蓋掉，畫面先顯示存好了、同步完又變回去，
+     * 雲端也沒有。現在交易一開始把五樣東西讀出來交給 reconcile(現況)，它回傳真正要寫的那份
+     * （現況跟算合併時一樣就照寫，不一樣就拿現況再合併一次）；讀跟寫在同一個交易裡，中間插不進別的寫入，
+     * 同一個瀏覽器開兩個分頁也一樣。回傳實際寫進去的那份，呼叫端要拿它上傳。
+     */
+    async replaceAll(dump, reconcile) {
+      let written = dump;
+      await tx(['records', 'logs', 'state', 'meta'], 'readwrite', (records, logs, state, meta) => {
+        const write = (d) => {
+          records.clear(); logs.clear(); state.clear();
+          (d.records || []).forEach((r) => records.put(r));
+          (d.logs || []).forEach((l) => {
+            const row = { ...l };
+            delete row.logId;          // 讓本機重新配號，避免兩台裝置的流水號互撞
+            logs.add(row);
+          });
+          (d.states || []).forEach((st) => state.put(st));
+          if (d.settings) meta.put({ key: 'settings', value: d.settings });
+          if (d.tombstones) meta.put({ key: 'tombstones', value: d.tombstones });
+        };
+        if (typeof reconcile !== 'function') { written = dump; write(dump); return; }
+        const got = {};
+        let left = 5;
+        const done = () => {
+          left -= 1;
+          if (left) return;
+          const t = got.tombstones || {};
+          const cur = {
+            records: got.records, logs: got.logs, states: got.states,
+            tombstones: { logs: t.logs || {}, sources: t.sources || {}, records: t.records || {}, companies: t.companies || {} },
+            settings: got.settings || {},
+          };
+          written = reconcile(cur) || dump;
+          write(written);
+        };
+        const read = (key, request, pick) => { request.onsuccess = () => { got[key] = pick ? pick(request.result) : request.result; done(); }; };
+        const val = (row) => (row ? row.value : undefined);
+        read('records', records.getAll());
+        read('logs', logs.getAll());
+        read('states', state.getAll());
+        read('tombstones', meta.get('tombstones'), val);
+        read('settings', meta.get('settings'), val);
       });
-      if (dump.tombstones) await api.setMeta('tombstones', dump.tombstones);
+      if (written.settings) api.applySettings(written.settings);
+      return written;
     },
 
     async exportAll() {
@@ -510,6 +546,22 @@
       return { records: records.length, logs: logs.length };
     },
   };
+
+  /*
+   * 設定與墓碑都是「讀出整包、改一個鍵、整包寫回」（版本 611）。兩個寫入同時進來（開站時連寫幾個設定、
+   * 一次刪好幾家）會各自讀到舊的那包，後寫的把先寫的蓋掉——設定只留在這台的 localStorage、傳不到別台，
+   * 下次同步還被雲端的舊值蓋回來。這幾個函式排成一條隊伍，一個寫完才換下一個。
+   */
+  let metaChain = Promise.resolve();
+  ['setSetting', 'addTombstone', 'addTombstones', 'addCompanyTombstones', 'liftCompanyTombstones', 'patchCompanyTombstones'].forEach((name) => {
+    const fn = api[name];
+    api[name] = (...args) => {
+      const run = () => fn.apply(api, args);
+      const p = metaChain.then(run, run);
+      metaChain = p.catch(() => {});
+      return p;
+    };
+  });
 
   api.newUid = newUid;
   global.Store = api;

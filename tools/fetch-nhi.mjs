@@ -168,6 +168,13 @@ async function main() {
     .sort((a, b) => b.ym.localeCompare(a.ym) || a.name.localeCompare(b.name, 'zh-Hant'));
   const byDist = {};
   list.forEach((r) => { const d = districtOf(r.address); byDist[d] = (byDist[d] || 0) + 1; });
+  /*
+   * 比上次少一大半就不寫（版本 611）：健保署的檔找不到、欄名改了的時候，以前會寫出一份只有表頭的空名單、
+   * 再被自動合進網站，「健保新投保」的籤整批消失而排程是綠燈。跟上次比不到一半就當成抓壞了，丟錯、留著舊的。
+   */
+  let before = 0;
+  try { before = Number(JSON.parse(await fs.readFile(path.join(OUT, 'index.json'), 'utf8')).total) || 0; } catch (e) { before = 0; }
+  if (before >= 200 && list.length < before / 2) throw new Error(`這次只有 ${list.length} 家，上次有 ${before} 家，少太多了，當成抓壞了不寫（舊的留著）`);
   await fs.mkdir(OUT, { recursive: true });
   await fs.writeFile(path.join(OUT, 'nhi.csv'), `﻿${[HEAD, ...list.map(toRow)].map((r) => r.map(csvCell).join(',')).join('\n')}\n`, 'utf8');
   const index = {

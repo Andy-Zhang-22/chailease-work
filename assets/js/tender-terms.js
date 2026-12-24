@@ -78,7 +78,7 @@
 
   /** 履約期限 → { days, unit: '日曆天'｜'工作天' }；「開工之日起300日內竣工」300 日曆天、「120工作天」120 工作天；寫日期的回 null */
   function daysOf(period) {
-    const m = clean(period).match(/(?<![月\d])(\d{1,4})\s*(工作天|日曆天|個?日曆日|日|天)/);   // 「9月30日前」是日期不是工期
+    const m = clean(period).match(/(?:^|[^月\d])(\d{1,4})\s*(工作天|日曆天|個?日曆日|日|天)/);   // 版本 611：不用 lookbehind（iPhone 系統 16.4 以前不認得，整支檔會載不起來）   // 「9月30日前」是日期不是工期
     if (!m) return null;
     return { days: Number(m[1]), unit: m[2] === '工作天' ? '工作天' : '日曆天' };
   }

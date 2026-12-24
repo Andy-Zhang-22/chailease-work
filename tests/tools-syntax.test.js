@@ -27,3 +27,19 @@ test('tools/*.sh 語法都正確', () => {
     assert.doesNotThrow(() => execFileSync('bash', ['-n', path.join(dir, f)], { stdio: 'pipe' }), `${f} 語法錯誤`);
   }
 });
+
+// 版本 611：網站的程式不能用舊 iPhone 不認得的寫法——正則的 lookbehind（(?<= 與 (?<!）在 iOS 16.4 以前是語法錯誤，整支檔載不起來
+test('網站程式沒有用正則 lookbehind', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = path.join(__dirname, '..', 'assets', 'js');
+  const bad = [];
+  fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !f.endsWith('.min.js')).forEach((f) => {
+    fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((line, i) => {
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;                // 註解
+      const code = line.replace(/\/\/.*$/, '');                    // 行尾註解
+      if (/\(\?<[=!]/.test(code)) bad.push(`${f}:${i + 1}`);
+    });
+  });
+  assert.deepEqual(bad, []);
+});

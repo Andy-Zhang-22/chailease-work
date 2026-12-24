@@ -71,7 +71,8 @@ jobs:
           set -e
           case "$rc" in
             0|4) ;;
-            3) git checkout -q -- leads/pcc; echo "標案 API 連不上，這次沒抓到（明天會接著補）" | tee -a fetch-pcc.log ;;
+            # 版本 611：連不上要算失敗（以前是綠燈，看門狗以為抓到了就不補跑）；看門狗當天會再補跑兩次，還是不行隔天接著補
+            3) git checkout -q -- leads/pcc; echo "標案 API 連不上，這次沒抓到（看門狗會再補跑，明天也會接著補）" | tee -a fetch-pcc.log; exit 1 ;;
             *) git checkout -q -- leads/pcc; echo "抓取失敗（結束代碼 $rc）"; exit 1 ;;
           esac
           git add leads/pcc

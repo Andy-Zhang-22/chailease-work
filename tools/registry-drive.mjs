@@ -115,7 +115,9 @@ function classify(changes, r) {
  * 有差異 → edits 蓋上去、editsAt＝現在；regAt＝現在；有變更登記 → regChanges 往上加一筆。
  * 查不到 → regAt＋regError。settings 的 registry-auto-last 設成今天。
  */
-function applyResults(dump, results, { now, today, mergeRegChanges, regHistoryOf, onlyNew = false }) {
+const STATE_SPECIAL = new Set(['recordId', 'updatedAt', 'fieldAt', 'edits', 'editsAt', 'editsFieldAt', 'group', 'groupIds', 'groupAt', 'regAt', 'regError', 'regChanges', 'regChange', 'chance', 'chanceAt', 'remindAt', 'remindNote', 'remindSetAt']);   // 沒傳 special 時的備份；正式跑用網站 sync.js 的那份
+function applyResults(dump, results, opts) {
+  const { now, today, mergeRegChanges, regHistoryOf, onlyNew = false } = opts;
   const states = new Map((dump.states || []).map((s) => [s.recordId, s]));
   let edited = 0;
   results.forEach((res) => {
@@ -136,11 +138,22 @@ function applyResults(dump, results, { now, today, mergeRegChanges, regHistoryOf
       }
       if (Object.keys(res.changes).length) {
         st.edits = { ...(prev.edits || {}) };
-        Object.entries(res.changes).forEach(([key, ch]) => { st.edits[key] = ch.to; });
+        // 逐欄記時間（版本 611）：只推這次真的動到的欄位，裝置上還沒上傳的別欄編輯（例如手機剛改的電話）才不會被這包蓋掉
+        st.editsFieldAt = prev.editsFieldAt ? { ...prev.editsFieldAt } : Object.fromEntries(Object.keys(prev.edits || {}).map((k) => [k, prev.editsAt || 0]));
+        Object.entries(res.changes).forEach(([key, ch]) => { st.edits[key] = ch.to; st.editsFieldAt[key] = now; });
         st.editsAt = now;
         edited += 1;
       }
     }
+    /*
+     * 一定要帶 fieldAt（版本 611）。以前後台寫的狀態沒有 fieldAt，同步合併時就當成「每個欄位都是現在改的」：
+     * 手機剛記的通話結果、下次聯絡日還沒上傳，後台這筆比較新，合併後那幾欄被洗成空的（卡片變回沒打過、沒排日期）。
+     * 原本就沒有 fieldAt 的舊狀態，把它已經有的欄位記成原本的 updatedAt（跟合併時對舊資料的算法一樣）。
+     */
+    const special = opts.special || STATE_SPECIAL;
+    st.fieldAt = prev.fieldAt ? { ...prev.fieldAt }
+      : Object.fromEntries(Object.keys(prev).filter((k) => !special.has(k)).map((k) => [k, prev.updatedAt || 0]));
+    if (res.ok && res.status) st.fieldAt.regStatus = now;
     st.updatedAt = Math.max(prev.updatedAt || 0, now);
     states.set(res.recordId, st);
   });
@@ -170,7 +183,8 @@ async function main() {
   const summary = [];
   const out = (line) => { console.log(line); summary.push(line); };
   const auth = await resolveAuth();
-  if (!auth) { out(SETUP); await writeSummary(summary); return; }
+  // 版本 611：在 Actions 上拿不到 Google 的存取要算失敗（以前綠燈結束，看門狗以為查過了）
+  if (!auth) { out(SETUP); await writeSummary(summary); if (process.env.GITHUB_ACTIONS && MODE === 'write') process.exitCode = 1; return; }
   const { token, saEmail } = auth;
 
   const w = loadModules(['normalize', 'registry', 'sync'], { fetch: fetchLikeBrowser });
@@ -221,7 +235,7 @@ async function main() {
   const latestTime = await modifiedTimeOf(token, file.id);
   const base = latestTime !== file.modifiedTime ? await download(token, file.id) : dump;
   const patched = MODE === 'write'
-    ? applyResults(base, results, { now, today, mergeRegChanges: DriveSync.mergeRegChanges, regHistoryOf: DriveSync.regHistoryOf, onlyNew: ONLY_NEW })
+    ? applyResults(base, results, { now, today, mergeRegChanges: DriveSync.mergeRegChanges, regHistoryOf: DriveSync.regHistoryOf, special: DriveSync.STATE_SPECIAL, onlyNew: ONLY_NEW })
     : { ...base, settings: { ...(base.settings || {}) }, edited: 0 };
   patched.settings['registry-drive-report'] = { v: ONLY_NEW ? stackReport(report, ((base.settings || {})['registry-drive-report'] || {}).v) : report, at: now };
   const merged = DriveSync.mergeDumps(base, { ...patched, records: [], logs: [] });
