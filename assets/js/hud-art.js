@@ -251,7 +251,8 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     const ANIM_ENC = encodeURIComponent(ANIM);
     let moving = null;
     const syncStill = () => {
-      const on = !!document.querySelector('.drawer:not([hidden])');
+      // 篩選面板滑出來時也一樣（版本 611）：它是蓋在名單上、自己會捲的面板，後面的圖照樣在動，跟詳細頁當時的毛病同型
+      const on = !!document.querySelector('.drawer:not([hidden]), #filtersBackdrop:not([hidden])');
       const root = document.documentElement;
       if (on === !!moving) return;
       if (on) {
@@ -271,8 +272,26 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
       }
     };
     window.HudArt_syncStill = syncStill;   // 測試用
-    new MutationObserver((list) => { for (const m of list) { const t = m.target; if (t.classList && t.classList.contains('leads-loading')) syncLoad(t); else if (t.classList && t.classList.contains('drawer')) syncStill(); } })
+    new MutationObserver((list) => { for (const m of list) { const t = m.target; if (t.classList && t.classList.contains('leads-loading')) syncLoad(t); else if ((t.classList && t.classList.contains('drawer')) || t.id === 'filtersBackdrop') syncStill(); } })
       .observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    /*
+     * 捲出畫面的就先停（版本 611）。名單頁上方的三格海報、「今天要打」上緣的小車、跑馬燈的紅點是一直在跑的動畫，
+     * 捲到下面看卡片時它們早就不在畫面上，卻照樣每秒重算 60 次（量到：捲到卡片區主執行緒還被占掉四成），手機耗電、捲動也跟著頓。
+     * 離開畫面加 .fx-off（app.css 暫停裡面所有動畫），捲回來就繼續；外觀不變。
+     * 小車原本是動 left（每一格都要重排版面），改成 transform；要知道框多寬，量好放在 --bar-w。
+     */
+    const watchFx = () => {
+      const ids = ['hudBar', 'remindBar', 'ticker'];
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((es) => es.forEach((en) => en.target.classList.toggle('fx-off', !en.isIntersecting)), { rootMargin: '40px 0px' });
+        ids.forEach((id) => { const n = document.getElementById(id); if (n) io.observe(n); });
+      }
+      const bar = document.getElementById('remindBar');
+      if (bar && 'ResizeObserver' in window) {
+        new ResizeObserver((es) => es.forEach((en) => { const w = Math.round(en.contentRect.width + (parseFloat(getComputedStyle(bar).paddingLeft) || 0) + (parseFloat(getComputedStyle(bar).paddingRight) || 0)); if (w > 0) bar.style.setProperty('--bar-w', `${w}px`); })).observe(bar);
+      }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchFx); else watchFx();
     st.setProperty('--art-mini', uri(mini));
     document.documentElement.dataset.artDay = day;
     if (AUTO) document.documentElement.classList.add('no-motion');

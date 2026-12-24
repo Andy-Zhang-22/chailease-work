@@ -90,20 +90,26 @@ const mk=(id,company)=>({id,source:'A.csv',company,aliases:[],taxId:'',grade:'',
  chk(res.cloudLogs.includes('別台記的') && res.cloudLogs.includes('這台記的'), `兩台記的通話雲端都有：${JSON.stringify(res.cloudLogs)}`);
  chk(JSON.stringify(res.localRecs)==='["r1","r2","r3"]' && res.localLogs.includes('別台記的'), `本機也拿到別台的：${JSON.stringify(res.localRecs)} ${JSON.stringify(res.localLogs)}`);
 
- // 2. 雲端沒變：不重新合併，只上傳一次
- const quiet=await pg.evaluate(async()=>{ const u0=window.__drive.uploads; const out=await window.DriveSync.sync({interactive:true}); return { rebased: out.rebased, uploads: window.__drive.uploads-u0 }; });
- chk(quiet.rebased===0 && quiet.uploads===1, `雲端沒變時照常上傳一次、不重來：${JSON.stringify(quiet)}`);
+ // 2. 雲端沒變：不重新合併；這台有新東西才上傳一次（版本 611：什麼都沒改就不上傳，才不會蓋到別台剛寫的）
+ const quiet=await pg.evaluate(async()=>{ const u0=window.__drive.uploads; const idle=await window.DriveSync.sync({interactive:true}); const u1=window.__drive.uploads-u0;
+   await window.Store.addLog({recordId:'r1',date:'2026-10-06',text:'這台又記一通',outcome:'contacted'});
+   const out=await window.DriveSync.sync({interactive:true}); return { idleUploads:u1, idleRebased: idle.rebased, rebased: out.rebased, uploads: window.__drive.uploads-u0-u1 }; });
+ chk(quiet.idleRebased===0 && quiet.idleUploads===0, `雲端沒變、這台也沒改：不重來、不上傳：${JSON.stringify(quiet)}`);
+ chk(quiet.rebased===0 && quiet.uploads===1, `雲端沒變、這台有新紀錄：上傳一次、不重來：${JSON.stringify(quiet)}`);
 
- // 3. 查不到修改時間（網路不穩、權限）：照以前的方式上傳，不擋同步
+ // 3. 查不到修改時間（網路不穩、權限）：版本 611 起這次同步算失敗、不盲傳（以前照樣上傳，剛好別台或後台寫過就被蓋掉）；本機的留著，查得到之後再同步就上去
  const down=await pg.evaluate(async()=>{
-   window.__metaDown=true;
+   window.__metaDown=true; const u0=window.__drive.uploads;
    await window.Store.addLog({recordId:'r3',date:'2026-10-06',text:'查不到時間也要上去',outcome:'contacted'});
-   const out=await window.DriveSync.sync({interactive:true});
+   let err=''; try { await window.DriveSync.sync({interactive:true}); } catch(e){ err=e.message; }
    window.__metaDown=false;
+   const blind=window.__drive.uploads-u0; const local=(await window.Store.allLogs()).some((l)=>l.text==='查不到時間也要上去');
+   const out=await window.DriveSync.sync({interactive:true});
    const f=Object.values(window.__drive.files).find((x)=>x.name==='電話推廣名單-同步資料.json');
-   return { ok: !!out, rebased: out.rebased, has: JSON.parse(f.body).logs.some((l)=>l.text==='查不到時間也要上去') };
+   return { err, blind, local, ok: !!out, rebased: out.rebased, has: JSON.parse(f.body).logs.some((l)=>l.text==='查不到時間也要上去') };
  });
- chk(down.ok && down.rebased===0 && down.has, `查不到修改時間時照樣同步上去：${JSON.stringify(down)}`);
+ chk(/沒辦法確認雲端檔/.test(down.err) && down.blind===0 && down.local, `查不到修改時間：這次同步算失敗、不盲傳，本機的還在：${JSON.stringify(down)}`);
+ chk(down.ok && down.has, `查得到之後再同步就上去了：${JSON.stringify(down)}`);
 
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  await br.close(); srv.close();

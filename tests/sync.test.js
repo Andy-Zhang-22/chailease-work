@@ -216,3 +216,110 @@ test('mergeRegChanges：兩天各查到一模一樣的變更（另一台沒同�
   const back = [{ date: '2026-09-30', kinds: ['address'], changes: { address: { from: '新北市新店區寶興路45巷2弄20號8樓', to: '新北市三重區仁賢街20號5樓' } } }];
   assert.equal(DriveSync.mergeRegChanges(out, back).length, 3, '搬回去是另一件事，要留');
 });
+
+/* ---------------- 版本 611：全系統查錯找到的同步互蓋 ---------------- */
+
+const rec = (id, extra) => ({ id, source: 'A.csv', company: `公司${id}`, taxId: '', importedAt: 1000, ...extra });
+const log = (uid, recordId, extra) => ({ uid, recordId, date: '2026-12-01', text: '測試', createdAt: 1500, ...extra });
+
+test('改過的欄位逐欄比：手機改電話、電腦改負責人，兩邊都留著', () => {
+  const phone = { recordId: 'r1', updatedAt: 200, edits: { phoneRaw: '02-2222-0000' }, editsAt: 200, editsFieldAt: { phoneRaw: 200 } };
+  const pc = { recordId: 'r1', updatedAt: 300, edits: { owner: '測試人' }, editsAt: 300, editsFieldAt: { owner: 300 } };
+  const ab = DriveSync.mergeState(phone, pc);
+  assert.deepEqual(ab.edits, { phoneRaw: '02-2222-0000', owner: '測試人' });
+  assert.deepEqual(DriveSync.mergeState(pc, phone).edits, ab.edits, '順序對調結果一樣');
+  // 同一欄兩邊都改：後改的贏
+  const pc2 = { recordId: 'r1', updatedAt: 300, edits: { phoneRaw: '02-3333-0000' }, editsAt: 300, editsFieldAt: { phoneRaw: 300 } };
+  assert.equal(DriveSync.mergeState(phone, pc2).edits.phoneRaw, '02-3333-0000');
+  // 一邊把電話那一欄還原（拿掉）而且比較晚：拿掉的贏，另一欄照留
+  const undo = { recordId: 'r1', updatedAt: 400, edits: { owner: '測試人' }, editsAt: 400, editsFieldAt: { phoneRaw: 400, owner: 300 } };
+  assert.deepEqual(DriveSync.mergeState(phone, undo).edits, { owner: '測試人' });
+  // 整包還原（edits 清掉）比較晚：全部拿掉
+  const reset = { recordId: 'r1', updatedAt: 500, editsAt: 500, editsFieldAt: { phoneRaw: 500, owner: 500 } };
+  assert.equal(DriveSync.mergeState(ab, reset).edits, undefined);
+});
+
+test('改過的欄位：一邊是舊版寫的（沒有逐欄時間）照舊用整包的時間比', () => {
+  const old = { recordId: 'r1', updatedAt: 100, edits: { phoneRaw: '02-2222-0000', owner: '舊' }, editsAt: 100 };
+  const neu = { recordId: 'r1', updatedAt: 300, edits: { phoneRaw: '02-2222-0000', owner: '新' }, editsAt: 300, editsFieldAt: { phoneRaw: 100, owner: 300 } };
+  assert.deepEqual(DriveSync.mergeState(old, neu).edits, { phoneRaw: '02-2222-0000', owner: '新' });
+  // 舊版那份比較晚寫：它整包贏（跟以前一樣）
+  const oldLater = { ...old, updatedAt: 900, editsAt: 900, edits: { owner: '舊但晚' } };
+  assert.deepEqual(DriveSync.mergeState(oldLater, neu).edits, { owner: '舊但晚' });
+  // 兩邊都是舊版寫的：完全照以前的規則
+  const o2 = { recordId: 'r1', updatedAt: 50, edits: { address: '甲路1號' }, editsAt: 50 };
+  assert.deepEqual(DriveSync.mergeState(old, o2).edits, old.edits);
+});
+
+test('後台商工登記寫的狀態不會洗掉手機還沒上傳的通話結果與下次聯絡日', async () => {
+  const path = require('node:path');
+  const { ROOT } = require('./load');
+  const m = await import(path.join(ROOT, 'tools', 'registry-drive.mjs'));
+  const opts = { now: 5000, today: '2026-12-24', mergeRegChanges: DriveSync.mergeRegChanges, regHistoryOf: DriveSync.regHistoryOf, special: DriveSync.STATE_SPECIAL, onlyNew: true };
+  // 雲端上這家還沒有狀態；手機在 T=3000 記了通話（還沒上傳），後台在 T=5000 幫它建了狀態
+  const cloud = { records: [rec('r1')], logs: [], states: [], settings: {} };
+  const out = m.applyResults(cloud, [{ recordId: 'r1', ok: true, changes: {}, view: {}, status: '核准設立' }], opts);
+  const backend = out.states.find((s) => s.recordId === 'r1');
+  assert.ok(backend.fieldAt, '後台寫的狀態帶 fieldAt');
+  const phone = { recordId: 'r1', updatedAt: 3000, outcome: 'contacted', lastDate: '2026-12-24', nextDate: '2026-12-30', fieldAt: { outcome: 3000, lastDate: 3000, nextDate: 3000 } };
+  const merged = DriveSync.mergeState(phone, backend);
+  assert.equal(merged.outcome, 'contacted');
+  assert.equal(merged.nextDate, '2026-12-30');
+  assert.equal(merged.lastDate, '2026-12-24');
+  assert.equal(merged.regStatus, '核准設立');
+  assert.equal(merged.regAt, 5000);
+  assert.deepEqual(DriveSync.mergeState(backend, phone), merged, '順序對調結果一樣');
+  // 雲端上原本是舊版寫的狀態（沒有 fieldAt）：後台補的 fieldAt 用原本的 updatedAt，比它新的手機改動照樣贏、比它舊的不會翻盤
+  const legacyCloud = { ...cloud, states: [{ recordId: 'r1', updatedAt: 2000, outcome: 'new', nextDate: '2026-12-20' }] };
+  const b2 = m.applyResults(legacyCloud, [{ recordId: 'r1', ok: true, changes: {}, view: {}, status: '核准設立' }], opts).states[0];
+  assert.equal(b2.fieldAt.nextDate, 2000);
+  assert.equal(DriveSync.mergeState(phone, b2).nextDate, '2026-12-30', '手機 3000 比雲端舊狀態 2000 新');
+  const stale = { recordId: 'r1', updatedAt: 1000, nextDate: '2026-11-01', fieldAt: { nextDate: 1000 } };
+  assert.equal(DriveSync.mergeState(stale, b2).nextDate, '2026-12-20', '更舊的裝置不會把雲端的值翻回去');
+  // 後台改了地址，手機同時改了電話（還沒上傳）：兩個都在
+  const withEdit = { ...cloud, states: [{ recordId: 'r1', updatedAt: 2000, fieldAt: {} }] };
+  const b3 = m.applyResults(withEdit, [{ recordId: 'r1', ok: true, changes: { address: { from: '舊址', to: '新址' } }, view: {}, status: '核准設立' }], { ...opts, onlyNew: false }).states[0];
+  const phoneEdit = { recordId: 'r1', updatedAt: 3000, fieldAt: {}, edits: { phoneRaw: '02-2222-0000' }, editsAt: 3000, editsFieldAt: { phoneRaw: 3000 } };
+  assert.deepEqual(DriveSync.mergeState(phoneEdit, b3).edits, { phoneRaw: '02-2222-0000', address: '新址' });
+});
+
+test('刪掉的公司不會用另一台的另一個編號回來（同統編）', () => {
+  const K = rec('K', { taxId: '12345678', importedAt: 1000 });
+  const D = rec('D', { taxId: '12345678', importedAt: 2000, source: 'B.csv' });
+  // 手機挑進 K 又刪掉（留了這家公司的墓碑）；電腦還沒同步，手上是同一家的 D
+  const phone = { records: [], logs: [], states: [], tombstones: { records: { K: 5000 }, companies: { 'tax:12345678': { at: 5000, company: '公司K', taxId: '12345678' } } } };
+  const pc = { records: [D], logs: [log('u1', 'D')], states: [{ recordId: 'D', updatedAt: 2500 }], tombstones: {} };
+  const ab = DriveSync.mergeDumps(phone, pc);
+  assert.deepEqual(ab.records.map((r) => r.id), []);
+  assert.deepEqual(norm(DriveSync.mergeDumps(pc, phone)), norm(ab), '順序對調結果一樣');
+  // 刪除之後又自己加回來的（匯入時間比墓碑新）照樣留著
+  const back = { records: [{ ...K, id: 'N', importedAt: 9000 }], logs: [], states: [], tombstones: {} };
+  assert.deepEqual(DriveSync.mergeDumps(phone, back).records.map((r) => r.id), ['N']);
+  // 收回排除（lifted）的不擋
+  const lifted = { ...phone, tombstones: { companies: { 'tax:12345678': { at: 6000, lifted: true } } } };
+  assert.deepEqual(DriveSync.mergeDumps(lifted, pc).records.map((r) => r.id), ['D']);
+  // 還在名單上的那筆自己被刪（id 墓碑），同統編的另一筆也跟著走
+  const both = { records: [K, D], logs: [], states: [], tombstones: { records: { K: 5000 } } };
+  assert.deepEqual(DriveSync.mergeDumps(both, null).records.map((r) => r.id), []);
+});
+
+test('sameContent：只有順序、流水號、匯出時間不同算一樣；內容有一點不同就不算', () => {
+  const a = {
+    exportedAt: 'x', records: [rec('r1'), rec('r2')], logs: [{ ...log('u1', 'r1'), logId: 3 }, { ...log('u2', 'r2'), logId: 4 }],
+    states: [{ recordId: 'r1', updatedAt: 5, nextDate: '2026-12-30' }], tombstones: { records: { z: 1 } }, settings: { k: { v: '1', at: 2 } },
+  };
+  const b = {
+    exportedAt: 'y', records: [rec('r2'), rec('r1')], logs: [{ logId: 9, ...log('u2', 'r2') }, { logId: 8, ...log('u1', 'r1') }],
+    states: [{ nextDate: '2026-12-30', updatedAt: 5, recordId: 'r1' }], tombstones: { records: { z: 1 }, logs: {}, sources: {}, companies: {} }, settings: { k: { at: 2, v: '1' } },
+  };
+  assert.equal(DriveSync.sameContent(a, b), true);
+  assert.equal(DriveSync.sameContent(a, { ...b, states: [{ recordId: 'r1', updatedAt: 5, nextDate: '2026-12-31' }] }), false);
+  assert.equal(DriveSync.sameContent(a, { ...b, logs: b.logs.slice(1) }), false);
+  assert.equal(DriveSync.sameContent(a, { ...b, settings: { k: { v: '2', at: 3 } } }), false);
+  assert.equal(DriveSync.sameContent(a, { ...b, tombstones: { records: { z: 1, y: 2 } } }), false);
+  assert.equal(DriveSync.sameContent(a, { ...b, logs: [{ ...b.logs[0], text: '改過' }, b.logs[1]] }), false);
+  assert.equal(DriveSync.sameContent(a, null), false);
+  // 合併自己不會變：同步一份沒人改過的資料，結果跟雲端一樣（才不會每次都上傳）
+  const m = DriveSync.mergeDumps(a, b);
+  assert.equal(DriveSync.sameContent(m, b), true);
+});

@@ -26,7 +26,7 @@ export const JOBS = [
   { file: 'fetch-pcc.yml', name: '政府標案', every: 'day', due: 12, inputs: {} },
   { file: 'daily-listed.yml', name: '上市櫃動態', every: 'day', due: 13, inputs: {} },
   { file: 'weekly-registry-check.yml', name: '商工登記健檢', every: 'week', due: 0, inputs: {} },
-  { file: 'weekly-lawsuit.yml', name: '工程款訴訟', every: 'week', due: 0, inputs: {} },
+  { file: 'weekly-lawsuit.yml', name: '工程款訴訟', every: 'week', windowDays: 5, due: 0, inputs: {} },   // 週一、週四各一次：五天內要有一次成功
   { file: 'monthly-biz.yml', name: '商行／企業社', every: 'month', day: 8, due: 13, inputs: {} },
   { file: 'monthly-leads.yml', name: '新公司清冊（補成立年）', every: 'month', day: 8, due: 18, inputs: {} },
   { file: 'monthly-trade.yml', name: '出進口廠商', every: 'month', day: 9, due: 13, inputs: {} },
@@ -42,6 +42,8 @@ export const JOBS = [
   { file: 'monthly-changes.yml', name: '公司變更歷程', every: 'month', day: 18, due: 13, inputs: {} },
   { file: 'monthly-factory.yml', name: '新設工廠（含剛買／剛租廠房）', every: 'month', days: [3, 13, 20, 23], due: 13, inputs: {} },
 ];
+// 有排程但不在上面清單的（版本 611：測試會逐一比對，新排程沒放進 JOBS 也沒列在這裡就會失敗）：看門狗自己、放颱風假（沒抓到不影響名單）、鏡像網站（每次推送也會跑）
+export const UNWATCHED = ['watchdog.yml', 'nightly-typhoon.yml', 'deploy-mirror.yml'];
 // 失敗就重新執行同一次（輸入是電腦推上來的檔案）
 export const RERUN_ON_FAIL = [{ file: 'inbox-gcis.yml', name: '收電腦下載的清冊' }];
 export const MAX_BOT_DISPATCH_PER_DAY = 2;
@@ -59,8 +61,13 @@ export function twMidnight(y, m, d) { return Date.UTC(y, m - 1, d) - TW; }
 /** 這一期的起點（之後要有一次成功），還沒到該完成的時間就回 null */
 export function windowStart(job, now) {
   const t = tw(now);
-  if (job.every === 'day') return t.h >= job.due ? twMidnight(t.y, t.m, t.d) : null;
-  if (job.every === 'week') return now - 8 * 24 * HOUR;   // 週日跑；八天內要有一次成功
+  /*
+   * 每天的：還沒到今天該跑完的時間，就看「昨天那一期」（版本 611）。以前這時候一律回「還沒到」：
+   * GitHub 把看門狗自己也延後到半夜才跑的那幾天（12/11～12/16 連六天都落在 00～05 點），每天的四支排程永遠是「還沒到」，
+   * 昨天沒跑成也不會補、也沒人知道。
+   */
+  if (job.every === 'day') return t.h >= job.due ? twMidnight(t.y, t.m, t.d) : twMidnight(t.y, t.m, t.d) - 24 * HOUR;
+  if (job.every === 'week') return now - (job.windowDays || 8) * 24 * HOUR;   // 週日跑；八天內要有一次成功（一週跑兩次的給 windowDays）
   if (job.every === 'month') {
     // days：一個月跑好幾次的（版本 525，實價登錄每 10 天）→ 看今天以前最近的那一次
     const day = [...(job.days || [job.day])].sort((a, b) => b - a).find((d) => t.d > d || (t.d === d && t.h >= job.due));
@@ -80,14 +87,19 @@ export function judge(job, allRuns, now) {
   const start = windowStart(job, now);
   if (start == null) return { state: 'wait', note: '還沒到該跑完的時間' };
   const since = runs.filter((r) => Date.parse(r.created_at) >= start);
-  const ok = since.find((r) => r.status === 'completed' && r.conclusion === 'success');
-  if (ok) return { state: 'ok', note: `成功 ${ok.created_at}` };
+  /*
+   * 只有排程或手動觸發的成功才算數（版本 611）。程式合併進來時 push 也會觸發一次，但那一次不抓資料（只是檢查程式），
+   * 以前也被算成「成功」：工程款訴訟 12/21 排程失敗，看門狗卻因為 12/17 合併時那一次一直寫成功。
+   */
+  const ok = since.find((r) => r.status === 'completed' && r.conclusion === 'success' && r.event !== 'push' && r.event !== 'pull_request');
+  const early = job.every === 'day' && tw(now).h < job.due;   // 現在看的是昨天那一期
+  if (ok) return early ? { state: 'wait', note: '還沒到今天該跑完的時間（上一期有成功）' } : { state: 'ok', note: `成功 ${ok.created_at}` };
   if (runs.some((r) => r.status !== 'completed' && Date.parse(r.created_at) >= now - 6 * HOUR)) return { state: 'running', note: '正在跑或排隊中' };
   const t = tw(now);
   const today = twMidnight(t.y, t.m, t.d);
   const botToday = runs.filter((r) => r.event === 'workflow_dispatch' && isBot(r) && Date.parse(r.created_at) >= today).length;
   const failed = since.find((r) => r.status === 'completed');
-  const why = failed ? `上次 ${failed.conclusion}（${failed.created_at}）` : '這一期還沒跑';
+  const why = `${early ? '昨天那一期沒有成功；' : ''}${failed ? `上次 ${failed.conclusion}（${failed.created_at}）` : '這一期還沒跑'}`;
   if (botToday >= MAX_BOT_DISPATCH_PER_DAY) return { state: 'stuck', note: `${why}；今天已補跑 ${botToday} 次還是沒成功，要人看` };
   return { state: 'dispatch', note: why };
 }
@@ -105,6 +117,12 @@ export function judgeLeadsMerge(cmp) {
   if (!cmp || !cmp.ahead_by) return { state: 'ok', note: '網站的資料跟排程分支一樣' };
   const files = (cmp.files || []).map((f) => f.filename);
   const other = files.filter((f) => !f.startsWith('leads/'));
+  /*
+   * 分支上有程式檔、同時又有資料還沒進 main（版本 611）：以前回「正常」，但這種時候自動合併不會動，
+   * 網站上的資料就停在那裡、所有檢查都說正常（12 月 Mac 直接推程式到排程分支，標案卡了幾天就是這樣）。改成標 ⚠ 讓人看到。
+   */
+  const data = files.length - other.length;
+  if (other.length && data) return { state: 'late', note: `分支上有 ${other.length} 個程式檔還沒合併，卡住 ${data} 個資料檔進不了 main（網站看不到新資料）；要把程式合併或移走` };
   if (other.length) return { state: 'ok', note: `分支上有 ${other.length} 個程式檔還沒合併，等使用者說「合併」` };
   return { state: 'merge', note: `分支多 ${cmp.ahead_by} 個資料 commit（${files.length} 個檔）還沒進 main` };
 }
