@@ -21,8 +21,20 @@
   const TZ = 'Asia/Taipei';
   const MEETING = 60;   // 分鐘：一場談多久（跟 travel.js 一樣）
 
-  const isOn = () => { try { return global.localStorage.getItem(ON_KEY) === '1'; } catch (e) { return false; } };
-  const setOn = (on) => { try { if (on) global.localStorage.setItem(ON_KEY, '1'); else global.localStorage.removeItem(ON_KEY); } catch (e) { /* 無痕 */ } };
+  /*
+   * 開關跟著雲端同步（版本 625；使用者 2026/12/24：「手機行事曆沒有跟著我的系統行事曆即時做更新」）。
+   * 以前開關只存在按「接上」的那台（手機），在電腦上改期、取消，要等手機打開系統同步過，日曆才會變。
+   * 現在 gcal-on 是同步設定：一台接上，每台都寫，在哪台改就由哪台馬上寫進日曆。
+   * 「這台不要寫」另外記在這台（NOT_HERE_KEY）：'1'＝使用者自己按的；'2'＝這台拿不到日曆權限，自動先停、畫面上提醒。
+   */
+  const NOT_HERE_KEY = 'gcal-on-not-here';
+  const ls = (k) => { try { return global.localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+  const wanted = () => ls(ON_KEY) === '1';             // 有任何一台接上過
+  const notHere = () => ls(NOT_HERE_KEY);              // ''、'1'、'2'
+  const isOn = () => wanted() && !notHere();
+  const setNotHere = (v) => { try { if (v) global.localStorage.setItem(NOT_HERE_KEY, v); else global.localStorage.removeItem(NOT_HERE_KEY); } catch (e) { /* 無痕 */ } };
+  /** 只動這台的記號（同步設定由 app.js 寫）：開＝清掉「這台不要寫」；關＝這台不寫 */
+  const setOn = (on) => { try { if (on) { global.localStorage.setItem(ON_KEY, '1'); global.localStorage.removeItem(NOT_HERE_KEY); } else if (wanted()) global.localStorage.setItem(NOT_HERE_KEY, '1'); } catch (e) { /* 無痕 */ } };
   const lastRun = () => { try { return JSON.parse(global.localStorage.getItem(LAST_KEY) || 'null'); } catch (e) { return null; } };
   const setLast = (v) => { try { global.localStorage.setItem(LAST_KEY, JSON.stringify(v)); } catch (e) { /* 無痕 */ } };
 
@@ -198,5 +210,5 @@
     return running;
   }
 
-  global.GCal = { SCOPE, isOn, setOn, lastRun, eventId, buildEvent, plan, reconcile, hashOf };
+  global.GCal = { SCOPE, ON_KEY, NOT_HERE_KEY, isOn, wanted, notHere, setNotHere, setOn, lastRun, eventId, buildEvent, plan, reconcile, hashOf };
 })(window);
