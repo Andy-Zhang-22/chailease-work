@@ -101,7 +101,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  chk(apiCalls===calls0, '後台算好的不再去查標案 API');
  // 版本 605：標案條件——第一件下面兩行（讀得到的＋估算），前兩件在搜尋第一頁找不到就不寫
  await pg.waitForFunction(()=>/押標金/.test((document.querySelector('#drawerBody .award-terms')||{textContent:''}).textContent),null,{timeout:8000}).catch(()=>{});
- // 版本 619：條件與估算預設收著，點「看標案條件與估算」才展開，再點收起來
+ // 版本 621：條件與估算預設收著，點「看標案條件與估算」才展開，再點收起來
  const fold=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody .award-terms-toggle'); const vis=()=>[...document.querySelectorAll('#drawerBody .award-terms-line')].filter(x=>x.offsetParent!==null).length; const o={shown:!!b&&b.offsetParent!==null, text0:b?b.textContent:'', before:vis()}; if(b){ b.click(); o.open=vis(); o.text1=b.textContent; b.click(); o.again=vis(); b.click(); } return o; });
  chk(fold.shown && /▸ 看標案條件與估算/.test(fold.text0) && fold.before===0 && fold.open===2 && /▾ 收起/.test(fold.text1) && fold.again===0, `標案條件預設收著、點了才展開、再點收起：${JSON.stringify(fold)}`);
  const tl=(await pg.locator('#drawerBody .award-terms-line').allTextContents()).map(x=>x.replace(/\s+/g,' ').trim());
