@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261224-620';
+  const APP_VERSION = '20261224-621';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -8773,18 +8773,39 @@
       // 標案條件（版本 605；使用者 12/22「我想知道標案的條件細節」→「合併」）：每件下面一行讀得到的（押標金、工期、物價調整、後續擴充）、
       // 一行估算（每月估驗、保證金、保留款；一般慣例）。打開時才查歐噴標案 API，存在這台裝置。
       const TT = window.TenderTerms;
-      const items = (a.recent && a.recent.length ? a.recent : [a]).map((x) => ({ tender: x.tender, y: x.ym && x.ym.y, m: x.ym && x.ym.m, amount: x.amount }));
-      const termBoxes = items.map(() => el('div', { className: 'award-terms' }));
-      const paintTerms = (by) => items.forEach((it, i) => {
-        const raw = TT && by[TT.keyOf(it)];
-        termBoxes[i].textContent = '';
-        if (raw) TT.lines(raw, it.amount, it.tender, wanLabel).forEach((t) => termBoxes[i].append(el('p', { className: 'muted award-terms-line', textContent: `　${t}` })));
-      });
+      // 版本 621（使用者 12/24 截圖：同一件在 🏆 那行跟 ↳ 那行各出現一次）：同一件（同年月、同機關、同標案名稱）只列一次——
+      // 近三件裡跟上面那行一樣的、或彼此重複的（決標公告＋更正公告）都不再列。
+      const awardKey = (x) => `${x.ym ? `${x.ym.y}-${x.ym.m}` : ''}|${x.agency || ''}|${x.tender || ''}`;
+      const awardSeen = new Set([awardKey(a)]);
+      const prevAwards = (a.recent || []).filter((x) => { const k = awardKey(x); if (awardSeen.has(k)) return false; awardSeen.add(k); return true; }).slice(0, 2);
+      const items = [a, ...prevAwards].map((x) => ({ tender: x.tender, y: x.ym && x.ym.y, m: x.ym && x.ym.m, amount: x.amount }));
+      // 版本 621（使用者 12/24「這個標案詳細的資訊幫我預設收起來」）：條件與估算兩行預設收著，得標那幾行下面一顆「看標案條件與估算」，點了才展開；
+      // 每次打開詳細頁都是收著的。查還是打開時就查（點開不用等），查不到任何一行就不出現這顆。
+      const termBoxes = items.map(() => el('div', { className: 'award-terms', hidden: true }));
+      let termsOpen = false;
+      const termsToggle = el('button', { className: 'link-btn award-terms-toggle', type: 'button', hidden: true });
+      const syncTerms = () => {
+        const n = termBoxes.filter((b) => b.childElementCount).length;
+        termsToggle.hidden = !n;
+        termsToggle.textContent = termsOpen ? '▾ 收起標案條件與估算' : `▸ 看標案條件與估算${n > 1 ? `（${n} 件）` : ''}`;
+        termsToggle.setAttribute('aria-expanded', termsOpen ? 'true' : 'false');
+        termBoxes.forEach((b) => { b.hidden = !termsOpen; });
+      };
+      termsToggle.onclick = () => { termsOpen = !termsOpen; syncTerms(); };
+      const paintTerms = (by) => {
+        items.forEach((it, i) => {
+          const raw = TT && by[TT.keyOf(it)];
+          termBoxes[i].textContent = '';
+          if (raw) TT.lines(raw, it.amount, it.tender, wanLabel).forEach((t) => termBoxes[i].append(el('p', { className: 'muted award-terms-line', textContent: `　${t}` })));
+        });
+        syncTerms();
+      };
       body.append(termBoxes[0]);
-      (a.recent || []).slice(1).forEach((x, i) => {
+      prevAwards.forEach((x, i) => {
         body.append(el('p', { className: 'muted award-prev', textContent: `　↳ ${awardDateLabel(x)}：${[x.agency, x.tender ? `「${x.tender}」` : ''].filter(Boolean).join('')}${x.amount ? `，決標 ${wanLabel(x.amount)}` : ''}` }));
         if (termBoxes[i + 1]) body.append(termBoxes[i + 1]);
       });
+      body.append(el('p', { className: 'award-terms-more' }, [termsToggle]));
       if (TT && taxOnly(r.taxId).length === 8) {
         const tax = taxOnly(r.taxId);
         const have = TT.cached(tax);
