@@ -358,3 +358,42 @@ html.is-still .sf-sg, html.no-motion .sf-sg { animation-play-state: paused; }
 .cine-bar + .cine-bar, .cine-bar:last-of-type { background: linear-gradient(0deg, #fff6ea, rgba(255, 246, 234, .82)); }
 .rt-mission { transform: none !important; background: none !important; color: #4a2a6b !important; box-shadow: none !important; padding: 0 !important; border: 0 !important; font-family: var(--brush-font); letter-spacing: .08em; }
 .rt-mission::before, .rt-mission::after { display: none !important; }
+/* 版本 658：照片的入口都在頁首左上角那格；放大後底下有「＋加照片／管理」 */
+.photo-big { flex-direction: column; gap: 14px; }
+.pb-frame { width: min(78vw, 420px, 56vh); }
+.pb-bar { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: default; }
+.pb-cap { color: #fff6ea; font-size: 13px; text-shadow: 0 1px 6px rgba(24, 12, 36, .6); text-align: center; padding: 0 16px; }
+.topbar .brand-mark { cursor: pointer; }
+.topbar .brand-mark.can-photo { position: relative; }
+.topbar .brand-mark.can-photo::after { content: "＋"; position: absolute; right: -5px; bottom: -5px; width: 16px; height: 16px; border-radius: 50%; background: #fff; color: #c2417a; font: 700 12px/16px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 4px rgba(60, 30, 80, .3); }
+/* 版本 658：三格大道上會經過的東西（超跑兩線道、帆船、海鷗、熱氣球、飛機雲、流星）；只動 transform／opacity */
+.sf-lane { position: absolute; inset: 0; transform: translate3d(-120vw, 0, 0); will-change: transform; }
+.sf-lane.go { animation: sf-drive var(--dur, 7s) linear both; }
+.sf-lane.b.go { animation-name: sf-drive-b; }
+.sf-car { position: absolute; left: 0; width: var(--cw, 200px); aspect-ratio: 760 / 220; background: url("../img/real/pano/car.webp") center / 100% 100% no-repeat; }
+.sf-lane.a .sf-car { bottom: 5.5%; }
+.sf-lane.b .sf-car { bottom: -4%; width: calc(var(--cw, 200px) * 1.14); transform: scaleX(-1); }
+.sf-car::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 10%; height: 16%; border-radius: 50%; background: radial-gradient(closest-side, rgba(20, 10, 30, .55), rgba(20, 10, 30, 0)); z-index: -1; }
+.sf-car::after { content: ""; position: absolute; right: -34%; bottom: 8%; width: 46%; height: 40%; background: radial-gradient(ellipse at 0 60%, rgba(255, 240, 190, .75), rgba(255, 240, 190, 0) 70%); opacity: 0; }
+html[data-pano="dusk"] .sf-car { filter: brightness(.84) saturate(.92); }
+html[data-pano="night"] .sf-car { filter: brightness(.55) saturate(.8); }
+html[data-pano="night"] .sf-car::after { opacity: 1; }
+.sf-car.c1 { filter: hue-rotate(-52deg) saturate(1.25); } .sf-car.c2 { filter: saturate(0) brightness(1.35); } .sf-car.c3 { filter: hue-rotate(165deg) saturate(.9) brightness(.8); } .sf-car.c4 { filter: hue-rotate(110deg) saturate(.7) brightness(.85); }
+html[data-pano="dusk"] .sf-car.c1 { filter: hue-rotate(-52deg) saturate(1.2) brightness(.84); } html[data-pano="dusk"] .sf-car.c2 { filter: saturate(0) brightness(1.15); } html[data-pano="dusk"] .sf-car.c3 { filter: hue-rotate(165deg) saturate(.85) brightness(.7); } html[data-pano="dusk"] .sf-car.c4 { filter: hue-rotate(110deg) saturate(.65) brightness(.72); }
+html[data-pano="night"] .sf-car.c1 { filter: hue-rotate(-52deg) brightness(.55); } html[data-pano="night"] .sf-car.c2 { filter: saturate(0) brightness(.75); } html[data-pano="night"] .sf-car.c3 { filter: hue-rotate(165deg) brightness(.5); } html[data-pano="night"] .sf-car.c4 { filter: hue-rotate(110deg) brightness(.5); }
+@keyframes sf-drive { from { transform: translate3d(calc(-1.2 * var(--cw, 200px)), 0, 0); } to { transform: translate3d(100%, 0, 0); } }
+@keyframes sf-drive-b { from { transform: translate3d(100%, 0, 0); } to { transform: translate3d(calc(-1.2 * var(--cw, 200px)), 0, 0); } }
+.sf-ev { position: absolute; left: 0; top: 0; opacity: 0; background: center / contain no-repeat; will-change: transform; }
+.sf-ev.go { opacity: 1; animation: sf-cross var(--dur, 30s) linear both; }
+.sf-ev.rev.go { animation-direction: reverse; }
+.sf-ev.boat { top: calc(52% - var(--bh, 100px) * .118); width: calc(var(--bh, 100px) * .17); height: calc(var(--bh, 100px) * .17); background-image: url("../img/real/pano/life-boat.webp"); }
+.sf-ev.gulls { top: 12%; width: calc(var(--bh, 100px) * .5); height: calc(var(--bh, 100px) * .2); background-image: url("../img/real/pano/life-gulls.webp"); }
+.sf-ev.balloon { top: 8%; width: calc(var(--bh, 100px) * .14); height: calc(var(--bh, 100px) * .21); background-image: url("../img/real/pano/life-balloon.webp"); }
+.sf-ev.plane { top: 14%; width: 22%; opacity: .0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .75) 92%, #fff); }
+.sf-ev.shoot { top: 6%; left: 30%; width: 90px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff); }
+.sf-ev.shoot.go { animation: sf-shoot 1.3s ease-out both; }
+html[data-pano="night"] .sf-ev.boat, html[data-pano="night"] .sf-ev.gulls { filter: brightness(.6); }
+@keyframes sf-cross { from { transform: translate3d(-60vw, 0, 0); } to { transform: translate3d(var(--bw, 100vw), 0, 0); } }
+@keyframes sf-shoot { 0% { transform: translate3d(0, 0, 0) rotate(24deg); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate3d(220px, 96px, 0) rotate(24deg); opacity: 0; } }
+html.no-motion .sf-lane, html.no-motion .sf-ev { display: none; }
+@media (prefers-reduced-motion: reduce) { .sf-lane, .sf-ev { display: none; } }

@@ -1134,12 +1134,19 @@
    *   我的照片放在左上角系統名稱旁那一格（原本的電話圖示），跟名單頁下面的相框同一張、一起隨機換；
    *   點一下（電腦按一下）放大看整張，再點一下縮回去。沒放照片時照舊是電話圖示。
    */
+  const photoCap = (n) => (n ? (n > 1 ? `${n} 張隨機播放，也掛在三格裡大道旁的看板上` : '也掛在三格裡大道旁的看板上') : '可以放很多張，會隨機播放，也會掛上三格裡大道旁的看板');
   function closePhotoBig() { const b = $('#photoBig'); if (b) b.remove(); }
   function openPhotoBig() {
     closePhotoBig();
     const url = PH.urls.get(PH.cur) || ''; if (!url) return;
     const big = el('div', { id: 'photoBig', className: 'photo-big', onclick: () => closePhotoBig() }, [el('span', { className: 'pb-frame' }, [el('img', { alt: '', src: url, draggable: false })])]);
     big.setAttribute('aria-label', '點一下縮回去');
+    // 版本 658：名單頁那個大相框拿掉了，加照片、刪照片從這裡進去
+    const n = PH.ids.length;
+    big.append(el('div', { className: 'pb-bar' }, [
+      el('small', { className: 'pb-cap', textContent: photoCap(n) }),
+      el('button', { className: 'btn btn-primary pb-manage', type: 'button', textContent: '＋加照片／管理', onclick: (e) => { e.stopPropagation(); closePhotoBig(); openMyPhoto(); } }),
+    ]));
     document.body.append(big);
   }
   function renderBrandPhoto() {
@@ -1147,22 +1154,26 @@
     const m = $('.topbar .brand-mark'); if (!m) return;
     const url = PH.ids.length ? (PH.urls.get(PH.cur) || '') : '';
     if (!m.dataset.icon) m.dataset.icon = m.innerHTML;   // 記住原本的電話圖示
+    // 版本 658：加照片、管理照片都從這一格進去（有照片＝先放大，底下有「＋加照片／管理」；還沒放＝直接開加照片）
+    if (!m.dataset.wired) {
+      m.dataset.wired = '1';
+      const go = () => { if (m.classList.contains('has-photo')) openPhotoBig(); else openMyPhoto(); };
+      m.addEventListener('click', go);
+      m.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      m.removeAttribute('aria-hidden'); m.setAttribute('role', 'button'); m.setAttribute('tabindex', '0');
+    }
     let img = m.querySelector('img.bm-photo');
     if (!url) {
-      if (img || m.classList.contains('has-photo')) { m.innerHTML = m.dataset.icon; m.classList.remove('has-photo'); m.removeAttribute('role'); m.removeAttribute('tabindex'); m.removeAttribute('aria-label'); m.setAttribute('aria-hidden', 'true'); }
+      if (img || m.classList.contains('has-photo')) { m.innerHTML = m.dataset.icon; m.classList.remove('has-photo'); }
+      m.classList.add('can-photo'); m.setAttribute('aria-label', '放你的照片'); m.title = `放你的照片：${photoCap(0)}`;
       return;
     }
+    m.classList.remove('can-photo'); m.setAttribute('aria-label', '我的照片（點一下放大，可以加照片、刪照片）'); m.title = `${photoCap(PH.ids.length)}・點一下放大、加照片`;
     if (!img) {
       m.innerHTML = '';
       img = el('img', { className: 'bm-photo', alt: '', src: url, draggable: false });
       m.append(img);
       m.classList.add('has-photo');
-      m.removeAttribute('aria-hidden'); m.setAttribute('role', 'button'); m.setAttribute('tabindex', '0'); m.setAttribute('aria-label', '我的照片（點一下放大）');
-      if (!m.dataset.wired) {
-        m.dataset.wired = '1';
-        m.addEventListener('click', () => { if (m.classList.contains('has-photo')) openPhotoBig(); });
-        m.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && m.classList.contains('has-photo')) { e.preventDefault(); openPhotoBig(); } });
-      }
     } else if (!img.getAttribute('src')) img.src = url;
   }
   function photoTick() {
@@ -1178,22 +1189,10 @@
       if (!PH.waiting) { PH.waiting = true; PH.loading.then(() => { renderPhotoFrame(); photoTick(); }); }
       return;
     }
-    let f = $('#photoFrame');
-    if (!f) { f = el('div', { id: 'photoFrame', className: 'photo-frame' }); pane.append(f); }
-    const n = PH.ids.length;
+    // 版本 658（使用者 2026/12/25「這個我刪掉，加入照片的功能坐在頁首」）：名單頁底下的大相框拿掉，照片只在頁首左上角那格與大道看板
+    const f = $('#photoFrame'); if (f) f.remove();
     if (!PH.ids.includes(PH.cur)) PH.cur = pickPhoto('');
-    const key = `${n}:${PH.ids.join(',')}`;
-    if (f.dataset.own !== key || !f.childElementCount) {
-      f.dataset.own = key; f.textContent = '';
-      const b = el('button', { className: `pf-frame${n ? '' : ' is-empty'}`, type: 'button', onclick: () => openMyPhoto() });
-      b.setAttribute('aria-label', n ? '我的照片（點一下可以加或刪）' : '放你的照片');
-      const mat = el('span', { className: 'pf-mat' });
-      if (n) mat.append(el('img', { alt: '', src: PH.urls.get(PH.cur) || '' }));
-      else mat.append(el('span', { className: 'pf-plus', textContent: '＋放你的照片' }));
-      b.append(mat, el('i', { className: 'pf-glass' }));
-      f.append(b, el('small', { className: 'pf-sync', hidden: true }), el('small', { className: 'pf-cap', textContent: n ? (n > 1 ? `${n} 張隨機播放，也掛在三格裡大道旁的看板上` : '也掛在三格裡大道旁的看板上') : '可以放很多張，會隨機播放，也會掛上三格裡大道旁的看板' }));
-      try { photoSyncNote(); } catch (e) { /* 還沒初始化 */ }
-    }
+    try { photoSyncNote(); } catch (e) { /* 還沒初始化 */ }
     showPhotos(false);
   }
   /** 一張圖檔縮成 600×800（3:4，置中裁切）的 JPEG Blob。 */
