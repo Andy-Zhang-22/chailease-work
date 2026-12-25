@@ -89,8 +89,21 @@
         d.append(dust);
       }
     }
+    // 版本 638：光影改成即時算的（assets/js/fx3d.js）；跑不動或沒有 WebGL 才用下面的 SVG 電影層
+    const svgLayer = () => {
+      if (!window.Film || !window.Film.fxLayer || d.querySelector('.cine-film')) return;
+      const key = `${opt.tone || 'gold'}|${opt.minor ? 1 : 0}`;
+      if (!FILM_FX[key]) FILM_FX[key] = window.Film.fxLayer(opt.tone || 'gold', !!opt.minor);
+      const fl = h('i', 'cine-film'); fl.innerHTML = FILM_FX[key];   // 自己畫的向量圖字串
+      d.prepend(fl);
+    };
+    let live = false;
+    if (!still && window.FX3D) {
+      try { live = window.FX3D.play(d, opt.tone || 'gold', { minor: !!opt.minor, ms, onFail: () => { d.classList.remove('has-fx3d'); svgLayer(); } }); } catch (e) { live = false; }
+      if (live) d.classList.add('has-fx3d');
+    }
     // 版本 635：劇場版的電影層（集中線、流動的光帶＋殘影、霞雲散開、光粒子；次要的只飄兩條霞雲）
-    if (!still && window.Film && window.Film.fxLayer) {
+    if (!still && !live && window.Film && window.Film.fxLayer) {
       const key = `${opt.tone || 'gold'}|${opt.minor ? 1 : 0}`;
       if (!FILM_FX[key]) FILM_FX[key] = window.Film.fxLayer(opt.tone || 'gold', !!opt.minor);
       const fl = h('i', 'cine-film'); fl.innerHTML = FILM_FX[key];   // 自己畫的向量圖字串
@@ -243,6 +256,8 @@
       d.append(b);
     }
     top.prepend(d);
+    // 版本 638：頁首的晚間煙火改成即時算的立體煙火（沒有 WebGL 就照舊用上面的）
+    try { if (window.FX3D && window.FX3D.play(d, 'fw', { slot: 'sky', ms, scale: 0.7 })) d.classList.add('has-fx3d'); } catch (e) { console.error('特效光影', e); }
     setTimeout(() => d.remove(), ms);
   }
   // 達標那天：傍晚以後每 15 分鐘再放一小段（頁面開著才放；同一天一開頁也放一次）
@@ -274,6 +289,8 @@
       wrap.classList.add('is-cine', `cine-${kind === 'open' ? 'dawn' : 'dusk'}`);
       if (calm()) return;
       wrap.append(h('i', 'cine-bar is-top'), h('i', 'cine-bar is-bot'), h('i', 'cine-flare'), h('i', 'cine-leak'));
+      // 版本 638：開工是海上的日出、收工是夕陽，即時算的（跟著那張卡一起收）
+      try { if (window.FX3D && window.FX3D.play(wrap, kind === 'open' ? 'dawn' : 'dusk', { slot: 'sheet', ms: 9000, scale: 0.5 })) wrap.classList.add('has-fx3d'); } catch (e) { console.error('特效光影', e); }
     },
   };
 

@@ -29,3 +29,11 @@
 .has-3d .hud { height: 150px; }
 .has-3d .hud-cell::after { background: linear-gradient(90deg, rgba(29, 18, 64, .62) 0%, rgba(29, 18, 64, .28) 38%, rgba(29, 18, 64, 0) 62%); }
 @media (max-width: 720px) { .has-3d .hud { height: 124px; } .has-3d .hud-cell::after { background: linear-gradient(180deg, rgba(29, 18, 64, .42), rgba(29, 18, 64, .18) 60%, rgba(29, 18, 64, .05)); } }
+/* 版本 638：特效的即時光影（assets/js/fx3d.js）；畫布在那一層最底下，字卡、黑邊、卡片內容都在它上面 */
+.fx3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: -1; border-radius: inherit; }
+.cine .fx3d { z-index: 0; }
+.cine.has-fx3d .cine-flare, .cine.has-fx3d .cine-leak, .cine.has-fx3d .cine-dust { display: none; }
+.is-cine.has-fx3d { isolation: isolate; }
+.is-cine.has-fx3d > .cine-flare, .is-cine.has-fx3d > .cine-leak { display: none; }
+.cine-sky.has-fx3d > .cine-burst { display: none; }
+.cine-sky .fx3d { z-index: 0; }
