@@ -71,7 +71,7 @@
     const p = META.midW / META.h * h;
     F.root.style.setProperty('--p', `${p}px`);
     F.root.style.setProperty('--hero', `${META.heroW / META.h * h}px`);
-    F.root.style.setProperty('--cw', `${(h * ((F.root.clientWidth || 400) < 700 ? 0.25 : 0.34) * 760 / 220).toFixed(1)}px`); F.root.style.setProperty('--bh', `${h}px`); F.root.style.setProperty('--bw', `${F.root.clientWidth || 400}px`);
+    F.root.style.setProperty('--cw', `${(h * ((F.root.clientWidth || 400) < 700 ? 0.17 : 0.3) * 760 / 220).toFixed(1)}px`); F.root.style.setProperty('--bh', `${h}px`); F.root.style.setProperty('--bw', `${F.root.clientWidth || 400}px`);
   }
   /*
    * 大道上會經過的東西（版本 659；使用者 2026/12/25「怎麼沒有超跑」「超跑任何顏色都行」）：換成分層圖時少掉的補回來——
@@ -84,6 +84,7 @@
     const e = F.root.querySelector(`.sf-lane.${lane}`); if (!e) return;
     const again = (ms) => setTimeout(() => drive(lane), ms);
     if (!running()) { again(3000); return; }
+    if ((F.root.clientWidth || 400) < 700 && F.root.querySelector('.sf-lane.go')) { again(2500); return; }   // 版本 661：手機上一次只過一台，不疊在一起
     const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150;
     const car = e.firstChild; car.className = `sf-car${['', '', ' c1', ' c2', ' c3', ' c4'][Math.floor(Math.random() * 6)]}`;
     const dur = (w + h * 1.4) / (h * rnd(1.5, 2.6));

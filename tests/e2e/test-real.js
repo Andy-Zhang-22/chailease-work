@@ -29,7 +29,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
       real: !!(window.Film && window.Film.real && window.RealData), sheet: Array.from(document.styleSheets).some((x) => /real\.css/.test(x.href || '')),
       hudImgs: imgs.length, hudLoaded: loaded.every(Boolean), sway: document.querySelectorAll('#hudBar .hud-art .fx-sway image').length, car: !!document.querySelector('#hudBar .hud-art .fx-car image'),
       filter: !!document.querySelector('#hudBar .hud-art filter, #hudBar .hud-art [filter]'), noStyle: !!hud && !hud.querySelector('style'),
-      noInk: !/stroke="#2b1457"/.test(dec('tabs')) && /linearGradient/.test(dec('tabs')),
+      noInk: !/stroke="#2b1457"/.test(dec('tabs')) && /linearGradient|<image /.test(dec('tabs')),   // 版本 661：分頁列的貼紙全換成寫實小風景（圖），沒有向量太陽了
       footer: /class="a-sail"/.test(dec('footer')) && /<image/.test(dec('footer')) && /@keyframes/.test(dec('footer')),
       top: /a-fly/.test(dec('top')) && /<image/.test(dec('top')) && /@keyframes/.test(dec('top')),
       sticker: /data:image\/webp/.test(decodeURIComponent(window.HudArt.sticker('pop'))), day: /class="a-|<image/.test(dec('day')),

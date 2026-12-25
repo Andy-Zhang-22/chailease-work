@@ -7,6 +7,7 @@
 """
 import os
 import numpy as np
+from PIL import ImageEnhance
 from PIL import Image, ImageFilter
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
@@ -94,7 +95,9 @@ def sea(tod):
 
 
 for tod in ('day', 'dusk', 'night'):
-    sea(tod).save(os.path.join(OUT, f'isle-sea-{tod}.webp'), 'WEBP', quality=80, method=6)
+    # 版本 661：夜晚那組在手機上太暗、島像剪影 → 海提亮兩成、島提亮四成五
+    up = (lambda im, k: ImageEnhance.Brightness(im).enhance(k)) if tod == 'night' else (lambda im, k: im)
+    (up(sea(tod), 1.2).filter(ImageFilter.GaussianBlur(.7)) if tod == 'night' else sea(tod)).save(os.path.join(OUT, f'isle-sea-{tod}.webp'), 'WEBP', quality=80, method=6)
     for name, two in (('a', False), ('b', True)):
-        island(tod, two).save(os.path.join(OUT, f'isle-{name}-{tod}.webp'), 'WEBP', quality=88, method=6)
+        up(island(tod, two), 1.45).save(os.path.join(OUT, f'isle-{name}-{tod}.webp'), 'WEBP', quality=88, method=6)
 print(sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.startswith('isle-')))
