@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-636';
+  const APP_VERSION = '20261225-637';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1422,6 +1422,7 @@
     ]);
     c.setAttribute('aria-expanded', String(visitGoalOpen));
     bar.append(a, b2, c);
+    try { if (window.Street3D) window.Street3D.attach(bar); } catch (e) { console.error('3D 大道', e); }   // 版本 637：三格後面的即時 3D 大道（assets/js/street3d.js）
     try { renderMascot(); } catch (e) { console.error('吉祥物', e); }
     // 版本 576：天色、太陽高度、連續紀錄火焰（每天的通數＝不是備註的紀錄則數）
     try {
@@ -1437,6 +1438,7 @@
         let golden = null;
         try { golden = renderGolden(); } catch (e) { console.error('黃金時段', e); }   // 版本 582
         try { renderTicker({ p, items, calls: calls[today] || 0, nv, today, dayLabel, golden }); } catch (e) { console.error('跑馬燈', e); }   // 版本 610
+        try { if (window.Street3D) window.Street3D.stats({ calls: calls[today] || 0 }); } catch (e) { console.error('3D 大道', e); }   // 版本 637：打一通亮一扇窗
         window.Effects.refresh({ today, calls, week: p.week, goalWeek: p.goalWeek, month: p.month, goalMonth: p.goalMonth, visits: visitTally().map((x) => x.date), golden: golden && golden.slots.length ? golden.slots.map((x) => [x.wd, x.h]) : [] });
         // 儀式感（版本 584，assets/js/rituals.js）：開工、收工、票根夾、月份大章都用這些數字
         if (window.Rituals) {

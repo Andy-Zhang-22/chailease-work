@@ -459,6 +459,7 @@
       const hit = w.fresh ? (last.week > w.week && last.week === last.goalWeek) : false;
       // 版本 600（電影感）：補滿這週是整段「本週達標」字卡＋星座＋頁首煙火；平常約到是黑邊＋鏡頭光框住「任務完成」
       if (C) { if (hit) C.weekHit({ week: last.week, goal: last.goalWeek, today: last.today }); else C.dress.visit(); }
+      try { if (window.Street3D) window.Street3D.shot(); } catch (e) { console.error('3D 大道', e); }   // 版本 637：三格裡的 3D 鏡頭一鏡到底＋夕陽前的煙火
       // 版本 588（今日任務）：有儀式時改由「任務完成」大字橫幅代替「約到了！」的章（不重複），再印紀念票根（版本 584）
       const band = !!(window.Rituals && window.Rituals.live && window.Rituals.live() && w.ticket);
       if (!band && !(C && hit)) stamp(hit ? '本週達標！' : '約到了！', 'visit');
