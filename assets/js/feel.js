@@ -81,8 +81,8 @@
     const art = h('div', 'clear-art'); art.innerHTML = inked('BEACH');
     if (o.mascot) { const im = h('img', 'clear-me'); im.alt = ''; im.src = o.mascot; art.append(im); }
     const t = h('strong', 'clear-title'); t.textContent = '今天的名單清空了';
-    const s = h('span', 'clear-sub'); s.textContent = `今天處理了 ${o.done} 家，辛苦了。還有時間的話，去找名單挑幾家明天打。`;
-    const b = h('button', 'btn btn-tiny clear-find'); b.type = 'button'; b.textContent = '去找名單'; b.onclick = () => o.onFind && o.onFind();
+    const s = h('span', 'clear-sub'); s.textContent = `今天處理了 ${o.done} 家，辛苦了。還有時間的話，去名單池挑幾家明天打。`;
+    const b = h('button', 'btn btn-tiny clear-find'); b.type = 'button'; b.textContent = '去名單池'; b.onclick = () => o.onFind && o.onFind();
     const box = h('div', 'day-clear', [art, h('div', 'clear-body', [t, s, b])]);
     box.id = 'dayClear';
     // 一天第一次清空才慶祝（重畫不重放）

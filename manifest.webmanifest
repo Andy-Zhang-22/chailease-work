@@ -1,6 +1,6 @@
 {
-  "name": "電話推廣名單系統",
-  "short_name": "電推名單",
+  "name": "企業融資開發系統",
+  "short_name": "融資開發",
   "description": "電話推廣名單：可搜尋、可撥號、可追蹤。資料存在本機瀏覽器與自己的雲端硬碟。",
   "lang": "zh-Hant",
   "start_url": "./",
