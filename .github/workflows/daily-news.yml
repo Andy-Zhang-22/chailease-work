@@ -1,0 +1,52 @@
+# 每天的生意新聞（版本 647，tools/fetch-news.mjs）→ leads/news/index.json，網站「新聞」分頁讀。
+# 使用者 2026/12/25：「另外我想要系統裡也可以提供當天跟我生意有關的新聞或資訊欄」。
+# 來源是公開的 RSS（Google 新聞關鍵字搜尋、中央社、工商時報、經濟日報、自由財經、中央銀行），只存標題、媒體、時間、連結。不花 API。
+name: 每天的生意新聞
+
+on:
+  schedule:
+    - cron: '5 22 * * *'    # 台灣 06:05（上班前看）
+    - cron: '5 4 * * *'     # 台灣 12:05（中午再更新一次）
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/fetch-news.mjs'
+      - '.github/workflows/daily-news.yml'
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-news
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: 抓新聞
+        run: |
+          node tools/fetch-news.mjs | tee fetch-news.log
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-news.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 存回 repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A leads/news
+          if git diff --cached --quiet; then echo "沒有變動"; exit 0; fi
+          git commit -m "生意新聞：$(date -u +%Y-%m-%dT%H:%M)"
+          git pull --rebase -X theirs origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
