@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-638';
+  const APP_VERSION = '20261225-639';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1086,6 +1086,150 @@
     fig.style.setProperty('--head-w', w.headW + '%');
   }
   window.mascotWear = mascotWear;   // 測試用
+  /*
+   * 我的照片（版本 639；使用者 2026/12/25 貼了一張照片「我想把他放在我的系統裡」→ 看板與相框「1、2都做」，
+   * 接著「我想要照片是可以放多張的」「並且沒有上限」「讓他可以隨機播放」）：
+   * 3D 大道路邊的大看板、名單頁最下面一個相框，隨機輪流放他自己選的照片，張數不設上限（裝置空間放不下時明白告訴他）。
+   * 照片只存在這台裝置的 IndexedDB（meta 的 my-photo:<id>，清單在 my-photos），不進同步檔、不放進網站的程式、不上傳到別的地方；
+   * 每張先縮成 600×800 的 JPEG（約 60～150 KB）。還沒放時相框是一個「＋放照片」的空框，看板是一張夕陽海報。
+   */
+  const PH = { ids: [], urls: new Map(), loaded: false, cur: '', bill: '', timer: 0 };
+  const PH_EVERY = 9000;   // 幾毫秒換一張
+  async function loadMyPhotos() {
+    try {
+      const ids = (await window.Store.getMeta('my-photos')) || [];
+      PH.ids = Array.isArray(ids) ? ids.filter((x) => typeof x === 'string') : [];
+      for (const id of PH.ids) {
+        if (PH.urls.has(id)) continue;
+        const b = await window.Store.getMeta(`my-photo:${id}`);
+        if (b instanceof Blob) PH.urls.set(id, URL.createObjectURL(b));
+      }
+      PH.ids = PH.ids.filter((id) => PH.urls.has(id));
+    } catch (e) { console.error('我的照片', e); }
+    PH.loaded = true;
+  }
+  /** 隨機挑一張，盡量不跟現在這張一樣。 */
+  const pickPhoto = (not) => {
+    const ids = PH.ids.filter((id) => id !== not);
+    const pool = ids.length ? ids : PH.ids;
+    return pool.length ? pool[Math.floor(Math.random() * pool.length)] : '';
+  };
+  const myPhotoCount = () => PH.ids.length;
+  function showPhotos(force) {
+    if (!PH.ids.includes(PH.cur) || force) PH.cur = pickPhoto(PH.cur);
+    if (!PH.ids.includes(PH.bill) || force) PH.bill = pickPhoto(PH.cur);
+    const url = PH.urls.get(PH.cur) || '';
+    const img = $('#photoFrame .pf-mat img');
+    if (img && url && img.getAttribute('src') !== url) {
+      img.classList.add('is-out');
+      setTimeout(() => { img.src = url; img.classList.remove('is-out'); }, 380);
+    }
+    try { if (window.Street3D) window.Street3D.photo(PH.urls.get(PH.bill) || ''); } catch (e) { /* 沒有 3D 就算了 */ }
+  }
+  function photoTick() {
+    clearInterval(PH.timer); PH.timer = 0;
+    if (PH.ids.length < 2) return;
+    PH.timer = setInterval(() => { if (!document.hidden) showPhotos(true); }, PH_EVERY);
+  }
+  function renderPhotoFrame() {
+    const pane = $('#paneList');
+    if (!pane) return;
+    if (!PH.loaded) { PH.loaded = true; loadMyPhotos().then(() => { renderPhotoFrame(); photoTick(); }); return; }
+    let f = $('#photoFrame');
+    if (!f) { f = el('div', { id: 'photoFrame', className: 'photo-frame' }); pane.append(f); }
+    const n = PH.ids.length;
+    if (!PH.ids.includes(PH.cur)) PH.cur = pickPhoto('');
+    const key = `${n}:${PH.ids.join(',')}`;
+    if (f.dataset.own !== key || !f.childElementCount) {
+      f.dataset.own = key; f.textContent = '';
+      const b = el('button', { className: `pf-frame${n ? '' : ' is-empty'}`, type: 'button', onclick: () => openMyPhoto() });
+      b.setAttribute('aria-label', n ? '我的照片（點一下可以加或刪）' : '放你的照片');
+      const mat = el('span', { className: 'pf-mat' });
+      if (n) mat.append(el('img', { alt: '', src: PH.urls.get(PH.cur) || '' }));
+      else mat.append(el('span', { className: 'pf-plus', textContent: '＋放你的照片' }));
+      b.append(mat, el('i', { className: 'pf-glass' }));
+      f.append(b, el('small', { className: 'pf-cap', textContent: n ? (n > 1 ? `${n} 張隨機播放，也掛在三格裡大道旁的看板上` : '也掛在三格裡大道旁的看板上') : '可以放很多張，會隨機播放，也會掛上三格裡大道旁的看板' }));
+    }
+    showPhotos(false);
+  }
+  /** 一張圖檔縮成 600×800（3:4，置中裁切）的 JPEG Blob。 */
+  const shrinkPhoto = (file) => new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file); const im = new Image();
+    im.onload = () => {
+      const OW = 600; const OH = 800;
+      const cv = el('canvas', { width: OW, height: OH }); const g = cv.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, OW, OH);
+      const k = Math.max(OW / im.naturalWidth, OH / im.naturalHeight);
+      const w = im.naturalWidth * k; const h = im.naturalHeight * k;
+      g.drawImage(im, (OW - w) / 2, (OH - h) / 2, w, h);
+      URL.revokeObjectURL(url);
+      const go = (q) => cv.toBlob((bl) => { if (!bl) return reject(new Error('轉檔失敗')); if (bl.size > 160000 && q > 0.5) return go(q - 0.1); resolve(bl); }, 'image/jpeg', q);
+      go(0.84);
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('看不懂的圖片')); };
+    im.src = url;
+  });
+  async function addMyPhotos(files, onEach) {
+    let ok = 0; let bad = 0; let full = false;
+    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) { /* 不支援就算了 */ }
+    for (const f of files) {
+      let bl;
+      try { bl = await shrinkPhoto(f); } catch (e) { bad++; continue; }
+      const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+      try {
+        await window.Store.setMeta(`my-photo:${id}`, bl);
+        PH.ids.push(id); PH.urls.set(id, URL.createObjectURL(bl));
+        await window.Store.setMeta('my-photos', PH.ids.slice());
+        ok++; if (onEach) onEach();
+      } catch (e) {
+        PH.ids = PH.ids.filter((x) => x !== id);
+        try { await window.Store.setMeta(`my-photo:${id}`, null); } catch (e2) { /* 已經滿了 */ }
+        full = true; break;
+      }
+    }
+    return { ok, bad, full };
+  }
+  async function removeMyPhoto(id) {
+    PH.ids = PH.ids.filter((x) => x !== id);
+    await window.Store.setMeta('my-photos', PH.ids.slice());
+    await window.Store.setMeta(`my-photo:${id}`, null);
+    const u = PH.urls.get(id); if (u) URL.revokeObjectURL(u);
+    PH.urls.delete(id);
+  }
+  function openMyPhoto() {
+    const host = $('#editorBody');
+    host.textContent = '';
+    const grid = el('div', { className: 'pf-grid' });
+    const count = el('p', { className: 'muted pf-count' });
+    const refresh = () => {
+      grid.textContent = '';
+      count.textContent = PH.ids.length ? `共 ${PH.ids.length} 張，隨機播放（沒有張數上限）` : '還沒有照片';
+      PH.ids.forEach((id) => {
+        const del = el('button', { className: 'pf-del', type: 'button', textContent: '×', onclick: async () => { await removeMyPhoto(id); refresh(); renderPhotoFrame(); showPhotos(true); photoTick(); } });
+        del.setAttribute('aria-label', '刪掉這張');
+        grid.append(el('div', { className: 'pf-thumb' }, [el('img', { alt: '', src: PH.urls.get(id) || '' }), del]));
+      });
+    };
+    const file = el('input', { type: 'file', accept: 'image/*', multiple: true, className: 'mascot-file' });
+    file.onchange = async () => {
+      const fs = Array.from(file.files || []); if (!fs.length) return;
+      file.disabled = true; count.textContent = `處理中…（${fs.length} 張）`;
+      const r = await addMyPhotos(fs, refresh);
+      file.disabled = false; file.value = '';
+      refresh(); renderPhotoFrame(); showPhotos(true); photoTick();
+      if (r.full) toast(`裝置空間不夠，只放進 ${r.ok} 張；刪掉一些照片或清出手機空間再加`);
+      else toast(`放進 ${r.ok} 張${r.bad ? `，${r.bad} 個檔案不是看得懂的圖片` : ''}`);
+    };
+    host.append(
+      el('h2', { textContent: '我的照片' }),
+      el('p', { className: 'muted', textContent: '可以一次選很多張，張數沒有上限。照片會隨機輪流放在名單頁最下面的相框，也會掛上三格裡大道旁的大看板（晚上會亮）。照片只存在這台裝置，不會放到網站上、也不進雲端同步檔，所以手機和電腦要各自放。' }),
+      el('label', { className: 'btn btn-primary pf-add' }, [el('span', { textContent: '＋加照片' }), file]),
+      count, grid,
+    );
+    refresh();
+    $('#editor').hidden = false;
+  }
+  window.renderPhotoFrame = renderPhotoFrame;   // 測試用
   function openMascot() {
     const host = $('#editorBody');
     const VIEW = 260; const OUT = 128; const CUT = 144;
@@ -1422,7 +1566,8 @@
     ]);
     c.setAttribute('aria-expanded', String(visitGoalOpen));
     bar.append(a, b2, c);
-    try { if (window.Street3D) window.Street3D.attach(bar); } catch (e) { console.error('3D 大道', e); }   // 版本 637：三格後面的即時 3D 大道（assets/js/street3d.js）
+    try { if (window.Street3D) { window.Street3D.attach(bar); } } catch (e) { console.error('3D 大道', e); }   // 版本 637：三格後面的即時 3D 大道（assets/js/street3d.js）；版本 639 路邊看板放他的照片
+    try { renderPhotoFrame(); } catch (e) { console.error('相框', e); }
     try { renderMascot(); } catch (e) { console.error('吉祥物', e); }
     // 版本 576：天色、太陽高度、連續紀錄火焰（每天的通數＝不是備註的紀錄則數）
     try {

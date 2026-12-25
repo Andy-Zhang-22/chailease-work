@@ -44,8 +44,8 @@ const seed = async (pg) => {
           inBar: !!r && Math.abs(r.top - hb.top) < 2 && Math.abs(r.height - hb.height) < 2, w: cv && cv.width, cells: document.querySelectorAll('#hudBar .hud-cell').length, artHidden: getComputedStyle(document.querySelector('#hudBar .hud-art')).display === 'none' };
       });
       chk(a.on && a.cv && a.first && a.cls && a.fixed === 'absolute' && a.pe === 'none' && a.inBar && a.w > 0 && a.cells === 3 && a.artHidden, `3D 掛在三格那一塊後面（不是固定在整頁背後、不擋點擊），三格的字還在：${JSON.stringify(a)}`);
-      const scale = await pg.evaluate(() => { const cv = document.querySelector('#hudBar canvas.street3d'); return cv.width / cv.getBoundingClientRect().width; });
-      chk(scale <= 1.26, `解析度最多 1.25 倍：${scale}`);
+      const scale = await pg.evaluate(() => { const cv = document.querySelector('#hudBar canvas.street3d'); return { k: cv.width / cv.getBoundingClientRect().width, px: cv.width * cv.height }; });
+      chk(scale.k <= 2.01 && scale.px <= 400000, `解析度最多 2 倍、總共不超過 40 萬點（版本 639）：${JSON.stringify(scale)}`);
       const b = await pg.evaluate(async () => {
         const cv = document.querySelector('#hudBar canvas.street3d');
         window.renderAll ? window.renderAll() : document.dispatchEvent(new Event('visibilitychange'));
