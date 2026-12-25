@@ -255,12 +255,7 @@ html.has-3d-sky .topbar > .mascot { position: absolute !important; z-index: 2 !i
 .sf-still-sky { overflow: hidden; }
 .sf-still-sky::before, .sf-still-sky::after { content: ""; position: absolute; pointer-events: none; opacity: 0; transition: opacity 1.2s ease; }
 .sf-still-sky::before { inset: 0; }
-:root[data-weather="cloud"] .sf-still-sky::before { opacity: 1; background: radial-gradient(60% 90% at 22% 10%, rgba(238, 240, 246, .85), rgba(238, 240, 246, 0) 70%), radial-gradient(55% 80% at 68% 0%, rgba(226, 230, 240, .8), rgba(226, 230, 240, 0) 72%), radial-gradient(50% 70% at 96% 30%, rgba(214, 220, 232, .7), rgba(214, 220, 232, 0) 70%), linear-gradient(180deg, rgba(150, 160, 182, .42), rgba(176, 184, 204, .2)); }
-:root[data-weather="rain"] .sf-still-sky::before, :root[data-weather="storm"] .sf-still-sky::before { opacity: 1; background: radial-gradient(70% 100% at 25% 0%, rgba(96, 104, 128, .8), rgba(96, 104, 128, 0) 72%), radial-gradient(60% 90% at 75% 5%, rgba(84, 92, 118, .78), rgba(84, 92, 118, 0) 72%), linear-gradient(180deg, rgba(70, 80, 108, .62), rgba(104, 114, 140, .38)); }
 :root[data-weather="storm"] .sf-still-sky::before { filter: brightness(.82); }
-.sf-still-sky::after { left: -20%; right: -20%; top: -100%; height: 200%; background: repeating-linear-gradient(104deg, rgba(255, 255, 255, 0) 0 11px, rgba(226, 236, 255, .34) 11px 12px, rgba(255, 255, 255, 0) 12px 27px); }
-:root[data-weather="rain"] .sf-still-sky::after, :root[data-weather="storm"] .sf-still-sky::after { opacity: 1; animation: sf-rain .7s linear infinite; }
-@keyframes sf-rain { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-12%, 50%, 0); } }
 html.is-still .sf-still-sky::after, html.no-motion .sf-still-sky::after { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .sf-still-sky::after { animation: none !important; } }
 /* 頁首是分層圖的天空時，壓字用的暗紗放淡（天空要看得出藍）；晴天白天／黃昏右上有太陽的光 */
@@ -397,3 +392,21 @@ html[data-pano="night"] .sf-ev.boat, html[data-pano="night"] .sf-ev.gulls { filt
 @keyframes sf-shoot { 0% { transform: translate3d(0, 0, 0) rotate(24deg); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate3d(220px, 96px, 0) rotate(24deg); opacity: 0; } }
 html.no-motion .sf-lane, html.no-motion .sf-ev { display: none; }
 @media (prefers-reduced-motion: reduce) { .sf-lane, .sf-ev { display: none; } }
+
+/*
+ * 版本 659（使用者 2026/12/25 貼手機上下雨的頁首「頁首還是沒有天氣」「我要的頁首是像這樣」＝預覽那張）：
+ * 頁首的天氣圖取景改回預覽那樣（天空＋地平線遠方的城市＋一點海），多雲、下雨不再是一片灰加斜線——
+ * 疊的是畫好的雲（積雲有受光面與陰影底；雨層雲壓低、遠方一道雨幕），白天／黃昏／夜晚各一張；雨絲是長短不一的細絲往下落。晴朗的晚上有月亮。
+ */
+:root[data-weather] .sf-still-sky::before { opacity: 1; background: center / 100% 100% no-repeat; }
+:root[data-weather="cloud"] .sf-still-sky::before, :root[data-weather="cloud"] .sf-still-sky[data-tod="dusk"]::before { background-image: url("../img/real/pano/wx-cloud-dusk.webp"); }
+:root[data-weather="cloud"] .sf-still-sky[data-tod="day"]::before { background-image: url("../img/real/pano/wx-cloud-day.webp"); }
+:root[data-weather="cloud"] .sf-still-sky[data-tod="night"]::before { background-image: url("../img/real/pano/wx-cloud-night.webp"); }
+:root[data-weather="rain"] .sf-still-sky::before, :root[data-weather="storm"] .sf-still-sky::before { background-image: url("../img/real/pano/wx-rain-dusk.webp"); }
+:root[data-weather="rain"] .sf-still-sky[data-tod="day"]::before, :root[data-weather="storm"] .sf-still-sky[data-tod="day"]::before { background-image: url("../img/real/pano/wx-rain-day.webp"); }
+:root[data-weather="rain"] .sf-still-sky[data-tod="night"]::before, :root[data-weather="storm"] .sf-still-sky[data-tod="night"]::before { background-image: url("../img/real/pano/wx-rain-night.webp"); }
+.sf-still-sky::after { left: 0; right: -280px; top: -1040px; bottom: 0; background: url("../img/real/pano/wx-streak.webp") 0 0 / 256px 256px repeat; }
+:root[data-weather="rain"] .sf-still-sky::after, :root[data-weather="storm"] .sf-still-sky::after { opacity: .8; animation: sf-rain 1.9s linear infinite; }
+:root[data-weather="storm"] .sf-still-sky::after { animation-duration: 1.3s; opacity: 1; }
+@keyframes sf-rain { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-256px, 1024px, 0); } }
+:root:not([data-weather]) .sf-still-sky[data-tod="night"]::before { opacity: 1; background: radial-gradient(circle at 80% 28%, rgba(250, 250, 240, .96) 0 2.6%, rgba(220, 226, 255, .42) 4.4%, rgba(200, 210, 255, .16) 11%, rgba(200, 210, 255, 0) 24%); }

@@ -182,10 +182,10 @@
     const t = tod(); if (v.dataset.tod === t) return; v.dataset.tod = t;
     const ls = STILL[v.dataset.name];
     v.style.backgroundImage = ls.map((k) => `url("${url(`${t}-${k}`)}")`).join(',');
-    // 頁首（sky）只取天空那一段（地平線以上），是天氣圖、不是大道；天氣（多雲、下雨、雷雨）由 real.css 疊上去
-    v.style.backgroundSize = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? 'auto 265%' : 'cover') : 'auto 100%')).join(',');
+    // 頁首（sky）取天空＋地平線遠方的城市＋一點海（版本 659：照預覽那張的取景），是天氣圖、不是大道；天氣（多雲、下雨、雷雨）由 real.css 疊上去
+    v.style.backgroundSize = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? 'auto 170%' : 'cover') : 'auto 100%')).join(',');
     v.style.backgroundRepeat = ls.map((k) => (k === 'back' ? 'no-repeat' : 'repeat-x')).join(',');
-    v.style.backgroundPosition = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? '50% 0%' : '55% 50%') : '0 0')).join(',');
+    v.style.backgroundPosition = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? '50% 20%' : '55% 50%') : '0 0')).join(',');
     v.querySelectorAll('.sf-sg').forEach((g) => { g.style.backgroundImage = `url("${url(`${t}-glint${g.dataset.k}`)}")`; });
   }
   // 版本 659：詳細頁右下角的背圖跟著天色換（real.css 看 html[data-pano]）
