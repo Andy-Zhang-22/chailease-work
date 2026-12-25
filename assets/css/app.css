@@ -2138,7 +2138,7 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 @keyframes cine-lt-b { 0%, 6% { opacity: 0; transform: translateX(-60px); } 18%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(-20px); } }
 @keyframes cine-calm { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .remind-row.is-ticking::before { animation: none; } }
-/* 版本 657：分頁列右邊一直在的天氣小標（哪一區、天氣、幾度；沒拿到位置時點它定位） */
+/* 版本 658：分頁列右邊一直在的天氣小標（哪一區、天氣、幾度；沒拿到位置時點它定位） */
 .wx-chip { flex: 0 0 auto; align-self: center; margin-left: auto; padding: 3px 8px; border: 1px solid rgba(201, 169, 106, .7); border-radius: 999px; background: #fffaf0; color: #3a2350; font: inherit; font-size: 11.5px; font-weight: 700; line-height: 1.3; white-space: nowrap; cursor: pointer; }
 .wx-chip.is-tight { padding: 2px 5px; font-size: 10px; letter-spacing: -.02em; }
 .wx-chip.is-ask { border-color: #ff5c98; color: #b0155a; }
