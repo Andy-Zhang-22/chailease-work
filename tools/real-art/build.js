@@ -48,7 +48,7 @@ const exe = process.env.PW_CHROMIUM || '';
     // 版本 639：九張貼紙改用 3D 算圖（sdf.js）；沒有 WebGL 才用 paint.js 畫的
     const st = P.stickers(); const S3 = window.RealSDF;
     Object.keys(st).forEach((k) => { let cv = st[k]; try { if (S3 && S3.names.includes(k)) cv = S3.render(k, 192); } catch (e) { console.error(k, e.message); } res.stickers[k] = enc(cv, 0.9); });
-    try { if (S3) res.palm3d = enc(S3.render('palm', 512), 0.88); } catch (e) { console.error('palm', e.message); }
+    try { if (S3) res.palm3d = enc(S3.render('palm', 1024), 0.86); } catch (e) { console.error('palm', e.message); }
     const cs = P.cars(); Object.keys(cs).forEach((k) => { res.cars[k] = enc(cs[k], 0.9); });
     P.setK(2);
     ['strip', 'footer'].forEach((k) => { const s = P[k](); res[k] = { w: s.w, h: s.h, bg: enc(s.bg, 0.84), layers: s.layers.map(([cls, cv, org]) => ({ cls, org: org || '', ...crop(cv, 2) })) }; });
@@ -60,7 +60,7 @@ const exe = process.env.PW_CHROMIUM || '';
   await br.close();
 
   fs.mkdirSync(IMG, { recursive: true });
-  for (const f of fs.readdirSync(IMG)) if (f.endsWith('.webp')) fs.unlinkSync(path.join(IMG, f));
+  for (const f of fs.readdirSync(IMG)) if (f.endsWith('.webp') && !f.startsWith('drive')) fs.unlinkSync(path.join(IMG, f));
   const save = (name, url) => {
     const buf = Buffer.from(url.split(',')[1], 'base64');
     fs.writeFileSync(path.join(IMG, name), buf);

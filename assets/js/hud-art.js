@@ -167,10 +167,42 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
   const loadCar = REAL ? REAL.carBody() : sv(104, 34, `<g transform="translate(-129 -19)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M132,50 L143,36 L168,33 L179,22 L206,22 L203,33 L224,36 L230,50Z" fill="#ff5c98"/><path d="M181,24 L202,24 L199,33 L172,33Z" fill="#c9ecff"/></g>`);
   const loadWheel = REAL ? REAL.wheel() : sv(16, 16, `<circle cx="8" cy="8" r="7.500" fill="${INK}"/><circle cx="8" cy="8" r="3" fill="#e6dff5"/><path d="M2,8 h12 M8,2 v12" stroke="#e6dff5" stroke-width="1.5"/>`);
   const loadPuff = sv(12, 12, `<circle cx="6" cy="6" r="5" fill="#fff" stroke="${INK}" stroke-width="1.5"/>`);
+  /*
+   * 版本 645（使用者 2026/12/25「找名單的車子跑動沒有做到寫實」「看起來不行」）：載入中改放一段 3D 算好的跟拍影片
+   * （tools/real-art/drive.js：超跑輪子會轉、清漆反光、落影，海濱大道、棕櫚、沙灘，3 秒無縫循環，177KB）。
+   * 影片由瀏覽器另外解碼播放，找名單在忙著讀資料時也不會卡。開網站閒下來時先載好；
+   * 播不了（不支援 H.264、省電模式不自動播、減少動態效果）就停在第一格，或退回原本的藏寶圖小車。
+   */
+  const VER = (() => { try { const s = document.currentScript && document.currentScript.src; return (s && s.split('?v=')[1]) || ''; } catch (e) { return ''; } })();
+  const DRIVE = REAL ? `assets/img/real/drive.mp4${VER ? `?v=${VER}` : ''}` : '';
+  const DRIVE_POSTER = REAL ? `assets/img/real/drive.webp${VER ? `?v=${VER}` : ''}` : '';
+  let warm = null;
+  if (DRIVE && !AUTO && typeof window !== 'undefined') {
+    const pre = () => { if (warm) return; warm = document.createElement('video'); warm.preload = 'auto'; warm.muted = true; warm.src = DRIVE; };
+    if (window.requestIdleCallback) window.requestIdleCallback(pre, { timeout: 4000 }); else setTimeout(pre, 2500);
+  }
+  const calmMotion = () => (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || document.documentElement.classList.contains('no-motion');
   function loadScene() {
     const d = document.createElement('div');
     d.className = 'load-scene'; d.setAttribute('aria-hidden', 'true');
     d.innerHTML = '<i class="ls-fold" style="--k:0"></i><i class="ls-fold" style="--k:1"></i><i class="ls-fold" style="--k:2"></i><i class="ls-fold" style="--k:3"></i><i class="ls-sun"></i><i class="ls-far"></i><i class="ls-dash"></i><i class="ls-puff"></i><i class="ls-puff ls-puff2"></i><i class="ls-car"><i class="ls-wheel"></i><i class="ls-wheel ls-wheel2"></i></i>';
+    if (DRIVE && !AUTO) {
+      const v = document.createElement('video');
+      v.className = 'ls-drive'; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+      ['muted', 'playsinline', 'disablepictureinpicture'].forEach((k) => v.setAttribute(k, ''));
+      v.poster = DRIVE_POSTER;
+      const off = () => { if (!v.isConnected) return; v.remove(); d.classList.remove('is-drive'); };
+      v.addEventListener('error', off);
+      const load = () => { if (!v.getAttribute('src')) v.src = DRIVE; };   // 看得到才載（別的來源分頁藏著的不載）
+      d.classList.add('is-drive');
+      d.appendChild(v);
+      if (!calmMotion()) {
+        // 看得到才播（別的來源分頁藏著的不播）；被擋（省電模式）就停在第一格，畫面一樣是 3D 的
+        const go = (on) => { if (on) { load(); const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } else v.pause(); };
+        if (window.IntersectionObserver) new IntersectionObserver((es) => { es.forEach((e) => go(e.isIntersecting)); }).observe(d);
+        else setTimeout(() => go(true), 0);
+      } else load();
+    }
     return d;
   }
   function syncLoad(el) {
@@ -200,25 +232,35 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     return '';
   }
   // 每一種是一小段可以左右接起來的垂飾（寬 120、高 26），掛在頁首下緣一整排
-  const wire = `<path d="M0,3 Q30,15 60,3 T120,3" fill="none" stroke="${INK}" stroke-width="1.6"/>`;
+  /*
+   * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：垂飾改成寫實的玻璃與金屬——燈泡是有高光、內部發光、底下暈光的玻璃球，
+   * 金屬燈座、細細的深綠電線；星星是有斜面明暗的金色；三角旗是布（有皺褶的明暗）；燈籠是透光的紙燈籠。沒有粗黑線。
+   */
+  const wire = '<path d="M0,3 Q30,15 60,3 T120,3" fill="none" stroke="#2f4a33" stroke-width="1.1"/><path d="M0,2.6 Q30,14.6 60,2.6 T120,2.6" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".4"/>';
+  const glass = (id, c0, c1, c2) => `<radialGradient id="${id}" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".18" stop-color="${c0}"/><stop offset=".6" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient><radialGradient id="${id}g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${c0}" stop-opacity=".55"/><stop offset="1" stop-color="${c0}" stop-opacity="0"/></radialGradient>`;
+  const cap = '<linearGradient id="cap" x1="0" x2="1"><stop offset="0" stop-color="#6d6250"/><stop offset=".5" stop-color="#e6d6a8"/><stop offset="1" stop-color="#5c513f"/></linearGradient>';
   const SEASON = {
     xmas: () => {
-      const cols = ['#ff5c98', '#ffd978', '#22bdb6', '#7a45d6'];
-      const bulbs = [[12, 7.500], [30, 9], [48, 7.500], [72, 7.500], [90, 9], [108, 7.500]].map(([x, y], i) => `<g class="a-tw" style="animation-delay:${-(i % 3) * 0.5}s"><rect x="${x - 1.500}" y="${y - 2}" width="3" height="3" fill="${INK}"/><ellipse cx="${x}" cy="${y + 5}" rx="3.600" ry="4.600" fill="${cols[i % 4]}" stroke="${INK}" stroke-width="1.4"/></g>`).join('');
-      const star = `<path d="M60,5 l2.200,4.600 l5,0.600 l-3.700,3.400 l1,5 l-4.500,-2.500 l-4.500,2.500 l1,-5 l-3.700,-3.400 l5,-0.600Z" fill="#ffd978" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`;
-      return `${wire}${bulbs}${star}`;
+      const C = [['#ffb3cf', '#ff4f8b', '#9b1446'], ['#fff1b0', '#ffc93c', '#b07a0c'], ['#b8fff6', '#22bdb6', '#0b6461'], ['#e3ccff', '#8a55e6', '#3e1a86']];
+      const defs = `<defs>${C.map((c, i) => glass(`b${i}`, ...c)).join('')}${cap}<linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d0"/><stop offset=".45" stop-color="#f2c75a"/><stop offset=".55" stop-color="#c8902a"/><stop offset="1" stop-color="#f6d77e"/></linearGradient></defs>`;
+      const bulbs = [[12, 7.500], [30, 9], [48, 7.500], [72, 7.500], [90, 9], [108, 7.500]].map(([x, y], i) => `<g class="a-tw" style="animation-delay:${-(i % 3) * 0.5}s"><ellipse cx="${x}" cy="${y + 6}" rx="7" ry="7.5" fill="url(#b${i % 4}g)"/><rect x="${x - 1.6}" y="${y - 2.2}" width="3.2" height="3.4" rx=".6" fill="url(#cap)"/><ellipse cx="${x}" cy="${y + 5}" rx="3.4" ry="4.4" fill="url(#b${i % 4})"/><ellipse cx="${x - 1.1}" cy="${y + 3.4}" rx=".8" ry="1.3" fill="#fff" opacity=".75"/></g>`).join('');
+      const star = '<path d="M60,5 l2.200,4.600 l5,0.600 l-3.700,3.400 l1,5 l-4.500,-2.500 l-4.500,2.500 l1,-5 l-3.700,-3.400 l5,-0.600Z" fill="url(#st)"/><path d="M60,5 l2.200,4.600 l-2.200,3.4Z M60,12.6 l4.6,4.4 l-4.6,-2.5Z" fill="#fff" opacity=".35"/><path d="M60,12.6 l-5.5,-2.5 l-3.2,-.5Z" fill="#7a5410" opacity=".25"/>';
+      return `${defs}${wire}${bulbs}${star}`;
     },
     newyear: () => {
-      const cols = ['#ff5c98', '#ffd978', '#22bdb6', '#fff', '#7a45d6', '#ff8a3c'];
-      const flags = [[10, 6.500], [30, 9], [50, 6.500], [70, 6.500], [90, 9], [110, 6.500]].map(([x, y], i) => `<path d="M${x - 7},${y - 1} h14 l-7,13Z" fill="${cols[i]}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`).join('');
-      return `${wire}${flags}`;
+      const C = [['#ff7aa8', '#c41d5c'], ['#ffe08a', '#c98a12'], ['#5fe0d8', '#108f8a'], ['#ffffff', '#cfc8dc'], ['#a77cf0', '#5a2db8'], ['#ffb070', '#d45a12']];
+      const defs = `<defs>${C.map((c, i) => `<linearGradient id="f${i}" x1="0" y1="0" x2="1" y2=".6"><stop offset="0" stop-color="${c[0]}"/><stop offset=".55" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[0]}"/></linearGradient>`).join('')}</defs>`;
+      const flags = [[10, 6.500], [30, 9], [50, 6.500], [70, 6.500], [90, 9], [110, 6.500]].map(([x, y], i) => `<path d="M${x - 7},${y - 1} h14 l-7,13Z" fill="url(#f${i})"/><path d="M${x - 7},${y - 1} h14 l-.8,1.4 h-12.4Z" fill="rgba(0,0,0,.18)"/><path d="M${x},${y - 1} l-1.2,12.6" stroke="rgba(255,255,255,.3)" stroke-width=".6"/>`).join('');
+      return `${defs}${wire}${flags}`;
     },
     lunar: () => {
-      const lantern = (x, y) => `<g stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"><path d="M${x},${y - 7} v-4"/><ellipse cx="${x}" cy="${y}" rx="6.500" ry="6" fill="#ff4d5e"/><rect x="${x - 3.500}" y="${y - 7.500}" width="7" height="2.200" fill="#ffd978"/><rect x="${x - 3.500}" y="${y + 5.300}" width="7" height="2.200" fill="#ffd978"/><path d="M${x},${y + 7.500} v5" stroke="#f0a020" stroke-width="1.6"/></g>`;
-      const plum = (x, y) => `<g fill="#ffb3cf" stroke="${INK}" stroke-width=".9">${[0, 72, 144, 216, 288].map((a2) => `<circle cx="${(x + Math.cos(a2 / 57.3) * 3.2).toFixed(1)}" cy="${(y + Math.sin(a2 / 57.3) * 3.2).toFixed(1)}" r="2.300"/>`).join('')}<circle cx="${x}" cy="${y}" r="1.400" fill="#ffd978"/></g>`;
-      return `${wire}${lantern(30, 18)}${lantern(90, 18)}${plum(60, 7)}${plum(8, 8)}${plum(112, 8)}`;
+      const defs = '<defs><radialGradient id="ln" cx=".45" cy=".4" r=".65"><stop offset="0" stop-color="#ffd27a"/><stop offset=".45" stop-color="#ff5a4a"/><stop offset="1" stop-color="#9c1424"/></radialGradient><linearGradient id="gd" x1="0" x2="1"><stop offset="0" stop-color="#9c6a1c"/><stop offset=".5" stop-color="#ffe39a"/><stop offset="1" stop-color="#8a5a14"/></linearGradient><radialGradient id="pm" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#ffc1d6"/><stop offset="1" stop-color="#e2799e"/></radialGradient></defs>';
+      const lantern = (x, y) => `<path d="M${x},${y - 7} v-4" stroke="#5a3a20" stroke-width=".9"/><ellipse cx="${x}" cy="${y}" rx="6.500" ry="6" fill="url(#ln)"/>${[-3.4, 0, 3.4].map((dx) => `<path d="M${x + dx},${y - 5.6} q${dx * .5},5.6 0,11.2" fill="none" stroke="rgba(120,20,20,.35)" stroke-width=".5"/>`).join('')}<rect x="${x - 3.500}" y="${y - 7.500}" width="7" height="2.200" rx=".5" fill="url(#gd)"/><rect x="${x - 3.500}" y="${y + 5.300}" width="7" height="2.200" rx=".5" fill="url(#gd)"/><path d="M${x},${y + 7.500} v5" stroke="#e0a030" stroke-width="1.2"/>`;
+      const plum = (x, y) => `<g>${[0, 72, 144, 216, 288].map((a2) => `<circle cx="${(x + Math.cos(a2 / 57.3) * 3.2).toFixed(1)}" cy="${(y + Math.sin(a2 / 57.3) * 3.2).toFixed(1)}" r="2.300" fill="url(#pm)"/>`).join('')}<circle cx="${x}" cy="${y}" r="1.400" fill="#f2c94c"/></g>`;
+      return `${defs}${wire}${lantern(30, 18)}${lantern(90, 18)}${plum(60, 7)}${plum(8, 8)}${plum(112, 8)}`;
     },
   };
+
   const seasonKey = typeof window !== 'undefined' && window.__season !== undefined ? window.__season : seasonOf(new Date());
   /*
    * 版本 635（使用者 2026/12/25「系統主題不變但畫風跟特效改成這個風格」「所有物件都改這個風格」）：
