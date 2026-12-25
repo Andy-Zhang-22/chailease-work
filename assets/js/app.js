@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-661';
+  const APP_VERSION = '20261225-662';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1680,6 +1680,13 @@
       el('span', { className: 'hud-sub', textContent: '還沒排，約到就會出現' }),
     ]);
     // 三、本週拜訪
+    // 版本 662：超過目標的每一場多一顆更亮的星（去過＝實心、已排＝亮框）；總共超過 6 顆手機那格放不下，改寫「+N」
+    const overStars = (q) => {
+      const over = Math.max(0, q.week - q.goalWeek); if (!over) return [];
+      if (q.goalWeek + over > 6) return [el('span', { className: 'is-extra is-more', textContent: ` +${over}` })];
+      const od = Math.max(0, Math.min(q.weekDone, q.week) - q.goalWeek);
+      return [el('span', { className: 'is-extra', textContent: '★'.repeat(od) }), el('span', { className: 'is-extra is-booked', textContent: '★'.repeat(over - od) })];
+    };
     const p = visitProgress();
     const done = Math.min(p.weekDone, p.goalWeek);
     const booked = Math.min(p.week, p.goalWeek) - done;
@@ -1688,6 +1695,7 @@
         el('span', { className: 'is-done', textContent: '★'.repeat(done) }),
         el('span', { className: 'is-booked', textContent: '★'.repeat(booked) }),
         el('span', { className: 'is-left', textContent: '★'.repeat(p.goalWeek - done - booked) }),
+        ...overStars(p),
       ])
       : el('b', { className: 'hud-time', textContent: `${p.week}/${p.goalWeek}` });
     const c = cell('hud-c', art.beach, `本週拜訪 ${p.week} / ${p.goalWeek} 場，本月 ${p.month} / ${p.goalMonth} 場`, () => { visitGoalOpen = !visitGoalOpen; renderVisitGoal(); }, [
