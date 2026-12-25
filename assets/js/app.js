@@ -3071,7 +3071,7 @@
     if (!at || !BRIEF_VERDICTS.includes(b.v)) return null;
     if ((state.logs || []).some((l) => l && l.recordId === id && !isNoteLog(l) && (l.createdAt || 0) > at)) return null;
     const cut = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n);
-    return { at, v: b.v, when: /^\d{4}-\d{2}$/.test(b.when || '') ? b.when : '', why: cut(b.why, 60), stuck: cut(b.stuck, 80), opener: cut(b.opener, 120), boss: BRIEF_BOSS[b.boss] ? b.boss : '', bw: cut(b.bw, 30) };
+    return { at, v: b.v, when: /^\d{4}-\d{2}$/.test(b.when || '') ? b.when : '', why: cut(b.why, 60), stuck: cut(b.stuck, 80), opener: cut(b.opener, 120), boss: BRIEF_BOSS[b.boss] ? b.boss : '', bw: cut(b.bw, 30), auto: !!b.auto };
   };
   window.callBriefOf = callBriefOf;
   async function publicPhonesOf(tax, { noLoad = false } = {}) {
@@ -9123,7 +9123,7 @@
         if (cb.stuck) line('上次卡在：', cb.stuck);
         if (cb.opener) line('💬 開場：', cb.opener);
         if (cb.boss) line('👤 ', BRIEF_BOSS[cb.boss] + (cb.bw ? `（${cb.bw}）` : ''));
-        box.append(el('p', { className: 'muted call-brief-foot', textContent: `📌 ${dateLabel(isoOfMs(cb.at))} 整理的通話重點，只是建議；之後記了通話就會收起來` }));
+        box.append(el('p', { className: 'muted call-brief-foot', textContent: `📌 ${dateLabel(isoOfMs(cb.at))} ${cb.auto ? '自動' : ''}整理的通話重點，只是建議；記了通話後，後台當天會照新紀錄重寫` }));
         body.append(box);
       }
     }

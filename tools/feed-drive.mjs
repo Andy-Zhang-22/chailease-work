@@ -37,6 +37,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FILE_NAME, resolveAuth, findFile, modifiedTimeOf, pinCurrentRevision, feedDayOf } from './drive-lib.mjs';
 import { researchCompanies, findPhones, emptyUsage, estimateUsd, pickModel } from './intel.mjs';
+import { pickTargets, packetOf, rewriteBriefs, budgetLeft, addSpend, settingJson, taipeiDay, SPEND_KEY, BRIEF_KEY as CB_KEY, DEFAULTS as CB_DEFAULTS } from './call-brief.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -69,6 +70,10 @@ const FOUND_PHONES = opt('found-phones', '');
 const DEALS = opt('deals', '');
 const WEB_CHECK = opt('web-check', '');   // 版本 496：新名單上網查到在做什麼 [{ taxId, ok, what, opener, src, parent }]
 const CALL_BRIEF = opt('call-brief', '');   // 版本 616：名單逐家整理的通話重點 [{ id, v, when, why, stuck, opener, boss, bw }]
+// 版本 642：通話重點自動更新（tools/call-brief.mjs）。只用專用金鑰 CALL_BRIEF_API_KEY（有促銷額度的那個組織建的），沒設就不跑
+const BRIEF_AUTO = opt('brief-auto', 'no') === 'yes';
+const BRIEF_KEY_ENV = (process.env.CALL_BRIEF_API_KEY || '').trim();
+const BRIEF_MAX = Math.max(1, Math.min(200, Number(process.env.BRIEF_MAX || opt('brief-max', '')) || 40));
 const POOL_INDUSTRIES = opt('pool-industries', 'no') === 'yes';
 const QUEUE_REPLACE = opt('queue-replace', 'no') === 'yes';   // 預設把新的排在前面、舊的還沒帶完的接在後面；yes＝整份換掉
 const QUEUE_LIMIT = Math.max(1, Math.min(1000, Number(opt('queue-limit', '1000')) || 1000));   // 這次最多放幾家（檔裡的順序，前面的先）
@@ -286,6 +291,46 @@ async function main() {
         await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
         out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。明天挑新名單時，查不到的會跳過。`);
       } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
+
+    // 2-0001. 通話重點自動更新（版本 642）：上次整理後又記了通話的、還沒整理過的，交給 Claude 重寫那幾家，併進設定 call-brief 就寫回。只印家數與金額
+    if (BRIEF_AUTO) {
+      if (!BRIEF_KEY_ENV) { out('通話重點自動更新：沒設 Secrets CALL_BRIEF_API_KEY，這次不跑。'); await writeSummary(summary); return; }
+      const dump = await page.evaluate(() => window.Store.exportAll());
+      const builtAt = Date.now();   // 小卡的 at 用「讀資料的時間」：跑的途中又記了通話，那家下次再重寫
+      const brief = settingJson(dump.settings, CB_KEY, { at: 0, by: {} });
+      const briefBy = brief.by && typeof brief.by === 'object' ? brief.by : {};
+      const spend = settingJson(dump.settings, SPEND_KEY, { total: 0, days: {} });
+      const budget = budgetLeft(spend, builtAt, { dailyUsd: Number(process.env.BRIEF_DAILY_USD) || CB_DEFAULTS.dailyUsd, totalUsd: Number(process.env.BRIEF_TOTAL_USD) || CB_DEFAULTS.totalUsd });
+      const tg = pickTargets(dump, briefBy, { max: MODE === 'write' ? BRIEF_MAX : Math.min(BRIEF_MAX, 3) });   // report 也是真的問 Claude（會花錢、不記帳）：最多 3 家
+      out(`通話重點自動更新：整理後又記了通話 ${tg.changed} 家、還沒整理過 ${tg.fresh} 家，這次最多 ${tg.ids.length} 家；累計已估 US$${(Number(spend.total) || 0).toFixed(2)}、今天 US$${(Number((spend.days || {})[taipeiDay(builtAt)]) || 0).toFixed(2)}`);
+      if (!tg.ids.length) { out('（沒有要重寫的，沒有寫回。）'); await writeSummary(summary); return; }
+      if (!budget.usd) { out(`不跑：${budget.why}`); await writeSummary(summary); return; }
+      const packets = tg.ids.map((id) => packetOf(dump, id, briefBy[id])).filter(Boolean);
+      const r = await rewriteBriefs(packets, { apiKey: BRIEF_KEY_ENV, budgetUsd: budget.usd, today: taipeiDay(builtAt), log: (m) => console.log(`  ${m}`) });
+      out(`問了 ${r.asked} 家：寫好 ${r.ok}、失敗 ${r.failed}${r.stopped ? `；停在：${r.stopped}` : ''}；這次估 US$${r.usd.toFixed(2)}（輸入 ${r.usage.input}、輸出 ${r.usage.output}、快取讀 ${r.usage.cacheRead} token，搜尋 ${r.usage.searches} 次）`);
+      const nextSpend = addSpend(spend, builtAt, r.usd);
+      const res = await page.evaluate(async ({ results, at, spendV, briefKey, spendKey }) => {
+        let cur = { at: 0, by: {} };
+        try { const j = JSON.parse(localStorage.getItem(briefKey) || 'null'); if (j && j.by && typeof j.by === 'object') cur = j; } catch (e) { /* 壞掉就從空的開始 */ }
+        const have = new Set(window.customerViews().map((v) => v.id));
+        const by = { ...cur.by }; let set = 0;
+        for (const [id, b] of Object.entries(results)) { if (!have.has(id)) continue; by[id] = { ...b, at, auto: 1 }; set += 1; }
+        if (set) await window.Store.setSetting(briefKey, JSON.stringify({ at: cur.at || at, by }));
+        await window.Store.setSetting(spendKey, JSON.stringify(spendV));   // 花了就要記（寫好 0 家也一樣）
+        return { set, n: Object.keys(by).length };
+      }, { results: r.results, at: builtAt, spendV: nextSpend, briefKey: CB_KEY, spendKey: SPEND_KEY });
+      out(`寫進 ${res.set} 家（設定裡共 ${res.n} 家）；累計估 US$${nextSpend.total.toFixed(2)}`);
+      if (MODE === 'write' && (res.set || r.usd)) {
+        const last = await page.evaluate(() => window.runSync({ quiet: true }).then((x) => !!x));
+        if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+        await nap(6000);
+        await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+        out('已寫回雲端硬碟。打開詳細頁就看得到新的通話重點。');
+      } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動；花費也沒記進去。）');
       if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
       await writeSummary(summary);
       return;
