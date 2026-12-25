@@ -16,10 +16,19 @@
   const img = (src, x, y, w, h, par) => `<image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${par || 'none'}"/>`;
 
   // ── 三格海報 ──
+  // 夜晚那格的天空：9 顆會閃的星（柔光點，不是卡通星形）＋偶爾劃過的流星（版本 577 的動態沿用）
+  const NIGHT_SKY = (ox) => {
+    const pts = [[22, 18, 1.3], [64, 34, 1], [108, 12, 1.5], [150, 40, .9], [196, 22, 1.2], [238, 52, .8], [284, 14, 1.4], [326, 36, 1], [366, 20, 1.2]];
+    let g = '<defs><radialGradient id="rtStar"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".35" stop-color="#e8e4ff" stop-opacity=".7"/><stop offset="1" stop-color="#c9c0ff" stop-opacity="0"/></radialGradient>'
+      + '<linearGradient id="rtShoot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient></defs><g class="fx-stars">';
+    pts.forEach(([x, y, r]) => { g += `<circle cx="${ox + x}" cy="${y}" r="${r * 2.6}" fill="url(#rtStar)"/>`; });
+    return `${g}</g><path class="fx-shoot" d="M${ox + 250} 26 l46 -16" stroke="url(#rtShoot)" stroke-width="1.4" stroke-linecap="round" fill="none"/>`;
+  };
   function scene(k) {
     const s = D.scenes[k];
     let o = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${s.vb}" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false" class="real-art">${img(s.bg, s.ox, 0, s.w, s.h)}`;
-    s.layers.forEach((l) => { o += `<g${l.cls ? ` class="${l.cls}"` : ''}${l.org ? ` style="transform-origin:${l.org}"` : ''}>${img(l.src, s.ox + l.x, l.y, l.w, l.h)}</g>`; });
+    if (k === 'night') o += NIGHT_SKY(s.ox);
+    s.layers.forEach((l) => { const cls = k === 'beach' && l.cls === 'fx-bird' ? 'fx-cloud' : l.cls; o += `<g${cls ? ` class="${cls}"` : ''}${l.org ? ` style="transform-origin:${l.org}"` : ''}>${img(l.src, s.ox + l.x, l.y, l.w, l.h)}</g>`; });
     return `${o}</svg>`;
   }
   const SC = {};
