@@ -55,5 +55,6 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   chk(m, '次要的（被拒絕的海浪）只飄霞雲，不放集中線');
   chk(!errs.length, `沒有錯誤：${errs.join(' | ')}`);
   await br.close(); srv.close();
+  console.log(fail ? `${fail} 項失敗` : '全部通過');
   process.exit(fail ? 1 : 0);
 })();
