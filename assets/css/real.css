@@ -353,3 +353,8 @@ html.is-still .sf-sg, html.no-motion .sf-sg { animation-play-state: paused; }
 .rt-curtain { box-shadow: none; background: repeating-linear-gradient(90deg, rgba(160, 120, 90, .12) 0 1px, rgba(255, 255, 255, 0) 1px 25%), repeating-linear-gradient(0deg, rgba(160, 120, 90, .1) 0 1px, rgba(255, 255, 255, 0) 1px 20%), linear-gradient(180deg, #fffaf2, #f8eee4); }
 .rt-curtain.is-l { border-right: 1px solid rgba(150, 110, 80, .5); box-shadow: inset -12px 0 20px -12px rgba(120, 80, 60, .4); }
 .rt-curtain.is-r { border-left: 1px solid rgba(150, 110, 80, .5); box-shadow: inset 12px 0 20px -12px rgba(120, 80, 60, .4); }
+/* 版本 658：特效上下的寬銀幕邊不要黑底 → 米白霧邊；開工卡「今日任務」不要深色斜標 */
+.cine-bar { background: linear-gradient(180deg, #fff6ea, rgba(255, 246, 234, .82)); box-shadow: 0 0 26px 14px rgba(255, 246, 234, .7); }
+.cine-bar + .cine-bar, .cine-bar:last-of-type { background: linear-gradient(0deg, #fff6ea, rgba(255, 246, 234, .82)); }
+.rt-mission { transform: none !important; background: none !important; color: #4a2a6b !important; box-shadow: none !important; padding: 0 !important; border: 0 !important; font-family: var(--brush-font); letter-spacing: .08em; }
+.rt-mission::before, .rt-mission::after { display: none !important; }
