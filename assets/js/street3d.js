@@ -1,5 +1,5 @@
 /*
- * 3D 大道（試作，版本 637；使用者 2026/12/25「我想把 fable 所有的用量用在系統的特效和視覺效果上」「我想要你設計出來我能大吃一驚的」→ 對提案說「好」）。
+ * 3D 大道（版本 637；使用者 2026/12/25「我想把 fable 所有的用量用在系統的特效和視覺效果上」「我想要你設計出來我能大吃一驚的」→ 對提案說「好」）。
  * 名單頁最上面三格海報的後面，換成一扇看得進去的窗：即時算出來的天空、雲、夕陽與海面波光，海邊大道、棕櫚、對岸的城市，
  * 一台超跑沿著大道開過去，濕的路面映著車與天色；滑鼠一動或手機一傾斜，視角跟著轉（前後景深的位移是真的）。
  * 天色跟著真實時間走：白天、黃昏、入夜（城市的窗戶一扇一扇亮、星星、月亮；不是黑底，是深藍紫的夜空）。
@@ -15,7 +15,7 @@
   const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
   const FS = `
 precision highp float;
-uniform vec2 R; uniform float T; uniform vec3 CAM; uniform float TOD; uniform float WET; uniform float CARX;
+uniform vec2 R; uniform float T; uniform vec3 RO; uniform vec2 ANG; uniform float LIT; uniform float FW; uniform float TOD; uniform float WET; uniform float CARX;
 uniform sampler2D PALM; uniform sampler2D PALM2; uniform sampler2D CAR;
 const float PI=3.14159265;
 float h1(float n){return fract(sin(n)*43758.5453);}
@@ -33,6 +33,28 @@ vec3 skyBase(vec3 rd){
   float a=smoothstep(0.,.55,TOD),b=smoothstep(.55,1.,TOD);
   vec3 z=mix(mix(dz,sz,a),nz,b),h=mix(mix(dh,sh,a),nh,b);
   return mix(h,z,pow(y,.55));
+}
+// 煙火（約到拜訪那一下）：FW＝放了幾秒；三發，金、粉、青，炸開、往下掉、慢慢熄
+vec3 fireworks(vec3 rd){
+  if(FW<0.||FW>7.) return vec3(0);
+  vec3 c=vec3(0);
+  for(int i=0;i<3;i++){
+    float fi=float(i); float t=FW-fi*.75; if(t<0.||t>3.4) continue;
+    vec3 ce=normalize(vec3(-.32+fi*.34+h1(fi)*.08,.2+h1(fi+4.)*.1,-1.));
+    vec3 ax=normalize(cross(ce,vec3(0,1,0))),ay=cross(ax,ce);
+    vec2 q=vec2(dot(rd,ax),dot(rd,ay))/max(dot(rd,ce),.01);
+    q.y+=t*t*.006;
+    float rad=.13*(1.-exp(-t*2.6));
+    float a=atan(q.y,q.x); float seg=floor(a/6.2832*36.+18.); float ac=(seg+.5)/36.*6.2832-3.1416;
+    float rr=rad*(.75+.25*h1(seg+fi*9.));
+    vec2 sp=vec2(cos(ac),sin(ac))*rr;
+    float d=length(q-sp); float trail=length(q-sp*.8);
+    float fade=exp(-t*1.2)*smoothstep(0.,.08,t);
+    vec3 col=i==0?vec3(1.,.7,.2):i==1?vec3(1.,.25,.6):vec3(.3,.85,1.);
+    c+=col*(exp(-d*d*1.2e4)*14.+exp(-trail*trail*4e3)*3.)*fade*(.7+.3*sin(T*40.+seg));
+    c+=col*exp(-dot(q,q)*60.)*.25*exp(-t*3.);
+  }
+  return c;
 }
 vec3 sky(vec3 rd,bool cl){
   vec3 s=sunDir(); vec3 c=skyBase(rd);
@@ -54,6 +76,7 @@ vec3 sky(vec3 rd,bool cl){
       cc+=vec3(1.,.7,.45)*pow(d,8.)*a*(.6+dusk);
       c=mix(c,cc,a*.92);
     }
+    c+=fireworks(rd);
   }
   return c;
 }
@@ -94,7 +117,10 @@ vec3 scene(vec3 ro,vec3 rd,out float tHit){
     vec2 f=n.x!=0.?hp.zy:hp.xy; vec2 g=floor(f*vec2(1.6,1.2)); vec2 fr=fract(f*vec2(1.6,1.2));
     float win=step(.18,fr.x)*step(fr.x,.78)*step(.22,fr.y)*step(fr.y,.8)*step(n.y,.5);
     float lit=step(1.-night*.75-.06,h2(g+id*7.));
-    vec3 wc=mix(vec3(.22,.26,.4)+skyBase(reflect(rd,n))*.45,vec3(1.3,.82,.4)*1.8,lit*night);
+    // 今天打一通，就有一扇窗亮成金色（白天也看得到）；剛打的那扇亮最亮
+    float rk=h2(g*1.37+id*13.1); float call=step(rk*50.,LIT); float fresh=smoothstep(1.,0.,LIT-rk*50.);
+    vec3 wc=mix(vec3(.22,.26,.4)+skyBase(reflect(rd,n))*.45,vec3(1.3,.82,.4)*1.8,max(lit*night,call));
+    wc+=vec3(1.,.72,.32)*call*(1.6+fresh*3.)*(1.-night*.4);
     col=mix(base,wc,win*.9);
     col=mix(col,skyBase(vec3(rd.x,.02,rd.z)),1.-exp(-tb*.006));
   } else if(tg<1e8){
@@ -145,8 +171,8 @@ vec3 scene(vec3 ro,vec3 rd,out float tHit){
 }
 void main(){
   vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
-  vec3 ro=vec3(CAM.x,2.1+CAM.y*.3,6.5);
-  float yaw=CAM.x*.035+CAM.z, pitch=.035+CAM.y*.03;
+  vec3 ro=RO;
+  float yaw=ANG.x, pitch=ANG.y;
   vec3 fw=normalize(vec3(sin(yaw),pitch,-cos(yaw)));
   vec3 rt=normalize(cross(fw,vec3(0,1,0))),up=cross(rt,fw);
   float asp=R.x/R.y; float fl=asp<4.5?clamp(asp*.72,1.55,2.4):1.55;
@@ -168,6 +194,8 @@ void main(){
   }
   // 前景左邊一棵大棕櫚（框住畫面）
   { float t; vec4 b=board(ro,rd,1.5,-9.6,5.2,8.,0.,sin(T*.7),1,t); if(b.a>0.&&t<tH){ b.rgb*=mix(vec3(1.),vec3(.5,.5,.75),nightL); col=mix(col,b.rgb,b.a);} }
+  // 放煙火時天色稍微壓暗一點，煙火才跳得出來
+  if(FW>=0.) col*=1.-.24*smoothstep(0.,.6,FW)*(1.-smoothstep(5.,7.,FW));
   // 調色：ACES、暗角、一點顆粒
   col*=.92; col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);
   col=mix(vec3(dot(col,vec3(.299,.587,.114))),col,1.3); col=clamp(col,0.,1.); col=mix(col,col*col*(3.-2.*col),.45);
@@ -191,7 +219,7 @@ void main(){
     gl.useProgram(pr);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U = {}; ['R', 'T', 'CAM', 'TOD', 'WET', 'CARX', 'PALM', 'PALM2', 'CAR'].forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
+    const U = {}; ['R', 'T', 'RO', 'ANG', 'LIT', 'FW', 'TOD', 'WET', 'CARX', 'PALM', 'PALM2', 'CAR'].forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
     let pending = 3;
     const tex = (unit, src, name) => {
       const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -208,7 +236,7 @@ void main(){
     const mid = L.find((l) => l.cls === 'fx-sway' && /392/.test(l.org)) || L[1]; const near = L.filter((l) => l.cls === 'fx-sway').pop() || mid;
     tex(0, near.src, 'PALM'); tex(1, near.src, 'PALM2'); tex(2, D.cars.car, 'CAR');
 
-    st = { cv, gl, U, scale: Math.min(1.25, window.devicePixelRatio || 1), slow: 0, visible: true, scrolling: 0, look: [0, 0], lookT: [0, 0], t0: performance.now(), last: 0, raf: 0, dead: false };
+    st = { lit: 0, litT: 0, shot: null, cv, gl, U, scale: Math.min(1.25, window.devicePixelRatio || 1), slow: 0, visible: true, scrolling: 0, look: [0, 0], lookT: [0, 0], t0: performance.now(), last: 0, raf: 0, dead: false };
     const fit = () => {
       const r = cv.getBoundingClientRect(); const w = Math.max(2, Math.round(r.width * st.scale)); const h = Math.max(2, Math.round(r.height * st.scale));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
@@ -222,6 +250,27 @@ void main(){
       if (hh < 6.5) return 1 - (hh - 5) / 1.5; return 0;
     };
     const wet = () => (/rain|storm/.test(document.documentElement.dataset.weather || '') ? 1 : 0);
+    /*
+     * 約到拜訪的一鏡到底（6.5 秒）：鏡頭從平常的位置往前推、壓低到車旁，跟著超跑沿大道跑一段，
+     * 再升起來轉向海面，夕陽前放三發煙火，最後慢慢回到原位。只動鏡頭，畫面裡的東西都是同一個場景。
+     */
+    const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+    const lerp = (a, b, k) => a + (b - a) * k;
+    function shotAt(now) {
+      const S = st.shot; if (!S) return null;
+      if (S.t0 == null) { if (now - S.asked > 90000) { st.shot = null; return null; } S.t0 = now; }
+      const k = typeof window.__shot === 'number' ? window.__shot : (now - S.t0) / 6500;
+      if (k >= 1) { st.shot = null; return null; }
+      const a = ease(k / 0.2), b = ease((k - 0.2) / 0.25), c = ease((k - 0.45) / 0.2), d = ease((k - 0.85) / 0.15);
+      const run = k * 24 - 6;                          // 車子在鏡頭前面開
+      let x = lerp(0, run + 1.5, a), y = lerp(2.1, 1.05, a), z = lerp(6.5, 1.4, a);
+      let yaw = lerp(0.035, -0.22, a), pitch = lerp(0.035, -0.03, a);
+      x = lerp(x, run - 1.2, b); yaw = lerp(yaw, 0.2, b);
+      y = lerp(y, 3.4, c); z = lerp(z, 5.2, c); yaw = lerp(yaw, 0.3, c); pitch = lerp(pitch, 0.24, c);
+      x = lerp(x, 0, d); y = lerp(y, 2.1, d); z = lerp(z, 6.5, d); yaw = lerp(yaw, 0.035, d); pitch = lerp(pitch, 0.035, d);
+      const carx = k < 0.85 ? run : lerp(run, ((now - st.t0) / 1000 * 3.2) % 70 - 30, d);
+      return { ro: [x, y, z], ang: [yaw, pitch], carx, fw: k > 0.5 ? (k - 0.5) * 6.5 * 1.15 : -1 };
+    }
     function draw(force) {
       if (st.dead) return;
       const now = performance.now();
@@ -230,9 +279,15 @@ void main(){
       const drift = Math.sin(t * 0.11) * 0.35;
       fit();
       gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, t);
-      gl.uniform3f(U.CAM, st.look[0] * 1.6 + drift, st.look[1], st.look[0] * 0.05);
+      const cx = st.look[0] * 1.6 + drift, cy = st.look[1];
+      let ro = [cx, 2.1 + cy * 0.3, 6.5], ang = [cx * 0.035 + st.look[0] * 0.05, 0.035 + cy * 0.03], carx = ((t * 3.2) % 70) - 30, fw = -1;
+      st.lit += (st.litT - st.lit) * 0.06; if (Math.abs(st.litT - st.lit) < 0.01) st.lit = st.litT;
+      const sh = shotAt(now);
+      if (sh) { ro = sh.ro; ang = sh.ang; carx = sh.carx; fw = sh.fw; }
+      gl.uniform3f(U.RO, ro[0], ro[1], ro[2]); gl.uniform2f(U.ANG, ang[0], ang[1]);
+      gl.uniform1f(U.LIT, st.lit); gl.uniform1f(U.FW, fw);
       gl.uniform1f(U.TOD, tod()); gl.uniform1f(U.WET, Math.max(wet(), 0.25));
-      gl.uniform1f(U.CARX, ((t * 3.2) % 70) - 30);
+      gl.uniform1f(U.CARX, carx);
       const a = performance.now(); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (!force) {
         // 太慢就降解析度；降到 0.5 還是慢就停在這一格
@@ -276,5 +331,19 @@ void main(){
     if (st.cv.parentNode !== bar) bar.prepend(st.cv);
     st.fit(); st.draw(true); st.kick();
   }
-  window.Street3D = { attach, get on() { return !!st && !st.dead; } };
+  // 今天打了幾通 → 亮幾扇金色的窗（app.js 畫三格時給）
+  function stats(o) {
+    if (!st || st.dead || !o) return;
+    const n = Math.max(0, Math.min(90, Number(o.calls) || 0));
+    if (st.litT === n) return;
+    if (!st.seen) st.lit = n;   // 第一次直接亮好，之後是一扇一扇亮起來
+    st.seen = true; st.litT = n; st.kick(); if (!st.raf) st.draw(true);
+  }
+  // 約到拜訪：三格看得到就馬上演，看不到就等下次回到畫面（90 秒內）
+  function shot() {
+    if (!st || st.dead || RM) return false;
+    st.shot = { asked: performance.now(), t0: null }; st.kick();
+    return true;
+  }
+  window.Street3D = { attach, stats, shot, get on() { return !!st && !st.dead; }, get lit() { return st ? st.litT : 0; }, get shooting() { return !!(st && st.shot); } };
 })();
