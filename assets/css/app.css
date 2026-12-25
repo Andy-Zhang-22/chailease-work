@@ -2321,6 +2321,24 @@ html.is-still .feel-top { display: none; }
 .call-brief-v1 { background: #f6d98a; }
 .call-brief-v4 { background: #bfe3c6; }
 .call-brief-foot { font-size: 12px; }
+/* 能不能做（版本 664）：卡片小標只在要注意時出現；詳細頁小卡預設收成一行 */
+.badge-fit { border: 1px solid #c9772b; color: #9a4d0c; background: #fff4e6; font-weight: 600; }
+.badge-fit-no { border-color: #b3261e; color: #b3261e; background: #fdecea; }
+.fit-card { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--lx-line, var(--border)); border-radius: var(--lx-r, var(--radius)); background: var(--surface); line-height: 1.6; box-shadow: inset 4px 0 0 #2e8b57, var(--lx-s1, 0 0 0 transparent); }
+.fit-card.fit-cond { box-shadow: inset 4px 0 0 #e08a2c, var(--lx-s1, 0 0 0 transparent); }
+.fit-card.fit-no { box-shadow: inset 4px 0 0 #b3261e, var(--lx-s1, 0 0 0 transparent); }
+.fit-card summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 32px; list-style: none; }
+.fit-card summary::-webkit-details-marker { display: none; }
+.fit-card summary::after { content: '▾'; margin-left: auto; color: var(--muted); }
+.fit-card[open] summary::after { content: '▴'; }
+.fit-card p { margin: 3px 0; overflow-wrap: anywhere; }
+.fit-cap { font-weight: 700; }
+.fit-v { display: inline-block; padding: 0 10px; border-radius: 999px; font-weight: 700; background: #d5efdc; color: #14532d; }
+.fit-cond .fit-v { background: #fde3bf; color: #7a3e00; }
+.fit-no .fit-v { background: #f9d2ce; color: #8c1d18; }
+.fit-sum { color: var(--muted); font-size: 13px; flex: 1 1 0; min-width: 8em; }
+.fit-ask .fit-cap { color: #7a3e00; }
+.fit-foot { font-size: 12px; }
 /* 版本 621：標案條件與估算預設收著，這顆點了才展開 */
 .award-terms-more { margin: 2px 0 6px; }
 .award-terms-more:has(.award-terms-toggle[hidden]) { display: none; }

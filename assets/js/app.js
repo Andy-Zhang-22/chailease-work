@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-662';
+  const APP_VERSION = '20261225-664';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3164,6 +3164,24 @@
     return { at, v: b.v, when: /^\d{4}-\d{2}$/.test(b.when || '') ? b.when : '', why: cut(b.why, 60), stuck: cut(b.stuck, 80), opener: cut(b.opener, 120), boss: BRIEF_BOSS[b.boss] ? b.boss : '', bw: cut(b.bw, 30), auto: !!b.auto };
   };
   window.callBriefOf = callBriefOf;
+  /*
+   * 能不能做（版本 664，assets/js/fit.js）：規則在會同步的設定 fit-rules（使用者的雲端硬碟，不放公開的 repo），這裡只把名單上看得到的事實交給它判斷。
+   * 看得到的：資本額、自己填的營業額、中租往來與那句話、警示籤（拒絕往來、欠薪、重大欠稅…）、同老闆幾家。只是提醒，不改狀態、日期、排序。
+   */
+  const fitOf = (r) => {
+    if (!window.Fit || !window.Fit.ready() || !r) return null;
+    return window.Fit.of({
+      capital: Number(String(r.capital || '').replace(/[^\d.]/g, '')) || 0,
+      revenue: Math.round((Number(r.revenueWan) || 0) * 10),
+      dealing: r.dealingKind === 'active',
+      mine: !!r.dealWon,   // 自己成交過的（詳細頁成交日）
+      text: (r.dealing && r.dealing.snippet) || '',
+      risks: r.risk || [],
+      flags: r.builder ? ['builder'] : [],   // 有營造牌（版本 663 的 r.builder；那一版自己會在卡片標，這裡只在小卡寫條件）
+      group: r.groupSize || 0,
+    });
+  };
+  window.fitOf = fitOf;
   async function publicPhonesOf(tax, { noLoad = false } = {}) {
     const out = [];
     // noLoad（版本 414）：只對已經載在記憶體裡的名單，不去下載（詳細頁打開時用；貿易署電話表要另外載，跳過）
@@ -7127,7 +7145,10 @@
     node.append(top);
     // 公司名底下：Google／地圖／104／1111＋貼電話的框，只給還沒電話的；有電話的這排搬進詳細頁（畫面瘦身）
     if (!r.phones.length) node.append(phoneSearchRow(r));
+    // 能不能做（版本 664）：只有要注意的才標，最多兩個；可以做的不標
+    const fit = fitOf(r);
     const tags = [
+      ...(fit ? fit.badges.filter((x) => !x.quiet).slice(0, 2).map((x) => el('span', { className: `badge badge-fit badge-fit-${x.level}`, textContent: x.text, title: '照你教的規則判斷的，只是提醒；細節在詳細頁「能不能做」' })) : []),
       r.dealingKind === 'active' ? el('span', { className: 'badge badge-dealing', textContent: '中租往來' }) : '',
       r.regChange && r.regKinds[0] !== 'none' && r.regKinds[0] !== 'unchecked'
         ? el('span', { className: 'badge badge-regchange', textContent: regBadgeText(r), title: regChangeBrief(r) }) : '',
@@ -9204,6 +9225,21 @@
         paint(null, true);
         window.Pcc.yearlyLive(tax).then((x) => paint(x, false));
       }).catch(() => {});
+    }
+    // 能不能做（版本 664）：預設收成一行（結論＋原因），點了才展開條件與拜訪要問的（使用者：「我這樣詳細頁好像會有點多東西」）
+    {
+      const fit = fitOf(r);
+      if (fit) {
+        const box = el('details', { className: `fit-card fit-${fit.level}` });
+        box.append(el('summary', { title: '能不能做：點一下看條件與拜訪要問的' }, [
+          el('span', { className: 'fit-v', textContent: fit.head }),
+          fit.sum ? el('span', { className: 'fit-sum', textContent: fit.sum }) : '',
+        ].filter(Boolean)));
+        fit.lines.forEach(([cap, text]) => box.append(el('p', {}, [el('span', { className: 'fit-cap', textContent: cap }), document.createTextNode(text)])));
+        if (fit.ask.length) box.append(el('p', { className: 'fit-ask' }, [el('span', { className: 'fit-cap', textContent: '拜訪要問：' }), document.createTextNode(fit.ask.join('、'))]));
+        if (fit.foot) box.append(el('p', { className: 'muted fit-foot', textContent: fit.foot }));
+        body.append(box);
+      }
     }
     // 通話重點（版本 616）：打之前 5 秒看完——建議、上次卡在哪、開場白、老闆會不會自己接
     {
