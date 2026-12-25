@@ -75,6 +75,10 @@
       });
     });
   }
+  // 自己選的區（版本 658）：只記區名（例如「新北市板橋區」）在這台裝置；有選就不問手機位置
+  const PICK = 'weather-place';
+  function picked() { try { const k = localStorage.getItem(PICK) || ''; return k && window.DistXY && window.DistXY[k] ? k : ''; } catch (e) { return ''; } }
+  function pick(k) { try { if (k) localStorage.setItem(PICK, k); else localStorage.removeItem(PICK); } catch (e) { /* 無痕 */ } }
   const where = () => (nearMe ? (area || '你這裡') : '新莊');
   const AUTO = typeof navigator !== 'undefined' && navigator.webdriver && !window.__forceMotion;
 
@@ -96,10 +100,12 @@
   async function fetchNow() {
     const c = read();
     // 版本 658：舊版存的「有定位」記錄沒有區名（只寫得出「你這裡」），當作過期重查
-    if (c && !(c.near && c.area === undefined) && Date.now() - c.at < (c.near ? TTL : RETRY)) { nearMe = !!c.near; area = (c.near && c.area) || ''; why = c.why || ''; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
+    if (c && (c.pick || '') === picked() && !(c.near && c.area === undefined) && Date.now() - c.at < (c.near ? TTL : RETRY)) { nearMe = !!c.near; area = (c.near && c.area) || ''; why = c.why || ''; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
     if (typeof navigator !== 'undefined' && navigator.webdriver) return c ? c.kind : 'clear';   // 自動化瀏覽器（測試）一律不連網
     try {
       area = '';
+      const pk = picked();
+      if (pk) { const xy = window.DistXY[pk]; here = { lat: Math.round(xy[0] * 10) / 10, lon: Math.round(xy[1] * 10) / 10 }; area = pk.slice(3); why = ''; } else
       here = (await placeNow()) || null;
       nearMe = !!here;
       if (!here) area = '';
@@ -112,7 +118,7 @@
       const cur = j && j.current ? j.current : {};
       const kind = kindOf(cur.weather_code, cur.precipitation);
       temp = Number.isFinite(Number(cur.temperature_2m)) && cur.temperature_2m !== null ? Math.round(Number(cur.temperature_2m)) : null;
-      save({ at: Date.now(), kind, near: nearMe, temp, area: nearMe ? area : '', why: nearMe ? '' : why });   // 只記天氣、「是不是用定位查的」和區名，不記座標
+      save({ at: Date.now(), kind, near: nearMe, temp, area: nearMe ? area : '', why: nearMe ? '' : why, pick: pk });   // 只記天氣、「是不是用定位查的」和區名，不記座標
       return kind;
     } catch (e) {
       save({ at: Date.now(), kind: c ? c.kind : 'clear', why });   // 失敗也等一下再試（沒定位 5 分鐘），不要一直打
@@ -155,33 +161,51 @@
    * 晴天又不冷不熱不跳；同一種一次打開只跳一次。
    */
   /*
-   * 版本 658（使用者 2026/12/25 重開後貼截圖「怎麼沒看到」「長這樣」）：左下角的字卡只出現幾秒就走，之後完全看不到現在算的是哪一區。
-   * 分頁列右邊留一顆小標，一直在：「板橋區 🌧18°」；沒拿到位置時寫「📍點我定位」。
-   * 點它：沒拿到位置 → 重新跟手機要位置（被擋住就說明去哪裡開）；有拿到 → 字卡再跳一次。
+   * 版本 658（使用者 2026/12/25 重開後貼截圖「怎麼沒看到」「長這樣」，接著「我還是沒辦法設定天氣」）：
+   * 左下角的字卡只出現幾秒就走，之後完全看不到現在算的是哪一區，也沒有地方可以設定。
+   * 分頁列下面右邊留一顆小標，一直在：「📍板橋區 🌧18°」；沒拿到位置時「📍新莊 🌧18°・點我設定」。
+   * 點它打開「天氣要看哪裡」：用手機定位（被擋住就說明去哪裡開），或自己選一區（定位拿不到、不準時用；只記區名在這台裝置 weather-place）。
    */
   const ICON = { clear: '☀️', cloud: '☁️', rain: '🌧', storm: '⛈' };
-  let lastKind = 'clear'; let lastT = null;
   function chip(kind, t) {
-    const nav = typeof document !== 'undefined' && document.querySelector('#tabs');
-    if (!nav) return;
-    lastKind = kind; lastT = t;
-    let b = nav.querySelector('.wx-chip');
+    const host = typeof document !== 'undefined' && document.querySelector('main.layout');
+    if (!host) return;
+    let b = host.querySelector(':scope > .wx-chip');
     if (!b) {
       b = document.createElement('button'); b.type = 'button'; b.className = 'wx-chip';
-      b.addEventListener('click', () => {
-        if (!nearMe && why !== 'none') { askHere(); return; }
-        if (window.Cinema && window.Cinema.lowerThird) window.Cinema.lowerThird(`${where()}・${LABEL[lastKind]}${Number.isFinite(lastT) ? `・${lastT}°C` : ''}`, nearMe ? '天氣跟著你現在的位置' : '這台裝置拿不到位置，用新莊的天氣');
-      });
-      nav.append(b);
+      b.addEventListener('click', setup);
+      host.prepend(b);
     }
     const deg = Number.isFinite(t) ? `${t}°` : '';
-    const ask = !nearMe && why !== 'none';
+    const ask = !nearMe;
     b.classList.toggle('is-ask', ask);
-    b.textContent = ask ? '📍點我定位' : `${where()} ${ICON[kind] || ''}${deg}`;
-    // 分頁列放不下（字比較寬的手機）就縮小一號，不蓋到分頁
-    b.classList.remove('is-tight');
-    if (nav.scrollWidth > nav.clientWidth + 1) b.classList.add('is-tight');
-    b.setAttribute('aria-label', ask ? '天氣用的是新莊，點這裡改用我的位置' : `${where()}現在${LABEL[kind]}${deg ? ` ${t} 度` : ''}`);
+    b.textContent = `📍${where()} ${ICON[kind] || ''}${deg}${ask ? '・點我設定' : ''}`;
+    b.setAttribute('aria-label', `天氣地點：${where()}，現在${LABEL[kind]}${deg ? ` ${t} 度` : ''}，點這裡設定`);
+  }
+  function setup() {
+    const old = document.querySelector('.wx-help'); if (old) old.remove();
+    const d = document.createElement('div'); d.className = 'wx-help wx-setup'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', '天氣要看哪裡');
+    const p = document.createElement('p'); p.textContent = `天氣要看哪裡？現在是「${where()}」${picked() ? '（你自己選的）' : nearMe ? '（手機定位）' : '（沒拿到手機的位置）'}`;
+    const g = document.createElement('button'); g.type = 'button'; g.className = 'wx-geo'; g.textContent = '📍 用手機定位';
+    g.addEventListener('click', () => { pick(''); d.remove(); askHere(); });
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', '自己選一區');
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '或自己選一區…'; sel.append(o0);
+    const groups = {};
+    Object.keys((typeof window !== 'undefined' && window.DistXY) || {}).forEach((k) => { (groups[k.slice(0, 3)] = groups[k.slice(0, 3)] || []).push(k); });
+    Object.entries(groups).forEach(([city, ks]) => {
+      const og = document.createElement('optgroup'); og.label = city;
+      ks.forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = k.slice(3); if (k === picked()) o.selected = true; og.append(o); });
+      sel.append(og);
+    });
+    sel.addEventListener('change', async () => {
+      if (!sel.value) return;
+      pick(sel.value); d.remove();
+      try { localStorage.removeItem(KEY); } catch (e) { /* 無痕 */ }
+      told = '';
+      await refresh();
+    });
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '關閉'; x.addEventListener('click', () => d.remove());
+    d.append(p, g, sel, x); document.body.append(d);
   }
 
   let told = '';
@@ -323,5 +347,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
-  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where, chip };
+  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where, chip, setup, picked };
 })();
