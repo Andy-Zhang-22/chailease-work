@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-642';
+  const APP_VERSION = '20261225-648';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1120,12 +1120,88 @@
     if (!PH.ids.includes(PH.cur) || force) PH.cur = pickPhoto(PH.cur);
     if (!PH.ids.includes(PH.bill) || force) PH.bill = pickPhoto(PH.cur);
     const url = PH.urls.get(PH.cur) || '';
-    const img = $('#photoFrame .pf-mat img');
-    if (img && url && img.getAttribute('src') !== url) {
-      img.classList.add('is-out');
-      setTimeout(() => { img.src = url; img.classList.remove('is-out'); }, 380);
-    }
+    document.querySelectorAll('#photoFrame .pf-mat img, #photoDock .pd-pic img, #drawerBody .pd-detail img, #photoBig img').forEach((img) => {
+      if (img && url && img.getAttribute('src') !== url) {
+        img.classList.add('is-out');
+        setTimeout(() => { img.src = url; img.classList.remove('is-out'); }, 380);
+      }
+    });
+    renderPhotoDock();
     try { if (window.Street3D) window.Street3D.photo(PH.urls.get(PH.bill) || ''); } catch (e) { /* 沒有 3D 就算了 */ }
+  }
+  /*
+   * 版本 648（使用者 2026/12/25「有沒有更好的位置讓我能看得更清楚？我想要工作時也可以看到他」→「你試試看」）：
+   *   電腦（寬螢幕）：畫面右邊固定一個直幅相框，滑名單也一直在；
+   *   手機：右下角一個小圓框，點一下放大看整張、再點縮回去，按住可以拖到順手的位置（位置記在這台）；
+   *   詳細頁上方也放一張小的；相框角落「收起」一鍵全部收掉（同事在旁邊時），剩一顆小相機鈕可以再打開。
+   * 照片跟名單頁下面的相框同一張、一起隨機換。只有放了照片才出現；詳細頁打開時右邊／右下角的先藏起來（詳細頁上方有）。
+   */
+  const DOCK_OFF = 'photo-dock-off'; const DOCK_POS = 'photo-dock-pos';
+  const dockOff = () => { try { return localStorage.getItem(DOCK_OFF) === '1'; } catch (e) { return false; } };
+  function setDockOff(on) { try { if (on) localStorage.setItem(DOCK_OFF, '1'); else localStorage.removeItem(DOCK_OFF); } catch (e) { /* 存不了就算了 */ } closePhotoBig(); renderPhotoDock(); const d = $('#drawerBody .pd-detail'); if (d) d.hidden = on; }
+  function closePhotoBig() { const b = $('#photoBig'); if (b) b.remove(); }
+  function openPhotoBig() {
+    closePhotoBig();
+    const url = PH.urls.get(PH.cur) || ''; if (!url) return;
+    const big = el('div', { id: 'photoBig', className: 'photo-big', onclick: () => closePhotoBig() }, [el('span', { className: 'pb-frame' }, [el('img', { alt: '', src: url })])]);
+    big.setAttribute('aria-label', '點一下縮回去');
+    document.body.append(big);
+  }
+  function renderPhotoDock() {
+    if (BACKEND_RUN || !document.body) return;
+    let d = $('#photoDock');
+    const n = PH.ids.length;
+    if (!n) { if (d) d.remove(); return; }
+    const off = dockOff();
+    const url = PH.urls.get(PH.cur) || '';
+    if (!d) {
+      d = el('div', { id: 'photoDock', className: 'photo-dock' });
+      const pic = el('button', { className: 'pd-pic', type: 'button' }, [el('img', { alt: '', src: url, draggable: false }), el('i', { className: 'pd-glass' })]);
+      pic.setAttribute('aria-label', '我的照片（點一下放大）');
+      const hide = el('button', { className: 'pd-hide', type: 'button', textContent: '收起', title: '先收起來（同事在旁邊時）', onclick: (e) => { e.stopPropagation(); setDockOff(true); } });
+      const show = el('button', { className: 'pd-show', type: 'button', textContent: '📷', title: '打開我的照片', onclick: () => setDockOff(false) });
+      show.setAttribute('aria-label', '打開我的照片');
+      d.append(pic, hide, show);
+      // 點一下放大；按住拖動（手機）
+      let drag = null;
+      pic.addEventListener('pointerdown', (e) => {
+        if (!matchMedia('(max-width: 1099px)').matches) return;
+        const r = d.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, moved: false, id: e.pointerId };
+      });
+      pic.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.x; const dy = e.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+        if (!drag.moved) { drag.moved = true; try { pic.setPointerCapture(e.pointerId); } catch (er) { /* 不支援就算了 */ } }
+        e.preventDefault();
+        const W = innerWidth; const H = innerHeight; const sz = d.offsetWidth;
+        const l = Math.max(6, Math.min(W - sz - 6, drag.l + dx)); const t = Math.max(60, Math.min(H - sz - 6, drag.t + dy));
+        d.style.left = `${l}px`; d.style.top = `${t}px`; d.style.right = 'auto'; d.style.bottom = 'auto';
+      });
+      const end = () => {
+        if (!drag) return;
+        if (drag.moved) { try { localStorage.setItem(DOCK_POS, JSON.stringify({ l: parseFloat(d.style.left) / innerWidth, t: parseFloat(d.style.top) / innerHeight })); } catch (er) { /* 存不了就算了 */ } }
+        setTimeout(() => { drag = null; }, 0);
+      };
+      pic.addEventListener('pointerup', end); pic.addEventListener('pointercancel', end);
+      pic.addEventListener('click', () => { if (drag && drag.moved) return; if (matchMedia('(max-width: 1099px)').matches) openPhotoBig(); else openMyPhoto(); });
+      document.body.append(d);
+      try {
+        const pos = JSON.parse(localStorage.getItem(DOCK_POS) || 'null');
+        if (pos && matchMedia('(max-width: 1099px)').matches) { d.style.left = `${Math.round(pos.l * innerWidth)}px`; d.style.top = `${Math.round(pos.t * innerHeight)}px`; d.style.right = 'auto'; d.style.bottom = 'auto'; }
+      } catch (e) { /* 舊的位置壞了就用預設 */ }
+    }
+    d.classList.toggle('is-off', off);
+    const img = d.querySelector('.pd-pic img'); if (img && !img.getAttribute('src') && url) img.src = url;
+  }
+  // 詳細頁上方的小照片（openDetail 呼叫）
+  function photoDetail(body) {
+    if (!body || !PH.ids.length) return;
+    const url = PH.urls.get(PH.cur) || ''; if (!url) return;
+    const t = el('button', { className: 'pd-detail', type: 'button', onclick: () => openPhotoBig() }, [el('img', { alt: '', src: url }), el('i', { className: 'pd-glass' })]);
+    t.setAttribute('aria-label', '我的照片（點一下放大）');
+    t.hidden = dockOff();
+    body.prepend(t);
   }
   function photoTick() {
     clearInterval(PH.timer); PH.timer = 0;
@@ -10267,6 +10343,7 @@
       body.append(sec);
     }
 
+    try { photoDetail(body); } catch (e) { console.error('相框', e); }   // 版本 648：詳細頁上方也放一張我的照片
     $('#drawer').hidden = false;
     document.body.style.overflow = 'hidden';
     // 打完電話切回來、拜訪準備頁按「記錄拜訪結果」、行事曆／附近順訪按「記錄」：捲到「記錄這通電話」、游標放進去
