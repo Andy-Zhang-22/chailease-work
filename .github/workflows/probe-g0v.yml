@@ -22,21 +22,18 @@ jobs:
           const ids = Object.keys(d.checked).filter((t) => d.checked[t] < '2026-12-25');
           const pick = (n, off) => Array.from({ length: n }, (_, i) => ids[(off + i * 97) % ids.length]);
           const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36';
-          async function run(label, list, q, conc) {
-            let i = 0; const st = { ok: 0, fail: 0, ms: [], codes: {}, items: 0 };
-            const w = async () => { while (i < list.length) { const t = list[i++]; const t0 = Date.now();
-              try { const r = await fetch(`https://company.g0v.ronny.tw/api/show/${t}${q}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
-                st.codes[r.status] = (st.codes[r.status] || 0) + 1;
-                if (r.ok) { const j = await r.json(); st.ok += 1; if (j.data && j.data['所營事業資料']) st.items += 1; st.shape = st.shape || (Array.isArray(j.data && j.data['所營事業資料']) ? 'array:' + typeof (j.data['所營事業資料'][0]) + ':' + (Array.isArray(j.data['所營事業資料'][0]) ? 'array' : '') : typeof (j.data && j.data['所營事業資料'])); } else st.fail += 1;
-              } catch (e) { st.fail += 1; st.codes[e.name] = (st.codes[e.name] || 0) + 1; }
-              st.ms.push(Date.now() - t0); } };
-            await Promise.all(Array.from({ length: conc }, w));
-            st.ms.sort((a, b) => a - b);
-            console.log(label, 'ok', st.ok, 'fail', st.fail, 'median ms', st.ms[st.ms.length >> 1], 'max ms', st.ms[st.ms.length - 1], 'codes', JSON.stringify(st.codes), 'has items', st.items, 'shape', st.shape);
+          const hdr = (r) => ['retry-after', 'x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset', 'ratelimit-limit', 'ratelimit-remaining', 'ratelimit-reset', 'ratelimit-policy', 'server', 'cf-ray'].map((k) => (k === 'cf-ray' ? (r.headers.get(k) ? 'cf' : '') : r.headers.get(k) ? `${k}=${r.headers.get(k)}` : '')).filter(Boolean).join(' ');
+          async function pace(label, gapMs, n, off) {
+            const seq = []; let shown = 0;
+            for (let i = 0; i < n; i++) { const t = ids[(off + i * 97) % ids.length];
+              try { const r = await fetch(`https://company.g0v.ronny.tw/api/show/${t}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) }); seq.push(r.status === 200 ? '.' : r.status === 429 ? 'x' : '?');
+                if ((r.status === 429 && shown < 2) || i === 0) { shown += r.status === 429 ? 1 : 0; console.log(label, 'i', i, 'status', r.status, hdr(r)); } await r.arrayBuffer(); } catch (e) { seq.push('E'); }
+              await new Promise((r) => setTimeout(r, gapMs)); }
+            console.log(label, seq.join(''));
           }
-          await run('不帶變更紀錄 x1', pick(30, 0), '', 1);
-          await run('帶變更紀錄 x1', pick(30, 5000), '?with_changelog=true', 1);
-          await run('不帶變更紀錄 x4', pick(60, 9000), '', 4);
-          await run('帶變更紀錄 x4', pick(60, 13000), '?with_changelog=true', 4);
+          await new Promise((r) => setTimeout(r, 60000));
+          await pace('間隔 3 秒', 3000, 40, 100);
+          await pace('間隔 1.5 秒', 1500, 60, 3000);
+          await pace('間隔 0.7 秒', 700, 80, 7000);
           JS
           node /tmp/p.mjs
