@@ -8,7 +8,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
 const SEED = [{ id: 'd1', source: 'A.csv', company: '測試相框有限公司', aliases: [], taxId: '30000001', grade: '', founded: '2018', capital: '1,500', phoneRaw: '02-2222-3333', phones: [{ digits: '0222223333', ext: '', note: '' }], owner: '', keyman: '', industry: '', address: '新北市新莊區測試路1號', notes: '', extra: {} }];
 async function addPhotos(pg, n) {
   const files = await Promise.all(Array.from({ length: n }, (_, i) => pg.evaluate((k) => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d'); g.fillStyle = `hsl(${k * 67},70%,55%)`; g.fillRect(0, 0, 600, 800); return c.toDataURL('image/png').split(',')[1]; }, i)));
-  await pg.click('#photoFrame .pf-frame');
+  await pg.evaluate(() => { document.querySelector('.topbar .brand-mark').click(); const b = document.querySelector('#photoBig .pb-manage'); if (b) b.click(); }) /* 版本 659：大相框拿掉，從頁首那格進去 */;
   await pg.setInputFiles('#editorBody input[type=file]', files.map((b, i) => ({ name: `p${i}.png`, mimeType: 'image/png', buffer: Buffer.from(b, 'base64') })));
   await pg.waitForFunction((k) => document.querySelectorAll('#editorBody .pf-thumb').length === k, n, { timeout: 20000 });
   await pg.evaluate(() => { const d = document.getElementById('editor'); if (d) d.hidden = true; document.body.style.overflow = ''; });
@@ -23,7 +23,7 @@ async function addPhotos(pg, n) {
     const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
     await pg.goto(`http://localhost:${PORT}/index.html`); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
     await pg.evaluate(async (r) => { await window.Store.saveRecords(r); localStorage.setItem('registry-auto', '0'); localStorage.setItem('daily-feed-auto', '0'); }, SEED);
-    await pg.reload(); await pg.waitForSelector('#photoFrame .pf-frame');
+    await pg.reload(); await pg.waitForSelector('.topbar .brand-mark[role="button"]');
     // 有開雲端同步時右邊多一顆 ⟳，最擠的情況一起量
     await pg.evaluate(() => { document.getElementById('btnSync').hidden = false; });
     const t0 = await fullTitle(pg);
@@ -48,7 +48,7 @@ async function addPhotos(pg, n) {
       const seen = await pg.evaluate(async () => { const s = new Set(); for (let i = 0; i < 4; i++) { s.add(document.querySelector('.topbar .brand-mark img').getAttribute('src')); await new Promise((r) => setTimeout(r, 9600)); } return s.size; });
       chk(seen >= 2, `左上角的照片會隨機換：看到 ${seen} 張`);
       // 全部刪掉回到電話圖示
-      await pg.click('#photoFrame .pf-frame');
+      await pg.evaluate(() => { document.querySelector('.topbar .brand-mark').click(); const b = document.querySelector('#photoBig .pb-manage'); if (b) b.click(); }) /* 版本 659：大相框拿掉，從頁首那格進去 */;
       await pg.waitForSelector('#editorBody .pf-del');
       for (let i = 0; i < 3; i++) { await pg.click('#editorBody .pf-del'); await pg.waitForTimeout(250); }
       await pg.waitForFunction(() => !!document.querySelector('.topbar .brand-mark svg'), null, { timeout: 5000 }).catch(() => {});

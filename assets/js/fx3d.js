@@ -161,7 +161,7 @@ void main(){
       float y=hz-p.y;
       vec3 sea=mix(hor*.75,vec3(.08,.3,.45),smoothstep(0.,.3,y));
       float pathw=.02+y*.55; float dx=abs(p.x-sc.x);
-      float gl=step(.62,vn(vec2(p.x*60.,y*220.-T*2.)))*smoothstep(pathw,0.,dx)*smoothstep(-.02,.06,sc.y-hz+.06);
+      float gl=smoothstep(.54,.74,vn(vec2(p.x*34.,y*260.-T*2.)))*smoothstep(pathw,0.,dx)*smoothstep(-.02,.06,sc.y-hz+.06);
       sea+=vec3(1.,.85,.55)*gl*1.4+vec3(1.,.7,.4)*smoothstep(pathw*1.5,0.,dx)*.25;
       sea+=vec3(1.)*smoothstep(.985,1.,sin(y*160.-T*3.+sin(p.x*9.)*2.))*.06;
       c=sea; a=smoothstep(.5,.0,y)*.78+.04;
