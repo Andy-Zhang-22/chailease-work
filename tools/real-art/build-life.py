@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""三格大道上偶爾經過的小東西（版本 658）：帆船、一群海鷗、熱氣球。都很遠、很小，畫成有明暗的柔邊剪影。
+"""三格大道上偶爾經過的小東西（版本 659）：帆船、一群海鷗、熱氣球。都很遠、很小，畫成有明暗的柔邊剪影。
    python3 tools/real-art/build-life.py → assets/img/real/pano/life-{boat,gulls,balloon}.webp"""
 import math, os, random
 from PIL import Image, ImageDraw, ImageFilter

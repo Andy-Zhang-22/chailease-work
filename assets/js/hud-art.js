@@ -201,7 +201,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
       v.className = 'ls-drive'; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
       ['muted', 'playsinline', 'disablepictureinpicture'].forEach((k) => v.setAttribute(k, ''));
       v.poster = DRIVE_POSTER;
-      // 版本 658：影片播不了時不退回舊的卡通藏寶圖，改放同一段影片的第一格（寫實的靜態圖）；連圖都載不到才退回
+      // 版本 659：影片播不了時不退回舊的卡通藏寶圖，改放同一段影片的第一格（寫實的靜態圖）；連圖都載不到才退回
       const off = () => {
         if (!v.isConnected) return;
         const im = document.createElement('img'); im.className = 'ls-drive'; im.alt = ''; im.src = DRIVE_POSTER;

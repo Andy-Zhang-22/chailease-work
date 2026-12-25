@@ -268,7 +268,7 @@ html.is-still .sf-still-sky::after, html.no-motion .sf-still-sky::after { animat
 :root:not([data-weather]) .sf-still-sky[data-tod="day"]::before { opacity: 1; background: radial-gradient(circle at 80% 26%, rgba(255, 252, 232, .98) 0 3.2%, rgba(255, 240, 190, .7) 5.5%, rgba(255, 226, 160, .3) 13%, rgba(255, 226, 160, 0) 30%); }
 :root:not([data-weather]) .sf-still-sky[data-tod="dusk"]::before { opacity: 1; background: radial-gradient(circle at 80% 70%, rgba(255, 236, 190, .98) 0 3.4%, rgba(255, 190, 120, .7) 6%, rgba(255, 150, 110, .3) 15%, rgba(255, 150, 110, 0) 34%); }
 /*
- * 版本 658（使用者 2026/12/25「詳細頁的背圖也要改」）：詳細頁右下角原本是有輪廓線的卡通畫（椰子樹、太陽、小島、海鷗），
+ * 版本 659（使用者 2026/12/25「詳細頁的背圖也要改」）：詳細頁右下角原本是有輪廓線的卡通畫（椰子樹、太陽、小島、海鷗），
  * 改成從三格大道的高畫質分層圖裁的一角（tools/real-art/build-drawer.py），白天／黃昏／夜晚跟著天色換，往左上淡成透明，不壓字。
  */
 .drawer-panel::after { width: 220px; height: 200px; margin: -200px -26px 0 auto; transform: translateY(30px); opacity: .7; background: url("../img/real/drawer-dusk.webp") right bottom / 220px 200px no-repeat; }
@@ -276,7 +276,7 @@ html[data-pano="day"] .drawer-panel::after { background-image: url("../img/real/
 html[data-pano="night"] .drawer-panel::after { background-image: url("../img/real/drawer-night.webp"); }
 @media (max-width: 520px) { .drawer-panel::after { width: 180px; height: 164px; margin-top: -164px; background-size: 180px 164px; } }
 /*
- * 版本 658：本月跳島是一整條寫實海景（effects.js islands；圖 tools/real-art/build-isle.py）。
+ * 版本 659：本月跳島是一整條寫實海景（effects.js islands；圖 tools/real-art/build-isle.py）。
  * 同一片海鋪到底，島一座座浮在上面：去過的清楚、已排的插旗、還沒到的在霧裡淡淡的。
  */
 .isle-row-art.is-sea { height: 96px; min-width: 100%; border-radius: 12px; overflow: hidden; background: #9ccfd8 left center / auto 100% repeat-x; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5), inset 0 -18px 24px -18px rgba(30, 40, 90, .35); }
@@ -287,7 +287,7 @@ html[data-pano="night"] .drawer-panel::after { background-image: url("../img/rea
 .isle-row-art.is-sea .isle.is-start { width: 52px; bottom: 8px; color: #fff; text-shadow: 0 1px 3px rgba(20, 30, 70, .8); }
 .isle-row-art.is-sea .isle-me { left: 10px; bottom: 30px; z-index: 2; }
 /*
- * 版本 658：特效與換頁補上分層、霧氣、光暈微塵、門滑開（assets/js/depth.js）。只動 transform／opacity。
+ * 版本 659：特效與換頁補上分層、霧氣、光暈微塵、門滑開（assets/js/depth.js）。只動 transform／opacity。
  */
 .dp-depth { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; border-radius: inherit; --dx: 0; --dy: 0; }
 .dp-l { position: absolute; inset: -6%; will-change: transform; transition: transform .5s cubic-bezier(.2, .7, .3, 1); }
@@ -321,7 +321,7 @@ html.dp-push .content > div:not([hidden]) { animation: dp-push .7s cubic-bezier(
 @media (prefers-reduced-motion: reduce) { .dp-depth, .dp-door { display: none !important; } }
 @media print { .dp-depth, .dp-door { display: none !important; } }
 /*
- * 版本 658：標題換成有筆觸感的字（霞鶩文楷 LXGW WenKai TC，index.html 載入；載不到就是原本的字）。
+ * 版本 659：標題換成有筆觸感的字（霞鶩文楷 LXGW WenKai TC，index.html 載入；載不到就是原本的字）。
  * 只換「標題」：三格的小標、各區塊標題、行事曆月份、詳細頁的區塊標題。公司名、電話、內文、按鈕照舊（要好讀）。
  * 區塊標題底下一道筆刷（頭重尾輕的一筆，自己畫的向量圖）。
  */
@@ -330,7 +330,7 @@ h2, h3, .remind-head .remind-title, .cal-agenda h3, .isle-cap b, .hud-txt small,
 .hud-txt small { font-size: 1.12em; letter-spacing: .16em; }
 .remind-head .remind-title, .cal-agenda h3, .isle-cap b { position: relative; }
 .drawer-panel h3, .cal-agenda h3 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 8' preserveAspectRatio='none'%3E%3Cpath d='M1,5.2 C8,1.6 22,1.2 40,2.6 C62,4.2 88,3.2 119,4.4 C92,5.4 64,6.6 40,6.2 C22,5.9 9,6.6 1,5.2Z' fill='%23e86aa0' fill-opacity='.38'/%3E%3C/svg%3E") left bottom / min(100%, 150px) 7px no-repeat; padding-bottom: 5px; }
-/* 版本 658：不會動的小景（詳細頁右上、行事曆上方、頁底）海面的閃光 */
+/* 版本 659：不會動的小景（詳細頁右上、行事曆上方、頁底）海面的閃光 */
 .sf-still { overflow: hidden; }
 .sf-sg { position: absolute; inset: 0; pointer-events: none; background: 55% 50% / cover no-repeat; animation: sf-tw 3.2s ease-in-out infinite; }
 .sf-sg2 { animation-delay: -1.6s; }
@@ -338,7 +338,7 @@ html.is-still .sf-sg, html.no-motion .sf-sg { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .sf-sg { animation: none; opacity: .5; } }
 @media (max-width: 900px) { .hud-txt small { font-size: 1em; letter-spacing: .06em; white-space: nowrap; } }
 /*
- * 版本 658：開工／收工那張卡還留著的卡通畫法換掉——上面的平塗天空與半顆黃太陽換成分層圖的海上日出／夕陽，
+ * 版本 659：開工／收工那張卡還留著的卡通畫法換掉——上面的平塗天空與半顆黃太陽換成分層圖的海上日出／夕陽，
  * 太陽是有光暈的寫實圓盤；粗黑框與偏移色塊改成細邊柔和陰影；條紋布幕換成跟換頁同一種米白拉門。
  */
 .rt-card { border: 1px solid rgba(201, 169, 106, .7); border-radius: 18px; box-shadow: 0 28px 60px -22px rgba(40, 20, 70, .55), 0 2px 0 rgba(255, 255, 255, .8) inset; }
@@ -353,12 +353,12 @@ html.is-still .sf-sg, html.no-motion .sf-sg { animation-play-state: paused; }
 .rt-curtain { box-shadow: none; background: repeating-linear-gradient(90deg, rgba(160, 120, 90, .12) 0 1px, rgba(255, 255, 255, 0) 1px 25%), repeating-linear-gradient(0deg, rgba(160, 120, 90, .1) 0 1px, rgba(255, 255, 255, 0) 1px 20%), linear-gradient(180deg, #fffaf2, #f8eee4); }
 .rt-curtain.is-l { border-right: 1px solid rgba(150, 110, 80, .5); box-shadow: inset -12px 0 20px -12px rgba(120, 80, 60, .4); }
 .rt-curtain.is-r { border-left: 1px solid rgba(150, 110, 80, .5); box-shadow: inset 12px 0 20px -12px rgba(120, 80, 60, .4); }
-/* 版本 658：特效上下的寬銀幕邊不要黑底 → 米白霧邊；開工卡「今日任務」不要深色斜標 */
+/* 版本 659：特效上下的寬銀幕邊不要黑底 → 米白霧邊；開工卡「今日任務」不要深色斜標 */
 .cine-bar { background: linear-gradient(180deg, #fff6ea, rgba(255, 246, 234, .82)); box-shadow: 0 0 26px 14px rgba(255, 246, 234, .7); }
 .cine-bar + .cine-bar, .cine-bar:last-of-type { background: linear-gradient(0deg, #fff6ea, rgba(255, 246, 234, .82)); }
 .rt-mission { transform: none !important; background: none !important; color: #4a2a6b !important; box-shadow: none !important; padding: 0 !important; border: 0 !important; font-family: var(--brush-font); letter-spacing: .08em; }
 .rt-mission::before, .rt-mission::after { display: none !important; }
-/* 版本 658：照片的入口都在頁首左上角那格；放大後底下有「＋加照片／管理」 */
+/* 版本 659：照片的入口都在頁首左上角那格；放大後底下有「＋加照片／管理」 */
 .photo-big { flex-direction: column; gap: 14px; }
 .pb-frame { width: min(78vw, 420px, 56vh); }
 .pb-bar { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: default; }
@@ -366,7 +366,7 @@ html.is-still .sf-sg, html.no-motion .sf-sg { animation-play-state: paused; }
 .topbar .brand-mark { cursor: pointer; }
 .topbar .brand-mark.can-photo { position: relative; }
 .topbar .brand-mark.can-photo::after { content: "＋"; position: absolute; right: -5px; bottom: -5px; width: 16px; height: 16px; border-radius: 50%; background: #fff; color: #c2417a; font: 700 12px/16px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 4px rgba(60, 30, 80, .3); }
-/* 版本 658：三格大道上會經過的東西（超跑兩線道、帆船、海鷗、熱氣球、飛機雲、流星）；只動 transform／opacity */
+/* 版本 659：三格大道上會經過的東西（超跑兩線道、帆船、海鷗、熱氣球、飛機雲、流星）；只動 transform／opacity */
 .sf-lane { position: absolute; inset: 0; transform: translate3d(-120vw, 0, 0); will-change: transform; }
 .sf-lane.go { animation: sf-drive var(--dur, 7s) linear both; }
 .sf-lane.b.go { animation-name: sf-drive-b; }

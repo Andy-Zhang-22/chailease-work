@@ -74,7 +74,7 @@
     F.root.style.setProperty('--cw', `${(h * ((F.root.clientWidth || 400) < 700 ? 0.25 : 0.34) * 760 / 220).toFixed(1)}px`); F.root.style.setProperty('--bh', `${h}px`); F.root.style.setProperty('--bw', `${F.root.clientWidth || 400}px`);
   }
   /*
-   * 大道上會經過的東西（版本 658；使用者 2026/12/25「怎麼沒有超跑」「超跑任何顏色都行」）：換成分層圖時少掉的補回來——
+   * 大道上會經過的東西（版本 659；使用者 2026/12/25「怎麼沒有超跑」「超跑任何顏色都行」）：換成分層圖時少掉的補回來——
    * 兩線道各自隨機來車（同一台算圖的超跑，顏色、快慢不同；近的往左、遠的往右），海上偶爾有帆船，天上有海鷗、熱氣球、飛機雲，晚上有流星。
    * 都是一張圖用 transform 橫移；捲出畫面、詳細頁打開、減少動態時不排新的。
    */
@@ -171,7 +171,7 @@
     let v = host.querySelector(':scope > .sf-still');
     if (!v) { v = document.createElement('div'); v.className = `sf-still street3d-view sf-still-${name}`; v.setAttribute('aria-hidden', 'true'); host.prepend(v); }
     if (name === 'sky' && !host.querySelector(':scope > .s3d-veil')) { const veil = document.createElement('i'); veil.className = 's3d-veil'; v.after(veil); }
-    // 版本 658：不會動的小景也讓海面閃一下（兩張閃光交替亮，只動 opacity；詳細頁打開、減少動態效果時停）
+    // 版本 659：不會動的小景也讓海面閃一下（兩張閃光交替亮，只動 opacity；詳細頁打開、減少動態效果時停）
     if (name !== 'sky' && !v.querySelector('.sf-sg')) { ['1', '2'].forEach((k) => { const g = document.createElement('i'); g.className = `sf-sg sf-sg${k}`; g.dataset.k = k; v.append(g); }); }
     v.dataset.name = name; stills.add(v); paintStill(v);
     host.classList.add('has-view');
@@ -188,7 +188,7 @@
     v.style.backgroundPosition = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? '50% 0%' : '55% 50%') : '0 0')).join(',');
     v.querySelectorAll('.sf-sg').forEach((g) => { g.style.backgroundImage = `url("${url(`${t}-glint${g.dataset.k}`)}")`; });
   }
-  // 版本 658：詳細頁右下角的背圖跟著天色換（real.css 看 html[data-pano]）
+  // 版本 659：詳細頁右下角的背圖跟著天色換（real.css 看 html[data-pano]）
   const sky = () => { try { const t = tod(); if (document.documentElement.dataset.pano !== t) document.documentElement.dataset.pano = t; } catch (e) { /* 算不出天色就用黃昏那張 */ } };
   sky();
   setInterval(() => { sky(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);

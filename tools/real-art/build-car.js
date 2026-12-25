@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * 三格大道上開過去的超跑（版本 658）：用 drive.js 同一台距離場算圖的超跑，鏡頭改成正側面、只留車子（背景透明），
+ * 三格大道上開過去的超跑（版本 659）：用 drive.js 同一台距離場算圖的超跑，鏡頭改成正側面、只留車子（背景透明），
  * 算一張 assets/img/real/pano/car.webp（往右開；往左的由網頁鏡射）。輪框的動態模糊是算出來的。
  *   NODE_PATH=$(npm root -g) node tools/real-art/build-car.js
  */

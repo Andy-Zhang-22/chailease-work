@@ -1,4 +1,4 @@
-// 版本 658：特效與換頁的分層（薄霧、光暈、微塵、門滑開）、跳島寫實海景、標題筆觸字、開工卡的寫實天空、載入影片播不了時放靜態圖
+// 版本 659：特效與換頁的分層（薄霧、光暈、微塵、門滑開）、跳島寫實海景、標題筆觸字、開工卡的寫實天空、載入影片播不了時放靜態圖
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '..', '..'); const PORT = 9874;
@@ -8,7 +8,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
 (async () => {
   const br = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
   const ctx = await br.newContext({ viewport: { width: 393, height: 852 } });
-  await ctx.addInitScript('window.__forceRitual=false; window.__forceDepth=true; window.__tod=0.5;');
+  await ctx.addInitScript('window.__forceRitual=false; window.__forceDepth=true; window.__forceFilm=true; window.__tod=0.5;');
   await ctx.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' }));
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
@@ -35,6 +35,14 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   // 載入影片播不了 → 放同一段的靜態圖，不退回卡通藏寶圖
   const hs = fs.readFileSync(path.join(ROOT, 'assets/js/hud-art.js'), 'utf8');
   chk(/im\.src = DRIVE_POSTER/.test(hs) && /v\.replaceWith\(im\)/.test(hs), '載入影片播不了時換成靜態的寫實圖');
+  // 版本 659：超跑與小劇情開回大道；大相框拿掉、照片從頁首那格進去
+  const road = await pg.evaluate(() => { const r = document.querySelector('.sfilm'); if (!r) return null; const car = r.querySelector('.sf-lane.a .sf-car'); return { lanes: r.querySelectorAll('.sf-lane').length, ev: [...r.querySelectorAll('.sf-ev')].map((e) => e.className.replace('sf-ev ', '').split(' ')[0]).join(','), bg: getComputedStyle(car).backgroundImage, cw: r.style.getPropertyValue('--cw'), pe: getComputedStyle(r).pointerEvents }; });
+  chk(road && road.lanes === 2 && road.ev === 'boat,gulls,balloon,plane,shoot' && /pano\/car\.webp/.test(road.bg) && parseFloat(road.cw) > 40 && road.pe === 'none', `大道有兩線道的超跑與帆船、海鷗、熱氣球、飛機雲、流星 ${JSON.stringify(road)}`);
+  const go = await pg.evaluate(async () => { for (let i = 0; i < 60; i++) { if (document.querySelector('.sf-lane.go')) return true; await new Promise((x) => setTimeout(x, 250)); } return false; });
+  chk(go, '開頁十幾秒內就有車開過去');
+  for (const f of ['car', 'life-boat', 'life-gulls', 'life-balloon']) chk(fs.existsSync(path.join(ROOT, 'assets/img/real/pano', `${f}.webp`)), `圖檔在：pano/${f}.webp`);
+  const ph = await pg.evaluate(async () => { const m = document.querySelector('.topbar .brand-mark'); const r = { frame: !!document.querySelector('#photoFrame'), role: m.getAttribute('role'), can: m.classList.contains('can-photo'), label: m.getAttribute('aria-label') }; m.click(); await new Promise((x) => setTimeout(x, 400)); r.editor = !document.querySelector('#editor').hidden && !!document.querySelector('#editorBody .pf-add'); return r; });
+  chk(!ph.frame && ph.role === 'button' && ph.can && ph.label === '放你的照片' && ph.editor, `名單頁沒有大相框；還沒放照片時點頁首那格就開加照片 ${JSON.stringify(ph)}`);
   chk(!errs.length, `沒有錯誤 ${errs.join(' | ')}`);
   await br.close(); srv.close();
   console.log(fail ? `${fail} 項失敗` : '全部通過'); process.exit(fail ? 1 : 0);

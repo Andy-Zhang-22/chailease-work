@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-658';
+  const APP_VERSION = '20261225-659';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1141,7 +1141,7 @@
     const url = PH.urls.get(PH.cur) || ''; if (!url) return;
     const big = el('div', { id: 'photoBig', className: 'photo-big', onclick: () => closePhotoBig() }, [el('span', { className: 'pb-frame' }, [el('img', { alt: '', src: url, draggable: false })])]);
     big.setAttribute('aria-label', '點一下縮回去');
-    // 版本 658：名單頁那個大相框拿掉了，加照片、刪照片從這裡進去
+    // 版本 659：名單頁那個大相框拿掉了，加照片、刪照片從這裡進去
     const n = PH.ids.length;
     big.append(el('div', { className: 'pb-bar' }, [
       el('small', { className: 'pb-cap', textContent: photoCap(n) }),
@@ -1154,7 +1154,7 @@
     const m = $('.topbar .brand-mark'); if (!m) return;
     const url = PH.ids.length ? (PH.urls.get(PH.cur) || '') : '';
     if (!m.dataset.icon) m.dataset.icon = m.innerHTML;   // 記住原本的電話圖示
-    // 版本 658：加照片、管理照片都從這一格進去（有照片＝先放大，底下有「＋加照片／管理」；還沒放＝直接開加照片）
+    // 版本 659：加照片、管理照片都從這一格進去（有照片＝先放大，底下有「＋加照片／管理」；還沒放＝直接開加照片）
     if (!m.dataset.wired) {
       m.dataset.wired = '1';
       const go = () => { if (m.classList.contains('has-photo')) openPhotoBig(); else openMyPhoto(); };
@@ -1189,7 +1189,7 @@
       if (!PH.waiting) { PH.waiting = true; PH.loading.then(() => { renderPhotoFrame(); photoTick(); }); }
       return;
     }
-    // 版本 658（使用者 2026/12/25「這個我刪掉，加入照片的功能坐在頁首」）：名單頁底下的大相框拿掉，照片只在頁首左上角那格與大道看板
+    // 版本 659（使用者 2026/12/25「這個我刪掉，加入照片的功能坐在頁首」）：名單頁底下的大相框拿掉，照片只在頁首左上角那格與大道看板
     const f = $('#photoFrame'); if (f) f.remove();
     if (!PH.ids.includes(PH.cur)) PH.cur = pickPhoto('');
     try { photoSyncNote(); } catch (e) { /* 還沒初始化 */ }

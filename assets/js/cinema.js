@@ -102,7 +102,7 @@
       try { live = window.FX3D.play(d, opt.tone || 'gold', { minor: !!opt.minor, ms, onFail: () => { d.classList.remove('has-fx3d'); svgLayer(); } }); } catch (e) { live = false; }
       if (live) d.classList.add('has-fx3d');
     }
-    // 版本 658：再疊上分層（薄霧、光暈、漂浮微塵、輕微視差）
+    // 版本 659：再疊上分層（薄霧、光暈、漂浮微塵、輕微視差）
     try { if (!still && window.Depth) window.Depth.layer(d, opt.tone || 'gold'); } catch (e) { console.error('分層', e); }
     // 版本 635：劇場版的電影層（集中線、流動的光帶＋殘影、霞雲散開、光粒子；次要的只飄兩條霞雲）
     if (!still && !live && window.Film && window.Film.fxLayer) {
