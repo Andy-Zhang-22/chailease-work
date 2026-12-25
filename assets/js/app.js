@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-641';
+  const APP_VERSION = '20261225-643';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1153,8 +1153,7 @@
       if (n) mat.append(el('img', { alt: '', src: PH.urls.get(PH.cur) || '' }));
       else mat.append(el('span', { className: 'pf-plus', textContent: '＋放你的照片' }));
       b.append(mat, el('i', { className: 'pf-glass' }));
-      f.append(b, el('small', { className: 'pf-sync', hidden: true }), el('small', { className: 'pf-cap', textContent: n ? (n > 1 ? `${n} 張隨機播放，也掛在三格裡大道旁的看板上` : '也掛在三格裡大道旁的看板上') : '可以放很多張，會隨機播放，也會掛上三格裡大道旁的看板' }));
-      try { photoSyncNote(); } catch (e) { /* 還沒初始化 */ }
+      f.append(b, el('small', { className: 'pf-cap', textContent: n ? (n > 1 ? `${n} 張隨機播放，也掛在三格裡大道旁的看板上` : '也掛在三格裡大道旁的看板上') : '可以放很多張，會隨機播放，也會掛上三格裡大道旁的看板' }));
     }
     showPhotos(false);
   }
@@ -1214,27 +1213,14 @@
    */
   let photoSyncing = null; let photoAgain = false; let photoTimer = 0;
   const photoSyncSoon = () => { clearTimeout(photoTimer); photoTimer = setTimeout(() => { syncPhotos().catch((e) => console.error('照片同步', e)); }, 1500); };
-  /*
-   * 版本 641（使用者 2026/12/25「為什麼手機上顯示44張，電腦只有6張？」）：原本一張一張傳、每張約 2 秒，
-   * 手機一切到別的 App 網頁就被暫停，傳幾張就停；某張失敗還會讓後面的整批不傳。改成：
-   *   一次同時傳／抓 3 張、某張失敗就跳過繼續（下一輪再補）、相框與照片視窗顯示「雲端同步中 已傳 N／M」、
-   *   回到網站（visibilitychange）有沒傳完的就馬上接著傳、還沒完就每 20 秒再補一輪。
-   */
-  const PSYNC = { on: false, done: 0, total: 0, left: 0 };
-  const photoSyncNote = () => {
-    const t = PSYNC.on && PSYNC.total ? `雲端同步中：${PSYNC.done}／${PSYNC.total} 張（網站開著不要切走會比較快）` : '';
-    document.querySelectorAll('.pf-sync').forEach((n) => { n.textContent = t; n.hidden = !t; });
-  };
-  const pool = async (items, n, fn) => { let i = 0; const run = async () => { while (i < items.length) { const k = i++; try { await fn(items[k]); } catch (e) { PSYNC.left++; console.error('照片同步', e); } } }; await Promise.all(Array.from({ length: Math.min(n, items.length) }, run)); };
   async function syncPhotos() {
     if (!window.DriveSync || !window.DriveSync.isConfigured() || !window.DriveSync.photoList) return null;
     if (photoSyncing) { photoAgain = true; return photoSyncing; }
     photoSyncing = (async () => {
       if (!PH.ready) { if (!PH.loading) { PH.loaded = true; PH.loading = loadMyPhotos().then(() => { PH.ready = true; }); } await PH.loading; }
       const S = window.Store; const DS = window.DriveSync;
-      PSYNC.left = 0;
       const gone = (await S.getMeta('my-photos-gone')) || [];
-      for (const fid of gone.slice()) { try { await DS.photoDelete(fid); gone.splice(gone.indexOf(fid), 1); await S.setMeta('my-photos-gone', gone); } catch (e) { PSYNC.left++; console.error('照片同步', e); } }
+      for (const fid of gone.slice()) { await DS.photoDelete(fid); gone.splice(gone.indexOf(fid), 1); await S.setMeta('my-photos-gone', gone); }
       const map = (await S.getMeta('my-photos-drive')) || {};
       const remote = await DS.photoList();
       const byPid = new Map(remote.map((f) => [f.pid, f.id]));
@@ -1243,43 +1229,26 @@
       for (const pid of PH.ids.slice()) {
         if (map[pid] && !byPid.has(pid)) { delete map[pid]; await S.setMeta('my-photos-drive', map); await removeMyPhotoLocal(pid); changed++; }
       }
-      // 這台新加的（雲端已經有的只補對照）
-      const ups = [];
+      // 這台新加的
       for (const pid of PH.ids.slice()) {
         if (map[pid]) continue;
-        if (byPid.has(pid)) { map[pid] = byPid.get(pid); continue; }
-        ups.push(pid);
+        if (byPid.has(pid)) { map[pid] = byPid.get(pid); await S.setMeta('my-photos-drive', map); continue; }
+        const b = await S.getMeta(`my-photo:${pid}`); if (!(b instanceof Blob)) continue;
+        map[pid] = await DS.photoUpload(pid, b); await S.setMeta('my-photos-drive', map); up++;
       }
-      await S.setMeta('my-photos-drive', map);
       // 別台新加的
-      const downs = remote.filter((f) => !PH.ids.includes(f.pid) && !gone.includes(f.id));
-      PSYNC.total = ups.length + downs.length; PSYNC.done = 0; PSYNC.on = PSYNC.total > 0; photoSyncNote();
-      await pool(ups, 3, async (pid) => {
-        const b = await S.getMeta(`my-photo:${pid}`); if (!(b instanceof Blob)) { PSYNC.done++; return; }
-        const fid = await DS.photoUpload(pid, b);
-        map[pid] = fid; await S.setMeta('my-photos-drive', map); up++; PSYNC.done++; photoSyncNote();
-      });
-      await pool(downs, 3, async (f) => {
+      for (const f of remote) {
+        if (PH.ids.includes(f.pid) || gone.includes(f.id)) continue;
         const b = await DS.photoDownload(f.id);
-        if (PH.ids.includes(f.pid)) return;
         await S.setMeta(`my-photo:${f.pid}`, b);
         PH.ids.push(f.pid); PH.urls.set(f.pid, URL.createObjectURL(b)); map[f.pid] = f.id;
-        await S.setMeta('my-photos', PH.ids.slice()); await S.setMeta('my-photos-drive', map); down++; changed++; PSYNC.done++; photoSyncNote();
-        if (down % 6 === 0) { const g = $('#editorBody .pf-grid'); if (g && g.refresh) g.refresh(); }
-      });
-      PSYNC.on = false; photoSyncNote();
+        await S.setMeta('my-photos', PH.ids.slice()); await S.setMeta('my-photos-drive', map); down++; changed++;
+      }
       if (changed) { renderPhotoFrame(); showPhotos(true); photoTick(); const g = $('#editorBody .pf-grid'); if (g && g.refresh) g.refresh(); }
-      // 有失敗的（網路斷、被暫停）：20 秒後再補一輪
-      if (PSYNC.left) { clearTimeout(photoTimer); photoTimer = setTimeout(() => { syncPhotos().catch((e) => console.error('照片同步', e)); }, 20000); }
-      return { up, down, total: PH.ids.length, failed: PSYNC.left };
-    })().catch((e) => { PSYNC.on = false; photoSyncNote(); throw e; }).finally(() => { photoSyncing = null; if (photoAgain) { photoAgain = false; photoSyncSoon(); } });
+      return { up, down, total: PH.ids.length };
+    })().finally(() => { photoSyncing = null; if (photoAgain) { photoAgain = false; photoSyncSoon(); } });
     return photoSyncing;
   }
-  // 回到網站：照片還沒同步完（這台有沒傳上去的）就馬上接著傳
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !PH.ready || !window.DriveSync || !window.DriveSync.isConfigured()) return;
-    window.Store.getMeta('my-photos-drive').then((map) => { const m = map || {}; if (PH.ids.some((id) => !m[id]) || PSYNC.left) photoSyncSoon(); }).catch(() => {});
-  });
   async function removeMyPhotoLocal(id) {
     PH.ids = PH.ids.filter((x) => x !== id);
     await window.Store.setMeta('my-photos', PH.ids.slice());
@@ -1318,9 +1287,9 @@
       el('h2', { textContent: '我的照片' }),
       el('p', { className: 'muted', textContent: '可以一次選很多張，張數沒有上限。照片會隨機輪流放在名單頁最下面的相框，也會掛上三格裡大道旁的大看板（晚上會亮）。照片存在這台裝置和你自己的 Google 雲端硬碟（跟名單同步同一個帳號，只有你看得到），不會放到網站上；放一次，手機和電腦都會有。' }),
       el('label', { className: 'btn btn-primary pf-add' }, [el('span', { textContent: '＋加照片' }), file]),
-      count, el('p', { className: 'muted pf-sync', hidden: true }), grid,
+      count, grid,
     );
-    refresh(); photoSyncNote();
+    refresh();
     $('#editor').hidden = false;
   }
   window.renderPhotoFrame = renderPhotoFrame;   // 測試用
@@ -3102,7 +3071,7 @@
     if (!at || !BRIEF_VERDICTS.includes(b.v)) return null;
     if ((state.logs || []).some((l) => l && l.recordId === id && !isNoteLog(l) && (l.createdAt || 0) > at)) return null;
     const cut = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n);
-    return { at, v: b.v, when: /^\d{4}-\d{2}$/.test(b.when || '') ? b.when : '', why: cut(b.why, 60), stuck: cut(b.stuck, 80), opener: cut(b.opener, 120), boss: BRIEF_BOSS[b.boss] ? b.boss : '', bw: cut(b.bw, 30) };
+    return { at, v: b.v, when: /^\d{4}-\d{2}$/.test(b.when || '') ? b.when : '', why: cut(b.why, 60), stuck: cut(b.stuck, 80), opener: cut(b.opener, 120), boss: BRIEF_BOSS[b.boss] ? b.boss : '', bw: cut(b.bw, 30), auto: !!b.auto };
   };
   window.callBriefOf = callBriefOf;
   async function publicPhonesOf(tax, { noLoad = false } = {}) {
@@ -9154,7 +9123,7 @@
         if (cb.stuck) line('上次卡在：', cb.stuck);
         if (cb.opener) line('💬 開場：', cb.opener);
         if (cb.boss) line('👤 ', BRIEF_BOSS[cb.boss] + (cb.bw ? `（${cb.bw}）` : ''));
-        box.append(el('p', { className: 'muted call-brief-foot', textContent: `📌 ${dateLabel(isoOfMs(cb.at))} 整理的通話重點，只是建議；之後記了通話就會收起來` }));
+        box.append(el('p', { className: 'muted call-brief-foot', textContent: `📌 ${dateLabel(isoOfMs(cb.at))} ${cb.auto ? '自動' : ''}整理的通話重點，只是建議；記了通話後，後台當天會照新紀錄重寫` }));
         body.append(box);
       }
     }

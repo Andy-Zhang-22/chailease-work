@@ -57,7 +57,7 @@ const cloud = new Map(); let seq = 0;   // 假的雲端硬碟：fileId → { pid
   chk(cloud.size === 2, `手機刪一張 → 雲端剩 2：${cloud.size}`);
   await A.pg.evaluate(() => window.syncPhotos());
   chk((await count(A.pg)) === 2, `電腦同步後也剩 2 張：${await count(A.pg)}`);
-  // 版本 641：一次傳很多張時，中間某張失敗不會讓後面的都不傳；下一輪會補上
+  // 版本 643：一次傳很多張時，中間某張失敗不會讓後面的都不傳；下一輪會補上
   if (await A.pg.evaluate(() => document.querySelector('#editor').hidden)) await A.pg.click('#photoFrame .pf-frame');
   await A.pg.setInputFiles('#editorBody input[type=file]', await mk(A.pg, 5));
   await A.pg.waitForFunction(() => document.querySelectorAll('#editorBody .pf-thumb').length === 7, null, { timeout: 20000 });
