@@ -20,6 +20,7 @@ defaults:
 
 permissions:
   contents: write
+  actions: write   # 排程分支上抓完要叫「得標資料自動合併」把資料帶進 main（網站從 main 部署）
 
 concurrency:
   group: daily-news
@@ -42,6 +43,7 @@ jobs:
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-news.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: 存回 repo
+        id: save
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -50,3 +52,12 @@ jobs:
           git commit -m "生意新聞：$(date -u +%Y-%m-%dT%H:%M)"
           git pull --rebase -X theirs origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
+          echo "pushed=yes" >> "$GITHUB_OUTPUT"
+
+      # 版本 650：排程從排程分支跑，用 GITHUB_TOKEN 推的不會觸發別的 workflow；網站從 main 部署，所以自己叫「得標資料自動合併」
+      # （它只在分支跟 main 只差 leads/ 時才合，程式的改動照舊等使用者說合併）
+      - name: 叫「得標資料自動合併」把新聞帶進 main
+        if: steps.save.outputs.pushed == 'yes' && github.ref_name != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run auto-merge-leads.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
