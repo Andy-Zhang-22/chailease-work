@@ -70,7 +70,7 @@ const FOUND_PHONES = opt('found-phones', '');
 const DEALS = opt('deals', '');
 const WEB_CHECK = opt('web-check', '');   // 版本 496：新名單上網查到在做什麼 [{ taxId, ok, what, opener, src, parent }]
 const CALL_BRIEF = opt('call-brief', '');   // 版本 616：名單逐家整理的通話重點 [{ id, v, when, why, stuck, opener, boss, bw }]
-// 版本 641：通話重點自動更新（tools/call-brief.mjs）。只用專用金鑰 CALL_BRIEF_API_KEY（有促銷額度的那個組織建的），沒設就不跑
+// 版本 642：通話重點自動更新（tools/call-brief.mjs）。只用專用金鑰 CALL_BRIEF_API_KEY（有促銷額度的那個組織建的），沒設就不跑
 const BRIEF_AUTO = opt('brief-auto', 'no') === 'yes';
 const BRIEF_KEY_ENV = (process.env.CALL_BRIEF_API_KEY || '').trim();
 const BRIEF_MAX = Math.max(1, Math.min(200, Number(process.env.BRIEF_MAX || opt('brief-max', '')) || 40));
@@ -296,7 +296,7 @@ async function main() {
       return;
     }
 
-    // 2-0001. 通話重點自動更新（版本 641）：上次整理後又記了通話的、還沒整理過的，交給 Claude 重寫那幾家，併進設定 call-brief 就寫回。只印家數與金額
+    // 2-0001. 通話重點自動更新（版本 642）：上次整理後又記了通話的、還沒整理過的，交給 Claude 重寫那幾家，併進設定 call-brief 就寫回。只印家數與金額
     if (BRIEF_AUTO) {
       if (!BRIEF_KEY_ENV) { out('通話重點自動更新：沒設 Secrets CALL_BRIEF_API_KEY，這次不跑。'); await writeSummary(summary); return; }
       const dump = await page.evaluate(() => window.Store.exportAll());
