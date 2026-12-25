@@ -112,16 +112,20 @@ vec4 city(vec3 ro,vec3 rd,out vec3 nrm,out vec3 hp,out float id){
   return vec4(best);
 }
 float shoreZ(float x){return -13.+sin(x*.23+1.)*.7+sin(x*.07)*1.2;}
-float waveH(vec2 p){return sin(p.x*.6+T*1.1)*.05+sin(p.y*1.3-T*1.6+p.x*.4)*.035+sin((p.x+p.y)*2.7+T*2.4)*.012;}
+float waveH(vec2 p){return sin(p.x*.6+T*1.1)*.05+sin(p.y*1.3-T*1.6+p.x*.4)*.035+sin((p.x+p.y)*2.7+T*2.4)*.012+(vn(p*vec2(.9,2.2)+vec2(T*.25,-T*.4))-.5)*.06;}
 vec3 waterN(vec2 p,float dist){float e=.05;float s=1./(1.+dist*.03);float h=waveH(p);return normalize(vec3(-(waveH(p+vec2(e,0))-h)/e*s,1.,-(waveH(p+vec2(0,e))-h)/e*s));}
 // 看板：在 z=pz 的垂直平面，中心 x、底 y=0、寬 w、高 h；回傳顏色與 alpha
 vec4 board(vec3 ro,vec3 rd,float pz,float x,float w,float h,float flip,float sway,int which,out float t){
   t=(pz-ro.z)/rd.z; if(t<=0.) return vec4(0);
   vec3 p=ro+rd*t; vec2 uv=vec2((p.x-(x-w*.5))/w,1.-p.y/h);
   uv.x+=sway*(1.-uv.y)*(1.-uv.y)*.06;
-  if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) return vec4(0);
-  if(flip>.5) uv.x=1.-uv.x;
-  if(which==0) return texture2D(PALM,uv); if(which==1) return texture2D(PALM2,uv); return texture2D(CAR,uv);
+  // 先取樣再判斷在不在圖裡（版本 640）：以前在圖外面就提早 return，圖邊上的像素算不出縮圖層級、取到最小那層的平均色，
+  // 天空裡就多出一條條細細的直線（手機上最明顯）
+  float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
+  vec2 su=clamp(uv,0.,1.); if(flip>.5) su.x=1.-su.x;
+  vec4 c=which==0?texture2D(PALM,su):which==1?texture2D(PALM2,su):texture2D(CAR,su);
+  c.a*=smoothstep(.03,.12,c.a)*inside;
+  return c;
 }
 vec3 carTint(vec3 c,float k);
 vec3 light(){return mix(mix(vec3(1.),vec3(1.,.72,.6),smoothstep(.2,.6,TOD)),vec3(.36,.36,.58),smoothstep(.65,1.,TOD));}
@@ -132,19 +136,35 @@ vec3 scene(vec3 ro,vec3 rd,out float tHit){
   float night=smoothstep(.62,1.,TOD);
   if(tb<tg&&tb<1e8){
     tHit=tb; vec3 s=sunDir(); float df=max(dot(n,s),0.);
-    vec3 base=mix(vec3(.26,.22,.36),vec3(.36,.28,.38),h1(id))*(.3+.7*df)*light()+skyBase(vec3(0,1,0))*.12;
-    vec2 f=n.x!=0.?hp.zy:hp.xy; vec2 g=floor(f*vec2(1.6,1.2)); vec2 fr=fract(f*vec2(1.6,1.2));
-    float win=step(.18,fr.x)*step(fr.x,.78)*step(.22,fr.y)*step(fr.y,.8)*step(n.y,.5);
-    float lit=step(1.-night*.75-.06,h2(g+id*7.));
+    // 版本 640：大樓改成真的帷幕牆／水泥樓——玻璃反射天空（越斜越亮）、細窗框、每層樓的樓板、底部比較暗；
+    // 遠的窗格小於一個像素時淡成平均色（不再像方格紙），越遠越霧
+    float style=step(.45,h1(id+11.));                                   // 0 玻璃帷幕、1 水泥樓
+    vec2 f=n.x!=0.?hp.zy:hp.xy; vec2 cell=style<.5?vec2(1.1,.9):vec2(1.5,1.05);
+    vec2 g=floor(f*cell); vec2 fr=fract(f*cell);
+    float pxs=tb/(R.y*1.6);                                              // 一個像素在牆上多寬
+    float detail=clamp(1.5-pxs*cell.x*2.5,0.,1.);
+    float mx=style<.5?.07:.2, my=style<.5?.16:.26;
+    float wx=smoothstep(mx-.03,mx+.03,fr.x)*smoothstep(1.-mx+.03,1.-mx-.03,fr.x);
+    float wy=smoothstep(my-.03,my+.03,fr.y)*smoothstep(1.-.08+.03,1.-.08-.03,fr.y);
+    float win=mix((1.-2.*mx)*(1.-my-.08),wx*wy,detail)*step(n.y,.5);
+    vec3 rf=reflect(rd,n); float fres=.1+.9*pow(1.-max(dot(-rd,n),0.),4.);
+    vec3 glass=mix(vec3(.07,.12,.19),skyBase(rf)*(style<.5?1.:.8),.3+fres*.6);
+    glass*=.86+.28*h2(vec2(g.y*3.1+id,floor(g.x/4.)));                  // 每層、每幾片玻璃反光不太一樣
+    glass+=vec3(1.,.85,.6)*pow(max(dot(rf,s),0.),24.)*(1.-night)*.6;     // 太陽在玻璃上的反光
+    vec3 frame=(style<.5?vec3(.52,.58,.68):mix(vec3(.82,.76,.68),vec3(.7,.66,.64),h1(id+4.)))*(.32+.68*df)*light()+skyBase(vec3(0,1,0))*.1;
+    if(n.y>.5) frame=vec3(.5,.48,.52)*light();
+    float lit=step(1.-night*.42-.04,h2(g+id*7.));   // 入夜約四成的窗亮著
     // 今天打一通，就有一扇窗亮成金色（白天也看得到）；剛打的那扇亮最亮
     float rk=h2(g*1.37+id*13.1); float call=step(rk*50.,LIT); float fresh=smoothstep(1.,0.,LIT-rk*50.);
-    vec3 wc=mix(vec3(.22,.26,.4)+skyBase(reflect(rd,n))*.45,vec3(1.3,.82,.4)*1.8,max(lit*night,call));
+    vec3 warm=mix(vec3(1.25,.8,.42),vec3(.95,.97,1.05),step(.7,h2(g+id*5.3)))*(.55+.6*h2(g*1.7+id));   // 暖黃的住家、偏白的辦公室，亮度不一
+    vec3 wc=mix(glass*(1.-night*.6),warm*1.3,max(lit*night,call)*mix(.5,1.,detail));
     wc+=vec3(1.,.72,.32)*call*(1.6+fresh*3.)*(1.-night*.4);
-    col=mix(base,wc,win*.9);
-    col=mix(col,skyBase(vec3(rd.x,.02,rd.z)),1.-exp(-tb*.006));
+    col=mix(frame,wc,win);
+    col*=.62+.38*smoothstep(0.,7.,hp.y);                                 // 靠地面比較暗
+    col=mix(col,skyBase(vec3(rd.x,.02,rd.z)),1.-exp(-tb*.012));
   } else if(tg<1e8){
-    tHit=tg; vec3 p=ro+rd*tg; float sz=shoreZ(p.x);
-    bool sea=p.z<sz&&p.x>-12.5;
+    tHit=tg; vec3 p=ro+rd*tg; float sz=shoreZ(p.x)-smoothstep(-8.,-17.,p.x)*70.;   // 海岸線往城市那邊彎進去（不再一條直線切開）
+    bool sea=p.z<sz;
     if(sea){
       vec3 wn=waterN(p.xz,tg); vec3 rf=reflect(rd,wn);
       float fr=.04+.96*pow(1.-max(dot(-rd,wn),0.),5.);
@@ -157,12 +177,15 @@ vec3 scene(vec3 ro,vec3 rd,out float tHit){
       col+=vec3(1.,.7,.4)*night*step(.985,h2(floor(vec2(p.x*.5,p.z*3.+T*.6))))*smoothstep(-200.,-60.,p.z)*.8;
       float foam=smoothstep(1.4,0.,sz-p.z)*smoothstep(.45,.75,fbm3(vec2(p.x*1.4,p.z*3.)+vec2(0.,T*.5)));
       col=mix(col,vec3(1.)*light()*.95,foam*.85);
+      // 海和沙灘的交界柔化（不再一階一階）
+      float pz=tg/(R.y*1.6)/max(-rd.y,.02)*1.5; float sandK=smoothstep(pz,0.,sz-p.z);
+      if(sandK>0.){ vec3 sand=mix(vec3(.93,.8,.6),vec3(.78,.62,.45),fbm3(p.xz*3.))*(.55+.45*max(sunDir().y+.3,0.))*light(); col=mix(col,mix(sand,col,.6),sandK*.8); }
       col=mix(col,skyBase(vec3(rd.x,.01,rd.z)),1.-exp(-tg*.0035));
     } else if(p.z<-8.6){
       // 沙灘（靠海那邊濕、會反光）
       float wet=smoothstep(1.6,0.,p.z-sz);
       vec3 sand=mix(vec3(.93,.8,.6),vec3(.78,.62,.45),fbm3(p.xz*3.))*(.55+.45*max(sunDir().y+.3,0.))*light();
-      if(p.x<-12.5) sand=vec3(.55,.52,.58)*light()*(.8+.2*fbm3(p.xz));
+      sand=mix(sand,vec3(.55,.52,.58)*light()*(.8+.2*fbm3(p.xz)),smoothstep(-11.,-18.,p.x));
       vec3 rf=reflect(rd,vec3(0,1,0)); col=mix(sand,sky(rf,false)*.8,wet*.35);
       col=mix(col,skyBase(vec3(rd.x,.01,rd.z)),1.-exp(-tg*.008));
     } else if(p.z<-7.6){
@@ -208,28 +231,85 @@ vec3 car(vec3 ro,vec3 rd,float tH,vec3 col,vec4 C){
   return col;
 }
 // 帆船：白帆、深色船身，船身下方一條淡淡的倒影；夜裡桅杆頂一盞燈
+// 帆船／遊艇（版本 640 重畫；使用者 2026/12/25「船的圖做的不好，怎麼疊在樹幹上」）：
+// 船身有弧度（船頭尖、船尾翹）、吃水線的深色帶、桅杆與主帆＋前帆（布面接縫、逆光時透光）；邊緣照像素寬度柔化；
+// 水面上有倒影（會跟著波紋晃）與船尾的白浪。在棕櫚、看板、車子之前畫，近處的東西會擋住它。
+float sdTri(vec2 p,vec2 a,vec2 b,vec2 c){vec2 e0=b-a,e1=c-b,e2=a-c,v0=p-a,v1=p-b,v2=p-c;
+  vec2 pq0=v0-e0*clamp(dot(v0,e0)/dot(e0,e0),0.,1.),pq1=v1-e1*clamp(dot(v1,e1)/dot(e1,e1),0.,1.),pq2=v2-e2*clamp(dot(v2,e2)/dot(e2,e2),0.,1.);
+  float s=sign(e0.x*e2.y-e0.y*e2.x);vec2 d=min(min(vec2(dot(pq0,pq0),s*(v0.x*e0.y-v0.y*e0.x)),vec2(dot(pq1,pq1),s*(v1.x*e1.y-v1.y*e1.x))),vec2(dot(pq2,pq2),s*(v2.x*e2.y-v2.y*e2.x)));
+  return -sqrt(d.x)*sign(d.y);}
+vec4 boatShape(vec2 q,float pw,float kind,float dir){
+  q.x*=dir;   // 船頭朝前進的方向
+  float nightL=smoothstep(.62,1.,TOD); float dusk=smoothstep(.3,.55,TOD)*(1.-smoothstep(.8,1.,TOD));
+  vec3 L=light(); vec4 o=vec4(0);
+  // 船身：甲板線微微翹、船底兩頭收起來
+  float u=q.x/1.75; float top=.46+.07*u*u+.04*step(0.,u)*u; float bot=-.04+.22*u*u;
+  float hw=mix(1.25,1.78,clamp((q.y+.04)/.5,0.,1.)); if(q.x>0.) hw=mix(1.05,1.9,clamp((q.y+.04)/.5,0.,1.));
+  float hull=max(max(q.y-top,bot-q.y),abs(q.x)-hw);
+  float ah=1.-smoothstep(-pw,pw,hull);
+  if(ah>0.){
+    vec3 hc=kind<.5?vec3(.93,.93,.95):vec3(.96,.96,.98);
+    hc=mix(hc,vec3(.07,.12,.26),step(q.y,.1+u*u*.05));            // 吃水線的深藍帶
+    hc=mix(hc,vec3(.75,.6,.32),step(abs(q.y-(top-.07)),.018));     // 一條金色飾條
+    float sh=.72+.28*clamp((q.y-bot)/(top-bot),0.,1.);             // 上亮下暗（船身是圓的）
+    hc*=sh*L; hc+=sky(reflect(vec3(0,0,-1),normalize(vec3(0,.3,1))),false)*.08;
+    o=vec4(hc,ah);
+  }
+  if(kind<.5){
+    // 桅杆、橫桿
+    float mast=max(abs(q.x+.12)-.028-pw*.5,max(top-.02-q.y,q.y-4.7));
+    float boom=max(abs(q.y-.78)-.025-pw*.5,max(q.x+1.55,-q.x-.14));
+    // 主帆（桅杆往後）與前帆（桅杆往前），布有一點弧度
+    vec2 qs=q; qs.x-=sin(clamp((q.y-.8)/3.7,0.,1.)*3.1416)*.12;
+    float main=sdTri(qs,vec2(-.1,.82),vec2(-.1,4.55),vec2(-1.5,.82));
+    float jib=sdTri(qs,vec2(-.06,4.2),vec2(1.62,.62),vec2(-.06,.62));
+    float am=1.-smoothstep(-pw,pw,main), aj=1.-smoothstep(-pw,pw,jib);
+    if(am+aj>0.){
+      float isMain=step(.001,am);
+      float across=isMain>.5?clamp((-.1-q.x)/1.4,0.,1.):clamp((q.x+.06)/1.6,0.,1.);
+      vec3 sc=vec3(.99,.97,.93)*(.78+.22*(1.-across))*L;
+      sc*=1.-.07*step(.9,fract(q.y*2.2));                              // 布的接縫
+      sc+=vec3(1.,.62,.32)*dusk*(.25+.35*across);                      // 夕陽從後面透過來
+      sc=mix(sc,sc*vec3(.55,.55,.75),nightL*.5);
+      o=mix(o,vec4(sc,1.),max(am,aj));
+    }
+    float ak=max(1.-smoothstep(-pw,pw,mast),1.-smoothstep(-pw,pw,boom));
+    o=mix(o,vec4(vec3(.28,.27,.3)*L,1.),ak);
+    // 晚上桅頂的燈
+    vec2 d=q-vec2(-.12,4.75); o.rgb+=vec3(1.,.85,.55)*exp(-dot(d,d)*40.)*nightL*2.; o.a=max(o.a,exp(-dot(d,d)*40.)*nightL);
+  } else {
+    // 遊艇：兩層白色船艙、深色的窗帶
+    float c1=max(abs(q.x+.15)-1.05+(q.y-top)*.9,max(top-.01-q.y,q.y-(top+.34)));
+    float c2=max(abs(q.x+.3)-.6+(q.y-top-.34)*1.1,max(top+.33-q.y,q.y-(top+.6)));
+    float ac=max(1.-smoothstep(-pw,pw,c1),1.-smoothstep(-pw,pw,c2));
+    if(ac>0.){
+      vec3 cc=vec3(.97,.97,.99)*L*(.85+.15*step(top+.2,q.y));
+      float win=step(abs(q.y-(top+.17)),.06)*step(c1,-.04)+step(abs(q.y-(top+.47)),.05)*step(c2,-.04);
+      cc=mix(cc,mix(vec3(.08,.12,.2)+sky(vec3(0,.2,1),false)*.25,vec3(1.,.8,.45)*1.4,nightL),win);
+      o=mix(o,vec4(cc,1.),ac);
+    }
+  }
+  return o;
+}
 vec3 boat(vec3 ro,vec3 rd,float tH,vec3 col){
   if(BOAT.z<.5) return col;
   float t=(BOAT.y-ro.z)/rd.z; if(t<=0.||t>tH+1.) return col;
-  vec3 p=ro+rd*t; vec2 q=vec2(p.x-BOAT.x,p.y); float sc=BOAT.y/-50.*1.7; q/=sc;
-  float nightL=smoothstep(.62,1.,TOD);
-  float hull=max(abs(q.y-.25)-.25,abs(q.x)-(1.6-(.5-q.y)*.6)); hull=max(hull,-q.y);
-  vec3 c=col; float a=0.;
-  if(hull<0.){ c=mix(vec3(.12,.12,.2),vec3(.85,.86,.9),step(.32,q.y))*light(); a=1.; }
-  if(BOAT.w<.5){
-    float mast=max(abs(q.x+.1)-.035,max(-q.y+.4,q.y-4.2));
-    float sail=max(max(-(q.x+.05),q.y-4.1),-(q.y-.7)); sail=max(sail,(q.x+.05)-(4.1-q.y)*.55);
-    float jib=max(max((q.x+.15),q.y-3.6),-(q.y-.7)); jib=max(jib,-(q.x+.15)-(3.6-q.y)*.35);
-    if(mast<0.){ c=vec3(.3)*light(); a=1.; }
-    if(sail<0.||jib<0.){ float sh=sail<0.?.95+.05*q.x:.85; c=vec3(1.,.98,.94)*sh*light()+vec3(1.,.6,.3)*smoothstep(.3,.55,TOD)*(1.-smoothstep(.8,1.,TOD))*.25; a=1.; }
-    col+=vec3(1.,.85,.5)*exp(-dot(q-vec2(-.1,4.3),q-vec2(-.1,4.3))*8.)*nightL;
-  } else {
-    float cab=max(abs(q.x+.2)-.9,abs(q.y-.75)-.25);
-    if(cab<0.){ c=mix(vec3(.95)*light(),vec3(1.,.8,.45)*1.4,nightL*step(abs(q.y-.75),.1)); a=1.; }
+  vec3 p=ro+rd*t; float sc=BOAT.y/-50.*2.3; vec2 q=vec2(p.x-BOAT.x,p.y)/sc;
+  float pw=t/(R.y*1.6)/sc*1.2;   // 一個像素在船上有多寬：拿來柔化邊緣
+  float dir=fract(BOAT.w)>.25?-1.:1.;   // BOAT.w：整數是種類，多 .5 是往左開
+  float kind=floor(BOAT.w+.01);
+  if(q.y<-.04){
+    // 倒影：上下顛倒、跟著波紋晃、比較暗
+    vec2 m=vec2(q.x+sin(q.y*38.+T*3.)*.05,-q.y-.08);
+    vec4 r=boatShape(m,pw*2.,kind,dir);
+    col=mix(col,r.rgb*.55+col*.25,r.a*.45*smoothstep(-1.6,-.1,q.y));
+    // 船尾的白浪
+    float wake=exp(-pow((q.y+.07)/.05,2.))*smoothstep(-3.5,-1.2,-q.x*dir*-1.)*smoothstep(-1.9,-1.4,q.x*dir)*(1.-smoothstep(-1.4,-4.,q.x*dir));
+    col=mix(col,vec3(1.)*light(),clamp(wake,0.,1.)*.5);
+    return col;
   }
-  // 倒影
-  if(q.y<0.&&q.y>-.6&&abs(q.x)<1.6) { col=mix(col,col*.75+vec3(.2,.2,.3)*.1,.5*(1.+q.y/.6)); }
-  return mix(col,c,a);
+  vec4 b=boatShape(q,pw,kind,dir);
+  return mix(col,b.rgb,b.a);
 }
 // 一群海鷗：V 形、翅膀上下拍
 vec3 birds(vec3 ro,vec3 rd,float tH,vec3 col){
@@ -292,18 +372,19 @@ void main(){
   vec3 rd=normalize(fw*fl+rt*uv.x+up*(uv.y-(fl-1.55)*.16));
   float tH; vec3 col=scene(ro,rd,tH);
   float nightL=smoothstep(.62,1.,TOD);
+  // 遠的先畫：海上的船、熱氣球、海鷗，再來才是看板、路燈、棕櫚、車（近的擋住遠的）
+  col=boat(ro,rd,tH,col);
+  col=balloon(ro,rd,tH,col);
+  col=birds(ro,rd,tH,col);
   col=billboard(ro,rd,tH,col);
   // 棕櫚（海邊步道一排）
   for(int i=0;i<13;i++){
     float fi=float(i); float x=-34.+fi*6.+h1(fi)*1.4; float t;
     float ph=4.8+h1(fi+6.)*1.4; vec4 b=board(ro,rd,-8.1-h1(fi+2.)*.5,x,P3D>.5?ph:3.4+h1(fi+4.)*.8,ph,step(.5,h1(fi+8.)),sin(T*.9+fi*1.7),0,t);
-    if(b.a>0.&&t<tH){ b.rgb*=P3D>.5?light()*1.15:mix(vec3(1.),vec3(.55,.55,.8),nightL); col=mix(col,b.rgb,b.a); }
+    if(b.a>0.&&t<tH){ if(P3D>.5) b.rgb=mix(vec3(dot(b.rgb,vec3(.3,.59,.11))),b.rgb,.82); b.rgb*=P3D>.5?light()*1.02:mix(vec3(1.),vec3(.55,.55,.8),nightL); col=mix(col,b.rgb,b.a); }
   }
   // 超跑（沿著大道開過去）＋車燈
   // 海上的帆船／遊艇（BOAT）、飛過的海鷗、熱氣球（SKY1.zw、SKY2.xy）
-  col=boat(ro,rd,tH,col);
-  col=birds(ro,rd,tH,col);
-  col=balloon(ro,rd,tH,col);
   // 車：遠的車道先畫（往左開）、近的後畫
   if(CARB.y<CARA.y){ col=car(ro,rd,tH,col,CARB); col=car(ro,rd,tH,col,CARA); } else { col=car(ro,rd,tH,col,CARA); col=car(ro,rd,tH,col,CARB); }
   // 前景左邊一棵大棕櫚（框住畫面）
@@ -430,7 +511,7 @@ void main(){
       const b = E.boat;
       return {
         a: car(S.cars[0], -4.6), b: car(S.cars[1], -6.5),
-        boat: b ? [(b.dir > 0 ? -55 : 55) + kOf('boat') * 110 * b.dir, b.z, 1, b.kind] : [0, -50, 0, 0],
+        boat: b ? [(b.dir > 0 ? -55 : 55) + kOf('boat') * 110 * b.dir, b.z, 1, b.kind + (b.dir < 0 ? 0.5 : 0)] : [0, -50, 0, 0],
         sky1: [kOf('plane'), E.plane ? 1 : 0, kOf('birds'), E.birds ? 1 : 0],
         sky2: [kOf('balloon'), E.balloon ? 1 : 0, kOf('shoot'), E.shoot ? 1 : 0],
       };
