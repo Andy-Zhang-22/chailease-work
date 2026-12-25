@@ -1,0 +1,88 @@
+# 通話重點自動更新（版本 641，tools/call-brief.mjs）。
+#
+# 使用者 2026/12/25：Claude 主控台的 US$100 API 促銷額度（2027/01/15 到期）拿來讓「每家公司的通話重點」自動更新 →「好做1」。
+# 做法跟每日新名單一樣：Actions 上開無頭的 Chromium 打開網站本身，同步使用者雲端硬碟的名單，
+# 找出「上次整理後又記了通話」「還沒整理過（新加進來）」的公司，交給 Claude（Opus 5.6）照 12/24 那套規則重寫，
+# 併進設定 call-brief 再同步回去。只動通話重點，不改洽談狀態、日期、紀錄。
+#
+# 需要：Secrets CALL_BRIEF_API_KEY（在有這筆促銷額度的 Claude 主控台組織建的金鑰；沒設這支就什麼都不做）
+#       Actions 變數 GCP_WIF_PROVIDER＋GCP_SERVICE_ACCOUNT（跟商工登記更新同一組）
+# 錢：每天估到 US$6、累計估到 US$90 就停（記在同步檔設定 call-brief-spend），2027/01/15 起整支不跑。
+# Actions 紀錄是公開的：只印家數與金額。
+name: 通話重點自動更新
+
+on:
+  schedule:
+    - cron: '40 4 * * *'    # 台灣 12:40（上午打的）
+    - cron: '40 10 * * *'   # 台灣 18:40（下午打的）
+    - cron: '40 14 * * *'   # 台灣 22:40（晚上補記的、每日新名單挑好的）
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'report＝真的問 Claude 但不寫回（最多 3 家，會花一點點、不記帳）；write＝寫回'
+        required: false
+        default: 'report'
+        type: choice
+        options: [report, write]
+      max:
+        description: '這次最多幾家（預設 40）'
+        required: false
+        default: '40'
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: registry-drive   # 跟每日新名單、商工登記排同一條，不會同時寫同一個檔
+  cancel-in-progress: false
+
+jobs:
+  brief:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: 沒設金鑰或額度到期就不跑
+        id: gate
+        env:
+          KEY: ${{ secrets.CALL_BRIEF_API_KEY }}
+        run: |
+          now=$(date -u +%s); stop=$(date -u -d '2027-01-14T16:00:00Z' +%s)
+          if [ -z "$KEY" ]; then echo '沒設 Secrets CALL_BRIEF_API_KEY，不跑。'; echo "go=no" >> "$GITHUB_OUTPUT"
+          elif [ "$now" -ge "$stop" ]; then echo '促銷額度 2027/01/15 到期，已停用。'; echo "go=no" >> "$GITHUB_OUTPUT"
+          else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v5
+        if: steps.gate.outputs.go == 'yes'
+
+      - uses: actions/setup-node@v5
+        if: steps.gate.outputs.go == 'yes'
+        with:
+          node-version: '22'
+
+      - name: 裝 Playwright 與 Chromium
+        if: steps.gate.outputs.go == 'yes'
+        run: npm i --no-save playwright@1.63.0 @anthropic-ai/sdk && npx playwright install --with-deps chromium
+
+      - name: 用 Workload Identity 聯盟換 Google 存取權杖
+        id: auth
+        if: steps.gate.outputs.go == 'yes'
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive
+          create_credentials_file: false
+
+      - name: 重寫有新紀錄的公司的通話重點、寫回雲端硬碟
+        if: steps.gate.outputs.go == 'yes'
+        env:
+          TZ: Asia/Taipei
+          CALL_BRIEF_API_KEY: ${{ secrets.CALL_BRIEF_API_KEY }}
+          GDRIVE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          MODE: ${{ inputs.mode || 'write' }}
+          BRIEF_MAX: ${{ inputs.max || '40' }}
+        run: node tools/feed-drive.mjs --mode "$MODE" --brief-auto yes
