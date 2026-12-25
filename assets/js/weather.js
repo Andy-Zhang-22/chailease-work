@@ -41,6 +41,45 @@
     } catch (e) { /* 有些瀏覽器不給查，就直接問 */ }
     return '';
   }
+  /*
+   * 版本 660（使用者 2026/12/25「我要天氣的設定是跟著我跑，並且顯示地區我全台都會跑」）：全台 368 個鄉鎮市區都對得出「縣市＋區」。
+   * 界線檔 assets/data/towns.json（tools/build-towns.mjs 從內政部界線壓成約 200KB）拿到位置時才載一次；
+   * 位置在這台裝置上自己比對落在哪一區，座標不存、不送。落在海上或界線縫隙時取 3 公里內最近的一區。
+   */
+  const VER = (() => { try { return (document.currentScript.src.match(/[?&]v=([^&]+)/) || [])[1] || ''; } catch (e) { return ''; } })();
+  let townsP = null;
+  function loadTowns() {
+    if (!townsP) {
+      townsP = fetch(`assets/data/towns.json${VER ? `?v=${VER}` : ''}`).then((r) => (r.ok ? r.json() : null)).then((j) => {
+        if (!j || !Array.isArray(j.t)) return null;
+        return j.t.map(([n, rings]) => {
+          let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+          rings.forEach((r) => { for (let i = 0; i < r.length; i += 2) { if (r[i] < x0) x0 = r[i]; if (r[i] > x1) x1 = r[i]; if (r[i + 1] < y0) y0 = r[i + 1]; if (r[i + 1] > y1) y1 = r[i + 1]; } });
+          return { n, rings, box: [x0, y0, x1, y1] };
+        });
+      }).catch(() => null);
+      townsP.then((v) => { if (!v) townsP = null; });   // 沒載到下次再試
+    }
+    return townsP;
+  }
+  const inRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i]; const yi = r[i + 1]; const xj = r[j]; const yj = r[j + 1]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+  async function townOf(lat, lon) {
+    const T = await loadTowns();
+    if (!T) return '';
+    const x = (lon - 118) * 1000; const y = (lat - 21) * 1000;
+    const hit = T.filter((t) => x >= t.box[0] && x <= t.box[2] && y >= t.box[1] && y <= t.box[3] && t.rings.some((r) => inRing(r, x, y)));
+    if (hit.length) return hit.sort((a, b) => (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) - (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]))[0].n;
+    let best = ''; let bd = 30;   // 30 格≈3 公里
+    T.forEach((t) => { if (x < t.box[0] - 30 || x > t.box[2] + 30 || y < t.box[1] - 30 || y > t.box[3] + 30) return; t.rings.forEach((r) => { for (let i = 0; i < r.length; i += 2) { const d = Math.hypot(r[i] - x, r[i + 1] - y); if (d < bd) { bd = d; best = t.n; } } }); });
+    return best;
+  }
+  /** 一區的大概中心（查那一區的天氣用）：界線外框的中間 */
+  async function centerOf(name) {
+    const T = await loadTowns(); const t = T && T.find((v) => v.n === name);
+    if (t) return [21 + (t.box[1] + t.box[3]) / 2000, 118 + (t.box[0] + t.box[2]) / 2000];
+    return (window.DistXY && window.DistXY[name]) || null;
+  }
+  // 界線檔載不到時的備用：北北桃行政區中心點（app.js DIST_XY）
   function areaOf(lat, lon) {
     const T = (typeof window !== 'undefined' && window.DistXY) || {};
     let best = ''; let bd = Infinity;
@@ -50,7 +89,7 @@
     });
     // 版本 658：12 公里內寫區名；再遠一點（山區、區很大）至少寫縣市；離北北桃 30 公里以上才寫不出來
     if (!best || bd > 30) return '';
-    return bd <= 12 ? best.replace(/^(臺北市|新北市|桃園市)/, '') : best.slice(0, 3);
+    return bd <= 12 ? best : best.slice(0, 3);
   }
   function placeNow(fromTap) {
     const geo = typeof navigator !== 'undefined' && navigator.geolocation;
@@ -67,8 +106,8 @@
             if (!p || !p.coords) { why = 'fail'; ok(null); return; }
             const r1 = (x) => Math.round(x * 10) / 10;
             why = '';
-            area = areaOf(p.coords.latitude, p.coords.longitude);
-            ok({ lat: r1(p.coords.latitude), lon: r1(p.coords.longitude) });
+            const la = p.coords.latitude; const lo = p.coords.longitude;
+            townOf(la, lo).catch(() => '').then((n) => { area = n || areaOf(la, lo); ok({ lat: r1(la), lon: r1(lo) }); });
           }, (e) => { clearTimeout(t); why = e && e.code === 1 ? 'denied' : e && e.code === 3 ? 'timeout' : 'fail'; ok(null); },
           { enableHighAccuracy: false, maximumAge: 10 * 60 * 1000, timeout: 20000 });
         } catch (e) { clearTimeout(t); why = 'fail'; ok(null); }
@@ -77,9 +116,9 @@
   }
   // 自己選的區（版本 658）：只記區名（例如「新北市板橋區」）在這台裝置；有選就不問手機位置
   const PICK = 'weather-place';
-  function picked() { try { const k = localStorage.getItem(PICK) || ''; return k && window.DistXY && window.DistXY[k] ? k : ''; } catch (e) { return ''; } }
+  function picked() { try { const k = localStorage.getItem(PICK) || ''; return /^.{2}[縣市].+/.test(k) ? k : ''; } catch (e) { return ''; } }
   function pick(k) { try { if (k) localStorage.setItem(PICK, k); else localStorage.removeItem(PICK); } catch (e) { /* 無痕 */ } }
-  const where = () => (nearMe ? (area || '你這裡') : '新莊');
+  const where = () => (nearMe ? (area || '目前位置') : '新北市新莊區');
   const AUTO = typeof navigator !== 'undefined' && navigator.webdriver && !window.__forceMotion;
 
   // WMO 天氣代碼 → 我們的四種
@@ -97,16 +136,27 @@
   function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 無痕 */ } }
 
+  let lastLook = 0;
   async function fetchNow() {
     const c = read();
     // 版本 658：舊版存的「有定位」記錄沒有區名（只寫得出「你這裡」），當作過期重查
-    if (c && (c.pick || '') === picked() && !(c.near && c.area === undefined) && Date.now() - c.at < (c.near ? TTL : RETRY)) { nearMe = !!c.near; area = (c.near && c.area) || ''; why = c.why || ''; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
+    // 版本 660：舊記錄的區名沒有縣市（或沒有區名）就作廢；人會移動，定位的記錄每 5 分鐘（或回到這個畫面時）再看一次在哪一區，換區了就重查天氣
+    const auto = typeof navigator !== 'undefined' && navigator.webdriver;
+    if (c && (c.pick || '') === picked() && !(c.near && !/[縣市]/.test(c.area || '')) && Date.now() - c.at < (c.near ? TTL : RETRY)) {
+      let moved = false;
+      if (c.near && !c.pick && !auto && Date.now() - lastLook > RETRY) {
+        lastLook = Date.now();
+        const was = c.area; const p = await placeNow();
+        if (p && area && area !== was) moved = true; else area = was;
+      }
+      if (!moved) { nearMe = !!c.near; area = (c.near && c.area) || ''; why = c.why || ''; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
+    }
     if (typeof navigator !== 'undefined' && navigator.webdriver) return c ? c.kind : 'clear';   // 自動化瀏覽器（測試）一律不連網
     try {
       area = '';
       const pk = picked();
-      if (pk) { const xy = window.DistXY[pk]; here = { lat: Math.round(xy[0] * 10) / 10, lon: Math.round(xy[1] * 10) / 10 }; area = pk.slice(3); why = ''; } else
-      here = (await placeNow()) || null;
+      const xy = pk ? await centerOf(pk) : null;
+      if (xy) { here = { lat: Math.round(xy[0] * 10) / 10, lon: Math.round(xy[1] * 10) / 10 }; area = pk; why = ''; } else { here = (await placeNow()) || null; lastLook = Date.now(); }
       nearMe = !!here;
       if (!here) area = '';
       const ctl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -164,23 +214,40 @@
    * 版本 658（使用者 2026/12/25 重開後貼截圖「怎麼沒看到」「長這樣」，接著「我還是沒辦法設定天氣」）：
    * 左下角的字卡只出現幾秒就走，之後完全看不到現在算的是哪一區，也沒有地方可以設定。
    * 分頁列下面右邊留一顆小標，一直在：「📍板橋區 🌧18°」；沒拿到位置時「📍新莊 🌧18°・點我設定」。
-   * 點它打開「天氣要看哪裡」：用手機定位（被擋住就說明去哪裡開），或自己選一區（定位拿不到、不準時用；只記區名在這台裝置 weather-place）。
+   * 點它打開「天氣要看哪裡」：用手機定位（被擋住就說明去哪裡開），或自己選一區（定位拿不到、不準時用；只記區名在這台裝置 weather-place）。平常不用設定：預設就跟著手機定位。
    */
   const ICON = { clear: '☀️', cloud: '☁️', rain: '🌧', storm: '⛈' };
+  // 版本 660（使用者「頁首還是沒有天氣」）：改放頁首，系統名稱下面那一行，一直在：「📍新北市板橋區 🌧12°」；點它設定
   function chip(kind, t) {
-    const host = typeof document !== 'undefined' && document.querySelector('main.layout');
+    const host = typeof document !== 'undefined' && document.querySelector('.topbar .brand > div');
     if (!host) return;
-    let b = host.querySelector(':scope > .wx-chip');
+    const old = document.querySelector('main.layout > .wx-chip'); if (old) old.remove();
+    let b = host.querySelector('.brand-wx');
     if (!b) {
-      b = document.createElement('button'); b.type = 'button'; b.className = 'wx-chip';
+      b = document.createElement('button'); b.type = 'button'; b.className = 'brand-wx';
       b.addEventListener('click', setup);
-      host.prepend(b);
+      host.append(b);
     }
     const deg = Number.isFinite(t) ? `${t}°` : '';
     const ask = !nearMe;
     b.classList.toggle('is-ask', ask);
-    b.textContent = `📍${where()} ${ICON[kind] || ''}${deg}${ask ? '・點我設定' : ''}`;
-    b.setAttribute('aria-label', `天氣地點：${where()}，現在${LABEL[kind]}${deg ? ` ${t} 度` : ''}，點這裡設定`);
+    // 這一行不撐寬頁首（最窄的 iPhone 名稱會被擠到按鈕下面）：字放在不佔寬度的 span 裡，最寬只到右邊按鈕前；放不下先拿掉縣市，再放不下才省略
+    let sp = b.firstElementChild;
+    if (!sp) { sp = document.createElement('span'); b.textContent = ''; b.append(sp); }
+    const tail = ` ${ICON[kind] || ''}${deg}`;
+    const full = `📍${ask ? '沒定位・用新莊' : where()}`;
+    sp.textContent = full + tail;
+    const fit = () => {
+      const act = document.querySelector('.topbar-actions');
+      const room = act ? Math.floor(act.getBoundingClientRect().left - b.getBoundingClientRect().left - 6) : 0;
+      sp.style.maxWidth = room > 40 ? `${room}px` : '';
+      sp.textContent = full + tail;
+      if (!ask && sp.scrollWidth > sp.clientWidth + 1 && /^.{2}[縣市]./.test(where())) sp.textContent = `📍${where().slice(3)}${tail}`;
+    };
+    fit();
+    if (!b.dataset.fit) { b.dataset.fit = '1'; window.addEventListener('resize', () => { const f = b._fit; if (f) f(); }); }
+    b._fit = fit;
+    b.setAttribute('aria-label', `天氣地點：${where()}${ask ? '（沒拿到手機的位置）' : ''}，現在${LABEL[kind]}${deg ? ` ${t} 度` : ''}，點這裡設定`);
   }
   function setup() {
     const old = document.querySelector('.wx-help'); if (old) old.remove();
@@ -190,13 +257,17 @@
     g.addEventListener('click', () => { pick(''); d.remove(); askHere(); });
     const sel = document.createElement('select'); sel.setAttribute('aria-label', '自己選一區');
     const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '或自己選一區…'; sel.append(o0);
-    const groups = {};
-    Object.keys((typeof window !== 'undefined' && window.DistXY) || {}).forEach((k) => { (groups[k.slice(0, 3)] = groups[k.slice(0, 3)] || []).push(k); });
-    Object.entries(groups).forEach(([city, ks]) => {
-      const og = document.createElement('optgroup'); og.label = city;
-      ks.forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = k.slice(3); if (k === picked()) o.selected = true; og.append(o); });
-      sel.append(og);
-    });
+    const fill = (names) => {
+      const groups = {};
+      names.forEach((k) => { (groups[k.slice(0, 3)] = groups[k.slice(0, 3)] || []).push(k); });
+      Object.entries(groups).forEach(([city, ks]) => {
+        const og = document.createElement('optgroup'); og.label = city;
+        ks.forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = `${city}${k.slice(3)}`; if (k === picked()) o.selected = true; og.append(o); });
+        sel.append(og);
+      });
+    };
+    // 全台各鄉鎮市區（界線檔載不到就只有北北桃）
+    loadTowns().then((T) => fill(T ? T.map((t) => t.n) : Object.keys((typeof window !== 'undefined' && window.DistXY) || {})));
     sel.addEventListener('change', async () => {
       if (!sel.value) return;
       pick(sel.value); d.remove();
@@ -347,5 +418,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
-  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where, chip, setup, picked };
+  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where, chip, setup, picked, townOf, loadTowns };
 })();
