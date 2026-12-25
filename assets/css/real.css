@@ -37,3 +37,22 @@
 .is-cine.has-fx3d > .cine-flare, .is-cine.has-fx3d > .cine-leak { display: none; }
 .cine-sky.has-fx3d > .cine-burst { display: none; }
 .cine-sky .fx3d { z-index: 0; }
+/* 版本 639：我的照片——名單頁最下面的相框（精品感：細金框、米白襯紙、玻璃反光、柔和落影）；照片只在他的裝置 */
+.photo-frame { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 28px auto 6px; }
+.pf-frame { position: relative; display: block; width: min(240px, 62vw); padding: 12px; border: 1px solid #c9a96a; border-radius: 6px; cursor: pointer;
+  background: linear-gradient(145deg, #3a2a20, #1e1612); box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 18px 34px -14px rgba(40, 20, 60, .55), 0 4px 10px rgba(40, 20, 60, .18); }
+.pf-mat { display: block; padding: 14px; background: linear-gradient(#fbf7ef, #efe6d6); box-shadow: 0 0 0 1px rgba(201, 169, 106, .55) inset, 0 2px 6px rgba(0, 0, 0, .25) inset; }
+.pf-mat img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
+.pf-glass { position: absolute; inset: 12px; pointer-events: none; background: linear-gradient(115deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, 0) 28%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, .08) 80%, rgba(255, 255, 255, 0) 100%); }
+.pf-frame.is-empty { width: min(170px, 46vw); }
+.pf-frame.is-empty .pf-mat { aspect-ratio: 3 / 4; display: flex; align-items: center; justify-content: center; }
+.pf-plus { color: #8a6d3b; font-size: 13px; letter-spacing: .06em; text-align: center; padding: 0 6px; }
+.pf-cap { color: var(--muted, #8a7a96); font-size: 12px; letter-spacing: .04em; }
+.pf-mat img { transition: opacity .38s ease; }
+.pf-mat img.is-out { opacity: 0; }
+.pf-add { position: relative; display: inline-flex; margin: 6px 0 4px; cursor: pointer; }
+.pf-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.pf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; margin-top: 8px; }
+.pf-thumb { position: relative; aspect-ratio: 3 / 4; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px rgba(201, 169, 106, .6), 0 4px 10px -4px rgba(40, 20, 60, .35); }
+.pf-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pf-del { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(30, 18, 40, .72); color: #fff; font-size: 16px; line-height: 26px; padding: 0; cursor: pointer; }

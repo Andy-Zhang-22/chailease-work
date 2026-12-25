@@ -4,7 +4,7 @@
  * 一台超跑沿著大道開過去，濕的路面映著車與天色；滑鼠一動或手機一傾斜，視角跟著轉（前後景深的位移是真的）。
  * 天色跟著真實時間走：白天、黃昏、入夜（城市的窗戶一扇一扇亮、星星、月亮；不是黑底，是深藍紫的夜空）。
  *
- * 只畫在三格那一塊；捲出畫面、捲動中、詳細頁打開、分頁在背景時完全不畫。解析度自己降（最多 1.25 倍），每秒最多 30 格；
+ * 只畫在三格那一塊；捲出畫面、捲動中、詳細頁打開、分頁在背景時完全不畫。解析度自己降（版本 639 起最多 2 倍、總共不超過 40 萬點），每秒最多 30 格；
  * 一格畫太久就再降，還是太慢就停在最後一格不動。沒有 WebGL、著色器編不過、自動化瀏覽器、減少動態效果 → 什麼都不做，三格照舊是寫實圖。
  * 不用任何函式庫：一支片段著色器（光線求交：地面、海、六棟樓、看板式的棕櫚與超跑），貼圖用 real-data.js 已經有的寫實圖。
  */
@@ -15,8 +15,8 @@
   const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
   const FS = `
 precision highp float;
-uniform vec2 R; uniform float T; uniform vec3 RO; uniform vec2 ANG; uniform float LIT; uniform float FW; uniform float TOD; uniform float WET; uniform float CARX;
-uniform sampler2D PALM; uniform sampler2D PALM2; uniform sampler2D CAR;
+uniform vec2 R; uniform float T; uniform vec3 RO; uniform vec2 ANG; uniform float LIT; uniform float FW; uniform float TOD; uniform float WET; uniform vec4 CARA; uniform vec4 CARB; uniform vec4 BOAT; uniform vec4 SKY1; uniform vec4 SKY2; uniform float P3D;
+uniform sampler2D PALM; uniform sampler2D PALM2; uniform sampler2D CAR; uniform sampler2D PHOTO; uniform float PH;
 const float PI=3.14159265;
 float h1(float n){return fract(sin(n)*43758.5453);}
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -27,7 +27,7 @@ float fbm3(vec2 p){float s=0.,a=.5;for(int i=0;i<3;i++){s+=a*vn(p);p=p*2.03+vec2
 vec3 sunDir(){float e=mix(.55,-.02,smoothstep(0.,.62,TOD));e=mix(e,-.25,smoothstep(.62,1.,TOD));return normalize(vec3(.35,e,-1.));}
 vec3 skyBase(vec3 rd){
   float y=max(rd.y,0.);
-  vec3 dz=vec3(.12,.36,.85),dh=vec3(.62,.8,.96);
+  vec3 dz=vec3(.08,.32,.9),dh=vec3(.66,.84,1.);
   vec3 sz=vec3(.16,.09,.38),sh=vec3(1.15,.42,.2);
   vec3 nz=vec3(.12,.14,.4),nh=vec3(.45,.28,.58);
   float a=smoothstep(0.,.55,TOD),b=smoothstep(.55,1.,TOD);
@@ -56,6 +56,24 @@ vec3 fireworks(vec3 rd){
   }
   return c;
 }
+// 天上的小劇情：飛機拉出一條雲（SKY1.xy）、流星（SKY2.zw）
+vec3 skyEvents(vec3 rd){
+  vec3 c=vec3(0);
+  if(SKY1.y>.5){
+    float k=SKY1.x; vec3 a=normalize(vec3(mix(-1.4,1.4,k),.34+.06*k,-1.)); vec3 b=normalize(vec3(mix(-1.4,1.4,max(k-.45,0.)),.34+.06*max(k-.45,0.),-1.));
+    vec3 ba=b-a; float h=clamp(dot(rd-a,ba)/dot(ba,ba),0.,1.); float d=length(rd-a-ba*h);
+    float w=.0012+h*.004; float trail=exp(-d*d/(w*w))*(1.-h)*.9*smoothstep(0.,.08,k)*(1.-smoothstep(.85,1.,k));
+    c+=mix(vec3(1.),vec3(1.,.8,.65),smoothstep(.2,.6,TOD))*trail*.8;
+    float pd=length(rd-a); c+=vec3(1.)*exp(-pd*pd*4e5)*1.5;
+    c+=vec3(1.,.2,.2)*exp(-pd*pd*1.5e6)*step(.5,fract(T*1.6))*2.;
+  }
+  if(SKY2.w>.5){
+    float k=SKY2.z; vec3 a=normalize(vec3(.2-k*.7,.42-k*.18,-1.)); vec3 b=normalize(vec3(.2-k*.7+.16,.42-k*.18+.05,-1.));
+    vec3 ba=b-a; float h=clamp(dot(rd-a,ba)/dot(ba,ba),0.,1.); float d=length(rd-a-ba*h);
+    c+=vec3(.85,.9,1.)*exp(-d*d*2e6)*(1.-h)*sin(k*3.1416)*2.5*smoothstep(.6,1.,TOD);
+  }
+  return c;
+}
 vec3 sky(vec3 rd,bool cl){
   vec3 s=sunDir(); vec3 c=skyBase(rd);
   float d=max(dot(rd,s),0.);
@@ -76,7 +94,7 @@ vec3 sky(vec3 rd,bool cl){
       cc+=vec3(1.,.7,.45)*pow(d,8.)*a*(.6+dusk);
       c=mix(c,cc,a*.92);
     }
-    c+=fireworks(rd);
+    c+=fireworks(rd)+skyEvents(rd);
   }
   return c;
 }
@@ -105,6 +123,7 @@ vec4 board(vec3 ro,vec3 rd,float pz,float x,float w,float h,float flip,float swa
   if(flip>.5) uv.x=1.-uv.x;
   if(which==0) return texture2D(PALM,uv); if(which==1) return texture2D(PALM2,uv); return texture2D(CAR,uv);
 }
+vec3 carTint(vec3 c,float k);
 vec3 light(){return mix(mix(vec3(1.),vec3(1.,.72,.6),smoothstep(.2,.6,TOD)),vec3(.36,.36,.58),smoothstep(.65,1.,TOD));}
 vec3 scene(vec3 ro,vec3 rd,out float tHit){
   vec3 col; tHit=1e9;
@@ -159,7 +178,7 @@ vec3 scene(vec3 ro,vec3 rd,out float tHit){
       float fr=.06+.94*pow(1.-max(-rd.y,0.),5.);
       vec3 refl=sky(rf,false);
       // 車的倒影
-      float tc; vec4 cr=board(p,rf,-5.2,CARX,4.6,1.84,0.,0.,2,tc); refl=mix(refl,cr.rgb*light(),cr.a);
+      float tc; vec4 cr=board(p,rf,CARA.y,CARA.x,4.6,1.84,step(CARA.z,0.),0.,2,tc); refl=mix(refl,carTint(cr.rgb,CARA.w)*light(),cr.a*step(-40.,CARA.x));
       col=mix(asp,refl,clamp(fr*(.25+WET*.75),0.,1.));
     } else {
       // 這邊的人行道
@@ -168,6 +187,100 @@ vec3 scene(vec3 ro,vec3 rd,out float tHit){
     }
   } else { col=sky(rd,true); }
   return col;
+}
+// 車身換色：黃色車漆的地方換成別的顏色（亮暗照舊）
+vec3 carTint(vec3 c,float k){
+  if(k<.5) return c;
+  float y=clamp(((c.r+c.g)*.5-c.b)*2.2,0.,1.)*smoothstep(.05,.25,c.r-c.b*.6);
+  float l=dot(c,vec3(.3,.55,.15));
+  vec3 tc=k<1.5?vec3(.9,.08,.07):k<2.5?vec3(.92,.92,.95):k<3.5?vec3(.1,.3,.95):k<4.5?vec3(.13,.13,.15):vec3(.1,.62,.4);
+  float gain=k<1.5?2.1:k<2.5?1.35:k<3.5?2.3:k<4.5?1.:2.2;
+  return mix(c,tc*l*gain,y);
+}
+vec3 car(vec3 ro,vec3 rd,float tH,vec3 col,vec4 C){
+  if(C.x<-40.) return col;
+  float nightL=smoothstep(.62,1.,TOD); float fl=step(C.z,0.); float dir=C.z<0.?-1.:1.;
+  float t; vec4 c=board(ro,rd,C.y,C.x,4.6,1.84,fl,0.,2,t);
+  if(c.a>0.&&t<tH){ vec3 cc=carTint(c.rgb,C.w)*light(); cc+=sky(reflect(rd,vec3(0,1,0)),false)*.18*c.a*smoothstep(.75,.35,(ro+rd*t).y/1.84); col=mix(col,cc,c.a); }
+  vec3 hl=vec3(C.x+2.25*dir,.62,C.y); vec3 v=hl-ro; float pr=dot(v,rd); float dd=length(v-rd*pr);
+  col+=vec3(1.,.95,.8)*exp(-dd*dd*30.)*(.35+nightL*1.6);
+  vec3 tl=vec3(C.x-2.26*dir,.75,C.y); v=tl-ro; pr=dot(v,rd); dd=length(v-rd*pr); col+=vec3(1.,.15,.1)*exp(-dd*dd*90.)*(.3+nightL)*(1.+step(abs(C.z),.05)*1.5);
+  return col;
+}
+// 帆船：白帆、深色船身，船身下方一條淡淡的倒影；夜裡桅杆頂一盞燈
+vec3 boat(vec3 ro,vec3 rd,float tH,vec3 col){
+  if(BOAT.z<.5) return col;
+  float t=(BOAT.y-ro.z)/rd.z; if(t<=0.||t>tH+1.) return col;
+  vec3 p=ro+rd*t; vec2 q=vec2(p.x-BOAT.x,p.y); float sc=BOAT.y/-50.*1.7; q/=sc;
+  float nightL=smoothstep(.62,1.,TOD);
+  float hull=max(abs(q.y-.25)-.25,abs(q.x)-(1.6-(.5-q.y)*.6)); hull=max(hull,-q.y);
+  vec3 c=col; float a=0.;
+  if(hull<0.){ c=mix(vec3(.12,.12,.2),vec3(.85,.86,.9),step(.32,q.y))*light(); a=1.; }
+  if(BOAT.w<.5){
+    float mast=max(abs(q.x+.1)-.035,max(-q.y+.4,q.y-4.2));
+    float sail=max(max(-(q.x+.05),q.y-4.1),-(q.y-.7)); sail=max(sail,(q.x+.05)-(4.1-q.y)*.55);
+    float jib=max(max((q.x+.15),q.y-3.6),-(q.y-.7)); jib=max(jib,-(q.x+.15)-(3.6-q.y)*.35);
+    if(mast<0.){ c=vec3(.3)*light(); a=1.; }
+    if(sail<0.||jib<0.){ float sh=sail<0.?.95+.05*q.x:.85; c=vec3(1.,.98,.94)*sh*light()+vec3(1.,.6,.3)*smoothstep(.3,.55,TOD)*(1.-smoothstep(.8,1.,TOD))*.25; a=1.; }
+    col+=vec3(1.,.85,.5)*exp(-dot(q-vec2(-.1,4.3),q-vec2(-.1,4.3))*8.)*nightL;
+  } else {
+    float cab=max(abs(q.x+.2)-.9,abs(q.y-.75)-.25);
+    if(cab<0.){ c=mix(vec3(.95)*light(),vec3(1.,.8,.45)*1.4,nightL*step(abs(q.y-.75),.1)); a=1.; }
+  }
+  // 倒影
+  if(q.y<0.&&q.y>-.6&&abs(q.x)<1.6) { col=mix(col,col*.75+vec3(.2,.2,.3)*.1,.5*(1.+q.y/.6)); }
+  return mix(col,c,a);
+}
+// 一群海鷗：V 形、翅膀上下拍
+vec3 birds(vec3 ro,vec3 rd,float tH,vec3 col){
+  if(SKY1.w<.5) return col;
+  float t=(-14.-ro.z)/rd.z; if(t<=0.||t>tH) return col;
+  vec3 p=ro+rd*t; vec3 c=col;
+  for(int i=0;i<5;i++){
+    float fi=float(i); vec2 b=vec2(mix(-26.,26.,SKY1.z)-fi*1.3-h1(fi)*.8,4.6+fi*.35+sin(T*.7+fi)*.2+h1(fi+3.)*.6);
+    vec2 q=(p.xy-b)/.5; float fl=sin(T*9.+fi*1.3)*.45;
+    q.x=abs(q.x); float wing=abs(q.y-q.x*fl-q.x*q.x*.25)-.06*(1.-q.x*.8); wing=max(wing,q.x-1.);
+    if(wing<0.) c=mix(c,vec3(.2,.2,.26)*light()+vec3(.5)*(1.-smoothstep(.6,1.,TOD))*.3,.9);
+  }
+  return c;
+}
+// 熱氣球：遠遠地在海上慢慢飄
+vec3 balloon(vec3 ro,vec3 rd,float tH,vec3 col){
+  if(SKY2.y<.5) return col;
+  float z=-60.; float t=(z-ro.z)/rd.z; if(t<=0.||t>tH+5.) return col;
+  vec3 p=ro+rd*t; vec2 c0=vec2(mix(18.,-6.,SKY2.x),10.+SKY2.x*4.);
+  vec2 q=(p.xy-c0)/1.6; vec2 e=q*vec2(1.,.88);
+  float env=length(e-vec2(0,.1))-1.; env=min(env,max(abs(q.x)-(.55-(q.y+1.1)*.5),max(q.y+.8,-q.y-1.25)));
+  float bask=max(abs(q.x)-.18,abs(q.y+1.55)-.12);
+  vec3 c=col;
+  if(env<0.){ float st=step(.5,fract(atan(q.x,.6)*2.2+.5)); vec3 al=mix(vec3(.95,.25,.2),vec3(1.,.82,.25),st); float sh=.55+.45*clamp(-q.x*.6+q.y*.4+.5,0.,1.); c=al*sh*light()*1.15; }
+  if(bask<0.) c=vec3(.35,.24,.15)*light();
+  if(abs(q.y+1.32)<.12&&abs(abs(q.x)-.2)<.015) c=vec3(.2)*light();
+  return c;
+}
+// 路邊的大看板（版本 639）：放使用者自己選的照片（只在他的裝置）；還沒選時是一張夕陽海報。白天受光、晚上背光會亮、上緣兩盞投射燈
+vec3 billboard(vec3 ro,vec3 rd,float tH,vec3 col){
+  float z=-9.2; float t=(z-ro.z)/rd.z; if(t<=0.||t>tH) return col;
+  vec3 p=ro+rd*t; float mb=smoothstep(2.6,4.6,R.x/R.y); float BX=mix(4.5,11.5,mb), W=mix(2.3,3.3,mb), H=mix(3.05,4.4,mb), Y0=mix(1.25,2.1,mb);
+  float u=(p.x-(BX-W*.5))/W, v=(p.y-Y0)/H;
+  float nightL=smoothstep(.62,1.,TOD);
+  // 兩根柱子
+  float post=min(abs(p.x-(BX-W*.28)),abs(p.x-(BX+W*.28)));
+  if(p.y<Y0&&p.y>0.&&post<.09){ return vec3(.32,.3,.34)*light()*(.7+.3*step(0.,p.x-(BX-W*.28))); }
+  if(u<-.03||u>1.03||v<-.03||v>1.03) return col;
+  if(u<0.||u>1.||v<0.||v>1.){ return vec3(.16,.14,.18)*light()+vec3(.9,.75,.45)*.05; }   // 外框
+  float m=.035; vec2 q=vec2((u-m)/(1.-2.*m),(v-m*.75)/(1.-1.5*m));
+  vec3 img;
+  if(q.x<0.||q.x>1.||q.y<0.||q.y>1.) img=vec3(.95,.92,.86);   // 白色的襯邊
+  else if(PH>.5) img=texture2D(PHOTO,vec2(q.x,1.-q.y)).rgb;
+  else { img=mix(vec3(1.,.55,.3),vec3(.35,.2,.55),q.y); img=mix(img,vec3(1.,.9,.6),exp(-length((q-vec2(.5,.38))*vec2(1.,1.4))*7.)); img=mix(img,vec3(.1,.35,.5),step(q.y,.3)*.8); }
+  vec3 lit=img*light()*(.85+.15*v);
+  vec3 glow=img*(.95+.25*exp(-pow((v-1.)*4.,2.)));                 // 晚上從後面打光
+  vec3 c=mix(lit,glow,nightL*.85);
+  c+=vec3(1.,.9,.7)*exp(-pow((v-.98)*9.,2.))*exp(-pow((u-.3)*5.,2.)+0.)*.35*(.3+nightL);   // 投射燈打在上緣
+  c+=vec3(1.,.9,.7)*exp(-pow((v-.98)*9.,2.))*exp(-pow((u-.7)*5.,2.))*.35*(.3+nightL);
+  c+=sky(reflect(rd,vec3(0,0,1)),false)*.06;                     // 表面的一點反光
+  return c;
 }
 void main(){
   vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
@@ -179,21 +292,22 @@ void main(){
   vec3 rd=normalize(fw*fl+rt*uv.x+up*(uv.y-(fl-1.55)*.16));
   float tH; vec3 col=scene(ro,rd,tH);
   float nightL=smoothstep(.62,1.,TOD);
+  col=billboard(ro,rd,tH,col);
   // 棕櫚（海邊步道一排）
   for(int i=0;i<13;i++){
     float fi=float(i); float x=-34.+fi*6.+h1(fi)*1.4; float t;
-    vec4 b=board(ro,rd,-8.1-h1(fi+2.)*.5,x,3.4+h1(fi+4.)*.8,4.8+h1(fi+6.)*1.4,step(.5,h1(fi+8.)),sin(T*.9+fi*1.7),0,t);
-    if(b.a>0.&&t<tH){ b.rgb*=mix(vec3(1.),vec3(.55,.55,.8),nightL); col=mix(col,b.rgb,b.a); }
+    float ph=4.8+h1(fi+6.)*1.4; vec4 b=board(ro,rd,-8.1-h1(fi+2.)*.5,x,P3D>.5?ph:3.4+h1(fi+4.)*.8,ph,step(.5,h1(fi+8.)),sin(T*.9+fi*1.7),0,t);
+    if(b.a>0.&&t<tH){ b.rgb*=P3D>.5?light()*1.15:mix(vec3(1.),vec3(.55,.55,.8),nightL); col=mix(col,b.rgb,b.a); }
   }
   // 超跑（沿著大道開過去）＋車燈
-  { float t; vec4 c=board(ro,rd,-5.2,CARX,4.6,1.84,0.,0.,2,t);
-    if(c.a>0.&&t<tH){ vec3 cc=c.rgb*light(); cc+=sky(reflect(rd,vec3(0,1,0)),false)*.18*c.a*smoothstep(.75,.35,(ro+rd*t).y/1.84); col=mix(col,cc,c.a); }
-    vec3 hl=vec3(CARX+2.25,.62,-5.2); vec3 v=hl-ro; float pr=dot(v,rd); float dd=length(v-rd*pr);
-    col+=vec3(1.,.95,.8)*exp(-dd*dd*30.)*(.35+nightL*1.6);
-    vec3 tl=vec3(CARX-2.26,.75,-5.2); v=tl-ro; pr=dot(v,rd); dd=length(v-rd*pr); col+=vec3(1.,.15,.1)*exp(-dd*dd*90.)*(.3+nightL);
-  }
+  // 海上的帆船／遊艇（BOAT）、飛過的海鷗、熱氣球（SKY1.zw、SKY2.xy）
+  col=boat(ro,rd,tH,col);
+  col=birds(ro,rd,tH,col);
+  col=balloon(ro,rd,tH,col);
+  // 車：遠的車道先畫（往左開）、近的後畫
+  if(CARB.y<CARA.y){ col=car(ro,rd,tH,col,CARB); col=car(ro,rd,tH,col,CARA); } else { col=car(ro,rd,tH,col,CARA); col=car(ro,rd,tH,col,CARB); }
   // 前景左邊一棵大棕櫚（框住畫面）
-  { float t; vec4 b=board(ro,rd,1.5,-9.6,5.2,8.,0.,sin(T*.7),1,t); if(b.a>0.&&t<tH){ b.rgb*=mix(vec3(1.),vec3(.5,.5,.75),nightL); col=mix(col,b.rgb,b.a);} }
+  { float t; vec4 b=board(ro,rd,1.5,-9.6,P3D>.5?8.:5.2,8.,0.,sin(T*.7),1,t); if(b.a>0.&&t<tH){ b.rgb*=P3D>.5?light()*.95:mix(vec3(1.),vec3(.5,.5,.75),nightL); col=mix(col,b.rgb,b.a);} }
   // 放煙火時天色稍微壓暗一點，煙火才跳得出來
   if(FW>=0.) col*=1.-.24*smoothstep(0.,.6,FW)*(1.-smoothstep(5.,7.,FW));
   // 調色：ACES、暗角、一點顆粒
@@ -219,7 +333,7 @@ void main(){
     gl.useProgram(pr);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U = {}; ['R', 'T', 'RO', 'ANG', 'LIT', 'FW', 'TOD', 'WET', 'CARX', 'PALM', 'PALM2', 'CAR'].forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
+    const U = {}; ['R', 'T', 'RO', 'ANG', 'LIT', 'FW', 'TOD', 'WET', 'CARA', 'CARB', 'BOAT', 'SKY1', 'SKY2', 'P3D', 'PALM', 'PALM2', 'CAR', 'PHOTO', 'PH'].forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
     let pending = 3;
     const tex = (unit, src, name) => {
       const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -228,17 +342,22 @@ void main(){
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.uniform1i(U[name], unit);
       const im = new Image(); im.decoding = 'async';
-      im.onload = () => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); pending -= 1; draw(true); };
+      im.onload = () => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+        // 2 的次方大小的圖做多層縮圖：棕櫚的細葉縮小時才不會變成一格一格的
+        if (!(im.width & (im.width - 1)) && !(im.height & (im.height - 1))) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+        pending -= 1; draw(true); };
       im.onerror = () => { pending -= 1; };
       im.src = src;
     };
     const L = D.scenes.sunset.layers;
     const mid = L.find((l) => l.cls === 'fx-sway' && /392/.test(l.org)) || L[1]; const near = L.filter((l) => l.cls === 'fx-sway').pop() || mid;
-    tex(0, near.src, 'PALM'); tex(1, near.src, 'PALM2'); tex(2, D.cars.car, 'CAR');
+    const P3 = D.palm3d || '';   // 版本 639：3D 算的高解析棕櫚（沒有就用原本的寫實圖）
+    tex(0, P3 || near.src, 'PALM'); tex(1, P3 || near.src, 'PALM2'); tex(2, D.cars.car, 'CAR');
 
-    st = { lit: 0, litT: 0, shot: null, cv, gl, U, scale: Math.min(1.25, window.devicePixelRatio || 1), slow: 0, visible: true, scrolling: 0, look: [0, 0], lookT: [0, 0], t0: performance.now(), last: 0, raf: 0, dead: false };
+    st = { lit: 0, litT: 0, shot: null, cv, gl, U, scale: Math.min(2, window.devicePixelRatio || 1), slow: 0, visible: true, scrolling: 0, look: [0, 0], lookT: [0, 0], t0: performance.now(), last: 0, raf: 0, dead: false };
     const fit = () => {
-      const r = cv.getBoundingClientRect(); const w = Math.max(2, Math.round(r.width * st.scale)); const h = Math.max(2, Math.round(r.height * st.scale));
+      const r = cv.getBoundingClientRect(); const k = Math.min(st.scale, Math.sqrt(400000 / Math.max(1, r.width * r.height)));   // 版本 639：最多 2 倍、總共不超過 40 萬點（手機才不會糊）
+      const w = Math.max(2, Math.round(r.width * k)); const h = Math.max(2, Math.round(r.height * k));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
     };
     st.fit = fit;
@@ -268,9 +387,55 @@ void main(){
       x = lerp(x, run - 1.2, b); yaw = lerp(yaw, 0.2, b);
       y = lerp(y, 3.4, c); z = lerp(z, 5.2, c); yaw = lerp(yaw, 0.3, c); pitch = lerp(pitch, 0.24, c);
       x = lerp(x, 0, d); y = lerp(y, 2.1, d); z = lerp(z, 6.5, d); yaw = lerp(yaw, 0.035, d); pitch = lerp(pitch, 0.035, d);
-      const carx = k < 0.85 ? run : lerp(run, ((now - st.t0) / 1000 * 3.2) % 70 - 30, d);
+      const carx = k < 0.85 ? run : run + (k - 0.85) * 40;   // 鏡頭回去時車子開走
       return { ro: [x, y, z], ang: [yaw, pitch], carx, fw: k > 0.5 ? (k - 0.5) * 6.5 * 1.15 : -1 };
     }
+    /*
+     * 隨機的小劇情（版本 639；使用者 2026/12/25「我想要他有隨機的故事性別一直在同個片段」）：
+     * 兩條車道各自隨機來車（顏色、快慢不同，偶爾停在路邊一下再開走），海上偶爾有帆船或遊艇慢慢駛過，
+     * 白天傍晚有飛機拉出一條雲、海鷗成群飛過、熱氣球在海上飄，晚上有流星。每次打開、每隔一陣子都不一樣。
+     */
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const COLORS = [0, 0, 1, 2, 3, 4, 5];   // 0 原本的黃、1 紅、2 白、3 藍、4 黑、5 綠
+    const S = { cars: [null, null], nextCar: [0, rnd(3, 9)], ev: {}, next: 0, last: null };
+    const newCar = (lane) => {
+      const dir = lane === 0 ? 1 : -1;
+      return { lane, dir, x: dir > 0 ? -34 : 34, v: rnd(2.6, 6.5) * dir, col: pick(COLORS), stop: lane === 0 && Math.random() < 0.3 ? rnd(-6, 10) : null, wait: rnd(3, 6) };
+    };
+    function story(t) {
+      const dt = S.last == null ? 0 : Math.max(0, Math.min(0.2, t - S.last)); S.last = t;
+      for (let i = 0; i < 2; i += 1) {
+        let c = S.cars[i];
+        if (!c && t >= S.nextCar[i]) c = S.cars[i] = newCar(i);
+        if (c) {
+          if (c.stop != null && Math.abs(c.x - c.stop) < 0.25 && c.wait > 0) { c.wait -= dt; c.parked = true; }
+          else { c.parked = false; const slow = c.stop != null && c.wait > 0 ? Math.min(1, Math.max(0.15, Math.abs(c.stop - c.x) / 6)) : 1; c.x += c.v * slow * dt; }
+          if (Math.abs(c.x) > 36) { S.cars[i] = null; S.nextCar[i] = t + rnd(1.5, i === 0 ? 7 : 14); }
+        }
+      }
+      const night = tod() > 0.75; const E = S.ev;
+      if (t >= S.next) {
+        const pool = ['boat', 'boat', 'birds', 'birds'].concat(night ? ['shoot', 'shoot', 'shoot'] : ['plane', 'plane', 'balloon']).filter((k) => !E[k]);
+        if (pool.length) {
+          const k = pick(pool);
+          const dur = { boat: rnd(45, 70), birds: rnd(12, 18), plane: rnd(20, 28), balloon: rnd(50, 80), shoot: 1.4 }[k];
+          E[k] = { t0: t, dur, z: rnd(-70, -42), kind: Math.random() < 0.65 ? 0 : 1, dir: Math.random() < 0.5 ? 1 : -1 };
+        }
+        S.next = t + (S.next === 0 ? rnd(1, 3) : rnd(7, 20));
+      }
+      Object.keys(E).forEach((k) => { if (t - E[k].t0 > E[k].dur) delete E[k]; });
+      const kOf = (k) => (E[k] ? (t - E[k].t0) / E[k].dur : 0);
+      const car = (c, z) => (c ? [c.x, z, c.parked ? 0.01 * Math.sign(c.v) : c.dir, c.col] : [-99, z, 1, 0]);
+      const b = E.boat;
+      return {
+        a: car(S.cars[0], -4.6), b: car(S.cars[1], -6.5),
+        boat: b ? [(b.dir > 0 ? -55 : 55) + kOf('boat') * 110 * b.dir, b.z, 1, b.kind] : [0, -50, 0, 0],
+        sky1: [kOf('plane'), E.plane ? 1 : 0, kOf('birds'), E.birds ? 1 : 0],
+        sky2: [kOf('balloon'), E.balloon ? 1 : 0, kOf('shoot'), E.shoot ? 1 : 0],
+      };
+    }
+    st.story = S;
     function draw(force) {
       if (st.dead) return;
       const now = performance.now();
@@ -280,14 +445,16 @@ void main(){
       fit();
       gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, t);
       const cx = st.look[0] * 1.6 + drift, cy = st.look[1];
-      let ro = [cx, 2.1 + cy * 0.3, 6.5], ang = [cx * 0.035 + st.look[0] * 0.05, 0.035 + cy * 0.03], carx = ((t * 3.2) % 70) - 30, fw = -1;
+      let ro = [cx, 2.1 + cy * 0.3, 6.5], ang = [cx * 0.035 + st.look[0] * 0.05, 0.035 + cy * 0.03], fw = -1;
+      const sc = story(t); let carA = sc.a;
       st.lit += (st.litT - st.lit) * 0.06; if (Math.abs(st.litT - st.lit) < 0.01) st.lit = st.litT;
       const sh = shotAt(now);
-      if (sh) { ro = sh.ro; ang = sh.ang; carx = sh.carx; fw = sh.fw; }
+      if (sh) { ro = sh.ro; ang = sh.ang; carA = [sh.carx, -4.6, 1, carA[3]]; fw = sh.fw; }
       gl.uniform3f(U.RO, ro[0], ro[1], ro[2]); gl.uniform2f(U.ANG, ang[0], ang[1]);
       gl.uniform1f(U.LIT, st.lit); gl.uniform1f(U.FW, fw);
       gl.uniform1f(U.TOD, tod()); gl.uniform1f(U.WET, Math.max(wet(), 0.25));
-      gl.uniform1f(U.CARX, carx);
+      gl.uniform4f(U.CARA, carA[0], carA[1], carA[2], carA[3]); gl.uniform4f(U.CARB, sc.b[0], sc.b[1], sc.b[2], sc.b[3]);
+      gl.uniform4f(U.BOAT, ...sc.boat); gl.uniform4f(U.SKY1, ...sc.sky1); gl.uniform4f(U.SKY2, ...sc.sky2); gl.uniform1f(U.P3D, P3 ? 1 : 0); gl.uniform1f(U.PH, st.photo ? 1 : 0);
       const a = performance.now(); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (!force) {
         // 太慢就降解析度；降到 0.5 還是慢就停在這一格
@@ -331,6 +498,27 @@ void main(){
     if (st.cv.parentNode !== bar) bar.prepend(st.cv);
     st.fit(); st.draw(true); st.kick();
   }
+  // 使用者自己選的照片 → 路邊大看板（app.js 畫三格時給；空字串＝拿掉，看板換回夕陽海報）
+  function photo(url) {
+    if (!st || st.dead) return;
+    const u = url || '';
+    if (u === (st.photoSrc || '')) return;
+    st.photoSrc = u;
+    if (!u) { st.photo = false; st.draw(true); return; }
+    const im = new Image();
+    im.onload = () => {
+      if (st.photoSrc !== u || st.dead) return;
+      const gl = st.gl; gl.activeTexture(gl.TEXTURE3);
+      if (!st.photoTex) st.photoTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, st.photoTex);
+      [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+      gl.uniform1i(st.U.PHOTO, 3);
+      st.photo = true; st.draw(true);
+    };
+    im.src = u;
+  }
   // 今天打了幾通 → 亮幾扇金色的窗（app.js 畫三格時給）
   function stats(o) {
     if (!st || st.dead || !o) return;
@@ -345,5 +533,5 @@ void main(){
     st.shot = { asked: performance.now(), t0: null }; st.kick();
     return true;
   }
-  window.Street3D = { attach, stats, shot, get on() { return !!st && !st.dead; }, get lit() { return st ? st.litT : 0; }, get shooting() { return !!(st && st.shot); } };
+  window.Street3D = { attach, stats, shot, photo, get hasPhoto() { return !!(st && st.photo); }, get on() { return !!st && !st.dead; }, get lit() { return st ? st.litT : 0; }, get shooting() { return !!(st && st.shot); }, get story() { return st ? st.story : null; } };
 })();
