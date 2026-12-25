@@ -1,4 +1,4 @@
-# 每天的生意新聞（版本 647，tools/fetch-news.mjs）→ leads/news/index.json，網站「新聞」分頁讀。
+# 每天的生意新聞（版本 649，tools/fetch-news.mjs）→ leads/news/index.json，網站「新聞」分頁讀。
 # 使用者 2026/12/25：「另外我想要系統裡也可以提供當天跟我生意有關的新聞或資訊欄」。
 # 來源是公開的 RSS（Google 新聞關鍵字搜尋、中央社、工商時報、經濟日報、自由財經、中央銀行），只存標題、媒體、時間、連結。不花 API。
 name: 每天的生意新聞

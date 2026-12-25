@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 每天的生意新聞（版本 647）：後台解析 RSS、挑主題、配「可以怎麼用」那句；網站 news.js 拿標題比對名單上的公司名。全部假資料。
+ * 每天的生意新聞（版本 649）：後台解析 RSS、挑主題、配「可以怎麼用」那句；網站 news.js 拿標題比對名單上的公司名。全部假資料。
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

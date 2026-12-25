@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-647';
+  const APP_VERSION = '20261225-649';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -7403,7 +7403,7 @@
     $('#paneIndustry').hidden = tab !== 'industry';
     $('#panePcc').hidden = tab !== 'pcc';
     $('#paneMix').hidden = tab !== 'mix';
-    { const pn = $('#paneNews'); if (pn) pn.hidden = tab !== 'news'; }   // 版本 647：新聞分頁
+    { const pn = $('#paneNews'); if (pn) pn.hidden = tab !== 'news'; }   // 版本 649：新聞分頁
     // 只有重點推廣名單用左側篩選；規則、行事曆、找名單各頁（有自己的一組）讓內容佔滿整個寬度
     const wide = tab !== 'all';
     document.querySelector('.layout').classList.toggle('is-wide', wide);
@@ -7440,7 +7440,7 @@
     } else if (tab === 'mix') {
       if (window.Mix) window.Mix.show();
     } else if (tab === 'news') {
-      // 版本 647：每天的生意新聞（news.js）。名單上的公司名只在這台裝置比對標題，不送出去
+      // 版本 649：每天的生意新聞（news.js）。名單上的公司名只在這台裝置比對標題，不送出去
       if (window.News) window.News.show({ names: () => allViews().map((v) => ({ id: v.id, company: v.company, aliases: v.aliases })), open: (id) => openDetail(id) });
     } else { renderList(); renderRemindBar(); }
   }

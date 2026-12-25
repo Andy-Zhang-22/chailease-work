@@ -25,7 +25,7 @@ export const JOBS = [
   { file: 'daily-registry-drive.yml', name: '商工登記核對', every: 'day', due: 8, inputs: { mode: 'write' } },   // 版本 632：12 → 8，早上那次看門狗就補跑（排在 05:17，常拖到上班後，新名單早上沒負責人）
   { file: 'fetch-pcc.yml', name: '政府標案', every: 'day', due: 12, inputs: {} },
   { file: 'daily-listed.yml', name: '上市櫃動態', every: 'day', due: 8, inputs: {} },   // 版本 632：13 → 8（排在 06:17）
-  { file: 'daily-news.yml', name: '生意新聞', every: 'day', due: 8, inputs: {} },   // 版本 647：排在 06:05、12:05
+  { file: 'daily-news.yml', name: '生意新聞', every: 'day', due: 8, inputs: {} },   // 版本 649：排在 06:05、12:05
   { file: 'weekly-registry-check.yml', name: '商工登記健檢', every: 'week', due: 0, inputs: {} },
   { file: 'weekly-lawsuit.yml', name: '工程款訴訟', every: 'week', windowDays: 5, due: 0, inputs: {} },   // 週一、週四各一次：五天內要有一次成功
   { file: 'monthly-biz.yml', name: '商行／企業社', every: 'month', day: 8, due: 13, inputs: {} },

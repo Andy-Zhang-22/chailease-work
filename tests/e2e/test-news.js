@@ -1,4 +1,4 @@
-// 新聞分頁（版本 647）：分頁列名單池後面多一個「新聞」；主題可以收起來（記在這台）；名單上的公司上新聞列最上面、點了開詳細頁；載不到有說明。全部假資料
+// 新聞分頁（版本 649）：分頁列名單池後面多一個「新聞」；主題可以收起來（記在這台）；名單上的公司上新聞列最上面、點了開詳細頁；載不到有說明。全部假資料
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=require('path').resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
