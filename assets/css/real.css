@@ -48,7 +48,7 @@
 .pf-frame.is-empty .pf-mat { aspect-ratio: 3 / 4; display: flex; align-items: center; justify-content: center; }
 .pf-plus { color: #8a6d3b; font-size: 13px; letter-spacing: .06em; text-align: center; padding: 0 6px; }
 .pf-cap { color: var(--muted, #8a7a96); font-size: 12px; letter-spacing: .04em; }
-/* 版本 643：照片雲端同步中的進度 */
+/* 版本 644：照片雲端同步中的進度 */
 .pf-sync { color: #b5487a; font-size: 12px; font-weight: 700; letter-spacing: .03em; }
 .pf-sync[hidden] { display: none; }
 .pf-mat img { transition: opacity .38s ease; }
