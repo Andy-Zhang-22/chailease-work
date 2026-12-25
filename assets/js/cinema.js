@@ -217,7 +217,7 @@
     const d = h('div', `cine-lt${calm() ? ' is-calm' : ''}${extra ? ' has-cheer' : ''}`);
     d.setAttribute('aria-hidden', 'true');
     d.append(h('small', '', top), h('b', '', line));
-    if (extra) d.append(h('em', 'cine-cheer', extra));   // 版本 647：一句隨機的鼓勵話，字卡多留幾秒讓他看完
+    if (extra) d.append(h('em', 'cine-cheer', extra));   // 版本 648：一句隨機的鼓勵話，字卡多留幾秒讓他看完
     document.body.append(d);
     lt = d;
     setTimeout(() => { d.remove(); if (lt === d) lt = null; }, extra ? 7600 : 4200);

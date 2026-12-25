@@ -116,7 +116,7 @@
    * 晴天又不冷不熱不跳；同一種一次打開只跳一次。
    */
   let told = '';
-  // 版本 647：這次打開第一張字卡多一句隨機的鼓勵話（cheer.js）；晴天又不冷不熱也會跳這一次
+  // 版本 648：這次打開第一張字卡多一句隨機的鼓勵話（cheer.js）；晴天又不冷不熱也會跳這一次
   const cheer = () => { try { return window.Cheer ? window.Cheer.pick() : ''; } catch (e) { return ''; } };
   function tell(kind, band, t) {
     const key = `${kind}|${band}`;

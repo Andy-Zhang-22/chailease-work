@@ -16,7 +16,7 @@
   const FS = `
 precision highp float;
 uniform vec2 R; uniform float T; uniform vec3 RO; uniform vec2 ANG; uniform float LIT; uniform float FW; uniform float TOD; uniform float WET; uniform vec4 CARA; uniform vec4 CARB; uniform vec4 BOAT; uniform vec4 SKY1; uniform vec4 SKY2; uniform float P3D;
-uniform sampler2D PALM; uniform sampler2D PALM2; uniform sampler2D CAR; uniform sampler2D PHOTO; uniform float PH;
+uniform sampler2D PALM; uniform sampler2D PALM2; uniform sampler2D CAR; uniform sampler2D PHOTO; uniform float PH; uniform sampler2D SIGN; uniform float SIGNN; uniform float LAMP;
 const float PI=3.14159265;
 float h1(float n){return fract(sin(n)*43758.5453);}
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -154,10 +154,12 @@ vec3 scene(vec3 ro,vec3 rd,out float tHit){
     vec3 frame=(style<.5?vec3(.52,.58,.68):mix(vec3(.82,.76,.68),vec3(.7,.66,.64),h1(id+4.)))*(.32+.68*df)*light()+skyBase(vec3(0,1,0))*.1;
     if(n.y>.5) frame=vec3(.5,.48,.52)*light();
     float lit=step(1.-night*.42-.04,h2(g+id*7.));   // 入夜約四成的窗亮著
+    // 本週拜訪達標／收工：整條街的窗都亮起來（版本 645）
+    float on=max(lit*night,LAMP*step(.3,h2(g+id*3.1)));
     // 今天打一通，就有一扇窗亮成金色（白天也看得到）；剛打的那扇亮最亮
     float rk=h2(g*1.37+id*13.1); float call=step(rk*50.,LIT); float fresh=smoothstep(1.,0.,LIT-rk*50.);
     vec3 warm=mix(vec3(1.25,.8,.42),vec3(.95,.97,1.05),step(.7,h2(g+id*5.3)))*(.55+.6*h2(g*1.7+id));   // 暖黃的住家、偏白的辦公室，亮度不一
-    vec3 wc=mix(glass*(1.-night*.6),warm*1.3,max(lit*night,call)*mix(.5,1.,detail));
+    vec3 wc=mix(glass*(1.-night*.6),warm*1.3,max(on,call)*mix(.5,1.,detail));
     wc+=vec3(1.,.72,.32)*call*(1.6+fresh*3.)*(1.-night*.4);
     col=mix(frame,wc,win);
     col*=.62+.38*smoothstep(0.,7.,hp.y);                                 // 靠地面比較暗
@@ -192,17 +194,25 @@ vec3 scene(vec3 ro,vec3 rd,out float tHit){
       col=vec3(.82,.76,.74)*light()*(.85+.15*step(.5,fract(p.x*.8)));
     } else if(p.z<-3.2){
       // 大道：柏油顆粒、中線虛線、路邊白線、濕的時候反光
-      float n1=vn(p.xz*28.);
-      vec3 asp=vec3(.24,.22,.28)*(.8+.4*n1)*light();
+      // 版本 645（細緻度）：大塊補丁、輪胎磨亮的兩條、細裂縫、磨舊的標線；遠的地方細節淡掉，不會閃
+      float dd=length(p-ro); float near=1.-smoothstep(6.,26.,dd);
+      float n1=vn(p.xz*28.); float n2=vn(p.xz*vec2(.7,2.1)+3.); float n3=vn(p.xz*90.);
+      vec3 asp=vec3(.24,.22,.28)*(.8+.4*mix(.5,n1,near))*(.88+.24*n2)*(1.+(n3-.5)*.18*near)*light();
+      float wear=exp(-pow((p.z+4.4)*3.,2.))+exp(-pow((p.z+6.4)*3.,2.)); asp*=1.-.1*wear;
+      float crack=smoothstep(.02,.0,abs(vn(p.xz*vec2(1.3,3.7)+9.)-.5))*step(.62,vn(p.xz*.6+2.))*near; asp*=1.-.35*crack;
       float lane=step(abs(p.z+5.4),.07)*step(.45,fract(p.x/3.2));
       float edge=step(abs(p.z+3.45),.06)+step(abs(p.z+7.35),.06);
-      asp=mix(asp,vec3(.95,.86,.55)*light(),lane*.85); asp=mix(asp,vec3(.9)*light(),edge*.8);
+      float paint=.6+.4*smoothstep(.3,.6,vn(p.xz*vec2(6.,14.)));
+      asp=mix(asp,vec3(.95,.86,.55)*light(),lane*.85*paint); asp=mix(asp,vec3(.9)*light(),edge*.8*paint);
       vec3 rf=reflect(rd,normalize(vec3(n1*.03-.015,1.,0.)));
       float fr=.06+.94*pow(1.-max(-rd.y,0.),5.);
       vec3 refl=sky(rf,false);
       // 車的倒影
       float tc; vec4 cr=board(p,rf,CARA.y,CARA.x,4.6,1.84,step(CARA.z,0.),0.,2,tc); refl=mix(refl,carTint(cr.rgb,CARA.w)*light(),cr.a*step(-40.,CARA.x));
       col=mix(asp,refl,clamp(fr*(.25+WET*.75),0.,1.));
+      // 路燈照在路面上的光（入夜，或達標／收工時整條街點亮）
+      float lampOn=max(smoothstep(.62,.9,TOD),LAMP);
+      if(lampOn>0.){ float lx=mod(p.x+30.5,7.)-3.5; col+=vec3(1.,.72,.38)*exp(-lx*lx*.35-(p.z+7.2)*(p.z+7.2)*.5)*lampOn*.55; }
     } else {
       // 這邊的人行道
       vec2 tl=fract(p.xz*vec2(1.,1.4)); float jt=step(.95,tl.x)+step(.94,tl.y);
@@ -219,6 +229,62 @@ vec3 carTint(vec3 c,float k){
   vec3 tc=k<1.5?vec3(.9,.08,.07):k<2.5?vec3(.92,.92,.95):k<3.5?vec3(.1,.3,.95):k<4.5?vec3(.13,.13,.15):vec3(.1,.62,.4);
   float gain=k<1.5?2.1:k<2.5?1.35:k<3.5?2.3:k<4.5?1.:2.2;
   return mix(c,tc*l*gain,y);
+}
+// 路燈（版本 645）：步道上一排，入夜自己亮；本週拜訪達標、收工時整條街提早點亮
+vec3 lamps(vec3 ro,vec3 rd,float tH,vec3 col){
+  float on=max(smoothstep(.62,.9,TOD),LAMP);
+  float z=-7.75; float t=(z-ro.z)/rd.z; if(t<=0.) return col;
+  vec3 p=ro+rd*t;
+  float lx=mod(p.x+30.5,7.)-3.5;
+  if(t<tH&&abs(lx)<.05&&p.y>0.&&p.y<4.1) col=mix(col,vec3(.18,.17,.22)*light()+vec3(.05),.95);
+  if(t<tH&&p.y>3.98&&p.y<4.08&&lx>-.05&&lx<.55) col=mix(col,vec3(.2,.19,.24)*light(),.95);
+  if(on>0.){
+    vec3 c=vec3(0);
+    for(int i=0;i<11;i++){ vec3 lp=vec3(-27.+float(i)*7.+.5,3.95,z); vec3 v=lp-ro; float tt=dot(v,rd); if(tt<=0.) continue; float d=length(v-rd*tt)/tt; c+=vec3(1.,.78,.45)*(exp(-d*d*9e4)*2.2+exp(-d*d*2.5e3)*.35); }
+    col+=c*on;
+  }
+  return col;
+}
+// 約到拜訪的客戶開在路邊的小店（版本 645）：今天約到的（最多三家）各一間，招牌上是公司名，晚上招牌與櫥窗會亮
+vec3 shops(vec3 ro,vec3 rd,inout float tH,vec3 col){
+  if(SIGNN<.5) return col;
+  float mb=smoothstep(2.6,4.6,R.x/R.y); float night=smoothstep(.55,1.,TOD);
+  for(int i=0;i<3;i++){
+    float fi=float(i); if(fi>=SIGNN) break;
+    float x=mix(-4.3,-8.5,mb)+fi*mix(3.3,7.2,mb); float hw=mix(1.25,1.5,mb);
+    vec3 lo=vec3(x-hw,0.,-9.6),hi=vec3(x+hw,2.,-8.7);
+    vec2 tb=boxHit(ro,rd,lo,hi);
+    if(tb.x>0.&&tb.x<tb.y&&tb.x<tH){
+      vec3 hp=ro+rd*tb.x; vec3 c=(lo+hi)*.5,e=(hi-lo)*.5; vec3 q=(hp-c)/e; vec3 aq=abs(q);
+      vec3 n=aq.x>aq.y&&aq.x>aq.z?vec3(sign(q.x),0,0):aq.y>aq.z?vec3(0,sign(q.y),0):vec3(0,0,sign(q.z));
+      float df=.35+.65*max(dot(n,sunDir()),0.);
+      vec3 wall=vec3(.95,.9,.84)*df*light();
+      if(n.z>.5){
+        float u=(hp.x-lo.x)/(2.*hw), v=hp.y/2.;
+        float glass=step(.08,u)*step(u,.62)*step(.12,v)*step(v,.72); float door=step(.7,u)*step(u,.9)*step(v,.72);
+        vec3 inside=mix(vec3(.25,.3,.38)+sky(reflect(rd,n),false)*.35,vec3(1.2,.86,.5),.25+night*.75);
+        wall=mix(wall,inside,glass); wall=mix(wall,vec3(.35,.24,.2)*light(),door);
+        float aw=step(.76,v)*step(v,.9); wall=mix(wall,mix(vec3(.95,.3,.45),vec3(.98,.96,.94),step(.5,fract(u*7.)))*df*light(),aw);
+      }
+      col=wall; tH=tb.x;
+    }
+    // 招牌（屋頂上，名字在 SIGN 貼圖的第 i 列）
+    float t=(-8.66-ro.z)/rd.z;
+    if(t>0.&&t<tH){
+      vec3 p=ro+rd*t; float u=(p.x-(x-hw*1.05))/(2.*hw*1.05), v=(p.y-2.02)/.78;
+      if(u>0.&&u<1.&&v>0.&&v<1.){
+        vec4 tx=texture2D(SIGN,vec2(u,(fi+1.-v)/3.));
+        vec3 bd=vec3(.11,.09,.16)*(1.+light()*.3);
+        float edge=step(u,.02)+step(.98,u)+step(v,.05)+step(.95,v);
+        vec3 c=mix(bd,vec3(1.,.82,.45)*(1.+night*1.6),tx.a);
+        c=mix(c,vec3(1.,.4,.65)*(1.2+night*1.8),min(edge,1.));
+        col=c; tH=t;
+      }
+      // 晚上招牌的光暈
+      vec3 cp=vec3(x,2.4,-8.6)-ro; float tt=dot(cp,rd); if(tt>0.){ float d=length(cp-rd*tt)/tt; col+=vec3(1.,.6,.5)*exp(-d*d*900.)*.5*night; }
+    }
+  }
+  return col;
 }
 vec3 car(vec3 ro,vec3 rd,float tH,vec3 col,vec4 C){
   if(C.x<-40.) return col;
@@ -377,6 +443,8 @@ void main(){
   col=balloon(ro,rd,tH,col);
   col=birds(ro,rd,tH,col);
   col=billboard(ro,rd,tH,col);
+  col=shops(ro,rd,tH,col);
+  col=lamps(ro,rd,tH,col);
   // 棕櫚（海邊步道一排）
   for(int i=0;i<13;i++){
     float fi=float(i); float x=-34.+fi*6.+h1(fi)*1.4; float t;
@@ -399,22 +467,32 @@ void main(){
   gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(.95)),1.);
 }`;
 
-  let st = null;
-  function start(bar) {
-    if (st || AUTO || !D || !D.scenes) return false;
+  /*
+   * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：同一個場景可以開好幾個「鏡頭」（view）——
+   *   street：三格後面（原本那個，有劇情、看板、窗、小店、一鏡到底）
+   *   sky：頁首（從沙灘往上看天空與海平線）　beach：詳細頁上緣、行事曆上方（沙灘看海）
+   * 每個鏡頭各一個 WebGL、各自看不到就不畫；次要鏡頭解析度與格數比較低。
+   */
+  let main = null;
+  const VIEW = { street: { px: 400000, fps: 30 }, sky: { px: 140000, fps: 20 }, beach: { px: 60000, fps: 20, still: true }, cove: { px: 60000, fps: 20 }, shore: { px: 160000, fps: 20 } };
+  function start(bar, view) {
+    view = view || 'street';
+    const V = VIEW[view] || VIEW.street; const isMain = view === 'street';
+    let st;
+    if (AUTO || !D || !D.scenes) return null;
     const cv = document.createElement('canvas'); cv.className = 'street3d'; cv.setAttribute('aria-hidden', 'true');
     let gl = null;
     try { gl = cv.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: false }); } catch (e) { gl = null; }
-    if (!gl) return false;
+    if (!gl) return null;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn('3D 大道', gl.getShaderInfoLog(s)); return null; } return s; };
     const vs = sh(gl.VERTEX_SHADER, VS); const fs = sh(gl.FRAGMENT_SHADER, FS);
-    if (!vs || !fs) return false;
+    if (!vs || !fs) return null;
     const pr = gl.createProgram(); gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return false;
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
     gl.useProgram(pr);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U = {}; ['R', 'T', 'RO', 'ANG', 'LIT', 'FW', 'TOD', 'WET', 'CARA', 'CARB', 'BOAT', 'SKY1', 'SKY2', 'P3D', 'PALM', 'PALM2', 'CAR', 'PHOTO', 'PH'].forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
+    const U = {}; ['R', 'T', 'RO', 'ANG', 'LIT', 'FW', 'TOD', 'WET', 'CARA', 'CARB', 'BOAT', 'SKY1', 'SKY2', 'P3D', 'PALM', 'PALM2', 'CAR', 'PHOTO', 'PH', 'SIGN', 'SIGNN', 'LAMP'].forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
     let pending = 3;
     const tex = (unit, src, name) => {
       const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -435,9 +513,9 @@ void main(){
     const P3 = D.palm3d || '';   // 版本 639：3D 算的高解析棕櫚（沒有就用原本的寫實圖）
     tex(0, P3 || near.src, 'PALM'); tex(1, P3 || near.src, 'PALM2'); tex(2, D.cars.car, 'CAR');
 
-    st = { lit: 0, litT: 0, shot: null, cv, gl, U, scale: Math.min(2, window.devicePixelRatio || 1), slow: 0, visible: true, scrolling: 0, look: [0, 0], lookT: [0, 0], t0: performance.now(), last: 0, raf: 0, dead: false };
+    st = { view, lamp: 0, lampT: 0, crane: null, closed: false, signs: 0, lit: 0, litT: 0, shot: null, cv, gl, U, scale: Math.min(2, window.devicePixelRatio || 1), slow: 0, visible: true, scrolling: 0, look: [0, 0], lookT: [0, 0], t0: performance.now(), last: 0, raf: 0, dead: false };
     const fit = () => {
-      const r = cv.getBoundingClientRect(); const k = Math.min(st.scale, Math.sqrt(400000 / Math.max(1, r.width * r.height)));   // 版本 639：最多 2 倍、總共不超過 40 萬點（手機才不會糊）
+      const r = cv.getBoundingClientRect(); const k = Math.min(st.scale, Math.sqrt(V.px / Math.max(1, r.width * r.height)));   // 版本 639：最多 2 倍、總共不超過 40 萬點（手機才不會糊）
       const w = Math.max(2, Math.round(r.width * k)); const h = Math.max(2, Math.round(r.height * k));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
     };
@@ -470,6 +548,12 @@ void main(){
       x = lerp(x, 0, d); y = lerp(y, 2.1, d); z = lerp(z, 6.5, d); yaw = lerp(yaw, 0.035, d); pitch = lerp(pitch, 0.035, d);
       const carx = k < 0.85 ? run : run + (k - 0.85) * 40;   // 鏡頭回去時車子開走
       return { ro: [x, y, z], ang: [yaw, pitch], carx, fw: k > 0.5 ? (k - 0.5) * 6.5 * 1.15 : -1 };
+    }
+    // 收工的鏡頭：0＝平常、1＝高處；st.crane＝開始升的時間（約 7 秒升上去），st.closed＝今天已收工就停在高處
+    function craneAt(now) {
+      if (typeof window.__crane === 'number') return ease(window.__crane);
+      if (st.crane != null) { const k = (now - st.crane) / 7000; if (k >= 1) { st.crane = null; st.closed = true; return 1; } return ease(k); }
+      return st.closed ? 1 : 0;
     }
     /*
      * 隨機的小劇情（版本 639；使用者 2026/12/25「我想要他有隨機的故事性別一直在同個片段」）：
@@ -527,15 +611,23 @@ void main(){
       gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, t);
       const cx = st.look[0] * 1.6 + drift, cy = st.look[1];
       let ro = [cx, 2.1 + cy * 0.3, 6.5], ang = [cx * 0.035 + st.look[0] * 0.05, 0.035 + cy * 0.03], fw = -1;
-      const sc = story(t); let carA = sc.a;
+      const sc = story(t); let carA = sc.a; const carB = sc.b;
+      if (view === 'sky') { ro = [cx * 0.6, 1.5 + cy * 0.2, 7]; ang = [0.04 + st.look[0] * 0.03, 0.15 + cy * 0.02]; }
+      else if (view === 'beach') { ro = [cx * 1.3 - 2, 3.2 + cy * 0.3, 9.5]; ang = [0.05 + st.look[0] * 0.04, -0.03 + cy * 0.02]; }
+      else if (view === 'cove') { ro = [cx * 1.3 + 6, 2.6 + cy * 0.3, 7.5]; ang = [-0.1 + st.look[0] * 0.04, 0.0 + cy * 0.02]; }
+      else if (view === 'shore') { ro = [cx * 1.5 - 5, 1.5 + cy * 0.2, 3.5]; ang = [0.12 + st.look[0] * 0.04, 0.05 + cy * 0.02]; }
+      // 收工：鏡頭慢慢升高，俯看今天點亮的整條街；那天之後就停在高處（版本 640）
+      const cr = isMain ? craneAt(now) : 0;
+      if (cr > 0) { const hi = [0.6, 6.2, 12], ha = [0.03, -0.17]; ro = ro.map((v, i) => lerp(v, hi[i] + (i === 0 ? cx * 0.5 : 0), cr)); ang = ang.map((v, i) => lerp(v, ha[i], cr)); }
+      st.lamp += (st.lampT - st.lamp) * 0.03; if (Math.abs(st.lampT - st.lamp) < 0.005) st.lamp = st.lampT;
       st.lit += (st.litT - st.lit) * 0.06; if (Math.abs(st.litT - st.lit) < 0.01) st.lit = st.litT;
       const sh = shotAt(now);
       if (sh) { ro = sh.ro; ang = sh.ang; carA = [sh.carx, -4.6, 1, carA[3]]; fw = sh.fw; }
       gl.uniform3f(U.RO, ro[0], ro[1], ro[2]); gl.uniform2f(U.ANG, ang[0], ang[1]);
       gl.uniform1f(U.LIT, st.lit); gl.uniform1f(U.FW, fw);
       gl.uniform1f(U.TOD, tod()); gl.uniform1f(U.WET, Math.max(wet(), 0.25));
-      gl.uniform4f(U.CARA, carA[0], carA[1], carA[2], carA[3]); gl.uniform4f(U.CARB, sc.b[0], sc.b[1], sc.b[2], sc.b[3]);
-      gl.uniform4f(U.BOAT, ...sc.boat); gl.uniform4f(U.SKY1, ...sc.sky1); gl.uniform4f(U.SKY2, ...sc.sky2); gl.uniform1f(U.P3D, P3 ? 1 : 0); gl.uniform1f(U.PH, st.photo ? 1 : 0);
+      gl.uniform4f(U.CARA, carA[0], carA[1], carA[2], carA[3]); gl.uniform4f(U.CARB, carB[0], carB[1], carB[2], carB[3]);
+      gl.uniform4f(U.BOAT, ...sc.boat); gl.uniform4f(U.SKY1, ...sc.sky1); gl.uniform4f(U.SKY2, ...sc.sky2); gl.uniform1f(U.P3D, P3 ? 1 : 0); gl.uniform1f(U.PH, st.photo ? 1 : 0); gl.uniform1f(U.SIGNN, st.signs); gl.uniform1f(U.LAMP, isMain ? st.lamp : (main && !main.dead ? main.lamp : 0));
       const a = performance.now(); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (!force) {
         // 太慢就降解析度；降到 0.5 還是慢就停在這一格
@@ -547,10 +639,10 @@ void main(){
     const loop = (now) => {
       st.raf = 0;
       if (!running()) return;
-      if (now - st.last >= 33) { st.last = now; draw(false); }
+      if (now - st.last >= 1000 / V.fps - 1) { st.last = now; draw(false); }
       st.raf = requestAnimationFrame(loop);
     };
-    const running = () => st.visible && !st.scrolling && !document.hidden && !document.documentElement.classList.contains('is-still') && !st.dead && !RM;
+    const running = () => st.visible && !st.scrolling && !document.hidden && (V.still || !document.documentElement.classList.contains('is-still')) && !st.dead && !RM;
     st.kick = () => { if (!st.raf && running()) st.raf = requestAnimationFrame(loop); };
     st.draw = draw;
     // 滑鼠、手機傾斜 → 視角
@@ -563,56 +655,113 @@ void main(){
     };
     if (window.DeviceOrientationEvent) { if (typeof window.DeviceOrientationEvent.requestPermission === 'function') window.addEventListener('touchend', askTilt, { passive: true }); else window.addEventListener('deviceorientation', tilt, { passive: true }); }
     // 捲動中先不畫（捲動要順），停下來 160 毫秒再畫
-    let sc = 0; window.addEventListener('scroll', () => { st.scrolling = 1; clearTimeout(sc); sc = setTimeout(() => { st.scrolling = 0; st.kick(); }, 160); }, { passive: true });
+    let sc = 0; window.addEventListener('scroll', () => { st.scrolling = 1; clearTimeout(sc); sc = setTimeout(() => { st.scrolling = 0; st.kick(); }, 160); }, { passive: true, capture: true });
     document.addEventListener('visibilitychange', () => st.kick());
     new MutationObserver(() => st.kick()).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     if ('IntersectionObserver' in window) new IntersectionObserver((es) => es.forEach((en) => { st.visible = en.isIntersecting; st.kick(); })).observe(cv);
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); st.dead = true; cv.remove(); document.documentElement.classList.remove('has-3d'); });
-    document.documentElement.classList.add('has-3d');
-    return true;
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); st.dead = true; cv.remove(); if (isMain) document.documentElement.classList.remove('has-3d'); else document.documentElement.classList.remove(`has-3d-${view}`); });
+    document.documentElement.classList.add(isMain ? 'has-3d' : `has-3d-${view}`);
+    if (!isMain) cv.classList.add('street3d-view', `is-${view}`);
+    return st;
   }
+  let tried = false;
   // renderHud 每次清空重畫三格，畫布要放回去（同一張，不重開 WebGL）
   function attach(bar) {
     if (!bar) return;
-    if (!st && !start(bar)) return;
-    if (st.dead) return;
-    if (st.cv.parentNode !== bar) bar.prepend(st.cv);
-    st.fit(); st.draw(true); st.kick();
+    if (!main && !tried) { tried = true; main = start(bar, 'street'); }
+    if (!main) return;
+    if (main.dead) return;
+    if (main.cv.parentNode !== bar) bar.prepend(main.cv);
+    main.fit(); main.draw(true); main.kick();
   }
   // 使用者自己選的照片 → 路邊大看板（app.js 畫三格時給；空字串＝拿掉，看板換回夕陽海報）
   function photo(url) {
-    if (!st || st.dead) return;
+    if (!main || main.dead) return;
     const u = url || '';
-    if (u === (st.photoSrc || '')) return;
-    st.photoSrc = u;
-    if (!u) { st.photo = false; st.draw(true); return; }
+    if (u === (main.photoSrc || '')) return;
+    main.photoSrc = u;
+    if (!u) { main.photo = false; main.draw(true); return; }
     const im = new Image();
     im.onload = () => {
-      if (st.photoSrc !== u || st.dead) return;
-      const gl = st.gl; gl.activeTexture(gl.TEXTURE3);
-      if (!st.photoTex) st.photoTex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, st.photoTex);
+      if (main.photoSrc !== u || main.dead) return;
+      const gl = main.gl; gl.activeTexture(gl.TEXTURE3);
+      if (!main.photoTex) main.photoTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, main.photoTex);
       [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
-      gl.uniform1i(st.U.PHOTO, 3);
-      st.photo = true; st.draw(true);
+      gl.uniform1i(main.U.PHOTO, 3);
+      main.photo = true; main.draw(true);
     };
     im.src = u;
   }
   // 今天打了幾通 → 亮幾扇金色的窗（app.js 畫三格時給）
   function stats(o) {
-    if (!st || st.dead || !o) return;
+    if (!main || main.dead || !o) return;
     const n = Math.max(0, Math.min(90, Number(o.calls) || 0));
-    if (st.litT === n) return;
-    if (!st.seen) st.lit = n;   // 第一次直接亮好，之後是一扇一扇亮起來
-    st.seen = true; st.litT = n; st.kick(); if (!st.raf) st.draw(true);
+    if (main.litT === n) return;
+    if (!main.seen) main.lit = n;   // 第一次直接亮好，之後是一扇一扇亮起來
+    main.seen = true; main.litT = n; main.kick(); if (!main.raf) main.draw(true);
   }
   // 約到拜訪：三格看得到就馬上演，看不到就等下次回到畫面（90 秒內）
   function shot() {
-    if (!st || st.dead || RM) return false;
-    st.shot = { asked: performance.now(), t0: null }; st.kick();
+    if (!main || main.dead || RM) return false;
+    main.shot = { asked: performance.now(), t0: null }; main.kick();
     return true;
   }
-  window.Street3D = { attach, stats, shot, photo, get hasPhoto() { return !!(st && st.photo); }, get on() { return !!st && !st.dead; }, get lit() { return st ? st.litT : 0; }, get shooting() { return !!(st && st.shot); }, get story() { return st ? st.story : null; } };
+  /*
+   * 今天約到的客戶 → 路邊各開一間小店，招牌寫公司名（最多三家；名字只畫在這台裝置的畫面上）。
+   * 名字畫在一張 1024×384 的透明圖上，一列一家，著色器照列取。
+   */
+  function signs(names) {
+    if (!main || main.dead) return;
+    const list = (names || []).filter(Boolean).slice(0, 3).map((x) => String(x).slice(0, 14));
+    const key = list.join('|');
+    if (key === (main.signKey || '')) return;
+    main.signKey = key;
+    if (!list.length) { main.signs = 0; main.draw(true); return; }
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const g = c.getContext('2d');
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+    list.forEach((n, i) => {
+      let fs = 92; const font = (z) => `700 ${z}px "Noto Serif TC","Noto Sans TC",serif`;
+      g.font = font(fs); while (g.measureText(n).width > 940 && fs > 30) { fs -= 4; g.font = font(fs); }
+      g.fillText(n, 512, i * 128 + 66);
+    });
+    const gl = main.gl; gl.activeTexture(gl.TEXTURE4);
+    if (!main.signTex) main.signTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, main.signTex);
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.uniform1i(main.U.SIGN, 4);
+    main.signs = list.length; main.kick(); if (!main.raf) main.draw(true);
+  }
+  // 本週拜訪達標／今天收工了 → 整條街點燈（窗全亮、路燈提早亮）
+  function lights(on) {
+    if (!main || main.dead) return;
+    const v = on ? 1 : 0; if (main.lampT === v) return;
+    if (!main.seenLamp) main.lamp = v;
+    main.seenLamp = true; main.lampT = v; main.kick(); if (!main.raf) main.draw(true);
+  }
+  // 收工：鏡頭升高俯看整條街（animate＝這一次要演升上去；不然直接停在高處）
+  function crane(animate) {
+    if (!main || main.dead) return false;
+    if (animate && !RM) { main.crane = performance.now(); main.closed = false; } else if (main.crane == null) main.closed = true;
+    main.kick(); if (!main.raf) main.draw(true);
+    return true;
+  }
+  // 其他畫面的鏡頭（頁首 sky、詳細頁與行事曆 beach）：同一個鏡頭共用一張畫布，換到哪就搬到哪
+  const views = {}; const failed = {};
+  function view(host, name) {
+    if (!host || !VIEW[name] || name === 'street' || failed[name]) return false;
+    let v = views[name];
+    if (!v) { v = start(host, name); if (!v) { failed[name] = true; return false; } views[name] = v; }
+    if (v.dead) return false;
+    if (v.cv.parentNode !== host) { host.prepend(v.cv); if (name === 'sky' && !host.querySelector(':scope > .s3d-veil')) { const veil = document.createElement('i'); veil.className = 's3d-veil'; v.cv.after(veil); } }
+    host.classList.add('has-view');
+    v.fit(); v.draw(true); v.kick();
+    return true;
+  }
+  window.Street3D = { attach, stats, shot, photo, signs, lights, crane, view, views: () => Object.keys(views).filter((k) => !views[k].dead), get lamp() { return main ? main.lampT : 0; }, get signsOn() { return main ? main.signs : 0; }, get closed() { return !!(main && (main.closed || main.crane != null)); }, get hasPhoto() { return !!(main && main.photo); }, get on() { return !!main && !main.dead; }, get lit() { return main ? main.litT : 0; }, get shooting() { return !!(main && main.shot); }, get story() { return main ? main.story : null; } };
 })();

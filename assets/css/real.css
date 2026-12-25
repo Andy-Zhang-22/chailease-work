@@ -48,6 +48,9 @@
 .pf-frame.is-empty .pf-mat { aspect-ratio: 3 / 4; display: flex; align-items: center; justify-content: center; }
 .pf-plus { color: #8a6d3b; font-size: 13px; letter-spacing: .06em; text-align: center; padding: 0 6px; }
 .pf-cap { color: var(--muted, #8a7a96); font-size: 12px; letter-spacing: .04em; }
+/* 版本 644：照片雲端同步中的進度 */
+.pf-sync { color: #b5487a; font-size: 12px; font-weight: 700; letter-spacing: .03em; }
+.pf-sync[hidden] { display: none; }
 .pf-mat img { transition: opacity .38s ease; }
 .pf-mat img.is-out { opacity: 0; }
 .pf-add { position: relative; display: inline-flex; margin: 6px 0 4px; cursor: pointer; }
@@ -57,10 +60,82 @@
 .pf-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pf-del { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(30, 18, 40, .72); color: #fff; font-size: 16px; line-height: 26px; padding: 0; cursor: pointer; }
 
-/* 版本 647：天氣字卡下面那句鼓勵話——襯線字、米白底、細金線，像電影字幕的第二行；字卡留 7.6 秒 */
+/* 版本 648：天氣字卡下面那句鼓勵話——襯線字、米白底、細金線，像電影字幕的第二行；字卡留 7.6 秒 */
 .cine-lt.has-cheer small, .cine-lt.has-cheer b { animation-duration: 7.6s; }
 .cine-cheer { max-width: min(420px, calc(100vw - 28px)); margin-top: 4px; padding: 6px 14px 7px; font-style: normal; font-family: 'Noto Serif TC', serif; font-size: 14.5px; line-height: 1.55; font-weight: 600; color: #3a2350;
   background: linear-gradient(170deg, rgba(255, 250, 240, .97), rgba(243, 230, 200, .96)); border-left: 3px solid #c9a96a; border-radius: 0 10px 10px 0; box-shadow: 0 10px 24px -12px rgba(30, 12, 50, .55);
   animation: cine-lt-c 7.6s cubic-bezier(.2, .8, .3, 1) both; }
 .cine-lt.is-calm .cine-cheer { animation: cine-calm 7.6s ease both; }
 @keyframes cine-lt-c { 0%, 12% { opacity: 0; transform: translateY(8px); } 22%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(-20px); } }
+/*
+ * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：同一個 3D 場景的其他鏡頭（street3d.js view）
+ *   頁首 sky：整條頁首後面是即時的天空與海平線；
+ *   詳細頁右上 beach、行事曆上方 cove：一扇看得到海邊的小窗；頁尾 shore：海邊大道的低角度。
+ * 畫布都不擋點擊；沒有 WebGL 的裝置不會加 has-3d-* 這些 class，照舊是圖。
+ */
+.street3d-view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 0; }
+html.has-3d-sky .topbar { background: #4a2f7a; overflow: hidden; }
+html.has-3d-sky .topbar > :not(canvas):not(.s3d-veil) { position: relative; z-index: 1; }
+html.has-3d-sky .topbar::before { display: none; }
+.s3d-veil { position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(90deg, rgba(40, 18, 70, .55), rgba(40, 18, 70, .12) 45%, rgba(40, 18, 70, .38)); }
+/* 找名單載入中：整條換成 3D 算好的跟拍超跑影片（hud-art.js loadScene；藏寶圖、紙車那些不畫） */
+.load-scene.is-drive { background: #c9a9b8; overflow: hidden; border-radius: 14px; }
+.load-scene.is-drive > i { display: none; }
+.load-scene .ls-drive { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; display: block; pointer-events: none; }
+/* 詳細頁右上那條海景、行事曆標題右邊：一扇小窗（左邊淡出） */
+.s3d-win { position: absolute; z-index: 0; pointer-events: none; overflow: hidden; border-radius: 12px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 32%); mask-image: linear-gradient(90deg, transparent, #000 32%); }
+.drawer-panel > .s3d-win { top: 6px; right: 60px; width: 300px; max-width: calc(100% - 90px); height: 46px; }
+html.has-3d-beach .drawer-panel::before { display: none; }
+.cal-head { position: relative; }
+.cal-head > .s3d-win { top: 0; right: 0; height: 64px; width: min(46%, 300px); -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%), linear-gradient(#000 60%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 40%), linear-gradient(#000 60%, transparent); mask-composite: intersect; }
+html.has-3d-cove .cal-head { background: none; }
+.cal-head > :not(.s3d-win) { position: relative; z-index: 1; }
+/* 頁尾：海邊大道的低角度 */
+.s3d-footer { position: relative; height: 112px; margin: 30px 0 0; overflow: hidden; border-radius: 18px 18px 0 0; pointer-events: none; }
+html.has-3d-shore .content::after { display: none; }
+
+/* 版本 645：右下角「回頂端」按鈕——立體的深梅紫圓鈕（上緣高光、底部反光、柔和落影）＋香檳金往上箭頭（feel.js topBtn） */
+.feel-top { border: 1px solid rgba(233, 199, 126, .7); background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 46%), radial-gradient(90% 60% at 50% 105%, rgba(233, 160, 190, .45), rgba(233, 160, 190, 0) 60%), linear-gradient(170deg, #5b3a86, #2e1a4a 62%, #1f1133); box-shadow: 0 10px 22px -8px rgba(30, 12, 50, .55), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -2px 6px rgba(0, 0, 0, .3); }
+.feel-top svg { width: 29px; height: 29px; transform: translateY(-5px); }
+.feel-top span { color: #f3dfb0; font-size: 9px; letter-spacing: .08em; margin-bottom: 4px; }
+.feel-top:active { transform: scale(.94); box-shadow: 0 4px 10px -4px rgba(30, 12, 50, .5), inset 0 1px 0 rgba(255, 255, 255, .3); }
+@media (max-width: 600px) { .feel-top svg { width: 25px; height: 25px; } .feel-top span { font-size: 8.5px; } }
+/*
+ * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：約到拜訪的紀念票根改成一張真的紙票——
+ * 米白厚紙的纖維紋（一次性的雜訊圖，不會動）、四邊微捲的陰影、打孔的撕線（兩端半圓缺口）、存根是燙金箔（金屬漸層＋斜斜一道反光）、
+ * 字是壓印的（淡淡的內陰影）。印出來時是立體地從下面翻上來、光從左上掃過一次。只用 transform／opacity 動，不加濾鏡在會動的層。
+ */
+.rt-ticket { border: 0; border-radius: 6px; background-color: #f8f1df;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .25 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"), linear-gradient(170deg, #fffaf0, #f3e8cf 70%, #eadbb9);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 -1px 0 rgba(120, 90, 50, .18) inset, 0 2px 3px rgba(60, 35, 15, .22), 0 14px 26px -12px rgba(50, 25, 60, .55);
+  -webkit-mask: radial-gradient(circle 9px at calc(100% - 70px) 0, transparent 8.5px, #000 9px) top / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 70px) 100%, transparent 8.5px, #000 9px) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle 9px at calc(100% - 70px) 0, transparent 8.5px, #000 9px) top / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 70px) 100%, transparent 8.5px, #000 9px) bottom / 100% 51% no-repeat; }
+.rt-ticket::before, .rt-ticket::after { display: none; }
+.rt-tk-main small { color: #9a6b2f; letter-spacing: .14em; font-weight: 800; }
+.rt-tk-main b { color: #2a1a3a; text-shadow: 0 1px 0 rgba(255, 255, 255, .7), 0 -1px 0 rgba(90, 60, 30, .18); }
+.rt-tk-main span { color: #7a3f5c; font-weight: 700; }
+.rt-tk-stub { width: 70px; border-left: 0; position: relative; color: #4a2f0c;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, .55) 45%, rgba(255, 255, 255, 0) 60%), linear-gradient(160deg, #fff1c4, #e2b85f 38%, #b98a34 62%, #f0d488 85%, #c79a45);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, .5), inset 0 0 6px rgba(90, 55, 10, .35); text-shadow: 0 1px 0 rgba(255, 240, 200, .7); }
+.rt-tk-stub::before { content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 2px; background: radial-gradient(circle, rgba(70, 45, 20, .5) 1px, transparent 1.4px) 0 0 / 2px 6px repeat-y; }
+.rt-print .rt-ticket { animation: rt-tk-flip 3.4s cubic-bezier(.25, .8, .3, 1) both; transform-origin: 50% 100%; }
+.rt-print .rt-ticket::after { display: block; content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .6) 50%, transparent 65%) -200% 0 / 200% 100% no-repeat; animation: rt-tk-sheen 1.4s .5s ease-out both; }
+@keyframes rt-tk-flip { 0% { transform: perspective(600px) rotateX(70deg) translateY(30px); } 18% { transform: perspective(600px) rotateX(-8deg); } 28% { transform: perspective(600px) rotateX(0); } 100% { transform: perspective(600px) rotateX(0); } }
+@keyframes rt-tk-sheen { to { background-position: 200% 0; } }
+.rt-rise-say, .rt-print-say { border: 1px solid rgba(201, 169, 106, .7); border-radius: 999px; background: linear-gradient(170deg, #fffaf0, #f3e6c8); box-shadow: 0 8px 18px -8px rgba(50, 25, 60, .5), inset 0 1px 0 #fff; font-style: normal; color: #3a2350; }
+/* 版本 645：跳島地圖的島是 3D 小島貼紙（effects.js isle3d） */
+.isle.is-3d { width: 40px; height: 40px; margin-left: -2px; bottom: -4px; background-size: 100% 100%, 100% 100%; }
+.isle.is-3d.is-goal { width: 44px; height: 44px; }
+.isle.is-3d.is-todo { opacity: .5; filter: saturate(.5); }
+.isle-row-art:has(.is-3d) { background: linear-gradient(transparent 50px, rgba(122, 200, 210, .35) 50px, rgba(70, 160, 185, .45)); }
+/* 貼紙簿：收藏冊的厚紙頁（米白紙紋、壓出來的凹格），拿到的貼紙浮在上面有落影 */
+.fx-book-chip { border: 1px solid rgba(201, 169, 106, .7); border-radius: 999px; background: linear-gradient(170deg, #fffaf0, #f1e3c2); box-shadow: 0 6px 14px -8px rgba(50, 25, 60, .5), inset 0 1px 0 #fff; font-style: normal; color: #3a2350; }
+.fx-book-cell { border: 0; border-radius: 12px; background: linear-gradient(170deg, #f6efe0, #ece1c8); box-shadow: inset 0 2px 5px rgba(90, 65, 35, .25), inset 0 -1px 0 rgba(255, 255, 255, .7); }
+.fx-book-cell.is-got { border: 0; background: linear-gradient(170deg, #fffaf0, #f4ead4); box-shadow: 0 1px 0 #fff inset, 0 10px 20px -12px rgba(50, 25, 60, .55); }
+.fx-book-cell.is-got img { filter: drop-shadow(0 6px 6px rgba(40, 20, 50, .3)); }
+.fx-book-cell.is-got b { font-style: normal; color: #3a2350; }
+/* 版本 645：「任務完成」那條橫幅改成電影片尾字卡的質感——深梅紫半透明帶、上下細金線、香檳金漸層大字（金屬光澤＋柔和落影，沒有粗黑邊） */
+.rt-done-band { border: 0; background: linear-gradient(90deg, rgba(34, 16, 54, 0), rgba(34, 16, 54, .9) 14%, rgba(48, 22, 70, .92) 50%, rgba(34, 16, 54, .9) 86%, rgba(34, 16, 54, 0)); box-shadow: 0 -1px 0 rgba(233, 199, 126, .8), 0 1px 0 rgba(233, 199, 126, .8), 0 24px 50px -20px rgba(20, 8, 40, .7); }
+.rt-done-band small { color: #e9c77e; letter-spacing: .5em; font-weight: 700; }
+.rt-done-band b { font-style: normal; letter-spacing: .12em; color: #f6dc9c; background: linear-gradient(180deg, #fff8e2 0%, #f4d58a 42%, #c9963e 58%, #f8e2a6 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }
+.rt-done-band span { border: 1px solid rgba(233, 199, 126, .6); border-radius: 999px; background: rgba(255, 250, 240, .08); color: #f3e6c8; font-weight: 600; }

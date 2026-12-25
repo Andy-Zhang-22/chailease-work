@@ -81,7 +81,7 @@
     (it.phones || []).slice(0, 2).forEach((p) => lines.push(`電話：${p}`));
     if (it.note) lines.push(it.note);
     lines.push('');
-    lines.push('電話推廣系統自動寫入：改期、取消請在系統裡改，這裡會跟著變。');
+    lines.push('企業融資開發系統自動寫入：改期、取消請在系統裡改，這裡會跟著變。');
     if (it.link) lines.push(it.link);
     const ev = {
       id: eventId(it.logId),

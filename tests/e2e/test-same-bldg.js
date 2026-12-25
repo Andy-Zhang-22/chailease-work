@@ -67,7 +67,7 @@ const SEED=[
  const panel=pg.locator('#paneCal .bldg-panel').first();
  const cap=await panel.locator('.cal-cap').textContent();
  const same=(await panel.locator(':scope > .bldg-row .walkin-name').allTextContents()).map(t=>t.replace(/ ▸$/,''));
- chk(/同一棟（中正路100號）：名單上 1 家、找名單 6 家/.test(cap), `標題：${cap}`);
+ chk(/同一棟（中正路100號）：名單上 1 家、名單池 6 家/.test(cap), `標題：${cap}`);
  chk(same[0]==='名單同棟乙有限公司' && same.includes('子同棟精密有限公司') && same.filter(n=>/^登記/.test(n)).length===5, `名單上的先、找名單同號的列出：${same.join('|')}`);
  chk(!same.some(n=>/禁推|老字號|別區|很遠|附近|對面|今天拜訪/.test(n)), '禁止推廣、成立 15 年以上、別區同名路、自己、別的門牌不列在同一棟');
  const mineRow=(await panel.locator('.bldg-row.is-mine').first().textContent()).replace(/\s+/g,' ');

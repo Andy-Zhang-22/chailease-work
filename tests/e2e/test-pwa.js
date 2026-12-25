@@ -13,7 +13,7 @@ const srv=http.createServer((rq,rs)=>{ if(hang){ held.push(rs); return; } const 
  const pg=await ctx.newPage(); const errs=[]; pg.on('pageerror',e=>errs.push(e.message));
  await pg.goto('http://localhost:9497/'); await pg.waitForSelector('#dropzone');
  const man=await pg.evaluate(async()=>{ const h=document.querySelector('link[rel=manifest]').href; const j=await (await fetch(h)).json(); return {name:j.name,short:j.short_name,display:j.display,icons:j.icons.map(i=>i.sizes)}; });
- chk(man.display==='standalone' && man.short==='電推名單' && man.icons.includes('192x192') && man.icons.includes('512x512'), `manifest：${JSON.stringify(man)}`);
+ chk(man.display==='standalone' && man.short==='融資開發' && man.icons.includes('192x192') && man.icons.includes('512x512'), `manifest：${JSON.stringify(man)}`);
  chk(await pg.evaluate(async()=>(await fetch('assets/icons/apple-touch-icon.png')).ok), 'iPhone 主畫面圖示在');
  await pg.evaluate(()=>navigator.serviceWorker.ready); await pg.reload(); await pg.waitForSelector('#dropzone'); await pg.waitForTimeout(800);
  chk(await pg.evaluate(()=>!!navigator.serviceWorker.controller), 'service worker 接手了');
