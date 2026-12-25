@@ -70,7 +70,8 @@ const seed = async (pg) => {
         await new Promise((r) => setTimeout(r, 600)); const moving = n - still;
         g.drawArrays = orig; return { still, moving, raf: !!raf };
       });
-      chk(c.still === 0 && c.moving > 0, `詳細頁打開時完全不畫、關掉才接著畫：${JSON.stringify(c)}`);
+      // 迴圈要停；重畫三格、照片貼圖載好時各自補畫的那一格不算（雲端機器上 600 毫秒內會碰到一兩格），所以看「比關掉後少很多」
+      chk(c.still * 4 <= c.moving && c.moving > 0, `詳細頁打開時迴圈停畫、關掉才接著畫：${JSON.stringify(c)}`);
       chk(!errs.length, `沒有錯誤：${errs.join('|')}`);
     }
     await ctx.close();
