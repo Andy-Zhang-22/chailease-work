@@ -239,3 +239,11 @@ html.has-3d-sky .topbar > .sf-still { position: absolute !important; }
   .topbar .topbar-actions #btnImport { padding: 7px 7px; font-size: 13.5px; }
   .topbar .topbar-actions #btnMenu, .topbar .topbar-actions #btnSync { padding: 7px 6px; }
 }
+/*
+ * 版本 655（使用者 2026/12/25「詳細頁的背圖也要改」）：詳細頁右下角原本是有輪廓線的卡通畫（椰子樹、太陽、小島、海鷗），
+ * 改成從三格大道的高畫質分層圖裁的一角（tools/real-art/build-drawer.py），白天／黃昏／夜晚跟著天色換，往左上淡成透明，不壓字。
+ */
+.drawer-panel::after { width: 220px; height: 200px; margin: -200px -26px 0 auto; transform: translateY(30px); opacity: .7; background: url("../img/real/drawer-dusk.webp") right bottom / 220px 200px no-repeat; }
+html[data-pano="day"] .drawer-panel::after { background-image: url("../img/real/drawer-day.webp"); }
+html[data-pano="night"] .drawer-panel::after { background-image: url("../img/real/drawer-night.webp"); }
+@media (max-width: 520px) { .drawer-panel::after { width: 180px; height: 164px; margin-top: -164px; background-size: 180px 164px; } }
