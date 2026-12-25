@@ -26,20 +26,20 @@ const gnews = (q) => `https://news.google.com/rss/search?q=${encodeURIComponent(
 /* ---------------- 主題與「可以怎麼用」（純資料，tests/news.test.js 測） ---------------- */
 
 export const TOPICS = [
-  { key: 'rate', name: '利率與銀行', q: '(央行 OR 升息 OR 降息 OR 銀行 放款 OR 授信 OR 信用管制) when:2d',
+  { key: 'rate', kw: /央行|升息|降息|利率|放款|授信|銀行.{0,6}(緊|鬆|額度|借)|信用管制|逾放/,  name: '利率與銀行', q: '(央行 OR 升息 OR 降息 OR 銀行 放款 OR 授信 OR 信用管制) when:2d',
     hint: '銀行鬆緊會直接影響老闆借不借得到錢：開場可以問「最近銀行那邊額度有沒有變？」' },
-  { key: 'sme', name: '中小企業融資', q: '(中小企業 OR 中小微企業) (貸款 OR 融資 OR 資金 OR 銀行 OR 信保) when:3d',
+  { key: 'sme', kw: /中小企業|中小微|信保|週轉金|紓困貸款|融資/,  name: '中小企業融資', q: '(中小企業 OR 中小微企業) (貸款 OR 融資 OR 資金 OR 銀行 OR 信保) when:3d',
     hint: '中小企業借錢的話題，可以接「銀行那邊最近好借嗎？我們可以補銀行做不到的那一塊」。' },
-  { key: 'build', name: '營造與公共工程', q: '(營造業 OR 公共工程 OR 工程款 OR 統包 OR 缺工 工程) when:2d',
+  { key: 'build', kw: /營造|公共工程|工程款|統包|缺工|建案|捷運|輕軌|標案|決標/,  name: '營造與公共工程', q: '(營造業 OR 公共工程 OR 工程款 OR 統包 OR 缺工 工程) when:2d',
     hint: '工程要墊料、墊工、等估驗款，打營造、裝潢、機電名單時可以用這則開場。' },
-  { key: 'trade', name: '進出口與匯率', q: '(外銷訂單 OR 出口 年增 OR 新台幣 匯率 OR 關稅 台灣 廠商) when:2d',
+  { key: 'trade', kw: /外銷訂單|出口|進口|匯率|新台幣|關稅|轉單|貿易/,  name: '進出口與匯率', q: '(外銷訂單 OR 出口 年增 OR 新台幣 匯率 OR 關稅 台灣 廠商) when:2d',
     hint: '接單變多或匯率在動，貿易商的備貨與應收帳款會拉長；做外幣（撥 OBU）也能從這裡切入。' },
-  { key: 'ai', name: 'AI 與電子供應鏈', q: '(AI伺服器 OR 伺服器 供應鏈 OR 半導體 擴產 OR 散熱 機櫃 訂單) when:2d',
+  { key: 'ai', kw: /AI|伺服器|半導體|晶片|散熱|機櫃|供應鏈|擴產/,  name: 'AI 與電子供應鏈', q: '(AI伺服器 OR 伺服器 供應鏈 OR 半導體 擴產 OR 散熱 機櫃 訂單) when:2d',
     hint: 'AI 供應鏈在擴產，二、三線協力廠要買設備、備料，打 AI 硬體名單時用得上。' },
-  { key: 'local', name: '北北桃產業動態', q: '(新北 OR 桃園 OR 台北) (廠房 OR 工業區 OR 產業園區 OR 招商 OR 投資 設廠) when:3d',
+  { key: 'local', kw: /廠房|工業區|產業園區|招商|設廠|新廠|航空城|科學園區/,  name: '北北桃產業動態', q: '(新北 OR 桃園 OR 台北) (廠房 OR 工業區 OR 產業園區 OR 招商 OR 投資 設廠) when:3d',
     must: /新北|桃園|臺北|台北|北市|新莊|五股|泰山|林口|三重|蘆洲|板橋|土城|樹林|鶯歌|三峽|汐止|淡水|八里|中和|永和|新店|龜山|中壢|蘆竹|大園|觀音|楊梅|平鎮|八德|大溪|航空城|內湖|南港|北投/,
     hint: '北北桃有新廠區、新招商，進駐的公司要裝修、買設備，留意名單池裡剛買／剛租廠房的。' },
-  { key: 'gov', name: '補助與政策', q: '(經濟部 補助 企業 OR SBIR OR 紓困 貸款 OR 企業 補助 申請 OR 最低工資) when:3d',
+  { key: 'gov', kw: /補助|SBIR|紓困|最低工資|基本工資|經濟部.{0,6}(推|新制|方案)/,  name: '補助與政策', q: '(經濟部 補助 企業 OR SBIR OR 紓困 貸款 OR 企業 補助 申請 OR 最低工資) when:3d',
     hint: '補助多半是先做後撥、政策改變常讓公司先墊錢，拿到補助或受影響的公司常要過渡資金。' },
 ];
 
@@ -114,15 +114,21 @@ export const normTitle = (t) => String(t || '').replace(/[\s「」『』【】�
 
 /**
  * 各主題挑最新的 PER_TOPIC 則：兩天內、不是雜訊、跨主題不重複（先排的主題先拿）。
- * raw＝{ 主題 key: [{ title, src, url, at }] }
+ * raw＝{ 主題 key: [{ title, src, url, at }] }（Google 新聞搜到的）；pool＝各家財經 RSS，標題對到主題關鍵字 kw 的補在後面
+ * （Google 新聞偶爾會擋 Actions，擋到時主題靠這份補）；prev＝上一次的檔案，某個主題這次一則都沒有就沿用兩天內的舊的。
  */
-export function pickTopics(raw, now, { perTopic = PER_TOPIC, keepHours = KEEP_HOURS } = {}) {
+export function pickTopics(raw, now, { perTopic = PER_TOPIC, keepHours = KEEP_HOURS, pool = [], prev = null } = {}) {
   const seen = new Set();
   const topics = [];
+  const ok = (t) => (x) => x.at && now - x.at <= keepHours * HOUR && x.at <= now + HOUR && !NOISE_RE.test(x.title) && (!t.must || t.must.test(x.title));
   for (const t of TOPICS) {
-    const items = (raw[t.key] || [])
-      .filter((x) => x.at && now - x.at <= keepHours * HOUR && x.at <= now + HOUR && !NOISE_RE.test(x.title) && (!t.must || t.must.test(x.title)))
-      .sort((a, b) => b.at - a.at);
+    const fromSearch = (raw[t.key] || []).filter(ok(t)).sort((a, b) => b.at - a.at);
+    const fromPool = (t.kw ? pool.filter((x) => t.kw.test(x.title)) : []).filter(ok(t)).sort((a, b) => b.at - a.at);
+    let items = [...fromSearch, ...fromPool];
+    if (!items.length && prev && Array.isArray(prev.topics)) {
+      const old = prev.topics.find((y) => y.key === t.key);
+      items = ((old && old.items) || []).filter(ok(t));
+    }
     const got = [];
     for (const x of items) {
       const k = normTitle(x.title);
@@ -153,15 +159,17 @@ export function buildPool(lists, now, { keepHours = KEEP_HOURS, max = POOL_MAX }
 /* ---------------- 抓 ---------------- */
 
 async function get(url) {
+  let last = '';
   for (let i = 0; i < 3; i += 1) {
     try {
       const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/rss+xml, application/xml, text/xml, */*' }, signal: AbortSignal.timeout(25000) });
       if (r.ok) return await r.text();
-      if (r.status < 500 && r.status !== 429) throw new Error(`HTTP ${r.status}`);
-    } catch (e) { if (i === 2) throw e; }
-    await new Promise((res) => setTimeout(res, 2000 * (i + 1)));
+      last = `HTTP ${r.status}`;
+      if (r.status < 500 && r.status !== 429) throw new Error(last);
+    } catch (e) { last = e.message; if (i === 2 || /^HTTP 4(?!29)/.test(last)) throw e; }
+    await new Promise((res) => setTimeout(res, (/429/.test(last) ? 15000 : 3000) * (i + 1)));
   }
-  throw new Error('抓不到');
+  throw new Error(`抓不到（${last}）`);
 }
 
 async function main() {
@@ -173,6 +181,7 @@ async function main() {
   const now = Date.now();
   const raw = {}; const fails = [];
   for (const t of TOPICS) {
+    if (t !== TOPICS[0]) await new Promise((res) => setTimeout(res, 2500));   // Google 新聞連續問會被擋：一個主題隔 2.5 秒
     try { raw[t.key] = parseRss(await get(gnews(t.q))); } catch (e) { raw[t.key] = []; fails.push(`${t.name}：${e.message}`); }
     console.log(`主題 ${t.name}：${raw[t.key].length} 則`);
   }
@@ -183,7 +192,10 @@ async function main() {
   let cbc = [];
   try { cbc = parseRss(await get(CBC_FEED), '中央銀行').map((x) => ({ ...x, src: '中央銀行' })).filter((x) => now - x.at <= KEEP_HOURS * HOUR); console.log(`中央銀行：兩天內 ${cbc.length} 則`); } catch (e) { fails.push(`中央銀行：${e.message}`); }
 
-  const topics = pickTopics(raw, now);
+  let prev = null;
+  try { prev = JSON.parse(await fs.readFile(FILE, 'utf8')); } catch (e) { prev = null; }
+  const poolAll = buildPool(poolLists, now);
+  const topics = pickTopics(raw, now, { pool: poolAll, prev });
   // 央行自己的新聞稿放在「利率與銀行」最前面（最多 2 則）
   const rate = topics.find((t) => t.key === 'rate');
   if (rate && cbc.length) {
