@@ -1,4 +1,4 @@
-// 版本 648：我的照片工作時也看得到——電腦右邊直幅相框、手機右下角小圓框（點放大、可拖）、詳細頁上方一張、一鍵收起
+// 版本 649：我的照片工作時也看得到——電腦右邊直幅相框、手機右下角小圓框（點放大、可拖）、詳細頁上方一張、一鍵收起
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '..', '..'); const PORT = 9867;

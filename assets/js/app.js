@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-648';
+  const APP_VERSION = '20261225-649';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1130,7 +1130,7 @@
     try { if (window.Street3D) window.Street3D.photo(PH.urls.get(PH.bill) || ''); } catch (e) { /* 沒有 3D 就算了 */ }
   }
   /*
-   * 版本 648（使用者 2026/12/25「有沒有更好的位置讓我能看得更清楚？我想要工作時也可以看到他」→「你試試看」）：
+   * 版本 649（使用者 2026/12/25「有沒有更好的位置讓我能看得更清楚？我想要工作時也可以看到他」→「你試試看」）：
    *   電腦（寬螢幕）：畫面右邊固定一個直幅相框，滑名單也一直在；
    *   手機：右下角一個小圓框，點一下放大看整張、再點縮回去，按住可以拖到順手的位置（位置記在這台）；
    *   詳細頁上方也放一張小的；相框角落「收起」一鍵全部收掉（同事在旁邊時），剩一顆小相機鈕可以再打開。
@@ -1229,7 +1229,8 @@
       if (n) mat.append(el('img', { alt: '', src: PH.urls.get(PH.cur) || '' }));
       else mat.append(el('span', { className: 'pf-plus', textContent: '＋放你的照片' }));
       b.append(mat, el('i', { className: 'pf-glass' }));
-      f.append(b, el('small', { className: 'pf-cap', textContent: n ? (n > 1 ? `${n} 張隨機播放，也掛在三格裡大道旁的看板上` : '也掛在三格裡大道旁的看板上') : '可以放很多張，會隨機播放，也會掛上三格裡大道旁的看板' }));
+      f.append(b, el('small', { className: 'pf-sync', hidden: true }), el('small', { className: 'pf-cap', textContent: n ? (n > 1 ? `${n} 張隨機播放，也掛在三格裡大道旁的看板上` : '也掛在三格裡大道旁的看板上') : '可以放很多張，會隨機播放，也會掛上三格裡大道旁的看板' }));
+      try { photoSyncNote(); } catch (e) { /* 還沒初始化 */ }
     }
     showPhotos(false);
   }
@@ -1289,14 +1290,27 @@
    */
   let photoSyncing = null; let photoAgain = false; let photoTimer = 0;
   const photoSyncSoon = () => { clearTimeout(photoTimer); photoTimer = setTimeout(() => { syncPhotos().catch((e) => console.error('照片同步', e)); }, 1500); };
+  /*
+   * 版本 644（使用者 2026/12/25「為什麼手機上顯示44張，電腦只有6張？」）：原本一張一張傳、每張約 2 秒，
+   * 手機一切到別的 App 網頁就被暫停，傳幾張就停；某張失敗還會讓後面的整批不傳。改成：
+   *   一次同時傳／抓 3 張、某張失敗就跳過繼續（下一輪再補）、相框與照片視窗顯示「雲端同步中 已傳 N／M」、
+   *   回到網站（visibilitychange）有沒傳完的就馬上接著傳、還沒完就每 20 秒再補一輪。
+   */
+  const PSYNC = { on: false, done: 0, total: 0, left: 0 };
+  const photoSyncNote = () => {
+    const t = PSYNC.on && PSYNC.total ? `雲端同步中：${PSYNC.done}／${PSYNC.total} 張（網站開著不要切走會比較快）` : '';
+    document.querySelectorAll('.pf-sync').forEach((n) => { n.textContent = t; n.hidden = !t; });
+  };
+  const pool = async (items, n, fn) => { let i = 0; const run = async () => { while (i < items.length) { const k = i++; try { await fn(items[k]); } catch (e) { PSYNC.left++; console.error('照片同步', e); } } }; await Promise.all(Array.from({ length: Math.min(n, items.length) }, run)); };
   async function syncPhotos() {
     if (!window.DriveSync || !window.DriveSync.isConfigured() || !window.DriveSync.photoList) return null;
     if (photoSyncing) { photoAgain = true; return photoSyncing; }
     photoSyncing = (async () => {
       if (!PH.ready) { if (!PH.loading) { PH.loaded = true; PH.loading = loadMyPhotos().then(() => { PH.ready = true; }); } await PH.loading; }
       const S = window.Store; const DS = window.DriveSync;
+      PSYNC.left = 0;
       const gone = (await S.getMeta('my-photos-gone')) || [];
-      for (const fid of gone.slice()) { await DS.photoDelete(fid); gone.splice(gone.indexOf(fid), 1); await S.setMeta('my-photos-gone', gone); }
+      for (const fid of gone.slice()) { try { await DS.photoDelete(fid); gone.splice(gone.indexOf(fid), 1); await S.setMeta('my-photos-gone', gone); } catch (e) { PSYNC.left++; console.error('照片同步', e); } }
       const map = (await S.getMeta('my-photos-drive')) || {};
       const remote = await DS.photoList();
       const byPid = new Map(remote.map((f) => [f.pid, f.id]));
@@ -1305,26 +1319,43 @@
       for (const pid of PH.ids.slice()) {
         if (map[pid] && !byPid.has(pid)) { delete map[pid]; await S.setMeta('my-photos-drive', map); await removeMyPhotoLocal(pid); changed++; }
       }
-      // 這台新加的
+      // 這台新加的（雲端已經有的只補對照）
+      const ups = [];
       for (const pid of PH.ids.slice()) {
         if (map[pid]) continue;
-        if (byPid.has(pid)) { map[pid] = byPid.get(pid); await S.setMeta('my-photos-drive', map); continue; }
-        const b = await S.getMeta(`my-photo:${pid}`); if (!(b instanceof Blob)) continue;
-        map[pid] = await DS.photoUpload(pid, b); await S.setMeta('my-photos-drive', map); up++;
+        if (byPid.has(pid)) { map[pid] = byPid.get(pid); continue; }
+        ups.push(pid);
       }
+      await S.setMeta('my-photos-drive', map);
       // 別台新加的
-      for (const f of remote) {
-        if (PH.ids.includes(f.pid) || gone.includes(f.id)) continue;
+      const downs = remote.filter((f) => !PH.ids.includes(f.pid) && !gone.includes(f.id));
+      PSYNC.total = ups.length + downs.length; PSYNC.done = 0; PSYNC.on = PSYNC.total > 0; photoSyncNote();
+      await pool(ups, 3, async (pid) => {
+        const b = await S.getMeta(`my-photo:${pid}`); if (!(b instanceof Blob)) { PSYNC.done++; return; }
+        const fid = await DS.photoUpload(pid, b);
+        map[pid] = fid; await S.setMeta('my-photos-drive', map); up++; PSYNC.done++; photoSyncNote();
+      });
+      await pool(downs, 3, async (f) => {
         const b = await DS.photoDownload(f.id);
+        if (PH.ids.includes(f.pid)) return;
         await S.setMeta(`my-photo:${f.pid}`, b);
         PH.ids.push(f.pid); PH.urls.set(f.pid, URL.createObjectURL(b)); map[f.pid] = f.id;
-        await S.setMeta('my-photos', PH.ids.slice()); await S.setMeta('my-photos-drive', map); down++; changed++;
-      }
+        await S.setMeta('my-photos', PH.ids.slice()); await S.setMeta('my-photos-drive', map); down++; changed++; PSYNC.done++; photoSyncNote();
+        if (down % 6 === 0) { const g = $('#editorBody .pf-grid'); if (g && g.refresh) g.refresh(); }
+      });
+      PSYNC.on = false; photoSyncNote();
       if (changed) { renderPhotoFrame(); showPhotos(true); photoTick(); const g = $('#editorBody .pf-grid'); if (g && g.refresh) g.refresh(); }
-      return { up, down, total: PH.ids.length };
-    })().finally(() => { photoSyncing = null; if (photoAgain) { photoAgain = false; photoSyncSoon(); } });
+      // 有失敗的（網路斷、被暫停）：20 秒後再補一輪
+      if (PSYNC.left) { clearTimeout(photoTimer); photoTimer = setTimeout(() => { syncPhotos().catch((e) => console.error('照片同步', e)); }, 20000); }
+      return { up, down, total: PH.ids.length, failed: PSYNC.left };
+    })().catch((e) => { PSYNC.on = false; photoSyncNote(); throw e; }).finally(() => { photoSyncing = null; if (photoAgain) { photoAgain = false; photoSyncSoon(); } });
     return photoSyncing;
   }
+  // 回到網站：照片還沒同步完（這台有沒傳上去的）就馬上接著傳
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !PH.ready || !window.DriveSync || !window.DriveSync.isConfigured()) return;
+    window.Store.getMeta('my-photos-drive').then((map) => { const m = map || {}; if (PH.ids.some((id) => !m[id]) || PSYNC.left) photoSyncSoon(); }).catch(() => {});
+  });
   async function removeMyPhotoLocal(id) {
     PH.ids = PH.ids.filter((x) => x !== id);
     await window.Store.setMeta('my-photos', PH.ids.slice());
@@ -1363,9 +1394,9 @@
       el('h2', { textContent: '我的照片' }),
       el('p', { className: 'muted', textContent: '可以一次選很多張，張數沒有上限。照片會隨機輪流放在名單頁最下面的相框，也會掛上三格裡大道旁的大看板（晚上會亮）。照片存在這台裝置和你自己的 Google 雲端硬碟（跟名單同步同一個帳號，只有你看得到），不會放到網站上；放一次，手機和電腦都會有。' }),
       el('label', { className: 'btn btn-primary pf-add' }, [el('span', { textContent: '＋加照片' }), file]),
-      count, grid,
+      count, el('p', { className: 'muted pf-sync', hidden: true }), grid,
     );
-    refresh();
+    refresh(); photoSyncNote();
     $('#editor').hidden = false;
   }
   window.renderPhotoFrame = renderPhotoFrame;   // 測試用
@@ -1705,7 +1736,7 @@
     ]);
     c.setAttribute('aria-expanded', String(visitGoalOpen));
     bar.append(a, b2, c);
-    try { if (window.Street3D) { window.Street3D.attach(bar); } } catch (e) { console.error('3D 大道', e); }   // 版本 637：三格後面的即時 3D 大道（assets/js/street3d.js）；版本 639 路邊看板放他的照片
+    try { if (window.Street3D) { window.Street3D.attach(bar); show3dView($('.topbar'), 'sky', true); show3dView($('.content'), 'shore', false, 's3d-footer'); } } catch (e) { console.error('3D 大道', e); }   // 版本 637：三格後面的即時 3D 大道（assets/js/street3d.js）；版本 639 路邊看板放他的照片
     try { renderPhotoFrame(); } catch (e) { console.error('相框', e); }
     try { renderMascot(); } catch (e) { console.error('吉祥物', e); }
     // 版本 576：天色、太陽高度、連續紀錄火焰（每天的通數＝不是備註的紀錄則數）
@@ -1723,6 +1754,20 @@
         try { golden = renderGolden(); } catch (e) { console.error('黃金時段', e); }   // 版本 582
         try { renderTicker({ p, items, calls: calls[today] || 0, nv, today, dayLabel, golden }); } catch (e) { console.error('跑馬燈', e); }   // 版本 610
         try { if (window.Street3D) window.Street3D.stats({ calls: calls[today] || 0 }); } catch (e) { console.error('3D 大道', e); }   // 版本 637：打一通亮一扇窗
+        // 版本 645（使用者 2026/12/25「全部都換成3D規格」）：今天約到的客戶在大道旁各開一間小店（招牌是公司名）；本週拜訪達標或收工了整條街點燈；收工後鏡頭停在高處
+        try {
+          if (window.Street3D) {
+            const names = []; const seen = new Set();
+            for (const l of statLogs()) {
+              if (!l || l.date !== today || !isVisitLog(l) || seen.has(l.recordId)) continue;
+              seen.add(l.recordId); const r = state.records.find((x) => x.id === l.recordId); if (r) names.push(shortCo(r.company));
+            }
+            window.Street3D.signs(names);
+            const closed = !!(window.Rituals && window.Rituals.closedToday && window.Rituals.closedToday(today));
+            window.Street3D.lights((p.goalWeek > 0 && p.week >= p.goalWeek) || closed);
+            if (closed) window.Street3D.crane(false);
+          }
+        } catch (e) { console.error('3D 大道', e); }
         window.Effects.refresh({ today, calls, week: p.week, goalWeek: p.goalWeek, month: p.month, goalMonth: p.goalMonth, visits: visitTally().map((x) => x.date), golden: golden && golden.slots.length ? golden.slots.map((x) => [x.wd, x.h]) : [] });
         // 儀式感（版本 584，assets/js/rituals.js）：開工、收工、票根夾、月份大章都用這些數字
         if (window.Rituals) {
@@ -6415,7 +6460,7 @@
           if (!await askConfirm('時事優先關掉之後，每天的新名單就不再照時事先挑，確定？')) return;
           await window.Store.setSetting(BOOST_KEY, ''); scheduleSync(); draw();
         };
-        host.append(el('p', { className: 'muted boost-line' }, [`時事優先：${bi.themes.map((t) => `「${t.topic}」${t.until ? `到 ${dateLabel(t.until)}` : ''}`).join('、')}；找名單裡行業對得上的先挑，一天最多 ${bi.perDay} 家（算在上面的額度裡）　`, offB]));
+        host.append(el('p', { className: 'muted boost-line' }, [`時事優先：${bi.themes.map((t) => `「${t.topic}」${t.until ? `到 ${dateLabel(t.until)}` : ''}`).join('、')}；名單池裡行業對得上的先挑，一天最多 ${bi.perDay} 家（算在上面的額度裡）　`, offB]));
       }
       const ti = topicInfo();
       if (ti) {
@@ -7199,7 +7244,7 @@
       } else {
         if (searching) empty.append(
           el('strong', { textContent: '名單裡找不到這幾個字' }),
-          el('p', { textContent: '已經找過全部名單（沒套篩選）。還沒加進名單的公司，到「找名單」分頁找。' })
+          el('p', { textContent: '已經找過全部名單（沒套篩選）。還沒加進名單的公司，到「名單池」分頁找。' })
         );
         else empty.append(
           el('strong', { textContent: '沒有符合條件的客戶' }),
@@ -7757,6 +7802,7 @@
       el('span', { className: 'cal-legend' }, ['🚗 拜訪　', el('span', { className: 'cal-ico is-folder', textContent: '📋' }), ' 庶務處理　', el('span', { className: 'cal-ico is-card', textContent: '🪪' }), ' 留名片　✓ 去過了']),   // 版本 600：小圖
     ]);
     host.append(head);
+    show3dView(head, 'cove');   // 版本 645：行事曆標題右邊一扇海景小窗
     const grid = el('div', { className: 'cal-grid' });
     ['一', '二', '三', '四', '五', '六', '日'].forEach((w) => grid.append(el('div', { className: 'cal-dow', textContent: w })));
     const first = `${cal.month}-01`;
@@ -8135,7 +8181,7 @@
           navLink(from, c.address),
           x.v ? el('button', { className: 'btn btn-tiny', type: 'button', textContent: '打開', title: '已經在名單上（還沒電話）', onclick: () => openDetail(x.v.id) })
             : el('button', { className: 'btn btn-tiny', type: 'button', textContent: '加入名單', title: '加進名單、打開這家，填上抄到的電話', onclick: async (e) => { e.target.disabled = true; try { await c.add(); e.target.textContent = '已加入'; } catch (err) { e.target.disabled = false; } } }),
-          x.v ? '' : el('button', { className: 'btn btn-tiny walkin-park', type: 'button', textContent: '找不到電話，收起來', title: '順路清單不再列這家（底下「已收起的」可以放回來）；之後查到電話會照常出現在找名單', onclick: () => {
+          x.v ? '' : el('button', { className: 'btn btn-tiny walkin-park', type: 'button', textContent: '找不到電話，收起來', title: '順路清單不再列這家（底下「已收起的」可以放回來）；之後查到電話會照常出現在名單池', onclick: () => {
             const set = walkInParked(); set.add(String(c.taxId || '').replace(/\D/g, '') || c.name); setWalkInParked(set);
             toast(`已收起：${c.name}`); draw();
           } }),
@@ -8221,7 +8267,7 @@
         const first = facts.find((x) => x.add) || {};
         return { it, name: it.name, taxId: pick((x) => x.taxId) || (/^\d{8}$/.test(it.key) ? it.key : ''), address, tel: pick((x) => x.tel) || (it.found && it.found.tel) || '',
           capital: Math.max(0, ...facts.map((x) => x.capital || 0)), years: yrs == null ? null : yrs, industry: it.industry || '', src: facts.map((x) => x.label), add: first.add, b: bldgOf(address) };
-      }).filter((x) => x.b)).catch((err) => { console.error('同一棟：找名單載不到', err); sameBldgLoad = null; return []; });
+      }).filter((x) => x.b)).catch((err) => { console.error('同一棟：名單池載不到', err); sameBldgLoad = null; return []; });
     }
     return sameBldgLoad;
   }
@@ -8301,7 +8347,7 @@
     const c = x.lead;
     const capOk = !c.capital || (c.capital >= 5e6 && c.capital < 5e8);
     return el('div', { className: 'nearby-row bldg-row' }, [
-      el('span', { className: 'badge badge-ind', textContent: c.src[0] || '找名單' }),
+      el('span', { className: 'badge badge-ind', textContent: c.src[0] || '名單池' }),
       el('button', { className: 'link-btn walkin-name', type: 'button', textContent: `${c.name} ▸`, 'aria-expanded': 'false', title: '看這家的資料（負責人、資本額、做什麼…）', onclick: (e) => toggleWalkInInfo(e.currentTarget, c) }),
       copyDot(c.name, `複製公司名稱 ${c.name}`, `已複製：${c.name}`),
       many >= SAME_BLDG_UNIT_MANY ? el('span', { className: 'badge badge-warn', textContent: `⚠ 可能是登記地址（同號同樓 ${many} 家）`, title: '同一個門牌、同一層登記了很多家，多半是會計師事務所或商務中心，人不一定在這裡' }) : '',
@@ -8315,7 +8361,7 @@
   }
   /** 行事曆那一列底下展開的「同一棟」 */
   function sameBldgPanel(v) {
-    const host = el('div', { className: 'bldg-panel' }, [el('p', { className: 'muted', textContent: '比對同一棟中…（第一次要下載找名單的資料，會久一點）' })]);
+    const host = el('div', { className: 'bldg-panel' }, [el('p', { className: 'muted', textContent: '比對同一棟中…（第一次要下載名單池的資料，會久一點）' })]);
     sameBldgLeads().then((leads) => {
       host.textContent = '';
       const r = pickSameBldg(v, leads);
@@ -8323,7 +8369,7 @@
       const from = visitAddr(v);
       const here = `${r.b.street}${r.b.no}號`;
       const mineN = r.same.filter((x) => x.mine).length;
-      host.append(el('div', { className: 'cal-cap', textContent: `🏢 同一棟（${here}）：${r.same.length ? `名單上 ${mineN} 家、找名單 ${r.same.length - mineN} 家` : '沒有其他可以拜訪的'}` }));
+      host.append(el('div', { className: 'cal-cap', textContent: `🏢 同一棟（${here}）：${r.same.length ? `名單上 ${mineN} 家、名單池 ${r.same.length - mineN} 家` : '沒有其他可以拜訪的'}` }));
       if (r.bldgCount >= 20) host.append(el('p', { className: 'bldg-warn', textContent: `⚠ 這個門牌登記了 ${r.bldgCount} 家，可能是商辦大樓或商務中心；標「可能是登記地址」的人不一定在這裡，先打電話問。` }));
       else if (r.same.length) host.append(el('p', { className: 'muted walkin-tip', textContent: '名單上的先、有電話的先。拜訪完上下樓順路進去，或先打一通「我剛好在你們樓下」。' }));
       r.same.forEach((x) => host.append(sameBldgRow(x, from, r.units)));
@@ -8346,7 +8392,7 @@
     return host;
   }
   /** 行事曆每一列的「🏢 同一棟」：點了在那一列底下展開，再點收起來 */
-  const sameBldgBtn = (x) => el('button', { className: 'btn btn-tiny bldg-btn', type: 'button', textContent: '🏢 同一棟', 'aria-expanded': 'false', title: '同一個門牌（不管幾樓）登記的其他公司，名單上和找名單的都列', onclick: (e) => {
+  const sameBldgBtn = (x) => el('button', { className: 'btn btn-tiny bldg-btn', type: 'button', textContent: '🏢 同一棟', 'aria-expanded': 'false', title: '同一個門牌（不管幾樓）登記的其他公司，名單上和名單池的都列', onclick: (e) => {
     const btn = e.currentTarget; const row = btn.closest('.cal-row');
     const open = row.nextElementSibling && row.nextElementSibling.classList.contains('bldg-panel') ? row.nextElementSibling : null;
     if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
@@ -8561,7 +8607,7 @@
       got.forEach((x) => { if (!x.industry && window.TaxInd && window.TaxInd.codeOf && /^\d{8}$/.test(String(x.taxId || ''))) { const code = window.TaxInd.codeOf(x.taxId); if (code) x.industry = window.TaxInd.nameOf(code) || ''; } });
       got.sort((a, b) => Number(b.sameRoad) - Number(a.sameRoad) || Number(!!b.tel) - Number(!!a.tel) || a.name.localeCompare(b.name, 'zh-Hant'));
       leadsHost.textContent = '';
-      if (!got.length) { leadsHost.append(el('p', { className: 'muted', textContent: `找名單裡沒有在${r.district}、還不在名單上的。` })); return; }
+      if (!got.length) { leadsHost.append(el('p', { className: 'muted', textContent: `名單池裡沒有在${r.district}、還不在名單上的。` })); return; }
       got.forEach((x) => {
         leadsHost.append(el('div', { className: 'nearby-row' }, [
           el('span', { className: 'badge badge-ind', textContent: x.kind }),
@@ -8581,7 +8627,7 @@
       });
     };
     box.onchange = () => { try { localStorage.setItem('nearby-leads', box.checked ? '1' : '0'); } catch (e) { /* 無痕 */ } drawLeads(); };
-    det.append(el('label', { className: 'nearby-leads-toggle' }, [box, ' 連找名單的也列（出進口廠商有電話的、商行；同區、還不在名單上的）']), leadsHost);
+    det.append(el('label', { className: 'nearby-leads-toggle' }, [box, ' 連名單池的也列（出進口廠商有電話的、商行；同區、還不在名單上的）']), leadsHost);
     det.ontoggle = () => { if (det.open) drawRows(); if (det.open && box.checked && !leadsHost.childElementCount) drawLeads(); };
     return det;
   }
@@ -10343,9 +10389,10 @@
       body.append(sec);
     }
 
-    try { photoDetail(body); } catch (e) { console.error('相框', e); }   // 版本 648：詳細頁上方也放一張我的照片
+    try { photoDetail(body); } catch (e) { console.error('相框', e); }   // 版本 649：詳細頁上方也放一張我的照片
     $('#drawer').hidden = false;
     document.body.style.overflow = 'hidden';
+    show3dView($('#drawer .drawer-panel'), 'beach');   // 版本 645：詳細頁右上一扇看得到海的小窗（即時 3D）
     // 打完電話切回來、拜訪準備頁按「記錄拜訪結果」、行事曆／附近順訪按「記錄」：捲到「記錄這通電話」、游標放進去
     // （拜訪表單拿掉了，拜訪也記在這裡）
     if (opts && (opts.log || opts.visit)) {
@@ -11066,6 +11113,23 @@ export default {
 
   /** 瀏覽器空下來再做（沒有 requestIdleCallback 的瀏覽器等 300ms），最多等 2 秒 */
   const afterIdle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(() => fn(), { timeout: 2000 }) : setTimeout(fn, 300));
+  /**
+   * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：同一個 3D 場景的其他鏡頭（street3d.js view）。
+   * direct＝畫布直接鋪在 host 裡（頁首）；不然在 host 裡放一個小窗（.s3d-win，或 cls 指定的，例如頁尾 .s3d-footer 放在最後面）。
+   * 沒有 WebGL、自動化瀏覽器、或 3D 掛掉時什麼都不做，照舊是原本的圖。
+   */
+  function show3dView(host, name, direct, cls) {
+    if (!host || !window.Street3D || !window.Street3D.view) return;
+    try {
+      let box = host;
+      if (!direct) {
+        const k = cls || 's3d-win';
+        box = host.querySelector(`:scope > .${k}`);
+        if (!box) { box = el('div', { className: k }); box.setAttribute('aria-hidden', 'true'); if (cls) host.append(box); else host.prepend(box); }
+      }
+      if (!window.Street3D.view(box, name) && box !== host) box.remove();
+    } catch (e) { console.error('3D 鏡頭', e); }
+  }
   /** 詳細頁開著的是哪一家（關著回 ''） */
   const detailShownId = () => (!$('#drawer').hidden && $('#drawerBody').dataset.id) || '';
   /** 重畫詳細頁但不跳回最上面 */

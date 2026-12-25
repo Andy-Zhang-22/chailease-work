@@ -211,15 +211,16 @@
 
   // 下方字幕：左下角一條，像紀錄片的地點字卡（天氣變了用；版本 600）
   let lt = null;
-  function lowerThird(top, line) {
+  function lowerThird(top, line, extra) {
     if (AUTO() || !document.body) return null;
     if (lt) lt.remove();
-    const d = h('div', `cine-lt${calm() ? ' is-calm' : ''}`);
+    const d = h('div', `cine-lt${calm() ? ' is-calm' : ''}${extra ? ' has-cheer' : ''}`);
     d.setAttribute('aria-hidden', 'true');
     d.append(h('small', '', top), h('b', '', line));
+    if (extra) d.append(h('em', 'cine-cheer', extra));   // 版本 648：一句隨機的鼓勵話，字卡多留幾秒讓他看完
     document.body.append(d);
     lt = d;
-    setTimeout(() => { d.remove(); if (lt === d) lt = null; }, 4200);
+    setTimeout(() => { d.remove(); if (lt === d) lt = null; }, extra ? 7600 : 4200);
     return d;
   }
 
