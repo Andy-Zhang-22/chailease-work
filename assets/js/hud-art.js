@@ -99,7 +99,10 @@ ${palm(1130, 176, 118, -26, 1, '#2bb37a')}`;
 </style>`.replace(/\n/g, '');
   const MOVE = { sun: '', ball: 'a-roll', pop: 'a-bob', shades: 'a-tilt', drink: 'a-bob', flamingo: 'a-bob', surf: 'a-tilt', umbrella: 'a-um', island: '' };
   const box = (w, h, inner, extra) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" ${extra || ''}>${ANIM}${inner}</svg>`;
-  const moving = (k) => `<g class="${MOVE[k] || ''}">${STICKERS[k]}</g>`;
+  // 版本 636：有寫實畫法的貼紙（real-art.js）就用那張圖，動態 class 照舊
+  const REAL = typeof window !== 'undefined' && window.Film && window.Film.real ? window.Film : null;
+  const art = (k) => (REAL && REAL.sticker(k)) || STICKERS[k];
+  const moving = (k) => `<g class="${MOVE[k] || ''}">${art(k)}</g>`;
   const sticker = (k) => box(64, 64, moving(k));
   const at = (k, x, y, s, rot) => `<g transform="translate(${x} ${y}) scale(${s})${rot ? ` rotate(${rot} 32 32)` : ''}">${moving(k)}</g>`;
   // 白色剪影的棕櫚樹（頁首用，疊在夕陽漸層上）
@@ -115,9 +118,9 @@ ${palm(1130, 176, 118, -26, 1, '#2bb37a')}`;
   // 分頁列右邊：一小排探出來的東西
   const tabs = box(220, 48, `${at('island', 150, 4, 0.72)}${at('flamingo', 96, 10, 0.6)}${at('ball', 58, 22, 0.42, -12)}<g ${O}><path d="M206,48 a16,16 0 0 0 -32,0" fill="#ffd978" transform="translate(12 0)"/></g>`);
   // 詳細頁最上面：一條迷你夕陽海景
-  const strip = box(360, 48, `<defs><clipPath id="c"><rect x="2" y="2" width="356" height="44"/></clipPath></defs><g clip-path="url(#c)"><rect width="360" height="16" fill="#ffd0e4"/><rect y="16" width="360" height="12" fill="#ffc2a6"/><rect y="28" width="360" height="8" fill="#ffd978"/><circle cx="118" cy="36" r="19" fill="#ff8a3c" stroke="${INK}" stroke-width="3"/><rect y="34" width="360" height="14" fill="#22bdb6" stroke="${INK}" stroke-width="3"/><g class="a-wv" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M40,42 q6,-4 12,0 t12,0 M150,41 q6,-4 12,0 t12,0 M286,42 q6,-4 12,0 t12,0"/></g><g class="a-sail2" ${O}><path d="M196,36 l22,0 l-5,7 h-12Z" fill="#ff5c98"/><path d="M207,36 V14 l14,18Z" fill="#fff"/></g><path d="M236,48 q40,-18 124,-6 V48Z" fill="#ffe6b3" stroke="${INK}" stroke-width="3"/>${palm(318, 44, 30, -8, 0.36, '#2bb37a')}${palm(26, 50, 34, 8, 0.4, '#17a08f')}<g class="a-fly" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"><path d="M60,10 q4,-4 8,0 q4,-4 8,0 M250,8 q3,-3 6,0 q3,-3 6,0"/></g></g><rect x="1.500" y="1.500" width="357" height="45" fill="none" stroke="${INK}" stroke-width="3"/>`);
+  const strip = REAL ? box(360, 48, REAL.panel('strip')) : box(360, 48, `<defs><clipPath id="c"><rect x="2" y="2" width="356" height="44"/></clipPath></defs><g clip-path="url(#c)"><rect width="360" height="16" fill="#ffd0e4"/><rect y="16" width="360" height="12" fill="#ffc2a6"/><rect y="28" width="360" height="8" fill="#ffd978"/><circle cx="118" cy="36" r="19" fill="#ff8a3c" stroke="${INK}" stroke-width="3"/><rect y="34" width="360" height="14" fill="#22bdb6" stroke="${INK}" stroke-width="3"/><g class="a-wv" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M40,42 q6,-4 12,0 t12,0 M150,41 q6,-4 12,0 t12,0 M286,42 q6,-4 12,0 t12,0"/></g><g class="a-sail2" ${O}><path d="M196,36 l22,0 l-5,7 h-12Z" fill="#ff5c98"/><path d="M207,36 V14 l14,18Z" fill="#fff"/></g><path d="M236,48 q40,-18 124,-6 V48Z" fill="#ffe6b3" stroke="${INK}" stroke-width="3"/>${palm(318, 44, 30, -8, 0.36, '#2bb37a')}${palm(26, 50, 34, 8, 0.4, '#17a08f')}<g class="a-fly" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"><path d="M60,10 q4,-4 8,0 q4,-4 8,0 M250,8 q3,-3 6,0 q3,-3 6,0"/></g></g><rect x="1.500" y="1.500" width="357" height="45" fill="none" stroke="${INK}" stroke-width="3"/>`);
   // 每一頁最底下：一整條海灘
-  const footer = box(1120, 120, `<circle cx="560" cy="92" r="52" fill="#ffd978" stroke="${INK}" stroke-width="4"/><g fill="#ffa24a"><rect x="500" y="62" width="120" height="5"/><rect x="496" y="76" width="128" height="6"/></g>${face(560, 52)}
+  const footer = REAL ? box(1120, 120, REAL.panel('footer')) : box(1120, 120, `<circle cx="560" cy="92" r="52" fill="#ffd978" stroke="${INK}" stroke-width="4"/><g fill="#ffa24a"><rect x="500" y="62" width="120" height="5"/><rect x="496" y="76" width="128" height="6"/></g>${face(560, 52)}
 <path class="a-drift" d="M300,34 q8,-20 28,-10 q16,-14 30,2 q20,-2 18,14 h-84 q-6,-4 8,-6Z" fill="#fff" ${O}/><path class="a-drift" style="animation-duration:31s;animation-direction:alternate-reverse" d="M760,26 q6,-14 20,-8 q12,-10 22,2 q14,-2 12,10 h-60 q-4,-2 6,-4Z" fill="#fff" ${O}/>
 <rect x="-10" y="84" width="1140" height="22" fill="#22bdb6" stroke="${INK}" stroke-width="4"/><g class="a-wv" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"><path d="M90,96 q10,-7 20,0 t20,0 M360,95 q10,-7 20,0 t20,0 M660,96 q10,-7 20,0 t20,0 M930,95 q10,-7 20,0 t20,0"/></g>
 <g class="a-sail" ${O}><path d="M426,84 h44 l-9,12 h-26Z" fill="#ff5c98"/><path d="M448,84 V50 l22,28Z" fill="#fff"/><path d="M448,84 V56 l-16,22Z" fill="#ffd978"/></g>
@@ -144,9 +147,9 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     return `<g class="fx-sway" style="transform-origin:${x}px ${by}px">${o}</g>`;
   };
   const softWave = (y, c) => `<path class="a-wv" d="M-10,${y} q7,-6 14,0 t14,0 t14,0 t14,0 t14,0 t14,0" fill="none" stroke="${c || TL}" stroke-width="3" stroke-linecap="round"/>`;
-  const card1 = box(64, 64, `<path d="M18,62 q22,-12 48,-2 V66 H18Z" fill="${YL}" ${L}/>${softPalm(46, 58, 36, -8, 0.62)}${softWave(61)}`);
-  const card2 = box(64, 64, `<g class="a-spin" style="transform-origin:40px 42px" stroke="${YL}" stroke-width="3.5" stroke-linecap="round"><path d="M40,16 v7 M40,61 v7 M14,42 h7 M59,42 h7 M22,24 l5,5 M53,55 l5,5 M58,24 l-5,5 M22,60 l5,-5"/></g><circle cx="40" cy="42" r="13" fill="${YL}" ${L}/>${softWave(58, PK)}${softWave(63)}`);
-  const card3 = box(64, 64, `<g class="a-bob"><path d="M24,48 h30 l-7,9 h-17Z" fill="${PK}" ${L}/><path d="M39,48 V20 l16,22Z" fill="#fff" ${L}/><path d="M39,48 V26 l-11,16Z" fill="${PL}" ${L}/></g>${softWave(59)}${softWave(64, PL)}`);
+  const card1 = REAL ? box(64, 64, `<g opacity=".5"><g class="${MOVE.island || ''}">${art('island')}</g></g>`) : box(64, 64, `<path d="M18,62 q22,-12 48,-2 V66 H18Z" fill="${YL}" ${L}/>${softPalm(46, 58, 36, -8, 0.62)}${softWave(61)}`);
+  const card2 = REAL ? box(64, 64, `<g opacity=".5"><g class="${MOVE.sun || ''}">${art('sun')}</g></g>`) : box(64, 64, `<g class="a-spin" style="transform-origin:40px 42px" stroke="${YL}" stroke-width="3.5" stroke-linecap="round"><path d="M40,16 v7 M40,61 v7 M14,42 h7 M59,42 h7 M22,24 l5,5 M53,55 l5,5 M58,24 l-5,5 M22,60 l5,-5"/></g><circle cx="40" cy="42" r="13" fill="${YL}" ${L}/>${softWave(58, PK)}${softWave(63)}`);
+  const card3 = REAL ? box(64, 64, `<g opacity=".5"><g class="${MOVE.umbrella || ''}">${art('umbrella')}</g></g>`) : box(64, 64, `<g class="a-bob"><path d="M24,48 h30 l-7,9 h-17Z" fill="${PK}" ${L}/><path d="M39,48 V20 l16,22Z" fill="#fff" ${L}/><path d="M39,48 V26 l-11,16Z" fill="${PL}" ${L}/></g>${softWave(59)}${softWave(64, PL)}`);
   const drawer = box(220, 200, `<g opacity=".72"><circle cx="70" cy="150" r="40" fill="${YL}" ${L}/><g class="a-fly" fill="none" stroke="${LN}" stroke-width="2.5" stroke-linecap="round"><path d="M40,60 q6,-6 12,0 q6,-6 12,0 M76,84 q5,-5 10,0 q5,-5 10,0 M20,96 q4,-4 8,0 q4,-4 8,0"/></g><path class="a-drift" d="M96,44 q6,-16 22,-8 q12,-10 22,2 q16,-2 14,12 h-64 q-4,-4 6,-6Z" fill="#fff" ${L}/><path d="M60,196 q70,-30 170,-6 V204 H60Z" fill="${YL}" ${L}/>${softPalm(168, 188, 124, -22, 1.5)}${softPalm(120, 192, 70, 12, 0.9)}<g transform="translate(0 0)">${softWave(184)}</g><g transform="translate(-40 10)">${softWave(184, PK)}</g></g>`);
   /*
    * 載入中：一條會跑的公路（車子在開、輪子轉、路面與棕櫚樹往後跑、排氣一朵一朵）。
@@ -161,8 +164,8 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
   const loadSun = sv(40, 40, `<g stroke="#ff8a3c" stroke-width="3" stroke-linecap="round"><path d="M20,2 v6 M20,32 v6 M2,20 h6 M32,20 h6 M7,7 l4,4 M29,29 l4,4 M33,7 l-4,4 M7,33 l4,-4"/></g><circle cx="20" cy="20" r="10" fill="#ffd978" stroke="${INK}" stroke-width="2.5"/>`);
   const loadFar = sv(180, 64, [30, 120].map((x, i) => palm(x, 50, 30 + (i % 2) * 8, i % 2 ? -6 : 7, 0.34, i % 2 ? '#2bb37a' : '#17a08f').replace('class="fx-sway"', '')).join(''));
   const loadDash = sv(48, 64, '<circle cx="14" cy="56" r="2" fill="#d6336c"/><circle cx="30" cy="56" r="2" fill="#d6336c"/>');
-  const loadCar = sv(104, 34, `<g transform="translate(-129 -19)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M132,50 L143,36 L168,33 L179,22 L206,22 L203,33 L224,36 L230,50Z" fill="#ff5c98"/><path d="M181,24 L202,24 L199,33 L172,33Z" fill="#c9ecff"/></g>`);
-  const loadWheel = sv(16, 16, `<circle cx="8" cy="8" r="7.500" fill="${INK}"/><circle cx="8" cy="8" r="3" fill="#e6dff5"/><path d="M2,8 h12 M8,2 v12" stroke="#e6dff5" stroke-width="1.5"/>`);
+  const loadCar = REAL ? REAL.carBody() : sv(104, 34, `<g transform="translate(-129 -19)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M132,50 L143,36 L168,33 L179,22 L206,22 L203,33 L224,36 L230,50Z" fill="#ff5c98"/><path d="M181,24 L202,24 L199,33 L172,33Z" fill="#c9ecff"/></g>`);
+  const loadWheel = REAL ? REAL.wheel() : sv(16, 16, `<circle cx="8" cy="8" r="7.500" fill="${INK}"/><circle cx="8" cy="8" r="3" fill="#e6dff5"/><path d="M2,8 h12 M8,2 v12" stroke="#e6dff5" stroke-width="1.5"/>`);
   const loadPuff = sv(12, 12, `<circle cx="6" cy="6" r="5" fill="#fff" stroke="${INK}" stroke-width="1.5"/>`);
   function loadScene() {
     const d = document.createElement('div');
@@ -179,7 +182,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
   // 沿著「今天要打」外框上緣開的小車
   // 輪子轉、車身抖是這張圖自己裡面的動畫（MINI_ANIM）；詳細頁打開時要整段拿掉（版本 629，見下面 syncStill）
   const MINI_ANIM = `<style>${AUTO ? '*{animation:none!important}' : ''}.w{animation:mw .5s linear infinite}@keyframes mw{to{transform:rotate(360deg)}}.c{animation:mc .25s ease-in-out infinite alternate}@keyframes mc{to{transform:translateY(-1px)}}</style>`;
-  const mini = box(46, 22, `${MINI_ANIM}<g class="c" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"><path d="M2,16 L8,9 L20,7 L25,2 L37,2 L36,7 L43,9 L45,16Z" fill="#ff5c98"/><path d="M26,3.500 L35,3.500 L34,7 L22,7Z" fill="#c9ecff"/></g><g class="w" style="transform-origin:12px 17px"><circle cx="12" cy="17" r="4" fill="${INK}"/><path d="M9,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g><g class="w" style="transform-origin:35px 17px"><circle cx="35" cy="17" r="4" fill="${INK}"/><path d="M32,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g>`);
+  const mini = REAL ? box(46, 22, `${MINI_ANIM}<g class="c">${REAL.car(46, 22)}</g>`) : box(46, 22, `${MINI_ANIM}<g class="c" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"><path d="M2,16 L8,9 L20,7 L25,2 L37,2 L36,7 L43,9 L45,16Z" fill="#ff5c98"/><path d="M26,3.500 L35,3.500 L34,7 L22,7Z" fill="#c9ecff"/></g><g class="w" style="transform-origin:12px 17px"><circle cx="12" cy="17" r="4" fill="${INK}"/><path d="M9,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g><g class="w" style="transform-origin:35px 17px"><circle cx="35" cy="17" r="4" fill="${INK}"/><path d="M32,17 h6" stroke="#e6dff5" stroke-width="1.4"/></g>`);
   /*
    * 節日佈景（版本 581，使用者 2026/12/19「我想再加特效跟外觀」→ 七項「其他做」）：接近聖誕節、跨年、農曆過年時，
    * 頁首下緣掛一整排應景的垂飾（燈串與星星、三角旗、燈籠與梅花），一樣亮底、自己畫的。日期到了自動換、過了自動收。
@@ -317,7 +320,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     night: FILM ? FILM.night : svg('430 0 390 220', night),
     beach: FILM ? FILM.beach : svg('800 0 400 220', beach),
     stickers: Object.keys(STICKERS),
-    sticker: (k) => (STICKERS[k] ? (INKED[k] || (INKED[k] = `data:image/svg+xml,${encodeURIComponent(inked(sv(64, 64, STICKERS[k])))}`)) : ''),   // 貼紙簿用：不會動的那張
+    sticker: (k) => (STICKERS[k] ? (INKED[k] || (INKED[k] = `data:image/svg+xml,${encodeURIComponent(inked(sv(64, 64, art(k))))}`)) : ''),   // 貼紙簿用：不會動的那張
     seasonOf, season: seasonKey,
   };
 })();
