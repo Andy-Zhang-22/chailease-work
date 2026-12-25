@@ -1,0 +1,52 @@
+// 版本 659：特效與換頁的分層（薄霧、光暈、微塵、門滑開）、跳島寫實海景、標題筆觸字、開工卡的寫實天空、載入影片播不了時放靜態圖
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const ROOT = path.join(__dirname, '..', '..'); const PORT = 9874;
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4' };
+const srv = http.createServer((rq, rs) => { const f = path.join(ROOT, rq.url === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0])); fs.readFile(f, (e, b) => { if (e) { rs.writeHead(404); return rs.end(); } rs.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); rs.end(b); }); }).listen(PORT);
+let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) fail += 1; };
+(async () => {
+  const br = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
+  const ctx = await br.newContext({ viewport: { width: 393, height: 852 } });
+  await ctx.addInitScript('window.__forceRitual=false; window.__forceDepth=true; window.__forceFilm=true; window.__tod=0.5;');
+  await ctx.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' }));
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+  await pg.goto(`http://localhost:${PORT}/index.html`); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
+  await pg.evaluate(async () => { await window.Store.saveRecords([{ id: 'd1', source: 'A.csv', company: '測試分層有限公司', aliases: [], taxId: '30000001', phoneRaw: '02-2222-3333', phones: [{ digits: '0222223333', ext: '', note: '' }], notesRaw: '', timeline: [], outcome: 'new', nextDate: '', updatedAt: 1 }]); localStorage.setItem('registry-auto', '0'); localStorage.setItem('daily-feed-auto', '0'); });
+  await pg.reload(); await pg.waitForSelector('.isle-map', { timeout: 15000 }); await pg.waitForTimeout(600);
+  // 分層
+  const d = await pg.evaluate(() => { const h = document.createElement('div'); h.style.cssText = 'position:fixed;left:0;top:0;width:300px;height:200px'; document.body.append(h); const a = window.Depth.layer(h, 'gold'); const again = window.Depth.layer(h, 'gold'); const r = { ok: !!a, once: again === null, layers: h.querySelectorAll('.dp-l').length, fog: h.querySelectorAll('.dp-fog').length, bloom: h.querySelectorAll('.dp-bloom').length, dust: h.querySelectorAll('.dp-near b').length, pe: getComputedStyle(a).pointerEvents, anim: getComputedStyle(h.querySelector('.dp-near b')).animationName }; h.remove(); return r; });
+  chk(d.ok && d.once && d.layers === 3 && d.fog === 2 && d.bloom === 1 && d.dust === 14 && d.pe === 'none' && d.anim === 'dp-dust', `特效分層：遠霧、中光暈、近微塵各一層、不擋點擊 ${JSON.stringify(d)}`);
+  const src = fs.readFileSync(path.join(ROOT, 'assets/js/cinema.js'), 'utf8');
+  chk((src.match(/Depth\.layer\(/g) || []).length === 3, '字卡、頁首煙火、開工收工三種特效都疊上分層');
+  // 換頁：門滑開
+  const door = await pg.evaluate(async () => { const first = window.Depth.door(); const second = window.Depth.door(); const el = document.querySelector('.dp-door'); const r = { first, second, leaves: el ? el.querySelectorAll('.dp-leaf').length : 0, push: document.documentElement.classList.contains('dp-push'), bg: el ? getComputedStyle(el.querySelector('.dp-leaf')).backgroundImage.slice(0, 30) : '' }; await new Promise((x) => setTimeout(x, 1000)); r.gone = !document.querySelector('.dp-door') && !document.documentElement.classList.contains('dp-push'); return r; });
+  chk(door.first === false && door.second === true && door.leaves === 2 && door.push && door.gone, `換頁：剛開那次不放，之後兩扇門滑開、內容往前推，不到一秒收掉 ${JSON.stringify(door)}`);
+  chk(/Depth\.door\(\)/.test(fs.readFileSync(path.join(ROOT, 'assets/js/effects.js'), 'utf8')), '換分頁時會叫門滑開');
+  // 跳島：寫實海景
+  const isle = await pg.evaluate(() => { const r = document.querySelector('.isle-row-art'); const is = [...r.querySelectorAll('.isle.is-real')]; return { sea: r.classList.contains('is-sea'), bg: r.style.backgroundImage, n: is.length, img: is[0] ? is[0].style.backgroundImage : '', h: r.clientHeight, svg: is.some((x) => /svg\+xml/.test(x.style.backgroundImage) && !/isle-[ab]-/.test(x.style.backgroundImage)) }; });
+  chk(isle.sea && /isle-sea-dusk\.webp/.test(isle.bg) && isle.n === 18 && /isle-[ab]-dusk\.webp/.test(isle.img) && isle.h >= 90 && !isle.svg, `跳島是一整條寫實海景（黃昏那張）、18 座島 ${JSON.stringify(isle).slice(0, 200)}`);
+  for (const f of ['isle-sea-day', 'isle-sea-dusk', 'isle-sea-night', 'isle-a-day', 'isle-b-day', 'isle-a-dusk', 'isle-b-dusk', 'isle-a-night', 'isle-b-night']) chk(fs.existsSync(path.join(ROOT, 'assets/img/real', `${f}.webp`)), `圖檔在：${f}.webp`);
+  // 標題筆觸字、開工卡的天空
+  const css = await pg.evaluate(() => { const h = document.createElement('h3'); document.body.append(h); const ff = getComputedStyle(h).fontFamily; h.remove(); const s = document.createElement('div'); s.className = 'rt-sky'; document.body.append(s); const bg = getComputedStyle(s).backgroundImage; const sun = document.createElement('i'); sun.className = 'rt-sun'; s.append(sun); const bw = getComputedStyle(sun).borderTopWidth; s.remove(); const b = document.querySelector('.brand h1'); const c = document.querySelector('.card-name, .card h3'); return { ff, bg, bw, h1: getComputedStyle(b).fontFamily }; });
+  chk(/LXGW WenKai TC/.test(css.ff) && /Noto/.test(css.ff), `區塊標題用筆觸楷體、載不到有原本的字墊著：${css.ff.slice(0, 60)}`);
+  chk(/pano\/day-back\.webp/.test(css.bg) && css.bw === '0px', '開工卡上面是分層圖的海上天空、太陽沒有粗框');
+  // 載入影片播不了 → 放同一段的靜態圖，不退回卡通藏寶圖
+  const hs = fs.readFileSync(path.join(ROOT, 'assets/js/hud-art.js'), 'utf8');
+  chk(/im\.src = DRIVE_POSTER/.test(hs) && /v\.replaceWith\(im\)/.test(hs), '載入影片播不了時換成靜態的寫實圖');
+  // 版本 659：超跑與小劇情開回大道；大相框拿掉、照片從頁首那格進去
+  const road = await pg.evaluate(() => { const r = document.querySelector('.sfilm'); if (!r) return null; const car = r.querySelector('.sf-lane.a .sf-car'); return { lanes: r.querySelectorAll('.sf-lane').length, ev: [...r.querySelectorAll('.sf-ev')].map((e) => e.className.replace('sf-ev ', '').split(' ')[0]).join(','), bg: getComputedStyle(car).backgroundImage, cw: r.style.getPropertyValue('--cw'), pe: getComputedStyle(r).pointerEvents }; });
+  chk(road && road.lanes === 2 && road.ev === 'boat,gulls,balloon,plane,shoot' && /pano\/car\.webp/.test(road.bg) && parseFloat(road.cw) > 40 && road.pe === 'none', `大道有兩線道的超跑與帆船、海鷗、熱氣球、飛機雲、流星 ${JSON.stringify(road)}`);
+  const go = await pg.evaluate(async () => { for (let i = 0; i < 60; i++) { if (document.querySelector('.sf-lane.go')) return true; await new Promise((x) => setTimeout(x, 250)); } return false; });
+  chk(go, '開頁十幾秒內就有車開過去');
+  for (const f of ['car', 'life-boat', 'life-gulls', 'life-balloon']) chk(fs.existsSync(path.join(ROOT, 'assets/img/real/pano', `${f}.webp`)), `圖檔在：pano/${f}.webp`);
+  const ph = await pg.evaluate(async () => { const m = document.querySelector('.topbar .brand-mark'); const r = { frame: !!document.querySelector('#photoFrame'), role: m.getAttribute('role'), can: m.classList.contains('can-photo'), label: m.getAttribute('aria-label') }; m.click(); await new Promise((x) => setTimeout(x, 400)); r.editor = !document.querySelector('#editor').hidden && !!document.querySelector('#editorBody .pf-add'); return r; });
+  chk(!ph.frame && ph.role === 'button' && ph.can && ph.label === '放你的照片' && ph.editor, `名單頁沒有大相框；還沒放照片時點頁首那格就開加照片 ${JSON.stringify(ph)}`);
+  for (const f of ['wx-cloud-day', 'wx-cloud-dusk', 'wx-cloud-night', 'wx-rain-day', 'wx-rain-dusk', 'wx-rain-night', 'wx-streak']) chk(fs.existsSync(path.join(ROOT, 'assets/img/real/pano', `${f}.webp`)), `圖檔在：pano/${f}.webp`);
+  const wx = await pg.evaluate(async () => { const v = document.querySelector('.sf-still-sky'); if (!v) return null; const r = {}; for (const w of ['cloud', 'rain']) { document.documentElement.dataset.weather = w; r[w] = getComputedStyle(v, '::before').backgroundImage; } r.streak = getComputedStyle(v, '::after').backgroundImage; delete document.documentElement.dataset.weather; return r; });
+  chk(wx && /wx-cloud-dusk\.webp/.test(wx.cloud) && /wx-rain-dusk\.webp/.test(wx.rain) && /wx-streak\.webp/.test(wx.streak), `頁首多雲、下雨疊的是畫好的雲圖與雨絲（黃昏那組） ${JSON.stringify(wx).slice(0, 160)}`);
+  chk(!errs.length, `沒有錯誤 ${errs.join(' | ')}`);
+  await br.close(); srv.close();
+  console.log(fail ? `${fail} 項失敗` : '全部通過'); process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

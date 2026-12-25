@@ -1,5 +1,5 @@
 /*
- * 把全台 368 個鄉鎮市區的界線壓成一個小檔（assets/data/towns.json），給天氣在裝置上自己對「你在哪個縣市哪一區」（weather.js，版本 659）。
+ * 把全台 368 個鄉鎮市區的界線壓成一個小檔（assets/data/towns.json），給天氣在裝置上自己對「你在哪個縣市哪一區」（weather.js，版本 660）。
  *
  * 來源：npm 套件 taiwan-atlas（MIT；裡面是內政部國土測繪中心的鄉鎮市區界線，已轉成 TopoJSON）的 towns-10t.json。
  * 用法：npm pack taiwan-atlas && tar xzf taiwan-atlas-*.tgz && node tools/build-towns.mjs package/towns-10t.json

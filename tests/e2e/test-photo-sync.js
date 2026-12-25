@@ -29,14 +29,14 @@ const cloud = new Map(); let seq = 0;   // 假的雲端硬碟：fileId → { pid
     });
     const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
     await pg.goto(`http://localhost:${PORT}/index.html`); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
-    await pg.waitForSelector('#photoFrame .pf-frame');
+    await pg.waitForSelector('.topbar .brand-mark[role="button"]');
     return { ctx, pg, errs };
   };
   const mk = async (pg, n) => Promise.all(Array.from({ length: n }, (_, i) => pg.evaluate((k) => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d'); g.fillStyle = `hsl(${k * 70},70%,55%)`; g.fillRect(0, 0, 600, 800); return c.toDataURL('image/png').split(',')[1]; }, i)))
     .then((a) => a.map((b, i) => ({ name: `p${i}.png`, mimeType: 'image/png', buffer: Buffer.from(b, 'base64') })));
   const count = (pg) => pg.evaluate(async () => ((await window.Store.getMeta('my-photos')) || []).length);
   const A = await device();
-  await A.pg.click('#photoFrame .pf-frame');
+  await A.pg.evaluate(() => { document.querySelector('.topbar .brand-mark').click(); const b = document.querySelector('#photoBig .pb-manage'); if (b) b.click(); }) /* 版本 659：大相框拿掉，從頁首那格進去 */;
   await A.pg.setInputFiles('#editorBody input[type=file]', await mk(A.pg, 3));
   await A.pg.waitForFunction(() => document.querySelectorAll('#editorBody .pf-thumb').length === 3, null, { timeout: 20000 });
   await A.pg.evaluate(() => window.syncPhotos());
@@ -44,12 +44,12 @@ const cloud = new Map(); let seq = 0;   // 假的雲端硬碟：fileId → { pid
   const B = await device();
   const r = await B.pg.evaluate(() => window.syncPhotos());
   const nb = await count(B.pg);
-  const cap = await B.pg.evaluate(() => document.querySelector('#photoFrame .pf-cap').textContent);
+  const cap = await B.pg.evaluate(() => document.querySelector('.topbar .brand-mark').title);
   chk(nb === 3 && r && /3 張/.test(cap), `手機打開同步後也有 3 張（開網站時的同步就會抓下來）：${nb} ${JSON.stringify(r)} ${cap}`);
   await B.pg.evaluate(() => window.syncPhotos());
   chk(cloud.size === 3 && (await count(B.pg)) === 3, `再同步一次不會重複：雲端 ${cloud.size}`);
   // 手機刪一張 → 雲端刪掉 → 電腦同步後也拿掉
-  await B.pg.click('#photoFrame .pf-frame');
+  await B.pg.evaluate(() => { document.querySelector('.topbar .brand-mark').click(); const b = document.querySelector('#photoBig .pb-manage'); if (b) b.click(); }) /* 版本 659：大相框拿掉，從頁首那格進去 */;
   await B.pg.waitForSelector('#editorBody .pf-thumb');
   await B.pg.click('#editorBody .pf-thumb .pf-del');
   await B.pg.waitForFunction(() => document.querySelectorAll('#editorBody .pf-thumb').length === 2);
@@ -58,7 +58,7 @@ const cloud = new Map(); let seq = 0;   // 假的雲端硬碟：fileId → { pid
   await A.pg.evaluate(() => window.syncPhotos());
   chk((await count(A.pg)) === 2, `電腦同步後也剩 2 張：${await count(A.pg)}`);
   // 版本 644：一次傳很多張時，中間某張失敗不會讓後面的都不傳；下一輪會補上
-  if (await A.pg.evaluate(() => document.querySelector('#editor').hidden)) await A.pg.click('#photoFrame .pf-frame');
+  if (await A.pg.evaluate(() => document.querySelector('#editor').hidden)) await A.pg.evaluate(() => { document.querySelector('.topbar .brand-mark').click(); const b = document.querySelector('#photoBig .pb-manage'); if (b) b.click(); }) /* 版本 659：大相框拿掉，從頁首那格進去 */;
   await A.pg.setInputFiles('#editorBody input[type=file]', await mk(A.pg, 5));
   await A.pg.waitForFunction(() => document.querySelectorAll('#editorBody .pf-thumb').length === 7, null, { timeout: 20000 });
   await A.pg.evaluate(() => { window.__failNext = 1; });

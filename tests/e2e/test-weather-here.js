@@ -42,7 +42,7 @@ const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index
  const after=await A.pg.evaluate(()=>localStorage.getItem('weather-now'));
  chk(!/timeout/.test(after||''), `點了重新要位置：舊的「沒拿到」記錄清掉：${after}`);
  // 版本 658：點小標 → 可以自己選一區（只記區名），小標跟著變；選「用手機定位」就清掉
-// 版本 659：全台都對得出縣市＋區（界線檔在裝置上比對）；舊記錄沒有縣市就作廢；頁首不擠到右邊的按鈕
+// 版本 660：全台都對得出縣市＋區（界線檔在裝置上比對）；舊記錄沒有縣市就作廢；頁首不擠到右邊的按鈕
  const tw=await A.pg.evaluate(async()=>[await window.Weather.townOf(25.012,121.46), await window.Weather.townOf(22.6273,120.3014), await window.Weather.townOf(23.973,121.601), await window.Weather.townOf(23.57,119.58), await window.Weather.townOf(24.43,118.32), await window.Weather.townOf(23.0,122.5)]);
  chk(tw[0]==='新北市板橋區' && /^高雄市/.test(tw[1]) && tw[2]==='花蓮縣花蓮市' && tw[3]==='澎湖縣馬公市' && /^金門縣/.test(tw[4]) && tw[5]==='', `全台對得出縣市＋區，外海不亂猜：${tw.join('／')}`);
  await A.pg.evaluate(async()=>{ localStorage.setItem('weather-now', JSON.stringify({ at:Date.now(), kind:'rain', near:true, area:'高雄市那瑪夏區', temp:12 })); await window.Weather.refresh(); });
