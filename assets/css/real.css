@@ -225,6 +225,7 @@ html.has-3d-sky .topbar > .sf-still { position: absolute !important; }
  */
 @media (max-width: 430px) {
   .topbar .brand { gap: 8px; }
+  .topbar .brand > div { min-width: max-content; }   /* 名稱那塊不准比字窄（不同字型寬度差一兩 px 也不會被切） */
   .topbar .brand h1 { overflow: visible; text-overflow: clip; letter-spacing: 0; font-size: clamp(12.5px, calc(3.25vw + 2px), 16px); }
   .topbar .topbar-actions { gap: 4px; }
   .topbar .topbar-actions #btnImport { padding: 7px 10px; font-size: 14px; }
@@ -234,6 +235,7 @@ html.has-3d-sky .topbar > .sf-still { position: absolute !important; }
   .topbar .brand-mark, .topbar .brand-mark.has-photo { width: 36px; height: 36px; }
   .topbar { padding-left: 12px; padding-right: 12px; column-gap: 6px; }
   .topbar .topbar-actions { gap: 2px; }
+  .topbar .brand h1 { letter-spacing: -.01em; }
   .topbar .topbar-actions #btnImport { padding: 7px 7px; font-size: 13.5px; }
   .topbar .topbar-actions #btnMenu, .topbar .topbar-actions #btnSync { padding: 7px 6px; }
 }
