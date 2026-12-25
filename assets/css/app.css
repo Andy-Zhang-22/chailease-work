@@ -2153,6 +2153,10 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .wx-setup select { flex: 1 1 130px; min-height: 36px; padding: 4px 8px; border: 1px solid #c9a96a; border-radius: 8px; background: #fff; color: #2a1750; font: inherit; font-size: 16px; }
 .wx-setup .wx-geo { background: #b0155a; }
 .wx-setup .wx-dry { background: #1f6f8b; }
+.wx-setup .wx-key { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(42, 23, 80, .25); }
+.wx-setup .wx-key p { flex: 1 1 100%; margin: 0; font-size: 12.5px; }
+.wx-setup .wx-key input { flex: 1 1 140px; min-width: 0; padding: 7px 9px; border: 1.5px solid #c9b27a; border-radius: 9px; font: inherit; font-size: 13px; background: #fff; }
+.wx-setup .wx-key .wx-key-x { background: none; color: #6b5a8a; text-decoration: underline; padding: 6px 4px; }
 .wx-help button { padding: 6px 16px; border: 0; border-radius: 8px; background: #2a1750; color: #fff6dd; font: inherit; font-weight: 800; cursor: pointer; }
 @media print { .cine-lt, .fx-combo, .wx-here, .wx-help { display: none !important; } }
 
