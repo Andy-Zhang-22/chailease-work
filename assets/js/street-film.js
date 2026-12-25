@@ -34,13 +34,15 @@
     const root = el('sfilm street3d'); root.setAttribute('aria-hidden', 'true');
     const L = {};
     const layer = (k, depth) => { const e = el(`sf-l sf-${k}`); e.dataset.depth = depth; L[k] = e; root.append(e); return e; };
-    layer('back', 0.15); layer('glint1', 0.15); layer('glint2', 0.15); layer('fog', 0.25); layer('mid', 0.45);
+    layer('back', 0.15); layer('glint1', 0.15); layer('glint2', 0.15); L.life = el('sf-l sf-life', ['boat', 'gulls', 'balloon', 'plane', 'shoot'].map((k) => el(`sf-ev ${k}`))); L.life.dataset.depth = 0.2; root.append(L.life);
+    layer('fog', 0.25); layer('mid', 0.45);
     const glow = layer('glow', 0.45);
     const bill = el('sf-bill', [el('sf-post'), el('sf-post r'), el('sf-board', [document.createElement('img'), el('sf-sheen')])]);
     bill.querySelector('img').alt = ''; bill.querySelector('img').decoding = 'async';
     L.billWrap = el('sf-l sf-billwrap', [bill]); L.billWrap.dataset.depth = 0.5; root.append(L.billWrap);
     L.signs = el('sf-l sf-signs'); L.signs.dataset.depth = 0.55; root.append(L.signs);
     layer('near', 0.8);
+    L.road = el('sf-l sf-road', [el('sf-lane a', [el('sf-car')]), el('sf-lane b', [el('sf-car')])]); L.road.dataset.depth = 0.85; root.append(L.road);
     L.heroes = el('sf-l sf-heroes', [el('sf-hero a'), el('sf-hero b')]); L.heroes.dataset.depth = 0.65; root.append(L.heroes);
     const dust = el('sf-l sf-dust'); for (let i = 0; i < 14; i += 1) { const s = document.createElement('i'); s.style.setProperty('--x', `${(i * 37 + 11) % 100}%`); s.style.setProperty('--y', `${(i * 53 + 7) % 90}%`); s.style.setProperty('--d', `${9 + (i * 7) % 11}s`); s.style.setProperty('--dl', `${-(i * 1.7)}s`); dust.append(s); }
     L.dust = dust; dust.dataset.depth = 0.9; root.append(dust);
@@ -69,6 +71,43 @@
     const p = META.midW / META.h * h;
     F.root.style.setProperty('--p', `${p}px`);
     F.root.style.setProperty('--hero', `${META.heroW / META.h * h}px`);
+    F.root.style.setProperty('--cw', `${(h * ((F.root.clientWidth || 400) < 700 ? 0.25 : 0.34) * 760 / 220).toFixed(1)}px`); F.root.style.setProperty('--bh', `${h}px`); F.root.style.setProperty('--bw', `${F.root.clientWidth || 400}px`);
+  }
+  /*
+   * 大道上會經過的東西（版本 659；使用者 2026/12/25「怎麼沒有超跑」「超跑任何顏色都行」）：換成分層圖時少掉的補回來——
+   * 兩線道各自隨機來車（同一台算圖的超跑，顏色、快慢不同；近的往左、遠的往右），海上偶爾有帆船，天上有海鷗、熱氣球、飛機雲，晚上有流星。
+   * 都是一張圖用 transform 橫移；捲出畫面、詳細頁打開、減少動態時不排新的。
+   */
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function drive(lane) {
+    if (!F || F.dead) return;
+    const e = F.root.querySelector(`.sf-lane.${lane}`); if (!e) return;
+    const again = (ms) => setTimeout(() => drive(lane), ms);
+    if (!running()) { again(3000); return; }
+    const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150;
+    const car = e.firstChild; car.className = `sf-car${['', '', ' c1', ' c2', ' c3', ' c4'][Math.floor(Math.random() * 6)]}`;
+    const dur = (w + h * 1.4) / (h * rnd(1.5, 2.6));
+    e.style.setProperty('--dur', `${dur.toFixed(2)}s`);
+    e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+    e.onanimationend = () => { e.classList.remove('go'); again(rnd(2500, lane === 'a' ? 9000 : 15000)); };
+  }
+  function life() {
+    if (!F || F.dead) return;
+    const next = (ms) => setTimeout(life, ms);
+    if (!running()) { next(4000); return; }
+    const night = F.t === 'night';
+    const pool = ['boat', 'boat', 'gulls', 'gulls'].concat(night ? ['shoot', 'shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !F.root.querySelector(`.sf-ev.${k}.go`));
+    const k = pool[Math.floor(Math.random() * pool.length)];
+    if (k) {
+      const e = F.root.querySelector(`.sf-ev.${k}`);
+      const dur = { boat: rnd(45, 70), gulls: rnd(14, 20), plane: rnd(22, 30), balloon: rnd(55, 80), shoot: 1.3 }[k];
+      e.style.setProperty('--dur', `${dur.toFixed(1)}s`);
+      e.classList.toggle('rev', k !== 'shoot' && k !== 'plane' && Math.random() < 0.5);
+      if (k === 'shoot') e.style.left = `${rnd(10, 70).toFixed(0)}%`;
+      e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+      e.onanimationend = () => e.classList.remove('go');
+    }
+    next(rnd(7000, 20000));
   }
   // 滑鼠 → 視差（近的動得多）；手機用傾斜
   function loop() {
@@ -93,6 +132,7 @@
       io.observe(F.root);
       window.addEventListener('resize', () => { if (F && !F.dead) fit(); }, { passive: true });
       setInterval(() => { if (F && !F.dead && !document.hidden) paint(); }, 60000);
+      setTimeout(() => drive('a'), 900); setTimeout(() => drive('b'), rnd(4000, 9000)); setTimeout(life, rnd(1500, 3500));
     }
     F.bar = bar;
     if (F.root.parentNode !== bar) bar.prepend(F.root);
@@ -131,6 +171,8 @@
     let v = host.querySelector(':scope > .sf-still');
     if (!v) { v = document.createElement('div'); v.className = `sf-still street3d-view sf-still-${name}`; v.setAttribute('aria-hidden', 'true'); host.prepend(v); }
     if (name === 'sky' && !host.querySelector(':scope > .s3d-veil')) { const veil = document.createElement('i'); veil.className = 's3d-veil'; v.after(veil); }
+    // 版本 659：不會動的小景也讓海面閃一下（兩張閃光交替亮，只動 opacity；詳細頁打開、減少動態效果時停）
+    if (name !== 'sky' && !v.querySelector('.sf-sg')) { ['1', '2'].forEach((k) => { const g = document.createElement('i'); g.className = `sf-sg sf-sg${k}`; g.dataset.k = k; v.append(g); }); }
     v.dataset.name = name; stills.add(v); paintStill(v);
     host.classList.add('has-view');
     document.documentElement.classList.add(`has-3d-${name}`);
@@ -140,11 +182,15 @@
     const t = tod(); if (v.dataset.tod === t) return; v.dataset.tod = t;
     const ls = STILL[v.dataset.name];
     v.style.backgroundImage = ls.map((k) => `url("${url(`${t}-${k}`)}")`).join(',');
-    // 頁首（sky）只取天空那一段（地平線以上），是天氣圖、不是大道；天氣（多雲、下雨、雷雨）由 real.css 疊上去
-    v.style.backgroundSize = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? 'auto 265%' : 'cover') : 'auto 100%')).join(',');
+    // 頁首（sky）取天空＋地平線遠方的城市＋一點海（版本 659：照預覽那張的取景），是天氣圖、不是大道；天氣（多雲、下雨、雷雨）由 real.css 疊上去
+    v.style.backgroundSize = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? 'auto 170%' : 'cover') : 'auto 100%')).join(',');
     v.style.backgroundRepeat = ls.map((k) => (k === 'back' ? 'no-repeat' : 'repeat-x')).join(',');
-    v.style.backgroundPosition = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? '50% 0%' : '55% 50%') : '0 0')).join(',');
+    v.style.backgroundPosition = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? '50% 20%' : '55% 50%') : '0 0')).join(',');
+    v.querySelectorAll('.sf-sg').forEach((g) => { g.style.backgroundImage = `url("${url(`${t}-glint${g.dataset.k}`)}")`; });
   }
-  setInterval(() => { stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
+  // 版本 659：詳細頁右下角的背圖跟著天色換（real.css 看 html[data-pano]）
+  const sky = () => { try { const t = tod(); if (document.documentElement.dataset.pano !== t) document.documentElement.dataset.pano = t; } catch (e) { /* 算不出天色就用黃昏那張 */ } };
+  sky();
+  setInterval(() => { sky(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
   window.StreetFilm = { still, mount, photo, lights, signs, want, refresh: () => { if (F && !F.dead) paint(); stills.forEach(paintStill); }, get on() { return !!F && !F.dead && F.root.isConnected; }, get tod() { return F ? F.t : ''; }, get ready() { return !!F && F.root.classList.contains('is-ready'); } };
 })();

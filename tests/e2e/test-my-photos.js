@@ -12,13 +12,13 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await ctx.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' }));
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
   await pg.goto(`http://localhost:${PORT}/index.html`); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
-  await pg.waitForSelector('#photoFrame .pf-frame');
-  const empty = await pg.evaluate(() => ({ empty: document.querySelector('#photoFrame .pf-frame').classList.contains('is-empty'), txt: document.querySelector('#photoFrame').textContent }));
+  await pg.waitForSelector('.topbar .brand-mark[role="button"]');
+  const empty = await pg.evaluate(() => ({ empty: document.querySelector('.topbar .brand-mark').classList.contains('can-photo'), txt: document.querySelector('.topbar .brand-mark').title }));
   chk(empty.empty && /放你的照片/.test(empty.txt), `還沒放照片：相框是空框「＋放你的照片」：${JSON.stringify(empty)}`);
   // 假照片：畫布畫的色塊（不是真人）
   const mk = async (n) => Promise.all(Array.from({ length: n }, (_, i) => pg.evaluate((k) => { const c = document.createElement('canvas'); c.width = 900; c.height = 700; const g = c.getContext('2d'); g.fillStyle = `hsl(${k * 47},70%,55%)`; g.fillRect(0, 0, 900, 700); return c.toDataURL('image/png').split(',')[1]; }, i)))
     .then((a) => a.map((b, i) => ({ name: `p${i}.png`, mimeType: 'image/png', buffer: Buffer.from(b, 'base64') })));
-  await pg.click('#photoFrame .pf-frame');
+  await pg.evaluate(() => { document.querySelector('.topbar .brand-mark').click(); const b = document.querySelector('#photoBig .pb-manage'); if (b) b.click(); }) /* 版本 659：大相框拿掉，從頁首那格進去 */;
   await pg.setInputFiles('#editorBody input[type=file]', await mk(5));
   await pg.waitForFunction(() => document.querySelectorAll('#editorBody .pf-thumb').length === 5, null, { timeout: 20000 });
   const meta = await pg.evaluate(async () => { const ids = await window.Store.getMeta('my-photos'); const b = await window.Store.getMeta(`my-photo:${ids[0]}`); const st = await window.Store.getMeta('settings'); return { n: ids.length, blob: b instanceof Blob, type: b && b.type, size: b && b.size, inSettings: JSON.stringify(st || {}).includes('my-photo'), ls: Object.keys(localStorage).filter((k) => /my-photo/.test(k)).length }; });
@@ -32,14 +32,14 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   const left = await pg.evaluate(async () => (await window.Store.getMeta('my-photos')).length);
   chk(left === 7, `刪一張剩 7 張：${left}`);
   await pg.click('#editor button.drawer-close');
-  const fr = await pg.evaluate(() => ({ img: !!document.querySelector('#photoFrame .pf-mat img[src^="blob:"]'), cap: document.querySelector('#photoFrame .pf-cap').textContent }));
+  const fr = await pg.evaluate(() => ({ img: !!document.querySelector('.topbar .brand-mark img.bm-photo[src^="blob:"]'), cap: document.querySelector('.topbar .brand-mark').title }));
   chk(fr.img && /7 張隨機播放/.test(fr.cap), `相框放照片、寫「7 張隨機播放」：${JSON.stringify(fr)}`);
   // 隨機播放：一段時間內會換到別張
-  const seen = await pg.evaluate(async () => { const s = new Set(); for (let i = 0; i < 4; i++) { s.add(document.querySelector('#photoFrame .pf-mat img').getAttribute('src')); await new Promise((r) => setTimeout(r, 9600)); } return s.size; });
+  const seen = await pg.evaluate(async () => { const s = new Set(); for (let i = 0; i < 4; i++) { s.add(document.querySelector('.topbar .brand-mark img.bm-photo').getAttribute('src')); await new Promise((r) => setTimeout(r, 9600)); } return s.size; });
   chk(seen >= 2, `隨機輪流換照片：看到 ${seen} 張`);
   // 重新整理後還在
-  await pg.reload(); await pg.waitForSelector('#photoFrame .pf-mat img'); await pg.waitForTimeout(800);
-  const again = await pg.evaluate(() => document.querySelector('#photoFrame .pf-cap').textContent);
+  await pg.reload(); await pg.waitForSelector('.topbar .brand-mark img.bm-photo'); await pg.waitForTimeout(800);
+  const again = await pg.evaluate(() => document.querySelector('.topbar .brand-mark').title);
   chk(/7 張/.test(again), `重新整理後照片還在：${again}`);
   const gl = await pg.evaluate(() => !!document.createElement('canvas').getContext('webgl'));
   if (gl) {

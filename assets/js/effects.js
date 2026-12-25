@@ -139,6 +139,7 @@
     if (still()) return;
     const root = document.documentElement;
     root.classList.remove('fx-page'); void root.offsetWidth; root.classList.add('fx-page');
+    if (started) { try { if (window.Depth) window.Depth.door(); } catch (e) { console.error('換頁', e); } }   // 版本 659：門滑開、內容往前推（第一次開不放）
     if (started && Cine()) Cine().sweep();   // 版本 600：換分頁一道光掃過（第一次開不掃）
     clearTimeout(pageTimer);
     pageTimer = setTimeout(() => root.classList.remove('fx-page'), 900);
@@ -317,8 +318,13 @@
   // 版本 645（使用者 2026/12/25「全部都換成3D規格」）：島換成 3D 算的小島貼紙（沙、海水、棕櫚，有光影）；
   // 已排還沒去的插一面布旗、目標那座插格子旗（細桿、布的明暗，沒有粗黑線）；還沒到的島淡淡的（CSS .is-todo）
   const flag3d = (goal) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><defs><linearGradient id="p" x1="0" x2="1"><stop offset="0" stop-color="#8d8f96"/><stop offset=".5" stop-color="#e8e9ee"/><stop offset="1" stop-color="#6d6f76"/></linearGradient><linearGradient id="f" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="${goal ? '#ffffff' : '#ff7aa8'}"/><stop offset=".55" stop-color="${goal ? '#e9e6f0' : '#e0346f'}"/><stop offset="1" stop-color="${goal ? '#c9c4d6' : '#a8174a'}"/></linearGradient></defs><rect x="17.2" y="3" width="1.3" height="17" rx=".6" fill="url(#p)"/><path d="M18.5,3.6 C22,2.6 24.5,5.2 29,4 L29,10.6 C24.5,11.8 22,9.2 18.5,10.2Z" fill="url(#f)"/>${goal ? '<path d="M18.5,3.6 C19.6,3.3 20.6,3.4 21.4,3.7 V6.9 C20.6,6.6 19.6,6.5 18.5,6.9Z M24.2,4.7 C25.8,4.8 27.3,4.5 29,4 V7.3 C27.3,7.8 25.8,8.1 24.2,8Z M21.4,6.9 C22.3,7.3 23.2,7.9 24.2,8 V11 C23.2,10.9 22.3,10.3 21.4,9.9Z" fill="#3a2a4e" opacity=".85"/>' : ''}<ellipse cx="17.9" cy="20.4" rx="2" ry=".6" fill="rgba(40,30,20,.3)"/></svg>`)}")`;
-  const isle3d = (kind) => {
-    const isl = window.Film && window.Film.real && art('island');
+  // 版本 659（使用者 2026/12/25「本月跳島那個也沒做寫實嗎？」）：整條改成寫實海景——同一片海（天空海那張分層圖裁的），
+  // 島是沙洲＋大道那種精算的棕櫚＋浪花圈與倒影（tools/real-art/build-isle.py），白天／黃昏／夜晚跟著天色（html[data-pano]）。
+  const EVER = (() => { try { const sc = document.currentScript && document.currentScript.src; return (sc && sc.split('?v=')[1]) || ''; } catch (e) { return ''; } })();
+  const seaTod = () => { const t = document.documentElement.dataset.pano; return t === 'day' || t === 'night' ? t : 'dusk'; };
+  const isleReal = (i) => (window.Film && window.Film.real ? `assets/img/real/isle-${i % 3 === 1 ? 'b' : 'a'}-${seaTod()}.webp${EVER ? `?v=${EVER}` : ''}` : '');
+  const isle3d = (kind, i) => {
+    const isl = isleReal(i || 0);
     if (!isl) return '';
     const im = `url("${isl}")`;
     if (kind === 'booked') return `${flag3d(false)}, ${im}`;
@@ -326,22 +332,25 @@
     return im;
   };
   let isleLast = null;
-  const ISLE = 34;   // 一座島的寬（px）
+  const ISLE0 = 34;   // 一座島的寬（px）；寫實海景那版是 52
   function islands(o) {
     const goal = Math.max(1, Math.min(60, o.goal || 18));
     const n = Math.max(0, o.n || 0); const done = Math.max(0, Math.min(n, o.done || 0));
     const total = Math.max(goal, n);
     const at = Math.min(n, total);
+    const real = !!isleReal(0);
+    const ISLE = real ? 52 : ISLE0;
     const wrap = document.createElement('div'); wrap.className = 'isle-strip';
     const row = document.createElement('div'); row.className = 'isle-row-art';
-    row.style.width = `${(total + 1) * ISLE}px`;
+    if (real) { row.classList.add('is-sea'); row.style.backgroundImage = `url("assets/img/real/isle-sea-${seaTod()}.webp${EVER ? `?v=${EVER}` : ''}")`; }
+    row.style.width = `${(total + 1) * ISLE + (real ? 20 : 0)}px`;
     for (let i = 0; i <= total; i += 1) {
       const d = document.createElement('i');
       const kind = i === 0 ? 'start' : i <= done ? 'done' : i <= n ? 'booked' : i === total ? 'goal' : 'todo';
       d.className = `isle is-${kind}`;
       d.style.left = `${i * ISLE}px`;
-      d.style.backgroundImage = kind === 'start' ? 'none' : (isle3d(kind) || isleSvg(kind));
-      if (kind !== 'start' && isle3d(kind)) d.classList.add('is-3d');
+      d.style.backgroundImage = kind === 'start' ? 'none' : (isle3d(kind, i) || isleSvg(kind));
+      if (kind !== 'start' && real) d.classList.add('is-3d', 'is-real');
       if (kind === 'start') d.textContent = '出發';
       row.append(d);
     }

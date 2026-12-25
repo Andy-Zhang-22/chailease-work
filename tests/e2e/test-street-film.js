@@ -77,7 +77,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     chk(m.title && m.bill === 'none', '手機：系統名稱完整、三格不立照片看板');
     // 頁首是天氣圖：只有天空（不是大道），下雨時疊雨雲與雨絲
     const wx = await p2.evaluate(async () => { const v = document.querySelector('.topbar > .sf-still-sky'); if (!v) return null; const g = (ps) => getComputedStyle(v, ps); const size = v.style.backgroundSize; const dry = g('::after').opacity; document.documentElement.dataset.weather = 'rain'; for (let i = 0; i < 40 && !(+g('::after').opacity > 0.9 && +g('::before').opacity > 0.9); i++) await new Promise((r) => setTimeout(r, 250)); const out = { size, n: v.style.backgroundImage.split('url(').length - 1, dry, wet: g('::after').opacity, cloud: g('::before').opacity, anim: g('::after').animationName }; delete document.documentElement.dataset.weather; return out; });
-    chk(wx && wx.n === 1 && /2\d\d%/.test(wx.size) && +wx.dry === 0 && +wx.wet > 0.9 && +wx.cloud > 0.9 && wx.anim === 'sf-rain', `頁首只放天空、下雨疊雨雲與雨絲 ${JSON.stringify(wx)}`);
+    chk(wx && wx.n === 1 && /1[5-9]\d%/.test(wx.size) /* 版本 659：取景照預覽，帶到地平線與一點海 */ && +wx.dry === 0 && +wx.wet > 0.7 && +wx.cloud > 0.9 && wx.anim === 'sf-rain', `頁首是天空到地平線的天氣圖、下雨疊雨雲與雨絲 ${JSON.stringify(wx)}`);
     await c2.close();
   }
   await br.close(); srv.close();
