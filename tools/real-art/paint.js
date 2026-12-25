@@ -90,7 +90,7 @@
     const P = (a, b) => [ox + a * k, oy + b * k];
     const pathOf = (pts) => { const p = new Path2D(); pts.forEach(([a, b], i) => { const [X, Y] = P(a, b); if (i) p.lineTo(X, Y); else p.moveTo(X, Y); }); p.closePath(); return p; };
     const arc = (cx, from, to) => { const o2 = []; for (let i = 0; i <= 10; i++) { const t = from + (to - from) * (i / 10); o2.push([cx + Math.cos(t) * 13, 41 + Math.sin(t) * 13]); } return o2; };
-    const outline = [[3, 41], [1.5, 33], [3, 27], [9, 25.5], [24, 23], [42, 18], [56, 15.6], [70, 16.2], [80, 19.5], [92, 25], [112, 29.5], [124, 32.5], [129.5, 37], [128.5, 42], [117, 43.5]]
+    const outline = [[3, 41], [1.5, 33], [3, 27], [9, 25.5], [24, 23.6], [42, 19.8], [56, 17.6], [70, 18], [80, 21], [92, 25.6], [112, 29.5], [124, 32.5], [129.5, 37], [128.5, 42], [117, 43.5]]
       .concat(arc(103, 0, -Math.PI)).concat([[90, 43.5], [42, 43.5]]).concat(arc(29, 0, -Math.PI)).concat([[16, 43.5], [6, 43]]);
     const body = pathOf(outline);
     if (o.shadow !== false) { c.save(); c.fillStyle = rad(c, ...P(66, 50), 1, 70 * k, [[0, 'rgba(10,6,30,.6)'], [1, 'rgba(10,6,30,0)']]); c.translate(0, oy + 50 * k); c.scale(1, 0.07); c.beginPath(); c.arc(ox + 66 * k, 0, 70 * k, 0, 7); c.fill(); c.restore(); }
@@ -108,12 +108,14 @@
     c.fillStyle = 'rgba(15,12,22,.8)'; c.fillRect(...P(42, 41.5), 48 * k, 2 * k);
     c.restore();
     // 窗：深色玻璃、反射天色的斜光
-    const glass = pathOf([[30, 24.4], [44, 19.2], [57, 16.8], [69, 17.4], [78, 20.2], [88, 25.6], [60, 25.6]]);
+    const glass = pathOf([[31, 24.8], [44, 21], [57, 18.8], [69, 19.2], [78, 21.8], [88, 26], [60, 26]]);
     c.fillStyle = lin(c, 0, oy + 16 * k, 0, oy + 26 * k, [[0, o.glassT], [1, o.glassB]]); c.fill(glass);
-    c.save(); c.clip(glass); c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(...P(52, 15)); c.lineTo(...P(60, 15)); c.lineTo(...P(50, 27)); c.lineTo(...P(42, 27)); c.fill(); c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(...P(61, 15), 1.3 * k, 12 * k); c.restore();
+    c.save(); c.clip(glass); c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(...P(52, 17)); c.lineTo(...P(60, 17)); c.lineTo(...P(50, 27)); c.lineTo(...P(42, 27)); c.fill(); c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(...P(61, 17), 1.3 * k, 10 * k); c.restore();
     // 頭燈細長一條、尾燈
     c.fillStyle = '#fffbe8'; c.beginPath(); c.moveTo(...P(118, 32.6)); c.lineTo(...P(127.5, 35.4)); c.lineTo(...P(127, 36.4)); c.lineTo(...P(117, 33.8)); c.fill();
     c.fillStyle = '#ff3a3a'; c.fillRect(...P(2, 29), 3 * k, 2 * k);
+    // 輪拱裡面是暗的（不能透出背景）
+    [[29, 41], [103, 41]].forEach(([a, b]) => { c.fillStyle = 'rgba(12,10,18,.95)'; c.beginPath(); c.arc(...P(a, b), 12.6 * k, Math.PI, 0); c.lineTo(...P(a + 12.6, 43.5)); c.lineTo(...P(a - 12.6, 43.5)); c.fill(); });
     // 輪子
     if (o.wheels !== false) [[29, 41], [103, 41]].forEach(([a, b]) => wheel(c, ...P(a, b), 10.5 * k, o.caliper || '#ffcc22'));
     else [[29, 41], [103, 41]].forEach(([a, b]) => { c.fillStyle = 'rgba(10,8,16,.92)'; c.beginPath(); c.arc(...P(a, b), 11.5 * k, Math.PI, 0); c.fill(); });
@@ -128,7 +130,7 @@
     c.fillStyle = '#1a1a22'; for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; c.beginPath(); c.moveTo(X + Math.cos(a - 0.12) * R * 0.2, Y + Math.sin(a - 0.12) * R * 0.2); c.lineTo(X + Math.cos(a - 0.1) * R * 0.66, Y + Math.sin(a - 0.1) * R * 0.66); c.lineTo(X + Math.cos(a + 0.1) * R * 0.66, Y + Math.sin(a + 0.1) * R * 0.66); c.lineTo(X + Math.cos(a + 0.12) * R * 0.2, Y + Math.sin(a + 0.12) * R * 0.2); c.fill(); }
     c.fillStyle = rad(c, X - R * 0.05, Y - R * 0.05, 0, R * 0.2, [[0, '#e8e8ee'], [1, '#55555f']]); c.beginPath(); c.arc(X, Y, R * 0.17, 0, 7); c.fill();
   }
-  const PAINT = { hi: '#fff6c0', top: '#ffd22e', mid: '#f0a800', dark: '#a86a00', low: '#4a2c00', glassT: '#5a4a6a', glassB: '#141220', caliper: '#1a1a1a' };
+  const PAINT = { hi: '#fff6c0', top: '#ffd22e', mid: '#f0a800', dark: '#a86a00', low: '#4a2c00', glassT: '#5a4a6a', glassB: '#141220', caliper: '#d8261e' };
   function gull(c, x, y, k, col) { c.fillStyle = col; c.beginPath(); c.moveTo(x - 12 * k, y + 1 * k); c.quadraticCurveTo(x - 6 * k, y - 5 * k, x - 0.5 * k, y + 1.4 * k); c.quadraticCurveTo(x + 6 * k, y - 5.5 * k, x + 12 * k, y - 0.5 * k); c.quadraticCurveTo(x + 6 * k, y - 3 * k, x + 0.5 * k, y + 3 * k); c.quadraticCurveTo(x - 6 * k, y - 2.5 * k, x - 12 * k, y + 1 * k); c.fill(); }
 
   // ───────── 第一格：日落大道 ─────────
@@ -348,7 +350,7 @@
   function cars() {
     const [a, ca] = mk(CAR_W, CAR_H); car(ca, 0, 0, 1, { ...PAINT, glassT: '#7a8aa8', lights: false });
     const [b, cb] = mk(CAR_W, CAR_H); car(cb, 0, 0, 1, { ...PAINT, glassT: '#7a8aa8', wheels: false, lights: false });
-    const [w, cw] = mk(24, 24); wheel(cw, 12, 12, 11.5, '#1a1a1a');
+    const [w, cw] = mk(24, 24); wheel(cw, 12, 12, 11.5, '#d8261e');
     return { car: a, body: b, wheel: w };
   }
   // 頁首：夕陽天上淡淡的棕櫚剪影（逆光、邊緣有一點亮）＋海鷗＋風；每棵樹分開一張才能各自搖
