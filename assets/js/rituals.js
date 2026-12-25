@@ -248,6 +248,8 @@
     const today = d.today;
     const card = (force && force.card) || lastWorkdayOfWeek(today, d.wTo);
     put('ritual-close', today);
+    // 版本 645：三格裡的 3D 大道整條街點燈、鏡頭慢慢升高俯看今天的街
+    try { if (window.Street3D) { window.Street3D.lights(true); window.Street3D.crane(true); } } catch (e) { console.error('3D 大道', e); }
     document.documentElement.dataset.sky = 'sunset';
     bar();
     sheet(card ? 'card' : 'close', (box, close) => {

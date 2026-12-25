@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-650';
+  const APP_VERSION = '20261225-656';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1120,12 +1120,50 @@
     if (!PH.ids.includes(PH.cur) || force) PH.cur = pickPhoto(PH.cur);
     if (!PH.ids.includes(PH.bill) || force) PH.bill = pickPhoto(PH.cur);
     const url = PH.urls.get(PH.cur) || '';
-    const img = $('#photoFrame .pf-mat img');
-    if (img && url && img.getAttribute('src') !== url) {
-      img.classList.add('is-out');
-      setTimeout(() => { img.src = url; img.classList.remove('is-out'); }, 380);
-    }
+    document.querySelectorAll('#photoFrame .pf-mat img, .topbar .brand-mark img.bm-photo, #photoBig img').forEach((img) => {
+      if (img && url && img.getAttribute('src') !== url) {
+        img.classList.add('is-out');
+        setTimeout(() => { img.src = url; img.classList.remove('is-out'); }, 380);
+      }
+    });
+    renderBrandPhoto();
     try { if (window.Street3D) window.Street3D.photo(PH.urls.get(PH.bill) || ''); } catch (e) { /* 沒有 3D 就算了 */ }
+  }
+  /*
+   * 版本 653（使用者 2026/12/25「我希望在這邊，取代掉電話的符號」）：
+   *   我的照片放在左上角系統名稱旁那一格（原本的電話圖示），跟名單頁下面的相框同一張、一起隨機換；
+   *   點一下（電腦按一下）放大看整張，再點一下縮回去。沒放照片時照舊是電話圖示。
+   */
+  function closePhotoBig() { const b = $('#photoBig'); if (b) b.remove(); }
+  function openPhotoBig() {
+    closePhotoBig();
+    const url = PH.urls.get(PH.cur) || ''; if (!url) return;
+    const big = el('div', { id: 'photoBig', className: 'photo-big', onclick: () => closePhotoBig() }, [el('span', { className: 'pb-frame' }, [el('img', { alt: '', src: url, draggable: false })])]);
+    big.setAttribute('aria-label', '點一下縮回去');
+    document.body.append(big);
+  }
+  function renderBrandPhoto() {
+    if (BACKEND_RUN || !document.body) return;
+    const m = $('.topbar .brand-mark'); if (!m) return;
+    const url = PH.ids.length ? (PH.urls.get(PH.cur) || '') : '';
+    if (!m.dataset.icon) m.dataset.icon = m.innerHTML;   // 記住原本的電話圖示
+    let img = m.querySelector('img.bm-photo');
+    if (!url) {
+      if (img || m.classList.contains('has-photo')) { m.innerHTML = m.dataset.icon; m.classList.remove('has-photo'); m.removeAttribute('role'); m.removeAttribute('tabindex'); m.removeAttribute('aria-label'); m.setAttribute('aria-hidden', 'true'); }
+      return;
+    }
+    if (!img) {
+      m.innerHTML = '';
+      img = el('img', { className: 'bm-photo', alt: '', src: url, draggable: false });
+      m.append(img);
+      m.classList.add('has-photo');
+      m.removeAttribute('aria-hidden'); m.setAttribute('role', 'button'); m.setAttribute('tabindex', '0'); m.setAttribute('aria-label', '我的照片（點一下放大）');
+      if (!m.dataset.wired) {
+        m.dataset.wired = '1';
+        m.addEventListener('click', () => { if (m.classList.contains('has-photo')) openPhotoBig(); });
+        m.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && m.classList.contains('has-photo')) { e.preventDefault(); openPhotoBig(); } });
+      }
+    } else if (!img.getAttribute('src')) img.src = url;
   }
   function photoTick() {
     clearInterval(PH.timer); PH.timer = 0;
@@ -1660,7 +1698,7 @@
     ]);
     c.setAttribute('aria-expanded', String(visitGoalOpen));
     bar.append(a, b2, c);
-    try { if (window.Street3D) { window.Street3D.attach(bar); } } catch (e) { console.error('3D 大道', e); }   // 版本 637：三格後面的即時 3D 大道（assets/js/street3d.js）；版本 639 路邊看板放他的照片
+    try { if (window.Street3D) { window.Street3D.attach(bar); show3dView($('.topbar'), 'sky', true); show3dView($('.content'), 'shore', false, 's3d-footer'); } } catch (e) { console.error('3D 大道', e); }   // 版本 637：三格後面的即時 3D 大道（assets/js/street3d.js）；版本 639 路邊看板放他的照片
     try { renderPhotoFrame(); } catch (e) { console.error('相框', e); }
     try { renderMascot(); } catch (e) { console.error('吉祥物', e); }
     // 版本 576：天色、太陽高度、連續紀錄火焰（每天的通數＝不是備註的紀錄則數）
@@ -1678,6 +1716,20 @@
         try { golden = renderGolden(); } catch (e) { console.error('黃金時段', e); }   // 版本 582
         try { renderTicker({ p, items, calls: calls[today] || 0, nv, today, dayLabel, golden }); } catch (e) { console.error('跑馬燈', e); }   // 版本 610
         try { if (window.Street3D) window.Street3D.stats({ calls: calls[today] || 0 }); } catch (e) { console.error('3D 大道', e); }   // 版本 637：打一通亮一扇窗
+        // 版本 645（使用者 2026/12/25「全部都換成3D規格」）：今天約到的客戶在大道旁各開一間小店（招牌是公司名）；本週拜訪達標或收工了整條街點燈；收工後鏡頭停在高處
+        try {
+          if (window.Street3D) {
+            const names = []; const seen = new Set();
+            for (const l of statLogs()) {
+              if (!l || l.date !== today || !isVisitLog(l) || seen.has(l.recordId)) continue;
+              seen.add(l.recordId); const r = state.records.find((x) => x.id === l.recordId); if (r) names.push(shortCo(r.company));
+            }
+            window.Street3D.signs(names);
+            const closed = !!(window.Rituals && window.Rituals.closedToday && window.Rituals.closedToday(today));
+            window.Street3D.lights((p.goalWeek > 0 && p.week >= p.goalWeek) || closed);
+            if (closed) window.Street3D.crane(false);
+          }
+        } catch (e) { console.error('3D 大道', e); }
         window.Effects.refresh({ today, calls, week: p.week, goalWeek: p.goalWeek, month: p.month, goalMonth: p.goalMonth, visits: visitTally().map((x) => x.date), golden: golden && golden.slots.length ? golden.slots.map((x) => [x.wd, x.h]) : [] });
         // 儀式感（版本 584，assets/js/rituals.js）：開工、收工、票根夾、月份大章都用這些數字
         if (window.Rituals) {
@@ -7716,6 +7768,7 @@
       el('span', { className: 'cal-legend' }, ['🚗 拜訪　', el('span', { className: 'cal-ico is-folder', textContent: '📋' }), ' 庶務處理　', el('span', { className: 'cal-ico is-card', textContent: '🪪' }), ' 留名片　✓ 去過了']),   // 版本 600：小圖
     ]);
     host.append(head);
+    show3dView(head, 'cove');   // 版本 645：行事曆標題右邊一扇海景小窗
     const grid = el('div', { className: 'cal-grid' });
     ['一', '二', '三', '四', '五', '六', '日'].forEach((w) => grid.append(el('div', { className: 'cal-dow', textContent: w })));
     const first = `${cal.month}-01`;
@@ -7796,6 +7849,7 @@
     '桃園市大園區': [25.064, 121.196], '桃園市觀音區': [25.033, 121.082], '桃園市新屋區': [24.972, 121.106], '桃園市龍潭區': [24.864, 121.216],
     '桃園市復興區': [24.820, 121.352],
   };
+  try { window.DistXY = DIST_XY; } catch (e) { /* 版本 656：天氣字卡在這台裝置自己對你在哪一區（weather.js areaOf） */ }
   // 「📍 用地圖座標排」版本 329 拿掉（一週用 0 次，一天多半只跑一家）：排順路只看行政區中心點
   const visitAddr = (v) => (v.addressActual || v.address || '');
   function districtXY(v) {
@@ -10304,6 +10358,7 @@
 
     $('#drawer').hidden = false;
     document.body.style.overflow = 'hidden';
+    show3dView($('#drawer .drawer-panel'), 'beach');   // 版本 645：詳細頁右上一扇看得到海的小窗（即時 3D）
     // 打完電話切回來、拜訪準備頁按「記錄拜訪結果」、行事曆／附近順訪按「記錄」：捲到「記錄這通電話」、游標放進去
     // （拜訪表單拿掉了，拜訪也記在這裡）
     if (opts && (opts.log || opts.visit)) {
@@ -11024,6 +11079,23 @@ export default {
 
   /** 瀏覽器空下來再做（沒有 requestIdleCallback 的瀏覽器等 300ms），最多等 2 秒 */
   const afterIdle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(() => fn(), { timeout: 2000 }) : setTimeout(fn, 300));
+  /**
+   * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：同一個 3D 場景的其他鏡頭（street3d.js view）。
+   * direct＝畫布直接鋪在 host 裡（頁首）；不然在 host 裡放一個小窗（.s3d-win，或 cls 指定的，例如頁尾 .s3d-footer 放在最後面）。
+   * 沒有 WebGL、自動化瀏覽器、或 3D 掛掉時什麼都不做，照舊是原本的圖。
+   */
+  function show3dView(host, name, direct, cls) {
+    if (!host || !window.Street3D || !window.Street3D.view) return;
+    try {
+      let box = host;
+      if (!direct) {
+        const k = cls || 's3d-win';
+        box = host.querySelector(`:scope > .${k}`);
+        if (!box) { box = el('div', { className: k }); box.setAttribute('aria-hidden', 'true'); if (cls) host.append(box); else host.prepend(box); }
+      }
+      if (!window.Street3D.view(box, name) && box !== host) box.remove();
+    } catch (e) { console.error('3D 鏡頭', e); }
+  }
   /** 詳細頁開著的是哪一家（關著回 ''） */
   const detailShownId = () => (!$('#drawer').hidden && $('#drawerBody').dataset.id) || '';
   /** 重畫詳細頁但不跳回最上面 */
