@@ -29,8 +29,9 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   chk(isle.sea && /isle-sea-dusk\.webp/.test(isle.bg) && isle.n === 18 && /isle-[ab]-dusk\.webp/.test(isle.img) && isle.h >= 90 && !isle.svg, `跳島是一整條寫實海景（黃昏那張）、18 座島 ${JSON.stringify(isle).slice(0, 200)}`);
   for (const f of ['isle-sea-day', 'isle-sea-dusk', 'isle-sea-night', 'isle-a-day', 'isle-b-day', 'isle-a-dusk', 'isle-b-dusk', 'isle-a-night', 'isle-b-night']) chk(fs.existsSync(path.join(ROOT, 'assets/img/real', `${f}.webp`)), `圖檔在：${f}.webp`);
   // 標題筆觸字、開工卡的天空
-  const css = await pg.evaluate(() => { const h = document.createElement('h3'); document.body.append(h); const ff = getComputedStyle(h).fontFamily; h.remove(); const s = document.createElement('div'); s.className = 'rt-sky'; document.body.append(s); const bg = getComputedStyle(s).backgroundImage; const sun = document.createElement('i'); sun.className = 'rt-sun'; s.append(sun); const bw = getComputedStyle(sun).borderTopWidth; s.remove(); const b = document.querySelector('.brand h1'); const c = document.querySelector('.card-name, .card h3'); return { ff, bg, bw, h1: getComputedStyle(b).fontFamily }; });
+  const css = await pg.evaluate(() => { const h = document.createElement('b'); h.className = 'section-title'; document.body.append(h); const ff = getComputedStyle(h).fontFamily; h.remove(); const h2 = document.createElement('h2'); document.body.append(h2); const ff2 = getComputedStyle(h2).fontFamily; h2.remove(); const s = document.createElement('div'); s.className = 'rt-sky'; document.body.append(s); const bg = getComputedStyle(s).backgroundImage; const sun = document.createElement('i'); sun.className = 'rt-sun'; s.append(sun); const bw = getComputedStyle(sun).borderTopWidth; s.remove(); const b = document.querySelector('.brand h1'); const c = document.querySelector('.card-name, .card h3'); return { ff, ff2, bg, bw, h1: getComputedStyle(b).fontFamily }; });
   chk(/LXGW WenKai TC/.test(css.ff) && /Noto/.test(css.ff), `區塊標題用筆觸楷體、載不到有原本的字墊著：${css.ff.slice(0, 60)}`);
+  chk(!/LXGW/.test(css.ff2), `版本 661：會放公司名、人名的標題（h2）不用筆觸字，免得罕用字缺字掉成另一種字：${css.ff2.slice(0, 50)}`);
   chk(/pano\/day-back\.webp/.test(css.bg) && css.bw === '0px', '開工卡上面是分層圖的海上天空、太陽沒有粗框');
   // 載入影片播不了 → 放同一段的靜態圖，不退回卡通藏寶圖
   const hs = fs.readFileSync(path.join(ROOT, 'assets/js/hud-art.js'), 'utf8');
@@ -46,6 +47,10 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   for (const f of ['wx-cloud-day', 'wx-cloud-dusk', 'wx-cloud-night', 'wx-rain-day', 'wx-rain-dusk', 'wx-rain-night', 'wx-streak']) chk(fs.existsSync(path.join(ROOT, 'assets/img/real/pano', `${f}.webp`)), `圖檔在：pano/${f}.webp`);
   const wx = await pg.evaluate(async () => { const v = document.querySelector('.sf-still-sky'); if (!v) return null; const r = {}; for (const w of ['cloud', 'rain']) { document.documentElement.dataset.weather = w; r[w] = getComputedStyle(v, '::before').backgroundImage; } r.streak = getComputedStyle(v, '::after').backgroundImage; delete document.documentElement.dataset.weather; return r; });
   chk(wx && /wx-cloud-dusk\.webp/.test(wx.cloud) && /wx-rain-dusk\.webp/.test(wx.rain) && /wx-streak\.webp/.test(wx.streak), `頁首多雲、下雨疊的是畫好的雲圖與雨絲（黃昏那組） ${JSON.stringify(wx).slice(0, 160)}`);
+  // 版本 661：貼紙換成小風景、浪與傘換圖、分頁列釘在頁首下緣
+  const v661 = await pg.evaluate(() => { const st = getComputedStyle(document.documentElement); const c2 = decodeURIComponent(st.getPropertyValue('--art-card2')); const tb = document.querySelector('.topbar').getBoundingClientRect().height; return { sunImg: /<image /.test(c2) && !/snG|RAYS/.test(c2), tbh: st.getPropertyValue('--tb-h').trim(), tb: Math.round(tb), tabsTop: getComputedStyle(document.querySelector('.tabs')).top }; });
+  chk(v661.sunImg && v661.tbh === `${v661.tb}px` && Math.abs(parseFloat(v661.tabsTop) - (v661.tb - 1)) <= 1, `卡片角落的太陽是寫實小圖、分頁列釘在頁首實際下緣 ${JSON.stringify(v661)}`);
+  for (const f of ['tide', 'umbrella']) chk(fs.existsSync(path.join(ROOT, 'assets/img/real/pano', `${f}.webp`)), `圖檔在：pano/${f}.webp`);
   chk(!errs.length, `沒有錯誤 ${errs.join(' | ')}`);
   await br.close(); srv.close();
   console.log(fail ? `${fail} 項失敗` : '全部通過'); process.exit(fail ? 1 : 0);

@@ -274,7 +274,7 @@ html[data-pano="night"] .drawer-panel::after { background-image: url("../img/rea
  * 版本 659：本月跳島是一整條寫實海景（effects.js islands；圖 tools/real-art/build-isle.py）。
  * 同一片海鋪到底，島一座座浮在上面：去過的清楚、已排的插旗、還沒到的在霧裡淡淡的。
  */
-.isle-row-art.is-sea { height: 96px; min-width: 100%; border-radius: 12px; overflow: hidden; background: #9ccfd8 left center / auto 100% repeat-x; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5), inset 0 -18px 24px -18px rgba(30, 40, 90, .35); }
+.isle-row-art.is-sea { height: 96px; min-width: 100%; border-radius: 12px; overflow: hidden; background: #9ccfd8 left center / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5), inset 0 -18px 24px -18px rgba(30, 40, 90, .35); }
 .isle-row-art.is-sea::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255, 246, 236, 0) 30%, rgba(255, 244, 232, .22) 43%, rgba(255, 244, 232, 0) 56%); }
 .isle-row-art.is-sea .isle.is-real { width: 64px; height: 64px; margin-left: -6px; bottom: 4px; background-repeat: no-repeat; background-size: 100% 100%; background-position: center; }
 .isle-row-art.is-sea .isle.is-real.is-booked, .isle-row-art.is-sea .isle.is-real.is-goal { background-size: 30px 30px, 100% 100%; background-position: 78% 34%, center; }
@@ -321,7 +321,8 @@ html.dp-push .content > div:not([hidden]) { animation: dp-push .7s cubic-bezier(
  * 區塊標題底下一道筆刷（頭重尾輕的一筆，自己畫的向量圖）。
  */
 :root { --brush-font: "LXGW WenKai TC", "Noto Serif TC", "Noto Sans TC", serif; }
-h2, h3, .remind-head .remind-title, .cal-agenda h3, .isle-cap b, .hud-txt small, .cal-title, .vg-head b, .section-title { font-family: var(--brush-font); font-weight: 700; letter-spacing: .04em; }
+/* 版本 661：h2、h3 會放公司名、人名（詳細頁標題「衍」字型缺字，一個字掉回粗黑體）→ 筆觸字只用在固定文字的小標，有公司名、人名的標題一律原本的字 */
+.remind-head .remind-title, .isle-cap b, .hud-txt small, .cal-title, .vg-head b, .section-title { font-family: var(--brush-font); font-weight: 700; letter-spacing: .04em; }
 .hud-txt small { font-size: 1.12em; letter-spacing: .16em; }
 .remind-head .remind-title, .cal-agenda h3, .isle-cap b { position: relative; }
 .drawer-panel h3, .cal-agenda h3 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 8' preserveAspectRatio='none'%3E%3Cpath d='M1,5.2 C8,1.6 22,1.2 40,2.6 C62,4.2 88,3.2 119,4.4 C92,5.4 64,6.6 40,6.2 C22,5.9 9,6.6 1,5.2Z' fill='%23e86aa0' fill-opacity='.38'/%3E%3C/svg%3E") left bottom / min(100%, 150px) 7px no-repeat; padding-bottom: 5px; }
@@ -410,3 +411,18 @@ html.no-motion .sf-lane, html.no-motion .sf-ev { display: none; }
 :root[data-weather="storm"] .sf-still-sky::after { animation-duration: 1.3s; opacity: 1; }
 @keyframes sf-rain { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-256px, 1024px, 0); } }
 :root:not([data-weather]) .sf-still-sky[data-tod="night"]::before { opacity: 1; background: radial-gradient(circle at 80% 28%, rgba(250, 250, 240, .96) 0 2.6%, rgba(220, 226, 255, .42) 4.4%, rgba(200, 210, 255, .16) 11%, rgba(200, 210, 255, 0) 24%); }
+
+/* 版本 661（使用者手機截圖「現在是這樣」）：三格標題換筆觸字後手機上最後一個字被切 → 手機字小一點、不加字距；跳島的旗子大一點 */
+@media (max-width: 700px) { .hud-txt small { font-size: .84em; letter-spacing: 0; } }
+.isle-row-art.is-sea .isle.is-real.is-booked, .isle-row-art.is-sea .isle.is-real.is-goal { background-size: 38px 38px, 100% 100%; background-position: 82% 22%, center; }
+
+/* 版本 661：分頁列釘在頁首實際的下緣（depth.js 量的 --tb-h），不再被頁首與燈串蓋住 */
+html { --tb-h: 57px; }
+@media (max-width: 720px) { html { --tb-h: 104px; } }
+.tabs { top: calc(var(--tb-h) - 1px) !important; }
+/* 版本 661：還留著卡通畫法的換掉——被拒絕時的浪是真的海水（tide.webp）、鼓勵話不要粗框色塊；直通老闆不再戴卡通墨鏡、比讚；下雨天吉祥物撐的是算出來的傘 */
+.fx-tide i { background: url("../img/real/pano/tide.webp") center top / 100% 100% no-repeat !important; opacity: .9; }
+.fx-tide i.fx-tide-b { opacity: .55; }
+.fx-tide span { border: 0; border-radius: 12px; box-shadow: 0 8px 26px rgba(20, 60, 90, .28); background: rgba(255, 255, 255, .94); }
+.cine-boss-shades, .cine-boss-thumb { display: none; }
+:root[data-weather="rain"] .mascot::before, :root[data-weather="storm"] .mascot::before { background-image: url("../img/real/pano/umbrella.webp"); }
