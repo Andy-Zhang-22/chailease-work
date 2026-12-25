@@ -59,6 +59,14 @@
 .pf-thumb { position: relative; aspect-ratio: 3 / 4; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px rgba(201, 169, 106, .6), 0 4px 10px -4px rgba(40, 20, 60, .35); }
 .pf-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pf-del { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(30, 18, 40, .72); color: #fff; font-size: 16px; line-height: 26px; padding: 0; cursor: pointer; }
+
+/* 版本 652：天氣字卡下面那句鼓勵話——襯線字、米白底、細金線，像電影字幕的第二行；字卡留 7.6 秒 */
+.cine-lt.has-cheer small, .cine-lt.has-cheer b { animation-duration: 7.6s; }
+.cine-cheer { max-width: min(420px, calc(100vw - 28px)); margin-top: 4px; padding: 6px 14px 7px; font-style: normal; font-family: 'Noto Serif TC', serif; font-size: 14.5px; line-height: 1.55; font-weight: 600; color: #3a2350;
+  background: linear-gradient(170deg, rgba(255, 250, 240, .97), rgba(243, 230, 200, .96)); border-left: 3px solid #c9a96a; border-radius: 0 10px 10px 0; box-shadow: 0 10px 24px -12px rgba(30, 12, 50, .55);
+  animation: cine-lt-c 7.6s cubic-bezier(.2, .8, .3, 1) both; }
+.cine-lt.is-calm .cine-cheer { animation: cine-calm 7.6s ease both; }
+@keyframes cine-lt-c { 0%, 12% { opacity: 0; transform: translateY(8px); } 22%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(-20px); } }
 /*
  * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：同一個 3D 場景的其他鏡頭（street3d.js view）
  *   頁首 sky：整條頁首後面是即時的天空與海平線；

@@ -116,18 +116,23 @@
    * 晴天又不冷不熱不跳；同一種一次打開只跳一次。
    */
   let told = '';
+  // 版本 652：這次打開第一張字卡多一句隨機的鼓勵話（cheer.js）；晴天又不冷不熱也會跳這一次
+  const cheer = () => { try { return window.Cheer ? window.Cheer.pick() : ''; } catch (e) { return ''; } };
   function tell(kind, band, t) {
     const key = `${kind}|${band}`;
     if (key === told) return;
     const first = told === '';
     told = key;
-    if (kind === 'clear' && !band) return;
     if (!window.Cinema || !window.Cinema.lowerThird) return;
+    if (kind === 'clear' && !band) {
+      if (first) setTimeout(() => window.Cinema.lowerThird(`${nearMe ? '你這裡' : '新莊'}・${LABEL.clear || '晴'}${Number.isFinite(t) ? `・${t}°C` : ''}`, '天氣不錯，適合多打幾通', cheer()), 2600);
+      return;
+    }
     const wet = kind === 'rain' || kind === 'storm';
     const say = band === 'cold' ? (wet ? '又冷又下雨，傘撐好、圍巾圍上' : '有點涼，吉祥物圍上圍巾了')
       : band === 'hot' ? (wet ? '又熱又下雨，出門帶傘' : '好熱，吉祥物戴上草帽了')
         : kind === 'rain' ? '下雨了，吉祥物撐傘陪你打' : kind === 'storm' ? '打雷了，外出拜訪小心' : '陰陰的，適合坐著多打幾通';
-    setTimeout(() => window.Cinema.lowerThird(`${nearMe ? '你這裡' : '新莊'}・${LABEL[kind]}${Number.isFinite(t) ? `・${t}°C` : ''}`, say), first ? 2600 : 0);
+    setTimeout(() => window.Cinema.lowerThird(`${nearMe ? '你這裡' : '新莊'}・${LABEL[kind]}${Number.isFinite(t) ? `・${t}°C` : ''}`, say, first ? cheer() : ''), first ? 2600 : 0);
   }
 
   let busy = false;
@@ -202,6 +207,8 @@
     street(); tick(); setInterval(tick, 60 * 1000);
     setTimeout(street, 1500);
     refresh();
+    // 天氣查不到（沒網路、被擋）也照樣給一句鼓勵話
+    setTimeout(() => { if (told === '' && window.Cinema && window.Cinema.lowerThird) { told = 'cheer'; const c = cheer(); if (c) window.Cinema.lowerThird('今天的一句', c); } }, 9000);
     setInterval(refresh, 10 * 60 * 1000);   // 開著一整天也會跟著變（實際 30 分鐘才真的查一次）
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   }
