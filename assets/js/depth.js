@@ -58,5 +58,11 @@
     doorT = setTimeout(() => { d.remove(); document.documentElement.classList.remove('dp-push'); }, 760);
     return true;
   }
+  // 版本 661：頁首變高（名稱下面多一行天氣）之後，捲動時釘住的分頁列還照舊的高度釘，被頁首和燈串蓋住一截 → 量頁首實際高度給 CSS
+  try {
+    const tb = document.querySelector('.topbar');
+    const setH = () => { if (tb) document.documentElement.style.setProperty('--tb-h', `${Math.round(tb.getBoundingClientRect().height)}px`); };
+    if (tb) { setH(); if (window.ResizeObserver) new ResizeObserver(setH).observe(tb); window.addEventListener('resize', setH, { passive: true }); }
+  } catch (e) { /* 量不到就照原本的位置 */ }
   window.Depth = { layer, door };
 })();

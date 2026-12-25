@@ -110,8 +110,9 @@ ${palm(1130, 176, 118, -26, 1, '#2bb37a')}`;
     + `<linearGradient id="snR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#ffa62b"/></linearGradient></defs>`
     + `<circle cx="32" cy="32" r="31" fill="url(#snG)"/><path d="${RAYS}" fill="url(#snR)"/><circle cx="32" cy="32" r="15.5" fill="url(#snD)"/>`
     + '<ellipse cx="27" cy="26" rx="6" ry="3.6" fill="#fff" opacity=".45" transform="rotate(-30 27 26)"/>';
-  const art = (k) => (k === 'sun' ? SUN_ART : (REAL && REAL.sticker(k)) || STICKERS[k]);
-  const moving = (k) => `<g class="${MOVE[k] || ''}">${art(k)}</g>`;
+  // 版本 661：九張貼紙都換成寫實的小風景（build-vignettes.py），太陽也是（海上夕陽，不再是有光芒的卡通太陽）；小風景不滾、不搖
+  const art = (k) => (REAL && REAL.sticker(k)) || (k === 'sun' ? SUN_ART : STICKERS[k]);
+  const moving = (k) => `<g class="${REAL ? '' : (MOVE[k] || '')}">${art(k)}</g>`;
   const sticker = (k) => box(64, 64, moving(k));
   const at = (k, x, y, s, rot) => `<g transform="translate(${x} ${y}) scale(${s})${rot ? ` rotate(${rot} 32 32)` : ''}">${moving(k)}</g>`;
   // 白色剪影的棕櫚樹（頁首用，疊在夕陽漸層上）
@@ -157,9 +158,9 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     return `<g class="fx-sway" style="transform-origin:${x}px ${by}px">${o}</g>`;
   };
   const softWave = (y, c) => `<path class="a-wv" d="M-10,${y} q7,-6 14,0 t14,0 t14,0 t14,0 t14,0 t14,0" fill="none" stroke="${c || TL}" stroke-width="3" stroke-linecap="round"/>`;
-  const card1 = REAL ? box(64, 64, `<g opacity=".92"><g class="${MOVE.island || ''}">${art('island')}</g></g>`) : box(64, 64, `<path d="M18,62 q22,-12 48,-2 V66 H18Z" fill="${YL}" ${L}/>${softPalm(46, 58, 36, -8, 0.62)}${softWave(61)}`);
-  const card2 = REAL ? box(64, 64, `<g opacity=".92"><g class="${MOVE.sun || ''}">${art('sun')}</g></g>`) : box(64, 64, `<g class="a-spin" style="transform-origin:40px 42px" stroke="${YL}" stroke-width="3.5" stroke-linecap="round"><path d="M40,16 v7 M40,61 v7 M14,42 h7 M59,42 h7 M22,24 l5,5 M53,55 l5,5 M58,24 l-5,5 M22,60 l5,-5"/></g><circle cx="40" cy="42" r="13" fill="${YL}" ${L}/>${softWave(58, PK)}${softWave(63)}`);
-  const card3 = REAL ? box(64, 64, `<g opacity=".92"><g class="${MOVE.umbrella || ''}">${art('umbrella')}</g></g>`) : box(64, 64, `<g class="a-bob"><path d="M24,48 h30 l-7,9 h-17Z" fill="${PK}" ${L}/><path d="M39,48 V20 l16,22Z" fill="#fff" ${L}/><path d="M39,48 V26 l-11,16Z" fill="${PL}" ${L}/></g>${softWave(59)}${softWave(64, PL)}`);
+  const card1 = REAL ? box(64, 64, `<g opacity=".92">${art('island')}</g>`) : box(64, 64, `<path d="M18,62 q22,-12 48,-2 V66 H18Z" fill="${YL}" ${L}/>${softPalm(46, 58, 36, -8, 0.62)}${softWave(61)}`);
+  const card2 = REAL ? box(64, 64, `<g opacity=".92">${art('sun')}</g>`) : box(64, 64, `<g class="a-spin" style="transform-origin:40px 42px" stroke="${YL}" stroke-width="3.5" stroke-linecap="round"><path d="M40,16 v7 M40,61 v7 M14,42 h7 M59,42 h7 M22,24 l5,5 M53,55 l5,5 M58,24 l-5,5 M22,60 l5,-5"/></g><circle cx="40" cy="42" r="13" fill="${YL}" ${L}/>${softWave(58, PK)}${softWave(63)}`);
+  const card3 = REAL ? box(64, 64, `<g opacity=".92">${art('umbrella')}</g>`) : box(64, 64, `<g class="a-bob"><path d="M24,48 h30 l-7,9 h-17Z" fill="${PK}" ${L}/><path d="M39,48 V20 l16,22Z" fill="#fff" ${L}/><path d="M39,48 V26 l-11,16Z" fill="${PL}" ${L}/></g>${softWave(59)}${softWave(64, PL)}`);
   const drawer = box(220, 200, `<g opacity=".72"><circle cx="70" cy="150" r="40" fill="${YL}" ${L}/><g class="a-fly" fill="none" stroke="${LN}" stroke-width="2.5" stroke-linecap="round"><path d="M40,60 q6,-6 12,0 q6,-6 12,0 M76,84 q5,-5 10,0 q5,-5 10,0 M20,96 q4,-4 8,0 q4,-4 8,0"/></g><path class="a-drift" d="M96,44 q6,-16 22,-8 q12,-10 22,2 q16,-2 14,12 h-64 q-4,-4 6,-6Z" fill="#fff" ${L}/><path d="M60,196 q70,-30 170,-6 V204 H60Z" fill="${YL}" ${L}/>${softPalm(168, 188, 124, -22, 1.5)}${softPalm(120, 192, 70, 12, 0.9)}<g transform="translate(0 0)">${softWave(184)}</g><g transform="translate(-40 10)">${softWave(184, PK)}</g></g>`);
   /*
    * 載入中：一條會跑的公路（車子在開、輪子轉、路面與棕櫚樹往後跑、排氣一朵一朵）。

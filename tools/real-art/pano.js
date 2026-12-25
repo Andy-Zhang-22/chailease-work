@@ -112,7 +112,7 @@ vec3 backdrop(vec2 fc){
     float tone=h1(j+7.);
     vec3 glass=mix(vec3(.16,.22,.32),vec3(.30,.36,.46),tone);
     if(TOD>.5) glass=mix(glass,vec3(.62,.45,.52),.6);
-    if(NIGHT>0.) glass=vec3(.07,.08,.18);
+    if(NIGHT>0.) glass=mix(vec3(.09,.10,.22),vec3(.13,.14,.28),tone);
     // 向陽那面亮一點、帷幕的直條與樓層線
     float side=smoothstep(.45,.55,u)*.25; glass*=1.-side;
     float H=bldH(j); float floors=floor(H*2600.);
@@ -121,9 +121,11 @@ vec3 backdrop(vec2 fc){
     glass*=.86+.14*mull;
     glass+=SUNC*.05*pow(max(dot(normalize(vec3(.4,0.,1.)),SUN),0.),2.)*(1.-side);
     // 窗戶的燈（夜晚多、黃昏少）
+    // 版本 661：晚上原本每扇窗各自亮（四成五），縮到手機上整排大樓變成雜訊方塊 → 晚上改成三層樓、兩格窗一組，只亮一成多、亮度收一點
     float win=h2(vec2(floor(u*(6.+floor(h1(j+3.)*6.))),floor(v*floors))+j);
-    float on=NIGHT>0.?step(.55,win):TOD>.5?step(.86,win):0.;
-    glass=mix(glass,vec3(1.,.78,.45)*1.4,on*mull*.9);
+    float winN=h2(vec2(floor(u*(3.+floor(h1(j+3.)*3.))),floor(v*floors/3.))+j);
+    float on=NIGHT>0.?step(.86,winN)*.55:TOD>.5?step(.86,win):0.;
+    glass=mix(glass,vec3(1.,.78,.45)*1.4,on*(NIGHT>0.?1.:mull)*.9);
     // 頂樓的紅燈
     if(v>.985&&abs(u-.5)<.08&&NIGHT>0.) glass=vec3(1.,.2,.15)*2.;
     float fogk=.34-.26*v;   // 越下面霧越濃

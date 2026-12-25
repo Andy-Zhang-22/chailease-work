@@ -45,18 +45,18 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
  // 天氣：代碼對得上；指定下雨 → 頁首下雨絲、吉祥物撐傘；晴天全部收掉；自動化瀏覽器不連網
  const w=await pg.evaluate(async()=>{ const W=window.Weather; const k=[W.kindOf(0,0),W.kindOf(3,0),W.kindOf(61,0),W.kindOf(1,0.4),W.kindOf(95,0)].join(',');
    window.__weather='rain'; await W.refresh(); const r=document.documentElement;
-   const rain={ kind:r.dataset.weather, drops:document.querySelectorAll('.topbar .wx .wx-drop').length, umb:getComputedStyle(document.querySelector('#mascot'),'::before').backgroundImage.slice(0,22) };
+   const rain={ kind:r.dataset.weather, drops:document.querySelectorAll('.topbar .wx .wx-drop').length, umb:getComputedStyle(document.querySelector('#mascot'),'::before').backgroundImage.slice(0,22) + '|' + (/umbrella\.webp/.test(getComputedStyle(document.querySelector('#mascot'),'::before').backgroundImage) ? 'umbrella.webp' : '') };
    window.__weather='clear'; await W.refresh(); const clear={ kind:r.dataset.weather||'', wx:document.querySelectorAll('.topbar .wx').length };
    return { k, rain, clear }; });
  chk(w.k==='clear,cloud,rain,rain,storm', `天氣代碼：晴、陰、雨、毛毛雨也算雨、雷雨：${w.k}`);
- chk(w.rain.kind==='rain' && w.rain.drops>=12 && /^url\("data:image\/svg/.test(w.rain.umb), `下雨：頁首有雨絲、吉祥物撐傘：${JSON.stringify(w.rain)}`);
+ chk(w.rain.kind==='rain' && w.rain.drops>=12 && /^url\("data:image\/svg|umbrella\.webp/.test(w.rain.umb) /* 版本 661：傘換成算出來的寫實圖 */, `下雨：頁首有雨絲、吉祥物撐傘：${JSON.stringify(w.rain)}`);
  chk(w.clear.kind==='' && w.clear.wx===0, `晴天：雨和雲都收掉：${JSON.stringify(w.clear)}`);
  chk(A.net()===0, `自動化瀏覽器不連天氣網站：${A.net()} 次`);
 
  // 傍晚亮燈、夜色、三格海報的小街
  const d=await pg.evaluate(()=>{ const W=window.Weather; const at=(h,m)=>W.duskOf(new Date(2026,9,5,h,m||0));
    return { v:[at(12),at(16,30),at(17,30),at(18,30),at(23),at(5,45),at(7)].map(x=>+x.toFixed(2)).join(','), night:window.Effects.skyOf(new Date(2026,9,5,20)),
-     streets:document.querySelectorAll('#hudBar .hud-cell > .street').length, lanes:document.querySelectorAll('#hudBar .street .st-lane').length, lamp:getComputedStyle(document.querySelector('#hudBar .st-lamp')).backgroundImage.slice(0,22) }; });
+     streets:document.querySelectorAll('#hudBar .hud-cell > .street').length, lanes:document.querySelectorAll('#hudBar .street .st-lane').length, lamp:getComputedStyle(document.querySelector('#hudBar .st-lamp')).backgroundImage.slice(0,22) + '|' + (/umbrella\.webp/.test(getComputedStyle(document.querySelector('#mascot'),'::before').backgroundImage) ? 'umbrella.webp' : '') }; });
  chk(d.v==='0,0,0.5,1,1,0.5,0' && d.night==='night', `16:30 起燈慢慢亮、18:30 全亮、清晨慢慢關；晚上 7 點後夜色：${d.v}／${d.night}`);
  chk(d.streets===3 && d.lanes>=5 && /^url\("data:image\/svg/.test(d.lamp), `三格海報每格一條小街（路燈、車、機車、路人）：${JSON.stringify(d)}`);
  await pg.evaluate(async()=>{ await window.Store.addLog({recordId:'3',date:'2026-10-05',text:'沒接',outcome:'noanswer',createdAt:Date.now()}); await window.reloadRecords(); window.switchTab('all'); window.Weather.street(); }); await pg.waitForTimeout(500);
