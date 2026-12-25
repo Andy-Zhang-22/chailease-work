@@ -45,6 +45,9 @@
   /* ── 二、今天要打的公路進度 ── */
   const CAR = '<svg viewBox="0 0 46 22" aria-hidden="true"><path d="M4 15h38v-4l-7-1-5-6H16l-5 6-7 2z" fill="#ff5fa2" stroke="#2b1457" stroke-width="1.6" stroke-linejoin="round"/><path d="M17.5 6h5.5v4h-8.5zM25.5 6h4l3.4 4h-7.400z" fill="#bff3ff" stroke="#2b1457" stroke-width="1.2"/><circle cx="13" cy="16" r="3.6" fill="#2b1457"/><circle cx="13" cy="16" r="1.4" fill="#ffd23c"/><circle cx="33" cy="16" r="3.6" fill="#2b1457"/><circle cx="33" cy="16" r="1.4" fill="#ffd23c"/></svg>';
   const FLAG = '<svg viewBox="0 0 14 20" aria-hidden="true"><path d="M2 1v18" stroke="#2b1457" stroke-width="1.8" stroke-linecap="round"/><path d="M3 2h9l-2.5 3.500L12 9H3z" fill="currentColor" stroke="#2b1457" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+  // 版本 635：劇場版畫法（film-art.js 的 ink：粗細會變的墨線＋亮暗上色），換一次就記著
+  const INKED = {};
+  const inked = (k) => INKED[k] || (INKED[k] = (window.Film ? window.Film.ink({ CAR, FLAG, BEACH }[k].replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')) : { CAR, FLAG, BEACH }[k]));
   const seen = { day: '', pct: 0 };
   /** o：{ left 還剩幾家, done 今天處理掉幾家, today 'YYYY-MM-DD' }。回傳要放進今天要打那塊的元素。 */
   function road(o) {
@@ -53,7 +56,7 @@
     if (seen.day !== o.today) { seen.day = o.today; seen.pct = pct; }
     const from = seen.pct; seen.pct = pct;
     const fill = h('i', 'road-fill'); const car = h('i', 'road-car'); const half = h('i', 'road-flag road-half'); const end = h('i', 'road-flag road-end');
-    car.innerHTML = CAR; half.innerHTML = FLAG; end.innerHTML = FLAG;   // 自己寫死的向量圖
+    car.innerHTML = inked('CAR'); half.innerHTML = inked('FLAG'); end.innerHTML = inked('FLAG');   // 自己寫死的向量圖
     half.classList.toggle('is-hit', pct >= 0.5); end.classList.toggle('is-hit', pct >= 1);
     const lane = h('div', 'road-lane', [fill, half, end, car]);
     const set = (p) => { fill.style.transform = `scaleX(${p})`; car.style.transform = `translateX(${(p * 100).toFixed(2)}%)`; };
@@ -73,7 +76,7 @@
   let cheered = '';
   /** o：{ done, today, mascot 吉祥物照片網址（沒有就空）, onFind 去找名單 }。 */
   function clear(o) {
-    const art = h('div', 'clear-art'); art.innerHTML = BEACH;
+    const art = h('div', 'clear-art'); art.innerHTML = inked('BEACH');
     if (o.mascot) { const im = h('img', 'clear-me'); im.alt = ''; im.src = o.mascot; art.append(im); }
     const t = h('strong', 'clear-title'); t.textContent = '今天的名單清空了';
     const s = h('span', 'clear-sub'); s.textContent = `今天處理了 ${o.done} 家，辛苦了。還有時間的話，去找名單挑幾家明天打。`;
