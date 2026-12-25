@@ -28,11 +28,12 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     const r = await pg.evaluate((t) => { window.__tod = t; window.StreetFilm.refresh(); const f = document.querySelector('#hudBar .sfilm'); return { tod: f.dataset.tod, back: getComputedStyle(f.querySelector('.sf-back')).backgroundImage }; }, t);
     chk(r.tod === name && new RegExp(`${name}-back`).test(r.back), `${name}：換成那個時段的圖`);
   }
-  await pg.waitForTimeout(900);
+  // 光暈是 1.2 秒淡入；雲端機器忙的時候畫面更新慢，等到亮了為止（最多 10 秒）
+  await pg.waitForFunction(() => +getComputedStyle(document.querySelector('#hudBar .sf-glow')).opacity > 0.9, null, { timeout: 10000 }).catch(() => {});
   const glow = await pg.evaluate(() => getComputedStyle(document.querySelector('#hudBar .sf-glow')).opacity);
   chk(+glow > 0.9, `夜晚路燈的光暈亮著（${glow}）`);
   // 我的照片：原圖貼上看板
-  const ph = await pg.evaluate(async () => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#3a8'; g.fillRect(0, 0, 600, 800); const u = c.toDataURL('image/jpeg'); window.Street3D.photo(u); await new Promise((r) => setTimeout(r, 600)); const b = document.querySelector('#hudBar .sf-bill'); const img = b.querySelector('img'); const r = b.getBoundingClientRect(); return { same: img.getAttribute('src') === u, shown: getComputedStyle(b).display !== 'none', h: r.height, nat: img.naturalWidth }; });
+  const ph = await pg.evaluate(async () => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#3a8'; g.fillRect(0, 0, 600, 800); const u = c.toDataURL('image/jpeg'); window.Street3D.photo(u); for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 250)); const bb = document.querySelector('#hudBar .sf-bill'); if (i > 1 && bb && bb.getBoundingClientRect().height > 80 && bb.querySelector('img') && bb.querySelector('img').naturalWidth) break; } const b = document.querySelector('#hudBar .sf-bill'); const img = b.querySelector('img'); const r = b.getBoundingClientRect(); return { same: img.getAttribute('src') === u, shown: getComputedStyle(b).display !== 'none', h: r.height, nat: img.naturalWidth }; });
   chk(ph.same && ph.shown && ph.nat === 600 && ph.h > 80, `我的照片原圖（600 寬）貼在看板上，看板高 ${Math.round(ph.h)}px`);
   // 點燈、招牌
   const ls = await pg.evaluate(() => { window.__tod = 0; window.StreetFilm.refresh(); window.Street3D.lights(true); window.Street3D.signs(['測試甲公司', '測試乙公司']); const f = document.querySelector('#hudBar .sfilm'); return { lit: f.classList.contains('is-lit'), signs: [...f.querySelectorAll('.sf-sign b')].map((x) => x.textContent) }; });
