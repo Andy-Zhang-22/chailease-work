@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-645';
+  const APP_VERSION = '20261225-647';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6384,7 +6384,7 @@
           if (!await askConfirm('時事優先關掉之後，每天的新名單就不再照時事先挑，確定？')) return;
           await window.Store.setSetting(BOOST_KEY, ''); scheduleSync(); draw();
         };
-        host.append(el('p', { className: 'muted boost-line' }, [`時事優先：${bi.themes.map((t) => `「${t.topic}」${t.until ? `到 ${dateLabel(t.until)}` : ''}`).join('、')}；找名單裡行業對得上的先挑，一天最多 ${bi.perDay} 家（算在上面的額度裡）　`, offB]));
+        host.append(el('p', { className: 'muted boost-line' }, [`時事優先：${bi.themes.map((t) => `「${t.topic}」${t.until ? `到 ${dateLabel(t.until)}` : ''}`).join('、')}；名單池裡行業對得上的先挑，一天最多 ${bi.perDay} 家（算在上面的額度裡）　`, offB]));
       }
       const ti = topicInfo();
       if (ti) {
@@ -7168,7 +7168,7 @@
       } else {
         if (searching) empty.append(
           el('strong', { textContent: '名單裡找不到這幾個字' }),
-          el('p', { textContent: '已經找過全部名單（沒套篩選）。還沒加進名單的公司，到「找名單」分頁找。' })
+          el('p', { textContent: '已經找過全部名單（沒套篩選）。還沒加進名單的公司，到「名單池」分頁找。' })
         );
         else empty.append(
           el('strong', { textContent: '沒有符合條件的客戶' }),
@@ -8105,7 +8105,7 @@
           navLink(from, c.address),
           x.v ? el('button', { className: 'btn btn-tiny', type: 'button', textContent: '打開', title: '已經在名單上（還沒電話）', onclick: () => openDetail(x.v.id) })
             : el('button', { className: 'btn btn-tiny', type: 'button', textContent: '加入名單', title: '加進名單、打開這家，填上抄到的電話', onclick: async (e) => { e.target.disabled = true; try { await c.add(); e.target.textContent = '已加入'; } catch (err) { e.target.disabled = false; } } }),
-          x.v ? '' : el('button', { className: 'btn btn-tiny walkin-park', type: 'button', textContent: '找不到電話，收起來', title: '順路清單不再列這家（底下「已收起的」可以放回來）；之後查到電話會照常出現在找名單', onclick: () => {
+          x.v ? '' : el('button', { className: 'btn btn-tiny walkin-park', type: 'button', textContent: '找不到電話，收起來', title: '順路清單不再列這家（底下「已收起的」可以放回來）；之後查到電話會照常出現在名單池', onclick: () => {
             const set = walkInParked(); set.add(String(c.taxId || '').replace(/\D/g, '') || c.name); setWalkInParked(set);
             toast(`已收起：${c.name}`); draw();
           } }),
@@ -8191,7 +8191,7 @@
         const first = facts.find((x) => x.add) || {};
         return { it, name: it.name, taxId: pick((x) => x.taxId) || (/^\d{8}$/.test(it.key) ? it.key : ''), address, tel: pick((x) => x.tel) || (it.found && it.found.tel) || '',
           capital: Math.max(0, ...facts.map((x) => x.capital || 0)), years: yrs == null ? null : yrs, industry: it.industry || '', src: facts.map((x) => x.label), add: first.add, b: bldgOf(address) };
-      }).filter((x) => x.b)).catch((err) => { console.error('同一棟：找名單載不到', err); sameBldgLoad = null; return []; });
+      }).filter((x) => x.b)).catch((err) => { console.error('同一棟：名單池載不到', err); sameBldgLoad = null; return []; });
     }
     return sameBldgLoad;
   }
@@ -8271,7 +8271,7 @@
     const c = x.lead;
     const capOk = !c.capital || (c.capital >= 5e6 && c.capital < 5e8);
     return el('div', { className: 'nearby-row bldg-row' }, [
-      el('span', { className: 'badge badge-ind', textContent: c.src[0] || '找名單' }),
+      el('span', { className: 'badge badge-ind', textContent: c.src[0] || '名單池' }),
       el('button', { className: 'link-btn walkin-name', type: 'button', textContent: `${c.name} ▸`, 'aria-expanded': 'false', title: '看這家的資料（負責人、資本額、做什麼…）', onclick: (e) => toggleWalkInInfo(e.currentTarget, c) }),
       copyDot(c.name, `複製公司名稱 ${c.name}`, `已複製：${c.name}`),
       many >= SAME_BLDG_UNIT_MANY ? el('span', { className: 'badge badge-warn', textContent: `⚠ 可能是登記地址（同號同樓 ${many} 家）`, title: '同一個門牌、同一層登記了很多家，多半是會計師事務所或商務中心，人不一定在這裡' }) : '',
@@ -8285,7 +8285,7 @@
   }
   /** 行事曆那一列底下展開的「同一棟」 */
   function sameBldgPanel(v) {
-    const host = el('div', { className: 'bldg-panel' }, [el('p', { className: 'muted', textContent: '比對同一棟中…（第一次要下載找名單的資料，會久一點）' })]);
+    const host = el('div', { className: 'bldg-panel' }, [el('p', { className: 'muted', textContent: '比對同一棟中…（第一次要下載名單池的資料，會久一點）' })]);
     sameBldgLeads().then((leads) => {
       host.textContent = '';
       const r = pickSameBldg(v, leads);
@@ -8293,7 +8293,7 @@
       const from = visitAddr(v);
       const here = `${r.b.street}${r.b.no}號`;
       const mineN = r.same.filter((x) => x.mine).length;
-      host.append(el('div', { className: 'cal-cap', textContent: `🏢 同一棟（${here}）：${r.same.length ? `名單上 ${mineN} 家、找名單 ${r.same.length - mineN} 家` : '沒有其他可以拜訪的'}` }));
+      host.append(el('div', { className: 'cal-cap', textContent: `🏢 同一棟（${here}）：${r.same.length ? `名單上 ${mineN} 家、名單池 ${r.same.length - mineN} 家` : '沒有其他可以拜訪的'}` }));
       if (r.bldgCount >= 20) host.append(el('p', { className: 'bldg-warn', textContent: `⚠ 這個門牌登記了 ${r.bldgCount} 家，可能是商辦大樓或商務中心；標「可能是登記地址」的人不一定在這裡，先打電話問。` }));
       else if (r.same.length) host.append(el('p', { className: 'muted walkin-tip', textContent: '名單上的先、有電話的先。拜訪完上下樓順路進去，或先打一通「我剛好在你們樓下」。' }));
       r.same.forEach((x) => host.append(sameBldgRow(x, from, r.units)));
@@ -8316,7 +8316,7 @@
     return host;
   }
   /** 行事曆每一列的「🏢 同一棟」：點了在那一列底下展開，再點收起來 */
-  const sameBldgBtn = (x) => el('button', { className: 'btn btn-tiny bldg-btn', type: 'button', textContent: '🏢 同一棟', 'aria-expanded': 'false', title: '同一個門牌（不管幾樓）登記的其他公司，名單上和找名單的都列', onclick: (e) => {
+  const sameBldgBtn = (x) => el('button', { className: 'btn btn-tiny bldg-btn', type: 'button', textContent: '🏢 同一棟', 'aria-expanded': 'false', title: '同一個門牌（不管幾樓）登記的其他公司，名單上和名單池的都列', onclick: (e) => {
     const btn = e.currentTarget; const row = btn.closest('.cal-row');
     const open = row.nextElementSibling && row.nextElementSibling.classList.contains('bldg-panel') ? row.nextElementSibling : null;
     if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
@@ -8531,7 +8531,7 @@
       got.forEach((x) => { if (!x.industry && window.TaxInd && window.TaxInd.codeOf && /^\d{8}$/.test(String(x.taxId || ''))) { const code = window.TaxInd.codeOf(x.taxId); if (code) x.industry = window.TaxInd.nameOf(code) || ''; } });
       got.sort((a, b) => Number(b.sameRoad) - Number(a.sameRoad) || Number(!!b.tel) - Number(!!a.tel) || a.name.localeCompare(b.name, 'zh-Hant'));
       leadsHost.textContent = '';
-      if (!got.length) { leadsHost.append(el('p', { className: 'muted', textContent: `找名單裡沒有在${r.district}、還不在名單上的。` })); return; }
+      if (!got.length) { leadsHost.append(el('p', { className: 'muted', textContent: `名單池裡沒有在${r.district}、還不在名單上的。` })); return; }
       got.forEach((x) => {
         leadsHost.append(el('div', { className: 'nearby-row' }, [
           el('span', { className: 'badge badge-ind', textContent: x.kind }),
@@ -8551,7 +8551,7 @@
       });
     };
     box.onchange = () => { try { localStorage.setItem('nearby-leads', box.checked ? '1' : '0'); } catch (e) { /* 無痕 */ } drawLeads(); };
-    det.append(el('label', { className: 'nearby-leads-toggle' }, [box, ' 連找名單的也列（出進口廠商有電話的、商行；同區、還不在名單上的）']), leadsHost);
+    det.append(el('label', { className: 'nearby-leads-toggle' }, [box, ' 連名單池的也列（出進口廠商有電話的、商行；同區、還不在名單上的）']), leadsHost);
     det.ontoggle = () => { if (det.open) drawRows(); if (det.open && box.checked && !leadsHost.childElementCount) drawLeads(); };
     return det;
   }

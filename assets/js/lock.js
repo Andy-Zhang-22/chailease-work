@@ -47,7 +47,7 @@
     const box = document.createElement('div');
     box.className = 'lock-box';
     box.innerHTML = ''
-      + '<h1>📞 電話推廣名單系統</h1>'
+      + '<h1>📞 企業融資開發系統</h1>'
       + '<p>這個網站是私人的工作工具，請輸入密碼。</p>'
       + '<form id="lockForm" autocomplete="off">'
       + '<input id="lockInput" type="password" inputmode="text" autocomplete="off"'
