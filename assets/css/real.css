@@ -426,3 +426,7 @@ html { --tb-h: 57px; }
 .fx-tide span { border: 0; border-radius: 12px; box-shadow: 0 8px 26px rgba(20, 60, 90, .28); background: rgba(255, 255, 255, .94); }
 .cine-boss-shades, .cine-boss-thumb { display: none; }
 :root[data-weather="rain"] .mascot::before, :root[data-weather="storm"] .mascot::before { background-image: url("../img/real/pano/umbrella.webp"); }
+/* 版本 662：超過本週目標的星星——偏白的亮金色、微微發光，跟前面幾顆分得出來 */
+.hud-stars .is-extra { color: #fff3c4; text-shadow: 0 0 6px #fff, 0 0 14px rgba(255, 222, 130, .95); }
+.hud-stars .is-extra.is-booked { color: transparent; -webkit-text-stroke: 1.5px #fff3c4; text-shadow: 0 0 8px rgba(255, 240, 190, .8); }
+.hud-stars .is-extra.is-more { font-size: .72em; font-weight: 800; letter-spacing: 0; vertical-align: .12em; }

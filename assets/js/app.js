@@ -1680,6 +1680,13 @@
       el('span', { className: 'hud-sub', textContent: '還沒排，約到就會出現' }),
     ]);
     // 三、本週拜訪
+    // 版本 662：超過目標的每一場多一顆更亮的星（去過＝實心、已排＝亮框）；總共超過 6 顆手機那格放不下，改寫「+N」
+    const overStars = (q) => {
+      const over = Math.max(0, q.week - q.goalWeek); if (!over) return [];
+      if (q.goalWeek + over > 6) return [el('span', { className: 'is-extra is-more', textContent: ` +${over}` })];
+      const od = Math.max(0, Math.min(q.weekDone, q.week) - q.goalWeek);
+      return [el('span', { className: 'is-extra', textContent: '★'.repeat(od) }), el('span', { className: 'is-extra is-booked', textContent: '★'.repeat(over - od) })];
+    };
     const p = visitProgress();
     const done = Math.min(p.weekDone, p.goalWeek);
     const booked = Math.min(p.week, p.goalWeek) - done;
@@ -1688,6 +1695,7 @@
         el('span', { className: 'is-done', textContent: '★'.repeat(done) }),
         el('span', { className: 'is-booked', textContent: '★'.repeat(booked) }),
         el('span', { className: 'is-left', textContent: '★'.repeat(p.goalWeek - done - booked) }),
+        ...overStars(p),
       ])
       : el('b', { className: 'hud-time', textContent: `${p.week}/${p.goalWeek}` });
     const c = cell('hud-c', art.beach, `本週拜訪 ${p.week} / ${p.goalWeek} 場，本月 ${p.month} / ${p.goalMonth} 場`, () => { visitGoalOpen = !visitGoalOpen; renderVisitGoal(); }, [
