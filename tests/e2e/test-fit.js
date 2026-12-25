@@ -1,0 +1,74 @@
+// 能不能做（版本 666）：設定 fit-rules 有規則 → 卡片小標（只有要注意的）＋詳細頁一行小卡（點了才展開）；沒設定就什麼都沒有
+// 規則是假的（真的只在使用者的同步設定）。只是提醒：不改洽談狀態、下次聯絡日。
+const { chromium } = require('playwright');
+const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=path.resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
+const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index.html':decodeURIComponent(rq.url.split('?')[0]));
+ fs.readFile(f,(e,b)=>{if(e){rs.writeHead(404);return rs.end();}rs.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});rs.end(b);});}).listen(9957);
+const TODAY='2026-10-07';
+const mk=(id,company,capital,notesRaw='')=>({id,source:'A.csv',company,aliases:[],taxId:'3000000'+id,grade:'',founded:'2018',capital,phoneRaw:'02-2222-333'+id,phones:[{digits:'022222333'+id,ext:'',note:''}],owner:'',keyman:'',industry:'',address:'新北市新莊區中正路'+id+'號',city:'新北市',district:'新莊區',notesRaw,timeline:[],outcome:'new',nextDate:'',lastDate:'',addedDate:'2026-09-01'});
+const SEED=[mk('1','沒事的有限公司','1,500'),mk('2','太大的有限公司','9,000'),mk('3','有往來的有限公司','1,500','2026/09/01 甲組本餘 300 萬'),mk('4','自己成交的有限公司','1,500','2026/09/01 本餘 300 萬')];
+const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot:'只是提醒',
+ rules:[{if:{capMin:7777},level:'no',badge:'太大：{capital}',lines:[{cap:'原因：',text:'<b>資本額</b> {capital}'}]},
+        {if:{dealing:true,mine:false,text:'甲組'},level:'cond',badge:'甲組的',ask:['問甲']}],
+ base:{sum:[{if:{revenue:true},text:'大概 {credit}'}],lines:[{if:{revenue:true},cap:'額度：',text:'{revenue} → {credit}'},{if:{revenue:false},cap:'額度：',text:'要問'}],ask:['問丙']}};
+(async()=>{
+ let bad=0; const chk=(ok,m)=>{ if(!ok)bad++; console.log(`${ok?'PASS':'FAIL'} ${m}`); };
+ const br=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
+ const ctx=await br.newContext();
+ await ctx.addInitScript(`{ const real=Date; window.__now=new real('${TODAY}T10:00:00').getTime();
+   class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; }`);
+ await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
+ const pg=await ctx.newPage({viewport:{width:1300,height:1000}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
+ await pg.goto('http://localhost:9957/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
+ await pg.evaluate(async(r)=>{ await window.Store.saveRecords(r); localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('leads-hunt','0'); localStorage.setItem('hide-dealing','0');
+   const now=Date.now();
+   for (const x of r) await window.Store.setState({recordId:x.id,nextDate:'2026-10-07',outcome:'contacted',updatedAt:now,...(x.id==='1'?{revenueWan:100}:{}),...(x.id==='4'?{dealWon:'2026-08-31'}:{})}); },SEED);
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
+ const toAll=async()=>{ await pg.evaluate(()=>{ const d=document.getElementById('drawer'); if(d) d.hidden=true; }); await pg.evaluate(()=>window.switchTab('all')); await pg.waitForTimeout(200); };
+ const badges=(name)=>pg.evaluate((n)=>{ const c=[...document.querySelectorAll('#cards .card')].find(x=>x.querySelector('.card-name').textContent.includes(n)); return c?[...c.querySelectorAll('.badge-fit')].map(b=>b.textContent+'|'+b.className.replace(/.*badge-fit-/,'')):null; },name);
+ const open=async(name)=>{ await toAll(); await pg.locator(`#cards .card:has-text("${name}") .card-name`).click(); await pg.waitForSelector('#drawerBody h2'); };
+ const card=()=>pg.evaluate(()=>{ const b=document.querySelector('#drawerBody .fit-card'); return b?{open:b.open,cls:b.className,sum:b.querySelector('summary').textContent,text:b.textContent,tags:b.querySelectorAll('b').length}:null; });
+
+ // 1) 沒有設定：什麼都沒有
+ await toAll();
+ chk((await pg.locator('.badge-fit').count())===0, '沒有設定：卡片沒有小標');
+ await open('太大的'); chk(!(await card()), '沒有設定：詳細頁沒有小卡');
+
+ // 2) 有設定
+ await pg.evaluate(async(c)=>{ await window.Store.setSetting('fit-rules',JSON.stringify(c)); },RULES);
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800); await toAll();
+ chk(JSON.stringify(await badges('沒事的'))==='[]', '可以做的：卡片不標');
+ chk(JSON.stringify(await badges('太大的'))==='["太大：9,000|no"]', `不行的：卡片標紅的：${JSON.stringify(await badges('太大的'))}`);
+ chk(JSON.stringify(await badges('有往來的'))==='["甲組的|cond"]', `有條件的：卡片標：${JSON.stringify(await badges('有往來的'))}`);
+ chk(JSON.stringify(await badges('自己成交的'))==='[]', '自己成交過的往來客戶：不標');
+ await open('沒事的');
+ let c=await card();
+ chk(c && !c.open && /fit-ok/.test(c.cls) && c.sum==='可以大概 500', `可以做的：預設收成一行，寫結論與大概額度：${c&&c.sum}`);
+ await pg.click('#drawerBody .fit-card summary'); c=await card();
+ chk(c && c.open && /額度：1,000 → 500/.test(c.text) && /拜訪要問：問丙/.test(c.text) && /只是提醒/.test(c.text), `點了展開：額度、要問的、說明：${c&&c.text}`);
+ await open('太大的'); await pg.click('#drawerBody .fit-card summary'); c=await card();
+ chk(c && /fit-no/.test(c.cls) && /不行/.test(c.sum) && /太大：9,000/.test(c.sum) && /<b>資本額<\/b> 9,000/.test(c.text) && c.tags===0 && !/拜訪要問/.test(c.text), `不行的：只列原因；字只當文字不變標籤：${c&&c.text}`);
+ await open('有往來的'); await pg.click('#drawerBody .fit-card summary'); c=await card();
+ chk(c && /fit-cond/.test(c.cls) && /有條件甲組的/.test(c.sum) && /額度：要問/.test(c.text) && /拜訪要問：問甲、問丙/.test(c.text), `有條件的：原因＋一般條件＋要問：${c&&c.text}`);
+ const st=await pg.evaluate(async()=>(await window.Store.allStates()).map(s=>s.outcome+s.nextDate).join());
+ chk(st==='contacted2026-10-07,contacted2026-10-07,contacted2026-10-07,contacted2026-10-07', `洽談狀態與下次聯絡日沒被改：${st}`);
+
+ // 2b) 詳細頁重排（版本 666）：記錄這通電話在公司資料上面；公司資料、往來情形預設收著，點開過就記著
+ await open('沒事的');
+ let lay=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody'); const kids=[...b.children]; const log=kids.findIndex(e=>/^記錄這通電話/.test(e.textContent)); const more=b.querySelector(':scope > details.detail-more'); const deal=b.querySelector(':scope > details.dealing-fold');
+   return {logBefore:log>=0&&log<kids.indexOf(more),moreOpen:more.open,dealOpen:deal.open,grid:!!more.querySelector('dl.detail-grid'),grp:!!more.querySelector('.group-section'),search:!!more.querySelector('.phone-search'),sum:more.querySelector('summary').textContent,dsum:deal.querySelector('summary').textContent}; });
+ chk(lay.logBefore && !lay.moreOpen && !lay.dealOpen && lay.grid && lay.grp && lay.search && /^公司資料/.test(lay.sum) && /^往來情形：沒有跟中租往來/.test(lay.dsum), `記錄欄在上面，公司資料（表、同老闆、搜尋）與往來情形收著：${JSON.stringify(lay)}`);
+ await pg.click('#drawerBody details.detail-more > summary'); await pg.waitForTimeout(100);
+ await open('太大的');
+ lay=await pg.evaluate(()=>({more:document.querySelector('#drawerBody details.detail-more').open,deal:document.querySelector('#drawerBody details.dealing-fold').open}));
+ chk(lay.more && !lay.deal, `點開過公司資料，下一家也是開的；往來情形沒點就還收著：${JSON.stringify(lay)}`);
+
+ // 3) 設定格式壞掉：當作沒有
+ await pg.evaluate(async()=>{ await window.Store.setSetting('fit-rules','{壞掉'); });
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800); await toAll();
+ chk((await pg.locator('.badge-fit').count())===0, '設定壞掉：當作沒有');
+ chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
+ console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
+ await br.close(); srv.close(); process.exit(bad?1:0);
+})();

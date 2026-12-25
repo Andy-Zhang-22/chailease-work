@@ -14,6 +14,7 @@
 #   web   ＝新名單上網查到在做什麼（版本 496）併進設定 web-check；檔案是 [{ taxId, ok, what, opener, src: [https 網址], why: 沒資料｜讀不到｜分不清 }]，查不到的每日新名單跳過
 #           Claude 每天晚上的排程任務自己跑（使用者 2026/12/06 要每天查新名單），不用等使用者開口
 #   brief ＝名單逐家整理的通話重點（版本 616）整份換進設定 call-brief；檔案是 [{ id: 名單 id, v, when, why, stuck, opener, boss, bw }]，只在詳細頁顯示
+#   fit   ＝「能不能做」的規則（版本 666）整份換進設定 fit-rules；規則只在使用者的同步設定，不進 repo、不印內容。檔案是 assets/js/fit.js 開頭寫的那個樣子
 # 先 mode=report 空跑看家數，再 write。使用者開口才用。
 name: 名單放進使用者的資料（經雲端硬碟暫存檔）
 
@@ -27,10 +28,10 @@ on:
         type: choice
         options: [report, write]
       kind:
-        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話；deals＝補記成交日；web＝新名單上網查到在做什麼；brief＝通話重點'
+        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話；deals＝補記成交日；web＝新名單上網查到在做什麼；brief＝通話重點；fit＝能不能做的規則'
         required: true
         type: choice
-        options: [import, queue, phones, deals, web, brief]
+        options: [import, queue, phones, deals, web, brief, fit]
       file_id:
         description: '雲端硬碟暫存檔的 id'
         required: true
@@ -92,7 +93,7 @@ jobs:
           set -eo pipefail
           code=$(curl -sS -o list.json -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "https://www.googleapis.com/drive/v3/files/$FILE_ID?alt=media")
           if [ "$code" != 200 ]; then echo "下載失敗（HTTP $code）"; rm -f list.json; exit 1; fi
-          python3 -c "import json; d = json.load(open('list.json', encoding='utf-8')); print('檔裡', len(d) if isinstance(d, list) else len(d.get('rows', [])), '筆')"
+          python3 -c "import json; d = json.load(open('list.json', encoding='utf-8')); print('檔裡', len(d) if isinstance(d, list) else len(d.get('rows', d.get('rules', []))), '筆')"
 
       - name: 同步、放進去、寫回
         shell: bash
@@ -123,6 +124,8 @@ jobs:
               node tools/feed-drive.mjs --mode "$MODE" --web-check list.json ;;
             brief)
               node tools/feed-drive.mjs --mode "$MODE" --call-brief list.json ;;
+            fit)
+              node tools/feed-drive.mjs --mode "$MODE" --fit-rules list.json ;;
             *) echo "不認得的 kind：$KIND"; exit 1 ;;
           esac
 
