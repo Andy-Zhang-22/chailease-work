@@ -45,7 +45,8 @@ jobs:
         run: |
           ALL=""
           # 版本 563：多記了「最近一次增資從多少到多少」。舊資料沒有這一欄的時候（第一次上線）全部重查一次
-          if [ "$ALL_INPUT" = "yes" ] || ! grep -q '"cap":' leads/changes/index.json 2>/dev/null; then ALL="--all"; fi
+          # 版本 663：多記了「有沒有登記綜合營造業」（bd）。舊資料沒有這一欄的時候一樣全部重查一次
+          if [ "$ALL_INPUT" = "yes" ] || ! grep -q '"cap":' leads/changes/index.json 2>/dev/null || ! grep -q '"bd":' leads/changes/index.json 2>/dev/null; then ALL="--all"; fi
           node tools/fetch-changes.mjs --minutes 200 $ALL | tee fetch-changes.log
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-changes.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
 

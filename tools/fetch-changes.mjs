@@ -8,6 +8,10 @@
  * 候選跟可談外幣同一份（tools/fetch-fx.mjs buildPool：北北桃、資本額 500 萬～未達 5 億、成立 15 年內）；每家 30 天重查一次，時間到就停、下次接著查。
  * 寫 { generatedAt, counts, checked: { 統編: 'YYYY-MM-DD' }, ch: { 統編: { up, upAt, cap: [最近一次增資前, 後]（元，版本 563）, capAt, move, board } } }（只有統編、次數、年月；記錄只印筆數）。
  *
+ * 版本 663（使用者 12/25 講中租企金的組別分工：一般組不能做有甲、乙、丙營造牌的公司 →「好啊」）：同一次查詢順便看「所營事業資料」
+ *   有沒有 E101011 綜合營造業（甲、乙、丙等綜合營造業登記的就是這一項，是許可業務，要先拿到營造業許可才登記得上去），
+ *   有的記在 bd: { 統編: 1 }（只有統編）。專業營造業（E103…）、土木包工業（E102011）不算。
+ *
  * 用法：node tools/fetch-changes.mjs [--out leads] [--minutes 200] [--concurrency 4] [--limit N] [--dry] [--all]
  */
 import fs from 'node:fs/promises';
@@ -77,6 +81,15 @@ export function changesOf(logs, now = Date.now()) {
   return Object.keys(out).length ? out : null;
 }
 
+/** 版本 663：g0v 的公司資料有沒有登記 E101011 綜合營造業（「所營事業資料」是 [[代碼, 名稱], …]，也收字串、物件） */
+export function isBuilder(data) {
+  const v = data && data['所營事業資料'];
+  if (!v) return false;
+  let text = '';
+  try { text = typeof v === 'string' ? v : JSON.stringify(v); } catch (e) { text = ''; }
+  return /(^|[^A-Z0-9])E101011(?!\d)/.test(text);
+}
+
 /* ---------------- 主程式 ---------------- */
 
 async function show(t) {
@@ -97,6 +110,7 @@ async function main() {
   const prev = await fs.readFile(FILE, 'utf8').then(JSON.parse).catch(() => ({}));
   const checked = prev.checked || {};
   const ch = prev.ch || {};
+  const bd = prev.bd || {};
   const today = new Date().toISOString().slice(0, 10);
   const stale = (d) => !d || (Date.now() - Date.parse(d)) / 86400000 > RECHECK_DAYS;
   let todo = [...pool.keys()].filter((t) => ALL || stale(checked[t]));
@@ -112,6 +126,7 @@ async function main() {
       checked[t] = today;
       const c = res.data ? changesOf(res.data._change_logs) : null;
       if (c) ch[t] = c; else delete ch[t];
+      if (res.data && isBuilder(res.data)) bd[t] = 1; else delete bd[t];
       done += 1;
       if (done % 1000 === 0) console.log(`  …查了 ${done} 家`);
       await sleep(100);
@@ -119,13 +134,14 @@ async function main() {
   };
   await Promise.all(Array.from({ length: CONC }, worker));
   Object.keys(ch).forEach((t) => { if (!pool.has(t)) delete ch[t]; });
+  Object.keys(bd).forEach((t) => { if (!pool.has(t)) delete bd[t]; });
   const vals = Object.values(ch);
   const left = [...pool.keys()].filter((t) => stale(checked[t])).length;
-  const counts = { pool: pool.size, up: vals.filter((x) => x.up).length, up2: vals.filter((x) => x.up >= 2).length, move: vals.filter((x) => x.move).length, board: vals.filter((x) => x.board).length, left };
-  console.log(`查好 ${done} 家、失敗 ${fail} 家、還剩 ${left} 家${timeUp ? '（時間到）' : ''}；近兩年增資 ${counts.up}（兩次以上 ${counts.up2}）、一年內遷址 ${counts.move}、一年內換董監 ${counts.board}`);
+  const counts = { pool: pool.size, up: vals.filter((x) => x.up).length, up2: vals.filter((x) => x.up >= 2).length, move: vals.filter((x) => x.move).length, board: vals.filter((x) => x.board).length, bd: Object.keys(bd).length, left };
+  console.log(`查好 ${done} 家、失敗 ${fail} 家、還剩 ${left} 家${timeUp ? '（時間到）' : ''}；近兩年增資 ${counts.up}（兩次以上 ${counts.up2}）、一年內遷址 ${counts.move}、一年內換董監 ${counts.board}、登記綜合營造業 ${counts.bd}`);
   if (DRY) return;
   await fs.mkdir(path.dirname(FILE), { recursive: true });
-  await fs.writeFile(FILE, `${JSON.stringify({ generatedAt: new Date().toISOString(), counts, checked, ch })}\n`);
+  await fs.writeFile(FILE, `${JSON.stringify({ generatedAt: new Date().toISOString(), counts, checked, ch, bd })}\n`);
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href) {

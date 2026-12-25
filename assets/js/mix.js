@@ -224,6 +224,8 @@
       // 版本 547：只寫一句「為什麼打」（Why.of 挑最有力的那個訊號），⚠ 照舊標；其他籤收進底下「其他 N 個訊號」
       ...(why.line ? [el('span', { className: `badge badge-up badge-why${why.layer ? '' : ' is-bg'}`, textContent: `為什麼打：${why.line}`, title: why.layer ? `需求證據：${why.layers.map((k) => global.Why.labelOf(k)).join('、')}` : '沒有缺錢的證據，只有描述公司的標籤' })] : []),
       ...it.signals.filter((s) => /^⚠ /.test(s)).map((s) => el('span', { className: 'badge badge-risk', textContent: s })),
+      // 版本 663：有營造牌（商工登記有綜合營造業）的標出來——一般組不能做，除非老闆另有一家沒有營造牌的公司；順序不動
+      it.builder && global.builderMark ? el('span', { className: 'badge badge-builder', textContent: `${global.builderMark.badge}・一般組不能做`, title: global.builderMark.title }) : '',
       it.topic ? el('span', { className: 'badge badge-up badge-topic', textContent: `時事（${it.topic}）` }) : '',
       d.branchKey ? el('span', { className: 'badge badge-branch', textContent: d.branchKey }) : '',
       !it.mine ? '' : it.mine.declined
