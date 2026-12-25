@@ -17,11 +17,13 @@ const IMG = path.join(ROOT, 'assets/img/real');
 const exe = process.env.PW_CHROMIUM || '';
 
 (async () => {
-  const br = await chromium.launch(exe ? { executablePath: exe } : {});
+  // WebGL 要開（貼紙與 3D 大道的棕櫚是用 sdf.js 算的）
+  const br = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const pg = await br.newPage();
   pg.on('pageerror', (e) => { console.error('畫的時候出錯：', e.message); process.exitCode = 1; });
   await pg.setContent('<!DOCTYPE html><meta charset="utf-8"><body></body>');
   await pg.addScriptTag({ content: fs.readFileSync(path.join(__dirname, 'paint.js'), 'utf8') });
+  await pg.addScriptTag({ content: fs.readFileSync(path.join(__dirname, 'sdf.js'), 'utf8') });
   const out = await pg.evaluate(() => {
     const P = window.RealPaint;
     const enc = (cv, q) => cv.toDataURL('image/webp', q || 0.86);
@@ -43,7 +45,10 @@ const exe = process.env.PW_CHROMIUM || '';
       res.scenes[k] = { vb: s.vb, ox: s.ox || 0, w: s.w, h: s.h, bg: enc(s.bg, 0.84), layers: s.layers.map(([cls, cv, org]) => ({ cls, org: org || '', ...crop(cv, 2) })) };
     });
     P.setK(3);
-    const st = P.stickers(); Object.keys(st).forEach((k) => { res.stickers[k] = enc(st[k], 0.9); });
+    // 版本 639：九張貼紙改用 3D 算圖（sdf.js）；沒有 WebGL 才用 paint.js 畫的
+    const st = P.stickers(); const S3 = window.RealSDF;
+    Object.keys(st).forEach((k) => { let cv = st[k]; try { if (S3 && S3.names.includes(k)) cv = S3.render(k, 192); } catch (e) { console.error(k, e.message); } res.stickers[k] = enc(cv, 0.9); });
+    try { if (S3) res.palm3d = enc(S3.render('palm', 512), 0.88); } catch (e) { console.error('palm', e.message); }
     const cs = P.cars(); Object.keys(cs).forEach((k) => { res.cars[k] = enc(cs[k], 0.9); });
     P.setK(2);
     ['strip', 'footer'].forEach((k) => { const s = P[k](); res[k] = { w: s.w, h: s.h, bg: enc(s.bg, 0.84), layers: s.layers.map(([cls, cv, org]) => ({ cls, org: org || '', ...crop(cv, 2) })) }; });
@@ -69,7 +74,8 @@ const exe = process.env.PW_CHROMIUM || '';
   const top = { w: out.top.w, h: out.top.h, palms: out.top.palms.map((p) => ({ org: p.org, src: p.url, x: r(p.x), y: r(p.y), w: r(p.w), h: r(p.h) })), gulls: { src: out.top.gulls.url, x: r(out.top.gulls.x), y: r(out.top.gulls.y), w: r(out.top.gulls.w), h: r(out.top.gulls.h) } };
   const panel = (p) => ({ w: p.w, h: p.h, bg: p.bg, layers: p.layers.filter((l) => l.url).map((l) => ({ cls: l.cls, org: l.org, src: l.url, x: r(l.x), y: r(l.y), w: r(l.w), h: r(l.h) })) });
   const data = { scenes, stickers: out.stickers, cars: out.cars, top, strip: panel(out.strip), footer: panel(out.footer) };
-  const js = `/* 自動產生，不要手改：tools/real-art/build.js（版本 636 寫實畫法）。小圖直接內嵌，三格海報的圖在 assets/img/real/。 */\nwindow.RealData = ${JSON.stringify(data)};\n`;
+  if (out.palm3d) data.palm3d = save('palm3d.webp', out.palm3d);
+  const js = `/* 自動產生，不要手改：tools/real-art/build.js（版本 636 寫實畫法；版本 639 貼紙與 3D 大道的棕櫚改用 sdf.js 的 3D 算圖）。小圖直接內嵌，三格海報的圖在 assets/img/real/。 */\nwindow.RealData = ${JSON.stringify(data)};\n`;
   fs.writeFileSync(path.join(ROOT, 'assets/js/real-data.js'), js);
   const kb = (n) => `${Math.round(n / 1024)} KB`;
   const imgs = fs.readdirSync(IMG).reduce((a, f) => a + fs.statSync(path.join(IMG, f)).size, 0);
