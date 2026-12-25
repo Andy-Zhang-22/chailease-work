@@ -81,7 +81,7 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
  chk(chip==='⏰ 連擊 ×3', `三格海報第一格掛「⏰ 連擊 ×3」：${chip}`);
  // 天氣變了：左下角紀錄片式地點字卡
  const lt=await pg.evaluate(async()=>{ window.__temp=12; window.Weather.apply('rain'); await new Promise(r=>setTimeout(r,60)); const d=document.querySelector('.cine-lt'); return d?{ t:d.textContent, pe:getComputedStyle(d).pointerEvents }:null; });
- chk(!!lt && /新莊・下雨・12°C/.test(lt.t) && /又冷又下雨/.test(lt.t) && lt.pe==='none', `天氣變成下雨 → 地點字卡：${JSON.stringify(lt)}`);
+ chk(!!lt && /新莊區・下雨・12°C/.test(lt.t) && /又冷又下雨/.test(lt.t) && lt.pe==='none', `天氣變成下雨 → 地點字卡：${JSON.stringify(lt)}`);
  await pg.waitForTimeout(3200);
  // 3. 行事曆：庶務是文件夾、留名片是名片，字還是 📋
  await pg.evaluate(()=>window.openCalendar('2026-10-08')); await pg.waitForTimeout(500);
