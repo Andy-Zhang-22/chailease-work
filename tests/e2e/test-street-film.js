@@ -54,6 +54,27 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await pg.waitForFunction(() => !document.querySelector('#hudBar canvas.street3d.is-shot'), null, { timeout: 15000 }).then(() => chk(true, '播完淡出拿掉，回到分層圖')).catch(() => chk(false, '播完沒有拿掉'));
   chk(!miss, `圖都載得到（找不到 ${miss} 張）`);
   chk(!errs.length, `沒有錯誤 ${errs.join(' | ')}`);
+  // 手機：吉祥物掛在頁首下緣（不擠進頁首那排、不蓋住「⋯」）；三格佔滿寬度，不立照片看板（不壓字）
+  {
+    const c2 = await br.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
+    await c2.addInitScript('window.__forceFilm=true;window.__forceRitual=false;window.__tod=0.5');
+    await c2.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' }));
+    const p2 = await c2.newPage();
+    await p2.goto(`http://localhost:${PORT}/index.html`); await p2.waitForSelector('#dropzone'); await p2.click('#importer .drawer-close');
+    await p2.waitForSelector('#hudBar .sfilm.is-ready', { timeout: 15000 });
+    await p2.evaluate(() => { document.getElementById('btnSync').hidden = false; window.StreetFilm.photo('data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='); });
+    await p2.waitForTimeout(300);
+    const m = await p2.evaluate(() => {
+      const r = (q) => { const e = document.querySelector(q); return e ? e.getBoundingClientRect() : null; };
+      const tb = r('.topbar'); const ma = r('#mascot'); const me = r('#btnMenu'); const h = document.querySelector('.brand h1');
+      const hit = ma && me && !(ma.right <= me.left || ma.left >= me.right || ma.bottom <= me.top || ma.top >= me.bottom);
+      const bill = document.querySelector('.sfilm .sf-bill');
+      return { sky: document.documentElement.classList.contains('has-3d-sky'), mascotTop: ma ? Math.round(ma.top) : null, tbBottom: Math.round(tb.bottom), hit, menuRight: Math.round(me.right), vw: innerWidth, title: h.scrollWidth <= h.clientWidth + 1, bill: bill ? getComputedStyle(bill).display : 'none' };
+    });
+    chk(m.sky && m.mascotTop !== null && m.mascotTop > m.tbBottom - 30 && !m.hit && m.menuRight <= m.vw, `手機：吉祥物掛在頁首下緣、不蓋「⋯」 ${JSON.stringify(m)}`);
+    chk(m.title && m.bill === 'none', '手機：系統名稱完整、三格不立照片看板');
+    await c2.close();
+  }
   await br.close(); srv.close();
   console.log(fail ? `${fail} 項失敗` : '全部通過'); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -239,3 +239,11 @@ html.has-3d-sky .topbar > .sf-still { position: absolute !important; }
   .topbar .topbar-actions #btnImport { padding: 7px 7px; font-size: 13.5px; }
   .topbar .topbar-actions #btnMenu, .topbar .topbar-actions #btnSync { padding: 7px 6px; }
 }
+/*
+ * 版本 654 修正（使用者 2026/12/25 看 652 的 iPhone 截圖「怎麼長這樣，不是我要的」）：
+ *   1. 頁首有 3D／分層圖時，吉祥物被排進頁首那一排、蓋住「⋯」——它本來是掛在頁首下緣的，放回去（頁首不裁切）。
+ *   2. 手機上三格佔滿整個寬度，照片看板會壓到「下一個行程／本週拜訪」的字——窄螢幕不立看板（照片在左上角那一格看）。
+ */
+html.has-3d-sky .topbar { overflow: visible; }
+html.has-3d-sky .topbar > .mascot { position: absolute !important; z-index: 2 !important; }
+@media (max-width: 700px) { .sfilm .sf-bill { display: none; } }
