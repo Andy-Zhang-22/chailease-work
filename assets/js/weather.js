@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   const KEY = 'weather-now';
-  const TTL = 10 * 60 * 1000;   // 版本 664：30 → 10 分鐘（雨停了要跟得上）
+  const TTL = 10 * 60 * 1000;   // 版本 665：30 → 10 分鐘（雨停了要跟得上）
   const LAT = 25.036; const LON = 121.45;   // 新莊分公司一帶（沒有定位時用這裡）
   const urlOf = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,precipitation,temperature_2m&timezone=Asia%2FTaipei`;
   /*
@@ -122,7 +122,7 @@
   const AUTO = typeof navigator !== 'undefined' && navigator.webdriver && !window.__forceMotion;
 
   // WMO 天氣代碼 → 我們的四種
-  // 版本 664：這個來源是「氣象模型算出來的」，不是雨量站量的；以前只要代碼是毛毛雨或算出 0.1 毫米就畫下雨，常常外面沒下系統卻在下。
+  // 版本 665：這個來源是「氣象模型算出來的」，不是雨量站量的；以前只要代碼是毛毛雨或算出 0.1 毫米就畫下雨，常常外面沒下系統卻在下。
   // 現在要「算出來這一小時有 0.5 毫米以上」才算下雨（或代碼是雨而且至少 0.3 毫米）；不到的當多雲。雷雨、下雪照舊。
   function kindOf(code, rain) {
     const c = Number(code); const mm = Number(rain) || 0;
@@ -133,7 +133,7 @@
     if (wetCode || mm > 0 || c === 2 || c === 3 || c === 45 || c === 48) return 'cloud';
     return 'clear';
   }
-  // 版本 664：他說「這裡沒下雨」＝那一區兩小時內都當多雲（只記區名與時間，換區就不算）
+  // 版本 665：他說「這裡沒下雨」＝那一區兩小時內都當多雲（只記區名與時間，換區就不算）
   const DRY = 'weather-dry'; const DRY_MS = 2 * 60 * 60 * 1000;
   function dryNow() { try { const d = JSON.parse(localStorage.getItem(DRY) || 'null'); return !!(d && d.w === where() && Date.now() - d.at < DRY_MS); } catch (e) { return false; } }
   function sayDry(on) { try { if (on) localStorage.setItem(DRY, JSON.stringify({ at: Date.now(), w: where() })); else localStorage.removeItem(DRY); } catch (e) { /* 無痕 */ } }
@@ -285,7 +285,7 @@
       await refresh();
     });
     const x = document.createElement('button'); x.type = 'button'; x.textContent = '關閉'; x.addEventListener('click', () => d.remove());
-    // 版本 664：畫面在下雨但外面沒下 → 按一下，這一區兩小時內不畫雨
+    // 版本 665：畫面在下雨但外面沒下 → 按一下，這一區兩小時內不畫雨
     const cur = (document.documentElement.dataset.weather || '');
     let dry = null;
     if (cur === 'rain' || cur === 'storm' || dryNow()) {

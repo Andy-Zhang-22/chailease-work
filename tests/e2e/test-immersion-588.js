@@ -48,7 +48,7 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
    const rain={ kind:r.dataset.weather, drops:document.querySelectorAll('.topbar .wx .wx-drop').length, umb:getComputedStyle(document.querySelector('#mascot'),'::before').backgroundImage.slice(0,22) + '|' + (/umbrella\.webp/.test(getComputedStyle(document.querySelector('#mascot'),'::before').backgroundImage) ? 'umbrella.webp' : '') };
    window.__weather='clear'; await W.refresh(); const clear={ kind:r.dataset.weather||'', wx:document.querySelectorAll('.topbar .wx').length };
    return { k, rain, clear }; });
- chk(w.k==='clear,cloud,rain,rain,storm,cloud,cloud,cloud,rain', `天氣代碼：晴、陰、雨、算出 0.5 毫米以上算雨、雷雨；毛毛雨／沒量到雨／只有一點點當多雲（版本 664）：${w.k}`);
+ chk(w.k==='clear,cloud,rain,rain,storm,cloud,cloud,cloud,rain', `天氣代碼：晴、陰、雨、算出 0.5 毫米以上算雨、雷雨；毛毛雨／沒量到雨／只有一點點當多雲（版本 665）：${w.k}`);
  chk(w.rain.kind==='rain' && w.rain.drops>=12 && /^url\("data:image\/svg|umbrella\.webp/.test(w.rain.umb) /* 版本 661：傘換成算出來的寫實圖 */, `下雨：頁首有雨絲、吉祥物撐傘：${JSON.stringify(w.rain)}`);
  chk(w.clear.kind==='' && w.clear.wx===0, `晴天：雨和雲都收掉：${JSON.stringify(w.clear)}`);
  chk(A.net()===0, `自動化瀏覽器不連天氣網站：${A.net()} 次`);
