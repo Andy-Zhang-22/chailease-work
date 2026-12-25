@@ -96,7 +96,9 @@
     if (typeof IntersectionObserver === 'undefined' || document.getElementById('feelTop')) return;
     const mark = h('i', 'feel-mark'); mark.setAttribute('aria-hidden', 'true');
     const b = h('button', 'feel-top'); b.id = 'feelTop'; b.type = 'button'; b.hidden = true; b.title = '回到最上面'; b.setAttribute('aria-label', '回到最上面');
-    b.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6c6 6 8 14 8 20 0 4-3 8-8 8s-8-4-8-8c0-6 2-14 8-20z" fill="#fff" stroke="#2b1457" stroke-width="2.2" stroke-linejoin="round"/><path d="M20 8v24" stroke="#ff5fa2" stroke-width="3"/><path d="M13 22h14" stroke="#ffb347" stroke-width="3"/></svg><span>頂端</span>';
+    // 版本 645（使用者 2026/12/25 看著這顆按鈕問「這個圖怎麼看起來怪怪的，這是什麼」）：原本是一塊衝浪板，看不出是「回到最上面」，
+    // 改成一眼看得懂的往上箭頭（香檳金、立體的深梅紫圓鈕），下面寫「回頂端」
+    b.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ftG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4d6"/><stop offset=".55" stop-color="#e9c77e"/><stop offset="1" stop-color="#b8893e"/></linearGradient></defs><path d="M20 9 L31 21 H24.5 V31 H15.5 V21 H9 Z" fill="url(#ftG)" stroke="#5a3a12" stroke-width="1.1" stroke-linejoin="round"/><path d="M20 11.6 L27.4 19.6" stroke="#fffaf0" stroke-width="1.2" stroke-linecap="round" opacity=".8"/></svg><span>回頂端</span>';
     b.onclick = () => window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
     document.body.append(mark, b);
     new IntersectionObserver((es) => { b.hidden = es[0].isIntersecting; }).observe(mark);
