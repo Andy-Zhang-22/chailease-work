@@ -61,7 +61,10 @@ export const HINT_RULES = [
 ];
 
 /** 跟生意無關、只會吵的（個股漲跌、ETF、房市個人房貸、娛樂） */
-export const NOISE_RE = /房貸|預售屋|新青安|家電|汰舊換新|現領|發錢|消費券|\d{4}-\d{2}-\d{2} \d{2}:\d{2}|ETF|漲停|跌停|目標價|法說|股價|台股.{0,4}(收|盤|漲|跌)|美股|加權指數|00\d{3,4}|首購|房貸族|買房|彩券|統一發票|明星|演唱會|星座|股東會紀念品/;
+export const NOISE_RE = /房市|房價|都更|人民網|人民网|陸股|A股|港股|聯交所|韓國|韓元|\.(SH|SZ|HK)\)|房貸|預售屋|新青安|家電|汰舊換新|現領|發錢|消費券|\d{4}-\d{2}-\d{2} \d{2}:\d{2}|ETF|漲停|跌停|目標價|法說|股價|台股.{0,4}(收|盤|漲|跌)|美股|加權指數|00\d{3,4}|首購|房貸族|買房|彩券|統一發票|明星|演唱會|星座|股東會紀念品/;
+
+/** 這些來源多半是部落格、對岸或股票平台，不列 */
+export const NOISE_SRC_RE = /vocus|CMoney|TradingView|人民|新華|香港電台|BigGo|翻爆|MoneyDJ理財網.*股/;
 
 /** 比對池：整份財經新聞（不分主題），網站拿標題比對名單上的公司名 */
 export const POOL_FEEDS = [
@@ -120,7 +123,7 @@ export const normTitle = (t) => String(t || '').replace(/[\s「」『』【】�
 export function pickTopics(raw, now, { perTopic = PER_TOPIC, keepHours = KEEP_HOURS, pool = [], prev = null } = {}) {
   const seen = new Set();
   const topics = [];
-  const ok = (t) => (x) => x.at && now - x.at <= keepHours * HOUR && x.at <= now + HOUR && !NOISE_RE.test(x.title) && (!t.must || t.must.test(x.title));
+  const ok = (t) => (x) => x.at && now - x.at <= keepHours * HOUR && x.at <= now + HOUR && !NOISE_RE.test(x.title) && !NOISE_SRC_RE.test(x.src || '') && (!t.must || t.must.test(x.title));
   for (const t of TOPICS) {
     const fromSearch = (raw[t.key] || []).filter(ok(t)).sort((a, b) => b.at - a.at);
     const fromPool = (t.kw ? pool.filter((x) => t.kw.test(x.title)) : []).filter(ok(t)).sort((a, b) => b.at - a.at);
