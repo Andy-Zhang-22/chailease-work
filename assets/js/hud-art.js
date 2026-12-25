@@ -101,7 +101,7 @@ ${palm(1130, 176, 118, -26, 1, '#2bb37a')}`;
   const box = (w, h, inner, extra) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" ${extra || ''}>${ANIM}${inner}</svg>`;
   // 版本 636：有寫實畫法的貼紙（real-art.js）就用那張圖，動態 class 照舊
   const REAL = typeof window !== 'undefined' && window.Film && window.Film.real ? window.Film : null;
-  // 版本 654：太陽貼紙原本是一顆糊糊的淡黃圓（使用者看不懂），改成有光芒的太陽：漸層圓盤＋十二道金色光芒＋一圈暈光
+  // 版本 657：太陽貼紙原本是一顆糊糊的淡黃圓（使用者看不懂），改成有光芒的太陽：漸層圓盤＋十二道金色光芒＋一圈暈光
   const RAYS = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; const r0 = 17; const r1 = i % 2 ? 26 : 29.5; const w = 0.13;
     const p = (r, t) => `${(32 + Math.cos(t) * r).toFixed(2)},${(32 + Math.sin(t) * r).toFixed(2)}`;
     return `M${p(r0, a - w)} L${p(r1, a)} L${p(r0, a + w)}Z`; }).join(' ');
@@ -125,7 +125,7 @@ ${palm(1130, 176, 118, -26, 1, '#2bb37a')}`;
   };
   const top = box(300, 60, `<g stroke="#fff" fill="none" opacity=".34">${palmW(40, 62, 40, 8, 1)}${palmW(84, 62, 28, -6, 0.75)}${palmW(232, 62, 34, 6, 0.9)}${palmW(272, 62, 44, -9, 1.05)}<path class="a-fly" d="M176,14 q5,-5 10,0 q5,-5 10,0 M206,24 q4,-4 8,0 q4,-4 8,0 M150,30 q3,-3 6,0 q3,-3 6,0" stroke-width="2.2" stroke-linecap="round"/></g>`);
   // 分頁列右邊：一小排探出來的東西
-  // 版本 654：原本右邊那半顆夕陽（疊在小島上、下半被切掉，看不出是什麼）換成整顆有光芒的太陽＋椰子飲料，排開不重疊
+  // 版本 657：原本右邊那半顆夕陽（疊在小島上、下半被切掉，看不出是什麼）換成整顆有光芒的太陽＋椰子飲料，排開不重疊
   const tabs = box(220, 48, `${at('ball', 6, 22, 0.42, -12)}${at('flamingo', 36, 10, 0.6)}${at('island', 82, 4, 0.72)}${at('drink', 132, 12, 0.56)}${at('sun', 176, 2, 0.62)}`);
   // 詳細頁最上面：一條迷你夕陽海景
   const strip = REAL ? box(360, 48, REAL.panel('strip')) : box(360, 48, `<defs><clipPath id="c"><rect x="2" y="2" width="356" height="44"/></clipPath></defs><g clip-path="url(#c)"><rect width="360" height="16" fill="#ffd0e4"/><rect y="16" width="360" height="12" fill="#ffc2a6"/><rect y="28" width="360" height="8" fill="#ffd978"/><circle cx="118" cy="36" r="19" fill="#ff8a3c" stroke="${INK}" stroke-width="3"/><rect y="34" width="360" height="14" fill="#22bdb6" stroke="${INK}" stroke-width="3"/><g class="a-wv" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M40,42 q6,-4 12,0 t12,0 M150,41 q6,-4 12,0 t12,0 M286,42 q6,-4 12,0 t12,0"/></g><g class="a-sail2" ${O}><path d="M196,36 l22,0 l-5,7 h-12Z" fill="#ff5c98"/><path d="M207,36 V14 l14,18Z" fill="#fff"/></g><path d="M236,48 q40,-18 124,-6 V48Z" fill="#ffe6b3" stroke="${INK}" stroke-width="3"/>${palm(318, 44, 30, -8, 0.36, '#2bb37a')}${palm(26, 50, 34, 8, 0.4, '#17a08f')}<g class="a-fly" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"><path d="M60,10 q4,-4 8,0 q4,-4 8,0 M250,8 q3,-3 6,0 q3,-3 6,0"/></g></g><rect x="1.500" y="1.500" width="357" height="45" fill="none" stroke="${INK}" stroke-width="3"/>`);

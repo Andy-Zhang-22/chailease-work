@@ -666,7 +666,7 @@ void main(){
   }
   let tried = false;
   // renderHud 每次清空重畫三格，畫布要放回去（同一張，不重開 WebGL）
-  // 版本 654：三格後面平常是預先精算的高畫質分層圖（street-film.js）；即時 3D 只在約到拜訪的一鏡到底那幾秒開
+  // 版本 657：三格後面平常是預先精算的高畫質分層圖（street-film.js）；即時 3D 只在約到拜訪的一鏡到底那幾秒開
   const FILM = () => window.StreetFilm && window.StreetFilm.want() && !window.__force3d;
   let filmBar = null;
   function attach(bar) {
@@ -777,7 +777,7 @@ void main(){
   const views = {}; const failed = {};
   function view(host, name) {
     if (!host || !VIEW[name] || name === 'street' || failed[name]) return false;
-    if (FILM() && window.StreetFilm.still && window.StreetFilm.still(host, name)) return true;   // 版本 654：其他鏡頭也用精算好的圖
+    if (FILM() && window.StreetFilm.still && window.StreetFilm.still(host, name)) return true;   // 版本 657：其他鏡頭也用精算好的圖
     let v = views[name];
     if (!v) { v = start(host, name); if (!v) { failed[name] = true; return false; } views[name] = v; }
     if (v.dead) return false;

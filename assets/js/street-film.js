@@ -1,5 +1,5 @@
 /*
- * 三格後面的海濱大道：預先精算的高畫質分層圖（版本 654）。
+ * 三格後面的海濱大道：預先精算的高畫質分層圖（版本 657）。
  *
  * 使用者 2026/12/25 看 Mac 寬螢幕：「看起來還是很粗糙，照片也是」，並貼一段畫面說明「參考一下」→「只學習」
  * （學它的前中後景分層、遠處霧氣、滑鼠輕微視差、燈火微閃與光暈、漂浮微塵；主題還是海邊大道、亮底不變）。
@@ -140,9 +140,10 @@
     const t = tod(); if (v.dataset.tod === t) return; v.dataset.tod = t;
     const ls = STILL[v.dataset.name];
     v.style.backgroundImage = ls.map((k) => `url("${url(`${t}-${k}`)}")`).join(',');
-    v.style.backgroundSize = ls.map((k) => (k === 'back' ? 'cover' : 'auto 100%')).join(',');
+    // 頁首（sky）只取天空那一段（地平線以上），是天氣圖、不是大道；天氣（多雲、下雨、雷雨）由 real.css 疊上去
+    v.style.backgroundSize = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? 'auto 265%' : 'cover') : 'auto 100%')).join(',');
     v.style.backgroundRepeat = ls.map((k) => (k === 'back' ? 'no-repeat' : 'repeat-x')).join(',');
-    v.style.backgroundPosition = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? '55% 8%' : '55% 50%') : '0 0')).join(',');
+    v.style.backgroundPosition = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? '50% 0%' : '55% 50%') : '0 0')).join(',');
   }
   setInterval(() => { stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
   window.StreetFilm = { still, mount, photo, lights, signs, want, refresh: () => { if (F && !F.dead) paint(); stills.forEach(paintStill); }, get on() { return !!F && !F.dead && F.root.isConnected; }, get tod() { return F ? F.t : ''; }, get ready() { return !!F && F.root.classList.contains('is-ready'); } };
