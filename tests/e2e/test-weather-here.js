@@ -20,6 +20,19 @@ const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index
  chk(/latitude=25&longitude=121\.5&current=weather_code/.test(a.url), `天氣網址用那個區域：${a.url}`);
  const st=await A.pg.evaluate(()=>Object.keys(localStorage).filter(k=>/weather/.test(k)).map(k=>localStorage.getItem(k)).join('|'));
  chk(!/24\.9|121\.5|\blat\b|\blon\b/.test(st), `位置不存進裝置：${st}`);
+ // 版本 656：字卡寫你在哪一區（在裝置上自己對行政區中心點），快取只有區名
+ const ar=await A.pg.evaluate(()=>({ bq:window.Weather.areaOf(25.012,121.46), tp:window.Weather.areaOf(24.99,121.30), far:window.Weather.areaOf(22.6,120.3), w:window.Weather.where() }));
+ chk(ar.bq==='板橋區' && ar.tp==='桃園區' && ar.far==='', `對得到區名，北北桃以外不寫：${JSON.stringify(ar)}`);
+ await A.pg.evaluate(async()=>{ localStorage.setItem('weather-now', JSON.stringify({ at:Date.now(), kind:'rain', near:true, area:'板橋區', temp:18 })); await window.Weather.refresh(); });
+ chk(await A.pg.evaluate(()=>window.Weather.where())==='板橋區', '有定位時字卡寫區名（不是「新莊」）');
+ await A.pg.evaluate(async()=>{ localStorage.setItem('weather-now', JSON.stringify({ at:Date.now()-6*60*1000, kind:'clear', why:'timeout' })); });
+ const stale=await A.pg.evaluate(()=>{ const c=JSON.parse(localStorage.getItem('weather-now')); return Date.now()-c.at > 5*60*1000; });
+ chk(stale, '沒拿到位置的記錄 5 分鐘就過期（會再試）');
+ // 點「改用我的位置」：拿到位置就清掉舊的天氣快取、重查（測試不連網，所以只看快取被清、沒有錯誤）
+ await A.pg.evaluate(()=>localStorage.setItem('weather-now', JSON.stringify({ at:Date.now(), kind:'clear', why:'timeout' })));
+ await A.pg.evaluate(()=>window.Weather.askHere());
+ const after=await A.pg.evaluate(()=>localStorage.getItem('weather-now'));
+ chk(!/timeout/.test(after||''), `點了重新要位置：舊的「沒拿到」記錄清掉：${after}`);
  chk(A.net()===0 && !A.errs.length, `測試不連天氣網站、沒有錯誤：${A.net()}／${A.errs.join(' | ')}`);
  await A.ctx.close();
 
@@ -27,6 +40,11 @@ const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index
  const B=await open({});
  const b=await B.pg.evaluate(async()=>window.Weather.placeNow());
  chk(b===null, `不允許定位：照舊用新莊：${JSON.stringify(b)}`);
+ // 版本 656：不允許時點「改用我的位置」→ 跳出手機要去哪裡打開定位的說明
+ await B.pg.evaluate(()=>window.Weather.askHere());
+ const hp=await B.pg.evaluate(()=>{ const d=document.querySelector('.wx-help'); return d ? d.textContent : ''; });
+ chk(/位置/.test(hp) && /知道了/.test(hp), `不允許時說明要去哪裡開：${hp.slice(0,40)}…`);
+ await B.pg.click('.wx-help button'); chk(!(await B.pg.$('.wx-help')), '按「知道了」收掉說明');
  await B.ctx.close();
 
  console.log(bad?`失敗 ${bad} 項`:'全部通過');

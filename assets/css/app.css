@@ -2138,7 +2138,12 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 @keyframes cine-lt-b { 0%, 6% { opacity: 0; transform: translateX(-60px); } 18%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(-20px); } }
 @keyframes cine-calm { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .remind-row.is-ticking::before { animation: none; } }
-@media print { .cine-lt, .fx-combo { display: none !important; } }
+/* 版本 656：拿不到位置時左下角「📍 改用我的位置」與手機要去哪裡開定位的說明 */
+.wx-here { position: fixed; z-index: 2001; left: 14px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 28px); padding: 7px 14px; border: 0; border-left: 4px solid #ffd978; border-radius: 0 10px 10px 0; background: rgba(42, 23, 80, .92); color: #fff6dd; font: inherit; font-size: 14px; font-weight: 800; text-align: left; cursor: pointer; box-shadow: 0 8px 20px -10px rgba(20, 8, 40, .6); animation: cine-calm 12s ease both; }
+.wx-help { position: fixed; z-index: 2002; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); max-width: 460px; padding: 14px 16px 12px; border-radius: 12px; background: #fffaf0; color: #2a1750; box-shadow: 0 14px 34px -12px rgba(20, 8, 40, .6); border-left: 4px solid #c9a96a; }
+.wx-help p { margin: 0 0 10px; font-size: 15px; line-height: 1.6; }
+.wx-help button { padding: 6px 16px; border: 0; border-radius: 8px; background: #2a1750; color: #fff6dd; font: inherit; font-weight: 800; cursor: pointer; }
+@media print { .cine-lt, .fx-combo, .wx-here, .wx-help { display: none !important; } }
 
 /* 🏢 同一棟（版本 604）：行事曆那一列底下展開，同一個門牌的其他公司＋同一條路附近 */
 .bldg-panel { margin: 2px 0 10px; padding: 6px 10px 8px; border-left: 3px solid var(--primary); background: var(--surface); }
