@@ -60,7 +60,7 @@
 .pf-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pf-del { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(30, 18, 40, .72); color: #fff; font-size: 16px; line-height: 26px; padding: 0; cursor: pointer; }
 
-/* 版本 648：天氣字卡下面那句鼓勵話——襯線字、米白底、細金線，像電影字幕的第二行；字卡留 7.6 秒 */
+/* 版本 652：天氣字卡下面那句鼓勵話——襯線字、米白底、細金線，像電影字幕的第二行；字卡留 7.6 秒 */
 .cine-lt.has-cheer small, .cine-lt.has-cheer b { animation-duration: 7.6s; }
 .cine-cheer { max-width: min(420px, calc(100vw - 28px)); margin-top: 4px; padding: 6px 14px 7px; font-style: normal; font-family: 'Noto Serif TC', serif; font-size: 14.5px; line-height: 1.55; font-weight: 600; color: #3a2350;
   background: linear-gradient(170deg, rgba(255, 250, 240, .97), rgba(243, 230, 200, .96)); border-left: 3px solid #c9a96a; border-radius: 0 10px 10px 0; box-shadow: 0 10px 24px -12px rgba(30, 12, 50, .55);
@@ -140,7 +140,7 @@ html.has-3d-shore .content::after { display: none; }
 .rt-done-band b { font-style: normal; letter-spacing: .12em; color: #f6dc9c; background: linear-gradient(180deg, #fff8e2 0%, #f4d58a 42%, #c9963e 58%, #f8e2a6 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }
 .rt-done-band span { border: 1px solid rgba(233, 199, 126, .6); border-radius: 999px; background: rgba(255, 250, 240, .08); color: #f3e6c8; font-weight: 600; }
 /*
- * 版本 649：我的照片一直看得到（app.js renderPhotoDock）
+ * 版本 653：我的照片一直看得到（app.js renderPhotoDock）
  *   寬螢幕（1100px 以上）：右邊固定的直幅相框；手機與窄視窗：右下角的小圓框（可拖、點一下放大）。
  */
 .photo-dock { position: fixed; z-index: 45; pointer-events: none; }

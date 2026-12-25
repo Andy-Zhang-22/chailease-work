@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-649';
+  const APP_VERSION = '20261225-653';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1130,7 +1130,7 @@
     try { if (window.Street3D) window.Street3D.photo(PH.urls.get(PH.bill) || ''); } catch (e) { /* 沒有 3D 就算了 */ }
   }
   /*
-   * 版本 649（使用者 2026/12/25「有沒有更好的位置讓我能看得更清楚？我想要工作時也可以看到他」→「你試試看」）：
+   * 版本 653（使用者 2026/12/25「有沒有更好的位置讓我能看得更清楚？我想要工作時也可以看到他」→「你試試看」）：
    *   電腦（寬螢幕）：畫面右邊固定一個直幅相框，滑名單也一直在；
    *   手機：右下角一個小圓框，點一下放大看整張、再點縮回去，按住可以拖到順手的位置（位置記在這台）；
    *   詳細頁上方也放一張小的；相框角落「收起」一鍵全部收掉（同事在旁邊時），剩一顆小相機鈕可以再打開。
@@ -7493,6 +7493,7 @@
     $('#paneIndustry').hidden = tab !== 'industry';
     $('#panePcc').hidden = tab !== 'pcc';
     $('#paneMix').hidden = tab !== 'mix';
+    { const pn = $('#paneNews'); if (pn) pn.hidden = tab !== 'news'; }   // 版本 649：新聞分頁
     // 只有重點推廣名單用左側篩選；規則、行事曆、找名單各頁（有自己的一組）讓內容佔滿整個寬度
     const wide = tab !== 'all';
     document.querySelector('.layout').classList.toggle('is-wide', wide);
@@ -7528,6 +7529,9 @@
       if (window.Pcc) window.Pcc.show();
     } else if (tab === 'mix') {
       if (window.Mix) window.Mix.show();
+    } else if (tab === 'news') {
+      // 版本 649：每天的生意新聞（news.js）。名單上的公司名只在這台裝置比對標題，不送出去
+      if (window.News) window.News.show({ names: () => allViews().map((v) => ({ id: v.id, company: v.company, aliases: v.aliases })), open: (id) => openDetail(id) });
     } else { renderList(); renderRemindBar(); }
   }
 
@@ -10389,7 +10393,7 @@
       body.append(sec);
     }
 
-    try { photoDetail(body); } catch (e) { console.error('相框', e); }   // 版本 649：詳細頁上方也放一張我的照片
+    try { photoDetail(body); } catch (e) { console.error('相框', e); }   // 版本 653：詳細頁上方也放一張我的照片
     $('#drawer').hidden = false;
     document.body.style.overflow = 'hidden';
     show3dView($('#drawer .drawer-panel'), 'beach');   // 版本 645：詳細頁右上一扇看得到海的小窗（即時 3D）
@@ -12953,6 +12957,7 @@ export default {
     if (b.closest('#drawer')) return '詳細頁';
     if (b.closest('#editor')) return '視窗';
     if (b.closest('#paneCal')) return '行事曆';
+    if (b.closest('#paneNews')) return '新聞';
     if (b.closest('#filters')) return '篩選';
     if (b.closest('#feedBar, #remindBar, #departBar, #oppBar, #phoneBackBar')) return '名單上方';
     if (b.closest('#cards')) return '名單卡片';
@@ -13807,11 +13812,11 @@ export default {
   const SHOWN_SOURCE_TABS = ['mix', 'listed'];   // 商行那頁版本 416 收掉（找名單只剩合併頁、上市櫃；商行在合併頁裡）
   function switchTab(tab) {
     if (tab === 'sources') { let last = ''; try { last = localStorage.getItem('sources-last') || ''; } catch (e) { last = ''; } tab = SHOWN_SOURCE_TABS.includes(last) ? last : 'mix'; }
-    if (!(tab === 'all' || tab === 'cal' || tab === 'rules' || SOURCE_TABS.includes(tab))) return;
+    if (!(tab === 'all' || tab === 'cal' || tab === 'news' || tab === 'rules' || SOURCE_TABS.includes(tab))) return;
     state.tab = tab;
     state.limit = PAGE_SIZE;
     const isSource = SOURCE_TABS.includes(tab);
-    const top = tab === 'all' ? 'all' : tab === 'cal' ? 'cal' : isSource ? 'sources' : '';
+    const top = tab === 'all' ? 'all' : tab === 'cal' ? 'cal' : tab === 'news' ? 'news' : isSource ? 'sources' : '';
     [...$('#tabs').children].forEach((b) => b.classList.toggle('is-active', !!top && b.dataset.tab === top));
     $('#subtabs').hidden = !isSource;
     [...$('#subtabs').children].forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
@@ -13976,7 +13981,7 @@ export default {
     if (!state.records.length) $('#importer').hidden = false;
     // 舊的獨立網站網址（leads/）轉過來會帶 ?tab=leads：直接開到新公司分頁
     const want = new URLSearchParams(location.search).get('tab') || location.hash.replace(/^#/, '');
-    if (want === 'cal' || SOURCE_TABS.includes(want)) {
+    if (want === 'cal' || want === 'news' || SOURCE_TABS.includes(want)) {
       $('#importer').hidden = true;
       switchTab(want);
     }
