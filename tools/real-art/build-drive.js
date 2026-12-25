@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * 找名單載入中的跟拍超跑影片（版本 643）。在開發環境跑一次就好：
+ * 找名單載入中的跟拍超跑影片（版本 645）。在開發環境跑一次就好：
  *   NODE_PATH=$(npm root -g) node tools/real-art/build-drive.js
  * 用無頭瀏覽器（軟體 WebGL）把 drive.js 一格一格算出來（3 秒、每秒 30 格、每格 8 個動態模糊取樣），
  * 再用 ffmpeg 壓成 assets/img/real/drive.mp4（H.264，可以無縫循環）與第一格的 drive.webp（還沒播之前、或不能播影片時顯示）。

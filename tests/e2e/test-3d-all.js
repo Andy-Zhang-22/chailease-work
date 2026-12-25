@@ -1,4 +1,4 @@
-// 版本 643：找名單載入中的 3D 跟拍影片、回頂端箭頭、寫實票根、3D 小島、玻璃燈串（使用者 2026/12/25「找名單的車子跑動沒有做到寫實」「全部都換成3D規格」）
+// 版本 645：找名單載入中的 3D 跟拍影片、回頂端箭頭、寫實票根、3D 小島、玻璃燈串（使用者 2026/12/25「找名單的車子跑動沒有做到寫實」「全部都換成3D規格」）
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '..', '..'); const PORT = 9865;

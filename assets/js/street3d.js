@@ -154,7 +154,7 @@ vec3 scene(vec3 ro,vec3 rd,out float tHit){
     vec3 frame=(style<.5?vec3(.52,.58,.68):mix(vec3(.82,.76,.68),vec3(.7,.66,.64),h1(id+4.)))*(.32+.68*df)*light()+skyBase(vec3(0,1,0))*.1;
     if(n.y>.5) frame=vec3(.5,.48,.52)*light();
     float lit=step(1.-night*.42-.04,h2(g+id*7.));   // 入夜約四成的窗亮著
-    // 本週拜訪達標／收工：整條街的窗都亮起來（版本 643）
+    // 本週拜訪達標／收工：整條街的窗都亮起來（版本 645）
     float on=max(lit*night,LAMP*step(.3,h2(g+id*3.1)));
     // 今天打一通，就有一扇窗亮成金色（白天也看得到）；剛打的那扇亮最亮
     float rk=h2(g*1.37+id*13.1); float call=step(rk*50.,LIT); float fresh=smoothstep(1.,0.,LIT-rk*50.);
@@ -194,7 +194,7 @@ vec3 scene(vec3 ro,vec3 rd,out float tHit){
       col=vec3(.82,.76,.74)*light()*(.85+.15*step(.5,fract(p.x*.8)));
     } else if(p.z<-3.2){
       // 大道：柏油顆粒、中線虛線、路邊白線、濕的時候反光
-      // 版本 643（細緻度）：大塊補丁、輪胎磨亮的兩條、細裂縫、磨舊的標線；遠的地方細節淡掉，不會閃
+      // 版本 645（細緻度）：大塊補丁、輪胎磨亮的兩條、細裂縫、磨舊的標線；遠的地方細節淡掉，不會閃
       float dd=length(p-ro); float near=1.-smoothstep(6.,26.,dd);
       float n1=vn(p.xz*28.); float n2=vn(p.xz*vec2(.7,2.1)+3.); float n3=vn(p.xz*90.);
       vec3 asp=vec3(.24,.22,.28)*(.8+.4*mix(.5,n1,near))*(.88+.24*n2)*(1.+(n3-.5)*.18*near)*light();
@@ -230,7 +230,7 @@ vec3 carTint(vec3 c,float k){
   float gain=k<1.5?2.1:k<2.5?1.35:k<3.5?2.3:k<4.5?1.:2.2;
   return mix(c,tc*l*gain,y);
 }
-// 路燈（版本 643）：步道上一排，入夜自己亮；本週拜訪達標、收工時整條街提早點亮
+// 路燈（版本 645）：步道上一排，入夜自己亮；本週拜訪達標、收工時整條街提早點亮
 vec3 lamps(vec3 ro,vec3 rd,float tH,vec3 col){
   float on=max(smoothstep(.62,.9,TOD),LAMP);
   float z=-7.75; float t=(z-ro.z)/rd.z; if(t<=0.) return col;
@@ -245,7 +245,7 @@ vec3 lamps(vec3 ro,vec3 rd,float tH,vec3 col){
   }
   return col;
 }
-// 約到拜訪的客戶開在路邊的小店（版本 643）：今天約到的（最多三家）各一間，招牌上是公司名，晚上招牌與櫥窗會亮
+// 約到拜訪的客戶開在路邊的小店（版本 645）：今天約到的（最多三家）各一間，招牌上是公司名，晚上招牌與櫥窗會亮
 vec3 shops(vec3 ro,vec3 rd,inout float tH,vec3 col){
   if(SIGNN<.5) return col;
   float mb=smoothstep(2.6,4.6,R.x/R.y); float night=smoothstep(.55,1.,TOD);
@@ -468,7 +468,7 @@ void main(){
 }`;
 
   /*
-   * 版本 643（使用者 2026/12/25「全部都換成3D規格」）：同一個場景可以開好幾個「鏡頭」（view）——
+   * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：同一個場景可以開好幾個「鏡頭」（view）——
    *   street：三格後面（原本那個，有劇情、看板、窗、小店、一鏡到底）
    *   sky：頁首（從沙灘往上看天空與海平線）　beach：詳細頁上緣、行事曆上方（沙灘看海）
    * 每個鏡頭各一個 WebGL、各自看不到就不畫；次要鏡頭解析度與格數比較低。

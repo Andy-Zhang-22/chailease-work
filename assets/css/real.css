@@ -57,7 +57,7 @@
 .pf-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pf-del { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(30, 18, 40, .72); color: #fff; font-size: 16px; line-height: 26px; padding: 0; cursor: pointer; }
 /*
- * 版本 643（使用者 2026/12/25「全部都換成3D規格」）：同一個 3D 場景的其他鏡頭（street3d.js view）
+ * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：同一個 3D 場景的其他鏡頭（street3d.js view）
  *   頁首 sky：整條頁首後面是即時的天空與海平線；
  *   詳細頁右上 beach、行事曆上方 cove：一扇看得到海邊的小窗；頁尾 shore：海邊大道的低角度。
  * 畫布都不擋點擊；沒有 WebGL 的裝置不會加 has-3d-* 這些 class，照舊是圖。
@@ -83,14 +83,14 @@ html.has-3d-cove .cal-head { background: none; }
 .s3d-footer { position: relative; height: 112px; margin: 30px 0 0; overflow: hidden; border-radius: 18px 18px 0 0; pointer-events: none; }
 html.has-3d-shore .content::after { display: none; }
 
-/* 版本 643：右下角「回頂端」按鈕——立體的深梅紫圓鈕（上緣高光、底部反光、柔和落影）＋香檳金往上箭頭（feel.js topBtn） */
+/* 版本 645：右下角「回頂端」按鈕——立體的深梅紫圓鈕（上緣高光、底部反光、柔和落影）＋香檳金往上箭頭（feel.js topBtn） */
 .feel-top { border: 1px solid rgba(233, 199, 126, .7); background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 46%), radial-gradient(90% 60% at 50% 105%, rgba(233, 160, 190, .45), rgba(233, 160, 190, 0) 60%), linear-gradient(170deg, #5b3a86, #2e1a4a 62%, #1f1133); box-shadow: 0 10px 22px -8px rgba(30, 12, 50, .55), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -2px 6px rgba(0, 0, 0, .3); }
 .feel-top svg { width: 29px; height: 29px; transform: translateY(-5px); }
 .feel-top span { color: #f3dfb0; font-size: 9px; letter-spacing: .08em; margin-bottom: 4px; }
 .feel-top:active { transform: scale(.94); box-shadow: 0 4px 10px -4px rgba(30, 12, 50, .5), inset 0 1px 0 rgba(255, 255, 255, .3); }
 @media (max-width: 600px) { .feel-top svg { width: 25px; height: 25px; } .feel-top span { font-size: 8.5px; } }
 /*
- * 版本 643（使用者 2026/12/25「全部都換成3D規格」）：約到拜訪的紀念票根改成一張真的紙票——
+ * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：約到拜訪的紀念票根改成一張真的紙票——
  * 米白厚紙的纖維紋（一次性的雜訊圖，不會動）、四邊微捲的陰影、打孔的撕線（兩端半圓缺口）、存根是燙金箔（金屬漸層＋斜斜一道反光）、
  * 字是壓印的（淡淡的內陰影）。印出來時是立體地從下面翻上來、光從左上掃過一次。只用 transform／opacity 動，不加濾鏡在會動的層。
  */
@@ -112,7 +112,7 @@ html.has-3d-shore .content::after { display: none; }
 @keyframes rt-tk-flip { 0% { transform: perspective(600px) rotateX(70deg) translateY(30px); } 18% { transform: perspective(600px) rotateX(-8deg); } 28% { transform: perspective(600px) rotateX(0); } 100% { transform: perspective(600px) rotateX(0); } }
 @keyframes rt-tk-sheen { to { background-position: 200% 0; } }
 .rt-rise-say, .rt-print-say { border: 1px solid rgba(201, 169, 106, .7); border-radius: 999px; background: linear-gradient(170deg, #fffaf0, #f3e6c8); box-shadow: 0 8px 18px -8px rgba(50, 25, 60, .5), inset 0 1px 0 #fff; font-style: normal; color: #3a2350; }
-/* 版本 643：跳島地圖的島是 3D 小島貼紙（effects.js isle3d） */
+/* 版本 645：跳島地圖的島是 3D 小島貼紙（effects.js isle3d） */
 .isle.is-3d { width: 40px; height: 40px; margin-left: -2px; bottom: -4px; background-size: 100% 100%, 100% 100%; }
 .isle.is-3d.is-goal { width: 44px; height: 44px; }
 .isle.is-3d.is-todo { opacity: .5; filter: saturate(.5); }
@@ -123,7 +123,7 @@ html.has-3d-shore .content::after { display: none; }
 .fx-book-cell.is-got { border: 0; background: linear-gradient(170deg, #fffaf0, #f4ead4); box-shadow: 0 1px 0 #fff inset, 0 10px 20px -12px rgba(50, 25, 60, .55); }
 .fx-book-cell.is-got img { filter: drop-shadow(0 6px 6px rgba(40, 20, 50, .3)); }
 .fx-book-cell.is-got b { font-style: normal; color: #3a2350; }
-/* 版本 643：「任務完成」那條橫幅改成電影片尾字卡的質感——深梅紫半透明帶、上下細金線、香檳金漸層大字（金屬光澤＋柔和落影，沒有粗黑邊） */
+/* 版本 645：「任務完成」那條橫幅改成電影片尾字卡的質感——深梅紫半透明帶、上下細金線、香檳金漸層大字（金屬光澤＋柔和落影，沒有粗黑邊） */
 .rt-done-band { border: 0; background: linear-gradient(90deg, rgba(34, 16, 54, 0), rgba(34, 16, 54, .9) 14%, rgba(48, 22, 70, .92) 50%, rgba(34, 16, 54, .9) 86%, rgba(34, 16, 54, 0)); box-shadow: 0 -1px 0 rgba(233, 199, 126, .8), 0 1px 0 rgba(233, 199, 126, .8), 0 24px 50px -20px rgba(20, 8, 40, .7); }
 .rt-done-band small { color: #e9c77e; letter-spacing: .5em; font-weight: 700; }
 .rt-done-band b { font-style: normal; letter-spacing: .12em; color: #f6dc9c; background: linear-gradient(180deg, #fff8e2 0%, #f4d58a 42%, #c9963e 58%, #f8e2a6 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }

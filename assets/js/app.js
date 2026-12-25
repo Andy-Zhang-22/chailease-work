@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-643';
+  const APP_VERSION = '20261225-645';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1647,7 +1647,7 @@
         try { golden = renderGolden(); } catch (e) { console.error('黃金時段', e); }   // 版本 582
         try { renderTicker({ p, items, calls: calls[today] || 0, nv, today, dayLabel, golden }); } catch (e) { console.error('跑馬燈', e); }   // 版本 610
         try { if (window.Street3D) window.Street3D.stats({ calls: calls[today] || 0 }); } catch (e) { console.error('3D 大道', e); }   // 版本 637：打一通亮一扇窗
-        // 版本 643（使用者 2026/12/25「全部都換成3D規格」）：今天約到的客戶在大道旁各開一間小店（招牌是公司名）；本週拜訪達標或收工了整條街點燈；收工後鏡頭停在高處
+        // 版本 645（使用者 2026/12/25「全部都換成3D規格」）：今天約到的客戶在大道旁各開一間小店（招牌是公司名）；本週拜訪達標或收工了整條街點燈；收工後鏡頭停在高處
         try {
           if (window.Street3D) {
             const names = []; const seen = new Set();
@@ -3085,7 +3085,7 @@
     if (!at || !BRIEF_VERDICTS.includes(b.v)) return null;
     if ((state.logs || []).some((l) => l && l.recordId === id && !isNoteLog(l) && (l.createdAt || 0) > at)) return null;
     const cut = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n);
-    return { at, v: b.v, when: /^\d{4}-\d{2}$/.test(b.when || '') ? b.when : '', why: cut(b.why, 60), stuck: cut(b.stuck, 80), opener: cut(b.opener, 120), boss: BRIEF_BOSS[b.boss] ? b.boss : '', bw: cut(b.bw, 30) };
+    return { at, v: b.v, when: /^\d{4}-\d{2}$/.test(b.when || '') ? b.when : '', why: cut(b.why, 60), stuck: cut(b.stuck, 80), opener: cut(b.opener, 120), boss: BRIEF_BOSS[b.boss] ? b.boss : '', bw: cut(b.bw, 30), auto: !!b.auto };
   };
   window.callBriefOf = callBriefOf;
   async function publicPhonesOf(tax, { noLoad = false } = {}) {
@@ -7695,7 +7695,7 @@
       el('span', { className: 'cal-legend' }, ['🚗 拜訪　', el('span', { className: 'cal-ico is-folder', textContent: '📋' }), ' 庶務處理　', el('span', { className: 'cal-ico is-card', textContent: '🪪' }), ' 留名片　✓ 去過了']),   // 版本 600：小圖
     ]);
     host.append(head);
-    show3dView(head, 'cove');   // 版本 643：行事曆標題右邊一扇海景小窗
+    show3dView(head, 'cove');   // 版本 645：行事曆標題右邊一扇海景小窗
     const grid = el('div', { className: 'cal-grid' });
     ['一', '二', '三', '四', '五', '六', '日'].forEach((w) => grid.append(el('div', { className: 'cal-dow', textContent: w })));
     const first = `${cal.month}-01`;
@@ -9138,7 +9138,7 @@
         if (cb.stuck) line('上次卡在：', cb.stuck);
         if (cb.opener) line('💬 開場：', cb.opener);
         if (cb.boss) line('👤 ', BRIEF_BOSS[cb.boss] + (cb.bw ? `（${cb.bw}）` : ''));
-        box.append(el('p', { className: 'muted call-brief-foot', textContent: `📌 ${dateLabel(isoOfMs(cb.at))} 整理的通話重點，只是建議；之後記了通話就會收起來` }));
+        box.append(el('p', { className: 'muted call-brief-foot', textContent: `📌 ${dateLabel(isoOfMs(cb.at))} ${cb.auto ? '自動' : ''}整理的通話重點，只是建議；記了通話後，後台當天會照新紀錄重寫` }));
         body.append(box);
       }
     }
@@ -10284,7 +10284,7 @@
 
     $('#drawer').hidden = false;
     document.body.style.overflow = 'hidden';
-    show3dView($('#drawer .drawer-panel'), 'beach');   // 版本 643：詳細頁右上一扇看得到海的小窗（即時 3D）
+    show3dView($('#drawer .drawer-panel'), 'beach');   // 版本 645：詳細頁右上一扇看得到海的小窗（即時 3D）
     // 打完電話切回來、拜訪準備頁按「記錄拜訪結果」、行事曆／附近順訪按「記錄」：捲到「記錄這通電話」、游標放進去
     // （拜訪表單拿掉了，拜訪也記在這裡）
     if (opts && (opts.log || opts.visit)) {
@@ -11006,7 +11006,7 @@ export default {
   /** 瀏覽器空下來再做（沒有 requestIdleCallback 的瀏覽器等 300ms），最多等 2 秒 */
   const afterIdle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(() => fn(), { timeout: 2000 }) : setTimeout(fn, 300));
   /**
-   * 版本 643（使用者 2026/12/25「全部都換成3D規格」）：同一個 3D 場景的其他鏡頭（street3d.js view）。
+   * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：同一個 3D 場景的其他鏡頭（street3d.js view）。
    * direct＝畫布直接鋪在 host 裡（頁首）；不然在 host 裡放一個小窗（.s3d-win，或 cls 指定的，例如頁尾 .s3d-footer 放在最後面）。
    * 沒有 WebGL、自動化瀏覽器、或 3D 掛掉時什麼都不做，照舊是原本的圖。
    */
