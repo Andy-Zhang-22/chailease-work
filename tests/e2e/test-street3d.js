@@ -61,11 +61,11 @@ const seed = async (pg) => {
       // 詳細頁打開：html.is-still → 不畫（看 requestAnimationFrame 有沒有在跑）
       const c = await pg.evaluate(async () => {
         document.documentElement.classList.add('is-still');
-        // 開頁時還有幾格補畫（照片、招牌、重畫三格）在排隊，機器忙時要等久一點才都畫完
-        await new Promise((r) => setTimeout(r, 1500));
         let n = 0; const raf = window.requestAnimationFrame; const cv = document.querySelector('#hudBar canvas.street3d');
         const g = cv.getContext('webgl'); const orig = g.drawArrays.bind(g); g.drawArrays = (...x) => { n += 1; return orig(...x); };
-        await new Promise((r) => setTimeout(r, 600)); const still = n;
+        // 開頁時還有幾格補畫（照片、招牌貼圖載好時各補一格）在排隊，機器忙時會晚到；等到連續 600 毫秒都沒畫（最多 8 秒）才算停了
+        let last = -1; for (let i = 0; i < 40 && last !== n; i++) { last = n; await new Promise((r) => setTimeout(r, 600)); }
+        const base = n; await new Promise((r) => setTimeout(r, 600)); const still = n - base;
         document.documentElement.classList.remove('is-still');
         await new Promise((r) => setTimeout(r, 600)); const moving = n - still;
         g.drawArrays = orig; return { still, moving, raf: !!raf };
