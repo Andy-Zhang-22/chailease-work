@@ -231,7 +231,22 @@
     const deg = Number.isFinite(t) ? `${t}°` : '';
     const ask = !nearMe;
     b.classList.toggle('is-ask', ask);
-    b.textContent = `📍${ask ? '沒定位・用' : ''}${ask ? '新莊' : where()} ${ICON[kind] || ''}${deg}`;
+    // 這一行不撐寬頁首（最窄的 iPhone 名稱會被擠到按鈕下面）：字放在不佔寬度的 span 裡，最寬只到右邊按鈕前；放不下先拿掉縣市，再放不下才省略
+    let sp = b.firstElementChild;
+    if (!sp) { sp = document.createElement('span'); b.textContent = ''; b.append(sp); }
+    const tail = ` ${ICON[kind] || ''}${deg}`;
+    const full = `📍${ask ? '沒定位・用新莊' : where()}`;
+    sp.textContent = full + tail;
+    const fit = () => {
+      const act = document.querySelector('.topbar-actions');
+      const room = act ? Math.floor(act.getBoundingClientRect().left - b.getBoundingClientRect().left - 6) : 0;
+      sp.style.maxWidth = room > 40 ? `${room}px` : '';
+      sp.textContent = full + tail;
+      if (!ask && sp.scrollWidth > sp.clientWidth + 1 && /^.{2}[縣市]./.test(where())) sp.textContent = `📍${where().slice(3)}${tail}`;
+    };
+    fit();
+    if (!b.dataset.fit) { b.dataset.fit = '1'; window.addEventListener('resize', () => { const f = b._fit; if (f) f(); }); }
+    b._fit = fit;
     b.setAttribute('aria-label', `天氣地點：${where()}${ask ? '（沒拿到手機的位置）' : ''}，現在${LABEL[kind]}${deg ? ` ${t} 度` : ''}，點這裡設定`);
   }
   function setup() {

@@ -46,7 +46,7 @@ const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index
  const tw=await A.pg.evaluate(async()=>[await window.Weather.townOf(25.012,121.46), await window.Weather.townOf(22.6273,120.3014), await window.Weather.townOf(23.973,121.601), await window.Weather.townOf(23.57,119.58), await window.Weather.townOf(24.43,118.32), await window.Weather.townOf(23.0,122.5)]);
  chk(tw[0]==='新北市板橋區' && /^高雄市/.test(tw[1]) && tw[2]==='花蓮縣花蓮市' && tw[3]==='澎湖縣馬公市' && /^金門縣/.test(tw[4]) && tw[5]==='', `全台對得出縣市＋區，外海不亂猜：${tw.join('／')}`);
  await A.pg.evaluate(async()=>{ localStorage.setItem('weather-now', JSON.stringify({ at:Date.now(), kind:'rain', near:true, area:'高雄市那瑪夏區', temp:12 })); await window.Weather.refresh(); });
- const hd=await A.pg.evaluate(()=>{ const b=document.querySelector('.brand-wx').getBoundingClientRect(); const a=document.querySelector('.topbar-actions').getBoundingClientRect(); return { r:b.right, a:a.left, t:document.querySelector('.brand-wx').textContent, old:!!document.querySelector('.wx-chip') }; });
+ const hd=await A.pg.evaluate(()=>{ const b=document.querySelector('.brand-wx > span').getBoundingClientRect(); const a=document.querySelector('.topbar-actions').getBoundingClientRect(); return { r:b.right, a:a.left, t:document.querySelector('.brand-wx').textContent, old:!!document.querySelector('.wx-chip') }; });
  chk(/高雄市那瑪夏區/.test(hd.t) && hd.r<=hd.a && !hd.old, `長的區名也不擠到右邊的按鈕：${JSON.stringify(hd)}`);
  await A.pg.evaluate(()=>document.querySelector('.brand-wx').click()); await A.pg.waitForTimeout(400);
  const opts=await A.pg.evaluate(()=>({ n:document.querySelectorAll('.wx-setup option').length, geo:!!document.querySelector('.wx-setup .wx-geo') }));
