@@ -1,5 +1,5 @@
 """
-版本 655：詳細頁右下角的背圖（原本 hud-art.js 的 drawer 卡通畫）改用三格大道的高畫質分層圖裁一角。
+版本 658：詳細頁右下角的背圖（原本 hud-art.js 的 drawer 卡通畫）改用三格大道的高畫質分層圖裁一角。
 從 assets/img/real/pano/ 的天空海、中景、近景疊起來，裁一段有棕櫚、海灣天際線、欄杆的海邊，
 往左上淡出成透明，輸出 assets/img/real/drawer-{day,dusk,night}.webp（440×400，畫面上顯示 220×200）。
 用法：python3 tools/real-art/build-drawer.py

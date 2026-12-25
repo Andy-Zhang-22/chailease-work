@@ -1,4 +1,4 @@
-// 版本 655：詳細頁右下角的背圖改成寫實分層圖裁的一角，白天／黃昏／夜晚跟著天色換
+// 版本 658：詳細頁右下角的背圖改成寫實分層圖裁的一角，白天／黃昏／夜晚跟著天色換
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '..', '..'); const PORT = 9869;

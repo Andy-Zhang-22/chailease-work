@@ -154,7 +154,7 @@ html.has-3d-shore .content::after { display: none; }
 @keyframes pb-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 @media print { .photo-big { display: none !important; } }
 /*
- * 版本 654：三格後面的海濱大道改成預先精算的高畫質分層圖（assets/js/street-film.js、圖在 assets/img/real/pano/）
+ * 版本 657：三格後面的海濱大道改成預先精算的高畫質分層圖（assets/js/street-film.js、圖在 assets/img/real/pano/）
  *   各層都是整個三格的高度；中景、近景左右無縫重複（--p＝一段的寬度），天空與海 cover 鋪滿。
  */
 .sfilm { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; z-index: 0; pointer-events: none; background: #6f86b6; contain: strict; }
@@ -240,7 +240,34 @@ html.has-3d-sky .topbar > .sf-still { position: absolute !important; }
   .topbar .topbar-actions #btnMenu, .topbar .topbar-actions #btnSync { padding: 7px 6px; }
 }
 /*
- * 版本 655（使用者 2026/12/25「詳細頁的背圖也要改」）：詳細頁右下角原本是有輪廓線的卡通畫（椰子樹、太陽、小島、海鷗），
+ * 版本 657 修正（使用者 2026/12/25 看 652 的 iPhone 截圖「怎麼長這樣，不是我要的」）：
+ *   1. 頁首有 3D／分層圖時，吉祥物被排進頁首那一排、蓋住「⋯」——它本來是掛在頁首下緣的，放回去（頁首不裁切）。
+ *   2. 手機上三格佔滿整個寬度，照片看板會壓到「下一個行程／本週拜訪」的字——窄螢幕不立看板（照片在左上角那一格看）。
+ */
+html.has-3d-sky .topbar { overflow: visible; }
+html.has-3d-sky .topbar > .mascot { position: absolute !important; z-index: 2 !important; }
+@media (max-width: 700px) { .sfilm .sf-bill { display: none; } }
+/*
+ * 版本 657（使用者 2026/12/25「頁首原本的圖應該是天氣圖，怎麼變成跟『今天要打』那邊一樣」）：
+ * 頁首只放天空（白天／黃昏／夜晚跟著時間換），再照真實天氣疊：多雲＝灰白雲層，下雨／雷雨＝壓暗的雨雲＋斜斜的雨絲。
+ * 雨絲只動 transform；詳細頁打開、減少動態效果時停住。
+ */
+.sf-still-sky { overflow: hidden; }
+.sf-still-sky::before, .sf-still-sky::after { content: ""; position: absolute; pointer-events: none; opacity: 0; transition: opacity 1.2s ease; }
+.sf-still-sky::before { inset: 0; }
+:root[data-weather="cloud"] .sf-still-sky::before { opacity: 1; background: radial-gradient(60% 90% at 22% 10%, rgba(238, 240, 246, .85), rgba(238, 240, 246, 0) 70%), radial-gradient(55% 80% at 68% 0%, rgba(226, 230, 240, .8), rgba(226, 230, 240, 0) 72%), radial-gradient(50% 70% at 96% 30%, rgba(214, 220, 232, .7), rgba(214, 220, 232, 0) 70%), linear-gradient(180deg, rgba(150, 160, 182, .42), rgba(176, 184, 204, .2)); }
+:root[data-weather="rain"] .sf-still-sky::before, :root[data-weather="storm"] .sf-still-sky::before { opacity: 1; background: radial-gradient(70% 100% at 25% 0%, rgba(96, 104, 128, .8), rgba(96, 104, 128, 0) 72%), radial-gradient(60% 90% at 75% 5%, rgba(84, 92, 118, .78), rgba(84, 92, 118, 0) 72%), linear-gradient(180deg, rgba(70, 80, 108, .62), rgba(104, 114, 140, .38)); }
+:root[data-weather="storm"] .sf-still-sky::before { filter: brightness(.82); }
+.sf-still-sky::after { left: -20%; right: -20%; top: -100%; height: 200%; background: repeating-linear-gradient(104deg, rgba(255, 255, 255, 0) 0 11px, rgba(226, 236, 255, .34) 11px 12px, rgba(255, 255, 255, 0) 12px 27px); }
+:root[data-weather="rain"] .sf-still-sky::after, :root[data-weather="storm"] .sf-still-sky::after { opacity: 1; animation: sf-rain .7s linear infinite; }
+@keyframes sf-rain { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-12%, 50%, 0); } }
+html.is-still .sf-still-sky::after, html.no-motion .sf-still-sky::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .sf-still-sky::after { animation: none !important; } }
+/* 頁首是分層圖的天空時，壓字用的暗紗放淡（天空要看得出藍）；晴天白天／黃昏右上有太陽的光 */
+.sf-still-sky + .s3d-veil { background: linear-gradient(90deg, rgba(30, 24, 70, .34), rgba(30, 24, 70, .05) 46%, rgba(30, 24, 70, .16)); }
+:root:not([data-weather]) .sf-still-sky[data-tod="day"]::before { opacity: 1; background: radial-gradient(circle at 80% 26%, rgba(255, 252, 232, .98) 0 3.2%, rgba(255, 240, 190, .7) 5.5%, rgba(255, 226, 160, .3) 13%, rgba(255, 226, 160, 0) 30%); }
+:root:not([data-weather]) .sf-still-sky[data-tod="dusk"]::before { opacity: 1; background: radial-gradient(circle at 80% 70%, rgba(255, 236, 190, .98) 0 3.4%, rgba(255, 190, 120, .7) 6%, rgba(255, 150, 110, .3) 15%, rgba(255, 150, 110, 0) 34%); }
+ * 版本 658（使用者 2026/12/25「詳細頁的背圖也要改」）：詳細頁右下角原本是有輪廓線的卡通畫（椰子樹、太陽、小島、海鷗），
  * 改成從三格大道的高畫質分層圖裁的一角（tools/real-art/build-drawer.py），白天／黃昏／夜晚跟著天色換，往左上淡成透明，不壓字。
  */
 .drawer-panel::after { width: 220px; height: 200px; margin: -200px -26px 0 auto; transform: translateY(30px); opacity: .7; background: url("../img/real/drawer-dusk.webp") right bottom / 220px 200px no-repeat; }
