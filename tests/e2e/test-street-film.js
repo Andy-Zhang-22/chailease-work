@@ -1,4 +1,4 @@
-// 版本 649：三格後面的海濱大道改成預先精算的高畫質分層圖（street-film.js）
+// 版本 654：三格後面的海濱大道改成預先精算的高畫質分層圖（street-film.js）
 // 圖都載得到、白天／黃昏／夜晚換圖、中景左右重複的間距跟著高度、我的照片原圖貼在看板上、點燈、招牌、滑鼠視差、約到拜訪那幾秒才開即時 3D
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');

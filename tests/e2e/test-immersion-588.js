@@ -71,7 +71,7 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
 
  // 找名單：旗子與說明、載入像攤開地圖
- await pg.click('button:has-text("找名單")'); await pg.waitForSelector('#mix-cards .mix-card',{timeout:30000});
+ await pg.click('button:has-text("名單池")'); await pg.waitForSelector('#mix-cards .mix-card',{timeout:30000});
  const m=await pg.evaluate(()=>({ legend:document.querySelectorAll('.mix-legend .mix-flag').length, flags:document.querySelectorAll('#mix-cards .mix-card .card-top .mix-flags .mix-flag').length }));
  chk(m.legend===5 && m.flags>=1, `尋寶地圖：每家插旗子、上面有旗子顏色說明：${JSON.stringify(m)}`);
  const f=await pg.evaluate(async()=>{ const l=document.createElement('div'); l.className='leads-loading'; l.hidden=true; document.querySelector('#paneMix').append(l); l.hidden=false; await new Promise(r=>setTimeout(r,50)); const s=l.previousElementSibling; return { scene:!!(s&&s.classList.contains('load-scene')), folds:s?s.querySelectorAll('.ls-fold').length:0 }; });

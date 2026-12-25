@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-645';
+  const APP_VERSION = '20261225-654';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1120,12 +1120,88 @@
     if (!PH.ids.includes(PH.cur) || force) PH.cur = pickPhoto(PH.cur);
     if (!PH.ids.includes(PH.bill) || force) PH.bill = pickPhoto(PH.cur);
     const url = PH.urls.get(PH.cur) || '';
-    const img = $('#photoFrame .pf-mat img');
-    if (img && url && img.getAttribute('src') !== url) {
-      img.classList.add('is-out');
-      setTimeout(() => { img.src = url; img.classList.remove('is-out'); }, 380);
-    }
+    document.querySelectorAll('#photoFrame .pf-mat img, #photoDock .pd-pic img, #drawerBody .pd-detail img, #photoBig img').forEach((img) => {
+      if (img && url && img.getAttribute('src') !== url) {
+        img.classList.add('is-out');
+        setTimeout(() => { img.src = url; img.classList.remove('is-out'); }, 380);
+      }
+    });
+    renderPhotoDock();
     try { if (window.Street3D) window.Street3D.photo(PH.urls.get(PH.bill) || ''); } catch (e) { /* 沒有 3D 就算了 */ }
+  }
+  /*
+   * 版本 653（使用者 2026/12/25「有沒有更好的位置讓我能看得更清楚？我想要工作時也可以看到他」→「你試試看」）：
+   *   電腦（寬螢幕）：畫面右邊固定一個直幅相框，滑名單也一直在；
+   *   手機：右下角一個小圓框，點一下放大看整張、再點縮回去，按住可以拖到順手的位置（位置記在這台）；
+   *   詳細頁上方也放一張小的；相框角落「收起」一鍵全部收掉（同事在旁邊時），剩一顆小相機鈕可以再打開。
+   * 照片跟名單頁下面的相框同一張、一起隨機換。只有放了照片才出現；詳細頁打開時右邊／右下角的先藏起來（詳細頁上方有）。
+   */
+  const DOCK_OFF = 'photo-dock-off'; const DOCK_POS = 'photo-dock-pos';
+  const dockOff = () => { try { return localStorage.getItem(DOCK_OFF) === '1'; } catch (e) { return false; } };
+  function setDockOff(on) { try { if (on) localStorage.setItem(DOCK_OFF, '1'); else localStorage.removeItem(DOCK_OFF); } catch (e) { /* 存不了就算了 */ } closePhotoBig(); renderPhotoDock(); const d = $('#drawerBody .pd-detail'); if (d) d.hidden = on; }
+  function closePhotoBig() { const b = $('#photoBig'); if (b) b.remove(); }
+  function openPhotoBig() {
+    closePhotoBig();
+    const url = PH.urls.get(PH.cur) || ''; if (!url) return;
+    const big = el('div', { id: 'photoBig', className: 'photo-big', onclick: () => closePhotoBig() }, [el('span', { className: 'pb-frame' }, [el('img', { alt: '', src: url })])]);
+    big.setAttribute('aria-label', '點一下縮回去');
+    document.body.append(big);
+  }
+  function renderPhotoDock() {
+    if (BACKEND_RUN || !document.body) return;
+    let d = $('#photoDock');
+    const n = PH.ids.length;
+    if (!n) { if (d) d.remove(); return; }
+    const off = dockOff();
+    const url = PH.urls.get(PH.cur) || '';
+    if (!d) {
+      d = el('div', { id: 'photoDock', className: 'photo-dock' });
+      const pic = el('button', { className: 'pd-pic', type: 'button' }, [el('img', { alt: '', src: url, draggable: false }), el('i', { className: 'pd-glass' })]);
+      pic.setAttribute('aria-label', '我的照片（點一下放大）');
+      const hide = el('button', { className: 'pd-hide', type: 'button', textContent: '收起', title: '先收起來（同事在旁邊時）', onclick: (e) => { e.stopPropagation(); setDockOff(true); } });
+      const show = el('button', { className: 'pd-show', type: 'button', textContent: '📷', title: '打開我的照片', onclick: () => setDockOff(false) });
+      show.setAttribute('aria-label', '打開我的照片');
+      d.append(pic, hide, show);
+      // 點一下放大；按住拖動（手機）
+      let drag = null;
+      pic.addEventListener('pointerdown', (e) => {
+        if (!matchMedia('(max-width: 1099px)').matches) return;
+        const r = d.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, moved: false, id: e.pointerId };
+      });
+      pic.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.x; const dy = e.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+        if (!drag.moved) { drag.moved = true; try { pic.setPointerCapture(e.pointerId); } catch (er) { /* 不支援就算了 */ } }
+        e.preventDefault();
+        const W = innerWidth; const H = innerHeight; const sz = d.offsetWidth;
+        const l = Math.max(6, Math.min(W - sz - 6, drag.l + dx)); const t = Math.max(60, Math.min(H - sz - 6, drag.t + dy));
+        d.style.left = `${l}px`; d.style.top = `${t}px`; d.style.right = 'auto'; d.style.bottom = 'auto';
+      });
+      const end = () => {
+        if (!drag) return;
+        if (drag.moved) { try { localStorage.setItem(DOCK_POS, JSON.stringify({ l: parseFloat(d.style.left) / innerWidth, t: parseFloat(d.style.top) / innerHeight })); } catch (er) { /* 存不了就算了 */ } }
+        setTimeout(() => { drag = null; }, 0);
+      };
+      pic.addEventListener('pointerup', end); pic.addEventListener('pointercancel', end);
+      pic.addEventListener('click', () => { if (drag && drag.moved) return; if (matchMedia('(max-width: 1099px)').matches) openPhotoBig(); else openMyPhoto(); });
+      document.body.append(d);
+      try {
+        const pos = JSON.parse(localStorage.getItem(DOCK_POS) || 'null');
+        if (pos && matchMedia('(max-width: 1099px)').matches) { d.style.left = `${Math.round(pos.l * innerWidth)}px`; d.style.top = `${Math.round(pos.t * innerHeight)}px`; d.style.right = 'auto'; d.style.bottom = 'auto'; }
+      } catch (e) { /* 舊的位置壞了就用預設 */ }
+    }
+    d.classList.toggle('is-off', off);
+    const img = d.querySelector('.pd-pic img'); if (img && !img.getAttribute('src') && url) img.src = url;
+  }
+  // 詳細頁上方的小照片（openDetail 呼叫）
+  function photoDetail(body) {
+    if (!body || !PH.ids.length) return;
+    const url = PH.urls.get(PH.cur) || ''; if (!url) return;
+    const t = el('button', { className: 'pd-detail', type: 'button', onclick: () => openPhotoBig() }, [el('img', { alt: '', src: url }), el('i', { className: 'pd-glass' })]);
+    t.setAttribute('aria-label', '我的照片（點一下放大）');
+    t.hidden = dockOff();
+    body.prepend(t);
   }
   function photoTick() {
     clearInterval(PH.timer); PH.timer = 0;
@@ -6384,7 +6460,7 @@
           if (!await askConfirm('時事優先關掉之後，每天的新名單就不再照時事先挑，確定？')) return;
           await window.Store.setSetting(BOOST_KEY, ''); scheduleSync(); draw();
         };
-        host.append(el('p', { className: 'muted boost-line' }, [`時事優先：${bi.themes.map((t) => `「${t.topic}」${t.until ? `到 ${dateLabel(t.until)}` : ''}`).join('、')}；找名單裡行業對得上的先挑，一天最多 ${bi.perDay} 家（算在上面的額度裡）　`, offB]));
+        host.append(el('p', { className: 'muted boost-line' }, [`時事優先：${bi.themes.map((t) => `「${t.topic}」${t.until ? `到 ${dateLabel(t.until)}` : ''}`).join('、')}；名單池裡行業對得上的先挑，一天最多 ${bi.perDay} 家（算在上面的額度裡）　`, offB]));
       }
       const ti = topicInfo();
       if (ti) {
@@ -7168,7 +7244,7 @@
       } else {
         if (searching) empty.append(
           el('strong', { textContent: '名單裡找不到這幾個字' }),
-          el('p', { textContent: '已經找過全部名單（沒套篩選）。還沒加進名單的公司，到「找名單」分頁找。' })
+          el('p', { textContent: '已經找過全部名單（沒套篩選）。還沒加進名單的公司，到「名單池」分頁找。' })
         );
         else empty.append(
           el('strong', { textContent: '沒有符合條件的客戶' }),
@@ -7417,6 +7493,7 @@
     $('#paneIndustry').hidden = tab !== 'industry';
     $('#panePcc').hidden = tab !== 'pcc';
     $('#paneMix').hidden = tab !== 'mix';
+    { const pn = $('#paneNews'); if (pn) pn.hidden = tab !== 'news'; }   // 版本 649：新聞分頁
     // 只有重點推廣名單用左側篩選；規則、行事曆、找名單各頁（有自己的一組）讓內容佔滿整個寬度
     const wide = tab !== 'all';
     document.querySelector('.layout').classList.toggle('is-wide', wide);
@@ -7452,6 +7529,9 @@
       if (window.Pcc) window.Pcc.show();
     } else if (tab === 'mix') {
       if (window.Mix) window.Mix.show();
+    } else if (tab === 'news') {
+      // 版本 649：每天的生意新聞（news.js）。名單上的公司名只在這台裝置比對標題，不送出去
+      if (window.News) window.News.show({ names: () => allViews().map((v) => ({ id: v.id, company: v.company, aliases: v.aliases })), open: (id) => openDetail(id) });
     } else { renderList(); renderRemindBar(); }
   }
 
@@ -8105,7 +8185,7 @@
           navLink(from, c.address),
           x.v ? el('button', { className: 'btn btn-tiny', type: 'button', textContent: '打開', title: '已經在名單上（還沒電話）', onclick: () => openDetail(x.v.id) })
             : el('button', { className: 'btn btn-tiny', type: 'button', textContent: '加入名單', title: '加進名單、打開這家，填上抄到的電話', onclick: async (e) => { e.target.disabled = true; try { await c.add(); e.target.textContent = '已加入'; } catch (err) { e.target.disabled = false; } } }),
-          x.v ? '' : el('button', { className: 'btn btn-tiny walkin-park', type: 'button', textContent: '找不到電話，收起來', title: '順路清單不再列這家（底下「已收起的」可以放回來）；之後查到電話會照常出現在找名單', onclick: () => {
+          x.v ? '' : el('button', { className: 'btn btn-tiny walkin-park', type: 'button', textContent: '找不到電話，收起來', title: '順路清單不再列這家（底下「已收起的」可以放回來）；之後查到電話會照常出現在名單池', onclick: () => {
             const set = walkInParked(); set.add(String(c.taxId || '').replace(/\D/g, '') || c.name); setWalkInParked(set);
             toast(`已收起：${c.name}`); draw();
           } }),
@@ -8191,7 +8271,7 @@
         const first = facts.find((x) => x.add) || {};
         return { it, name: it.name, taxId: pick((x) => x.taxId) || (/^\d{8}$/.test(it.key) ? it.key : ''), address, tel: pick((x) => x.tel) || (it.found && it.found.tel) || '',
           capital: Math.max(0, ...facts.map((x) => x.capital || 0)), years: yrs == null ? null : yrs, industry: it.industry || '', src: facts.map((x) => x.label), add: first.add, b: bldgOf(address) };
-      }).filter((x) => x.b)).catch((err) => { console.error('同一棟：找名單載不到', err); sameBldgLoad = null; return []; });
+      }).filter((x) => x.b)).catch((err) => { console.error('同一棟：名單池載不到', err); sameBldgLoad = null; return []; });
     }
     return sameBldgLoad;
   }
@@ -8271,7 +8351,7 @@
     const c = x.lead;
     const capOk = !c.capital || (c.capital >= 5e6 && c.capital < 5e8);
     return el('div', { className: 'nearby-row bldg-row' }, [
-      el('span', { className: 'badge badge-ind', textContent: c.src[0] || '找名單' }),
+      el('span', { className: 'badge badge-ind', textContent: c.src[0] || '名單池' }),
       el('button', { className: 'link-btn walkin-name', type: 'button', textContent: `${c.name} ▸`, 'aria-expanded': 'false', title: '看這家的資料（負責人、資本額、做什麼…）', onclick: (e) => toggleWalkInInfo(e.currentTarget, c) }),
       copyDot(c.name, `複製公司名稱 ${c.name}`, `已複製：${c.name}`),
       many >= SAME_BLDG_UNIT_MANY ? el('span', { className: 'badge badge-warn', textContent: `⚠ 可能是登記地址（同號同樓 ${many} 家）`, title: '同一個門牌、同一層登記了很多家，多半是會計師事務所或商務中心，人不一定在這裡' }) : '',
@@ -8285,7 +8365,7 @@
   }
   /** 行事曆那一列底下展開的「同一棟」 */
   function sameBldgPanel(v) {
-    const host = el('div', { className: 'bldg-panel' }, [el('p', { className: 'muted', textContent: '比對同一棟中…（第一次要下載找名單的資料，會久一點）' })]);
+    const host = el('div', { className: 'bldg-panel' }, [el('p', { className: 'muted', textContent: '比對同一棟中…（第一次要下載名單池的資料，會久一點）' })]);
     sameBldgLeads().then((leads) => {
       host.textContent = '';
       const r = pickSameBldg(v, leads);
@@ -8293,7 +8373,7 @@
       const from = visitAddr(v);
       const here = `${r.b.street}${r.b.no}號`;
       const mineN = r.same.filter((x) => x.mine).length;
-      host.append(el('div', { className: 'cal-cap', textContent: `🏢 同一棟（${here}）：${r.same.length ? `名單上 ${mineN} 家、找名單 ${r.same.length - mineN} 家` : '沒有其他可以拜訪的'}` }));
+      host.append(el('div', { className: 'cal-cap', textContent: `🏢 同一棟（${here}）：${r.same.length ? `名單上 ${mineN} 家、名單池 ${r.same.length - mineN} 家` : '沒有其他可以拜訪的'}` }));
       if (r.bldgCount >= 20) host.append(el('p', { className: 'bldg-warn', textContent: `⚠ 這個門牌登記了 ${r.bldgCount} 家，可能是商辦大樓或商務中心；標「可能是登記地址」的人不一定在這裡，先打電話問。` }));
       else if (r.same.length) host.append(el('p', { className: 'muted walkin-tip', textContent: '名單上的先、有電話的先。拜訪完上下樓順路進去，或先打一通「我剛好在你們樓下」。' }));
       r.same.forEach((x) => host.append(sameBldgRow(x, from, r.units)));
@@ -8316,7 +8396,7 @@
     return host;
   }
   /** 行事曆每一列的「🏢 同一棟」：點了在那一列底下展開，再點收起來 */
-  const sameBldgBtn = (x) => el('button', { className: 'btn btn-tiny bldg-btn', type: 'button', textContent: '🏢 同一棟', 'aria-expanded': 'false', title: '同一個門牌（不管幾樓）登記的其他公司，名單上和找名單的都列', onclick: (e) => {
+  const sameBldgBtn = (x) => el('button', { className: 'btn btn-tiny bldg-btn', type: 'button', textContent: '🏢 同一棟', 'aria-expanded': 'false', title: '同一個門牌（不管幾樓）登記的其他公司，名單上和名單池的都列', onclick: (e) => {
     const btn = e.currentTarget; const row = btn.closest('.cal-row');
     const open = row.nextElementSibling && row.nextElementSibling.classList.contains('bldg-panel') ? row.nextElementSibling : null;
     if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
@@ -8531,7 +8611,7 @@
       got.forEach((x) => { if (!x.industry && window.TaxInd && window.TaxInd.codeOf && /^\d{8}$/.test(String(x.taxId || ''))) { const code = window.TaxInd.codeOf(x.taxId); if (code) x.industry = window.TaxInd.nameOf(code) || ''; } });
       got.sort((a, b) => Number(b.sameRoad) - Number(a.sameRoad) || Number(!!b.tel) - Number(!!a.tel) || a.name.localeCompare(b.name, 'zh-Hant'));
       leadsHost.textContent = '';
-      if (!got.length) { leadsHost.append(el('p', { className: 'muted', textContent: `找名單裡沒有在${r.district}、還不在名單上的。` })); return; }
+      if (!got.length) { leadsHost.append(el('p', { className: 'muted', textContent: `名單池裡沒有在${r.district}、還不在名單上的。` })); return; }
       got.forEach((x) => {
         leadsHost.append(el('div', { className: 'nearby-row' }, [
           el('span', { className: 'badge badge-ind', textContent: x.kind }),
@@ -8551,7 +8631,7 @@
       });
     };
     box.onchange = () => { try { localStorage.setItem('nearby-leads', box.checked ? '1' : '0'); } catch (e) { /* 無痕 */ } drawLeads(); };
-    det.append(el('label', { className: 'nearby-leads-toggle' }, [box, ' 連找名單的也列（出進口廠商有電話的、商行；同區、還不在名單上的）']), leadsHost);
+    det.append(el('label', { className: 'nearby-leads-toggle' }, [box, ' 連名單池的也列（出進口廠商有電話的、商行；同區、還不在名單上的）']), leadsHost);
     det.ontoggle = () => { if (det.open) drawRows(); if (det.open && box.checked && !leadsHost.childElementCount) drawLeads(); };
     return det;
   }
@@ -10313,6 +10393,7 @@
       body.append(sec);
     }
 
+    try { photoDetail(body); } catch (e) { console.error('相框', e); }   // 版本 653：詳細頁上方也放一張我的照片
     $('#drawer').hidden = false;
     document.body.style.overflow = 'hidden';
     show3dView($('#drawer .drawer-panel'), 'beach');   // 版本 645：詳細頁右上一扇看得到海的小窗（即時 3D）
@@ -12876,6 +12957,7 @@ export default {
     if (b.closest('#drawer')) return '詳細頁';
     if (b.closest('#editor')) return '視窗';
     if (b.closest('#paneCal')) return '行事曆';
+    if (b.closest('#paneNews')) return '新聞';
     if (b.closest('#filters')) return '篩選';
     if (b.closest('#feedBar, #remindBar, #departBar, #oppBar, #phoneBackBar')) return '名單上方';
     if (b.closest('#cards')) return '名單卡片';
@@ -13730,11 +13812,11 @@ export default {
   const SHOWN_SOURCE_TABS = ['mix', 'listed'];   // 商行那頁版本 416 收掉（找名單只剩合併頁、上市櫃；商行在合併頁裡）
   function switchTab(tab) {
     if (tab === 'sources') { let last = ''; try { last = localStorage.getItem('sources-last') || ''; } catch (e) { last = ''; } tab = SHOWN_SOURCE_TABS.includes(last) ? last : 'mix'; }
-    if (!(tab === 'all' || tab === 'cal' || tab === 'rules' || SOURCE_TABS.includes(tab))) return;
+    if (!(tab === 'all' || tab === 'cal' || tab === 'news' || tab === 'rules' || SOURCE_TABS.includes(tab))) return;
     state.tab = tab;
     state.limit = PAGE_SIZE;
     const isSource = SOURCE_TABS.includes(tab);
-    const top = tab === 'all' ? 'all' : tab === 'cal' ? 'cal' : isSource ? 'sources' : '';
+    const top = tab === 'all' ? 'all' : tab === 'cal' ? 'cal' : tab === 'news' ? 'news' : isSource ? 'sources' : '';
     [...$('#tabs').children].forEach((b) => b.classList.toggle('is-active', !!top && b.dataset.tab === top));
     $('#subtabs').hidden = !isSource;
     [...$('#subtabs').children].forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
@@ -13899,7 +13981,7 @@ export default {
     if (!state.records.length) $('#importer').hidden = false;
     // 舊的獨立網站網址（leads/）轉過來會帶 ?tab=leads：直接開到新公司分頁
     const want = new URLSearchParams(location.search).get('tab') || location.hash.replace(/^#/, '');
-    if (want === 'cal' || SOURCE_TABS.includes(want)) {
+    if (want === 'cal' || want === 'news' || SOURCE_TABS.includes(want)) {
       $('#importer').hidden = true;
       switchTab(want);
     }

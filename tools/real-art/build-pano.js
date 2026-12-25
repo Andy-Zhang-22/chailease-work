@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * 三格海濱大道的高畫質分層圖（版本 649）。在開發環境跑一次就好：
+ * 三格海濱大道的高畫質分層圖（版本 654）。在開發環境跑一次就好：
  *   NODE_PATH=$(npm root -g) node tools/real-art/build-pano.js
  * 用無頭瀏覽器（軟體 WebGL）照 pano.js 算白天／黃昏／夜晚三套，每套 back、mid、near、hero、glint×2，
  * 存成 assets/img/real/pano/<時段>-<層>.webp，尺寸記在 assets/img/real/pano/pano.json（street-film.js 讀）。

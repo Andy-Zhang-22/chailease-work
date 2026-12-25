@@ -51,7 +51,9 @@ const open = async (ctx) => {
         document.querySelectorAll('.cine').forEach((x) => x.remove());
         const now = performance.now.bind(performance); let k = 0; performance.now = () => now() + (k++) * 60;
         const d = window.Cinema.card({ tone: 'gold', title: '任務完成', ms: 3000 });
-        await new Promise((r) => setTimeout(r, 900)); performance.now = now;
+        // 機器忙的時候第一格要等著色器編譯完才開始算，最多等 5 秒看它停下來
+        for (let i = 0; i < 50 && d.querySelector('.fx3d'); i += 1) await new Promise((r) => setTimeout(r, 100));
+        await new Promise((r) => setTimeout(r, 100)); performance.now = now;
         return { live: !!d.querySelector('.fx3d'), svg: !!d.querySelector('.cine-film svg'), cls: d.classList.contains('has-fx3d') };
       });
       chk(!slow.live && slow.svg && !slow.cls, `一格太慢就停、退回 SVG 光影：${JSON.stringify(slow)}`);

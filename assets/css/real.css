@@ -59,6 +59,14 @@
 .pf-thumb { position: relative; aspect-ratio: 3 / 4; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px rgba(201, 169, 106, .6), 0 4px 10px -4px rgba(40, 20, 60, .35); }
 .pf-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pf-del { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(30, 18, 40, .72); color: #fff; font-size: 16px; line-height: 26px; padding: 0; cursor: pointer; }
+
+/* 版本 652：天氣字卡下面那句鼓勵話——襯線字、米白底、細金線，像電影字幕的第二行；字卡留 7.6 秒 */
+.cine-lt.has-cheer small, .cine-lt.has-cheer b { animation-duration: 7.6s; }
+.cine-cheer { max-width: min(420px, calc(100vw - 28px)); margin-top: 4px; padding: 6px 14px 7px; font-style: normal; font-family: 'Noto Serif TC', serif; font-size: 14.5px; line-height: 1.55; font-weight: 600; color: #3a2350;
+  background: linear-gradient(170deg, rgba(255, 250, 240, .97), rgba(243, 230, 200, .96)); border-left: 3px solid #c9a96a; border-radius: 0 10px 10px 0; box-shadow: 0 10px 24px -12px rgba(30, 12, 50, .55);
+  animation: cine-lt-c 7.6s cubic-bezier(.2, .8, .3, 1) both; }
+.cine-lt.is-calm .cine-cheer { animation: cine-calm 7.6s ease both; }
+@keyframes cine-lt-c { 0%, 12% { opacity: 0; transform: translateY(8px); } 22%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(-20px); } }
 /*
  * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：同一個 3D 場景的其他鏡頭（street3d.js view）
  *   頁首 sky：整條頁首後面是即時的天空與海平線；
@@ -132,7 +140,48 @@ html.has-3d-shore .content::after { display: none; }
 .rt-done-band b { font-style: normal; letter-spacing: .12em; color: #f6dc9c; background: linear-gradient(180deg, #fff8e2 0%, #f4d58a 42%, #c9963e 58%, #f8e2a6 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }
 .rt-done-band span { border: 1px solid rgba(233, 199, 126, .6); border-radius: 999px; background: rgba(255, 250, 240, .08); color: #f3e6c8; font-weight: 600; }
 /*
- * 版本 649：三格後面的海濱大道改成預先精算的高畫質分層圖（assets/js/street-film.js、圖在 assets/img/real/pano/）
+ * 版本 653：我的照片一直看得到（app.js renderPhotoDock）
+ *   寬螢幕（1100px 以上）：右邊固定的直幅相框；手機與窄視窗：右下角的小圓框（可拖、點一下放大）。
+ */
+.photo-dock { position: fixed; z-index: 45; pointer-events: none; }
+.photo-dock > button { pointer-events: auto; }
+.pd-pic { position: relative; display: block; padding: 0; border: 0; cursor: pointer; background: none; touch-action: none; }
+.pd-pic img { -webkit-user-drag: none; user-select: none; pointer-events: none; display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity .38s ease; }
+.pd-pic img.is-out, .pd-detail img.is-out, .photo-big img.is-out { opacity: 0; }
+.pd-glass { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(115deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0) 65%, rgba(255, 255, 255, .1) 85%, rgba(255, 255, 255, 0)); }
+.pd-hide, .pd-show { position: absolute; border: 1px solid rgba(201, 169, 106, .75); background: rgba(30, 18, 44, .82); color: #f3dfb0; font: inherit; font-size: 11px; letter-spacing: .06em; cursor: pointer; border-radius: 999px; }
+.pd-show { display: none; }
+.photo-dock.is-off .pd-pic, .photo-dock.is-off .pd-hide { display: none; }
+.photo-dock.is-off .pd-show { display: block; position: static; width: 34px; height: 34px; padding: 0; font-size: 15px; box-shadow: 0 6px 14px -6px rgba(30, 12, 50, .6); }
+body:has(.drawer:not([hidden])) .photo-dock { display: none; }
+@media (min-width: 1100px) {
+  .photo-dock { right: 18px; top: 50%; transform: translateY(-50%); }
+  .pd-pic { width: 150px; aspect-ratio: 3 / 4; padding: 9px; border-radius: 4px; background: linear-gradient(160deg, #3b2a20, #1c120c 55%, #3a2719); box-shadow: 0 0 0 1px #c9a96a, 0 18px 34px -14px rgba(30, 12, 40, .6), inset 0 1px 0 rgba(255, 255, 255, .15); }
+  .pd-pic img { height: 100%; box-shadow: 0 0 0 7px #f6efe1, 0 0 0 8px rgba(201, 169, 106, .6); width: calc(100% - 14px); height: calc(100% - 14px); margin: 7px; }
+  .pd-pic .pd-glass { inset: 9px; }
+  .pd-hide { right: 6px; bottom: -26px; padding: 2px 10px; }
+  .photo-dock.is-off { top: auto; bottom: 150px; transform: none; }
+  /* 右邊留位子給相框，不擋名單 */
+  body:has(#photoDock:not(.is-off)) .layout { padding-right: 186px; }
+  body:has(.drawer:not([hidden])) .layout { padding-right: 0; }
+}
+@media (max-width: 1099px) {
+  .photo-dock { right: 10px; bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
+  .pd-pic { width: 62px; height: 62px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px #f6efe1, 0 0 0 3px #c9a96a, 0 10px 20px -8px rgba(30, 12, 50, .6); }
+  .pd-hide { right: -4px; top: -10px; padding: 1px 6px; font-size: 10px; }
+}
+/* 點一下放大 */
+.photo-big { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; background: rgba(24, 12, 36, .55); cursor: zoom-out; animation: pb-in .25s ease-out both; }
+.pb-frame { display: block; width: min(78vw, 420px); padding: 12px; border-radius: 6px; background: linear-gradient(160deg, #3b2a20, #1c120c 55%, #3a2719); box-shadow: 0 0 0 1px #c9a96a, 0 30px 60px -20px rgba(0, 0, 0, .7); }
+.pb-frame img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border: 10px solid #f6efe1; transition: opacity .38s ease; }
+@keyframes pb-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+/* 詳細頁上方的小照片 */
+.pd-detail { position: relative; float: right; width: 54px; aspect-ratio: 3 / 4; margin: 0 0 6px 10px; padding: 4px; border: 0; border-radius: 3px; cursor: zoom-in; background: linear-gradient(160deg, #3b2a20, #1c120c 55%, #3a2719); box-shadow: 0 0 0 1px #c9a96a, 0 8px 16px -8px rgba(30, 12, 40, .55); }
+.pd-detail img { display: block; width: 100%; height: 100%; object-fit: cover; border: 3px solid #f6efe1; transition: opacity .38s ease; }
+.pd-detail .pd-glass { inset: 4px; }
+.pd-detail[hidden] { display: none; }
+@media print { .photo-dock, .photo-big, .pd-detail { display: none !important; } }
+ * 版本 654：三格後面的海濱大道改成預先精算的高畫質分層圖（assets/js/street-film.js、圖在 assets/img/real/pano/）
  *   各層都是整個三格的高度；中景、近景左右無縫重複（--p＝一段的寬度），天空與海 cover 鋪滿。
  */
 .sfilm { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; z-index: 0; pointer-events: none; background: #6f86b6; contain: strict; }
