@@ -2138,6 +2138,10 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 @keyframes cine-lt-b { 0%, 6% { opacity: 0; transform: translateX(-60px); } 18%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(-20px); } }
 @keyframes cine-calm { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .remind-row.is-ticking::before { animation: none; } }
+/* 版本 657：分頁列右邊一直在的天氣小標（哪一區、天氣、幾度；沒拿到位置時點它定位） */
+.wx-chip { flex: 0 0 auto; align-self: center; margin-left: auto; padding: 3px 8px; border: 1px solid rgba(201, 169, 106, .7); border-radius: 999px; background: #fffaf0; color: #3a2350; font: inherit; font-size: 11.5px; font-weight: 700; line-height: 1.3; white-space: nowrap; cursor: pointer; }
+.wx-chip.is-tight { padding: 2px 5px; font-size: 10px; letter-spacing: -.02em; }
+.wx-chip.is-ask { border-color: #ff5c98; color: #b0155a; }
 /* 版本 656：拿不到位置時左下角「📍 改用我的位置」與手機要去哪裡開定位的說明 */
 .wx-here { position: fixed; z-index: 2001; left: 14px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 28px); padding: 7px 14px; border: 0; border-left: 4px solid #ffd978; border-radius: 0 10px 10px 0; background: rgba(42, 23, 80, .92); color: #fff6dd; font: inherit; font-size: 14px; font-weight: 800; text-align: left; cursor: pointer; box-shadow: 0 8px 20px -10px rgba(20, 8, 40, .6); animation: cine-calm 12s ease both; }
 .wx-help { position: fixed; z-index: 2002; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); max-width: 460px; padding: 14px 16px 12px; border-radius: 12px; background: #fffaf0; color: #2a1750; box-shadow: 0 14px 34px -12px rgba(20, 8, 40, .6); border-left: 4px solid #c9a96a; }

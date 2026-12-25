@@ -48,7 +48,9 @@
       const d = Math.hypot((lat - y) * 111, (lon - x) * 101);   // 公里（台灣這個緯度一度經度約 101 公里）
       if (d < bd) { bd = d; best = k; }
     });
-    return best && bd <= 9 ? best.replace(/^(臺北市|新北市|桃園市)/, '') : '';
+    // 版本 657：12 公里內寫區名；再遠一點（山區、區很大）至少寫縣市；離北北桃 30 公里以上才寫不出來
+    if (!best || bd > 30) return '';
+    return bd <= 12 ? best.replace(/^(臺北市|新北市|桃園市)/, '') : best.slice(0, 3);
   }
   function placeNow(fromTap) {
     const geo = typeof navigator !== 'undefined' && navigator.geolocation;
@@ -93,7 +95,8 @@
 
   async function fetchNow() {
     const c = read();
-    if (c && Date.now() - c.at < (c.near ? TTL : RETRY)) { nearMe = !!c.near; area = (c.near && c.area) || ''; why = c.why || ''; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
+    // 版本 657：舊版存的「有定位」記錄沒有區名（只寫得出「你這裡」），當作過期重查
+    if (c && !(c.near && c.area === undefined) && Date.now() - c.at < (c.near ? TTL : RETRY)) { nearMe = !!c.near; area = (c.near && c.area) || ''; why = c.why || ''; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
     if (typeof navigator !== 'undefined' && navigator.webdriver) return c ? c.kind : 'clear';   // 自動化瀏覽器（測試）一律不連網
     try {
       area = '';
@@ -143,6 +146,7 @@
     layer(kind || 'clear');
     const m = document.querySelector('#mascot');
     tell(kind || 'clear', feel, tc);
+    chip(kind || 'clear', tc);
     if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（${where()}現在${LABEL[kind]}${Number.isFinite(tc) ? ` ${tc} 度` : ''}）` : Number.isFinite(tc) && feel ? `（${where()}現在 ${tc} 度）` : '');
   }
 
@@ -150,6 +154,36 @@
    * 地點字卡（版本 600）：這次打開第一次看到這種天氣／冷熱、或之後變了，左下角跳一條像紀錄片的字卡（cinema.js lowerThird）。
    * 晴天又不冷不熱不跳；同一種一次打開只跳一次。
    */
+  /*
+   * 版本 657（使用者 2026/12/25 重開後貼截圖「怎麼沒看到」「長這樣」）：左下角的字卡只出現幾秒就走，之後完全看不到現在算的是哪一區。
+   * 分頁列右邊留一顆小標，一直在：「板橋區 🌧18°」；沒拿到位置時寫「📍點我定位」。
+   * 點它：沒拿到位置 → 重新跟手機要位置（被擋住就說明去哪裡開）；有拿到 → 字卡再跳一次。
+   */
+  const ICON = { clear: '☀️', cloud: '☁️', rain: '🌧', storm: '⛈' };
+  let lastKind = 'clear'; let lastT = null;
+  function chip(kind, t) {
+    const nav = typeof document !== 'undefined' && document.querySelector('#tabs');
+    if (!nav) return;
+    lastKind = kind; lastT = t;
+    let b = nav.querySelector('.wx-chip');
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.className = 'wx-chip';
+      b.addEventListener('click', () => {
+        if (!nearMe && why !== 'none') { askHere(); return; }
+        if (window.Cinema && window.Cinema.lowerThird) window.Cinema.lowerThird(`${where()}・${LABEL[lastKind]}${Number.isFinite(lastT) ? `・${lastT}°C` : ''}`, nearMe ? '天氣跟著你現在的位置' : '這台裝置拿不到位置，用新莊的天氣');
+      });
+      nav.append(b);
+    }
+    const deg = Number.isFinite(t) ? `${t}°` : '';
+    const ask = !nearMe && why !== 'none';
+    b.classList.toggle('is-ask', ask);
+    b.textContent = ask ? '📍點我定位' : `${where()} ${ICON[kind] || ''}${deg}`;
+    // 分頁列放不下（字比較寬的手機）就縮小一號，不蓋到分頁
+    b.classList.remove('is-tight');
+    if (nav.scrollWidth > nav.clientWidth + 1) b.classList.add('is-tight');
+    b.setAttribute('aria-label', ask ? '天氣用的是新莊，點這裡改用我的位置' : `${where()}現在${LABEL[kind]}${deg ? ` ${t} 度` : ''}`);
+  }
+
   let told = '';
   // 版本 652：這次打開第一張字卡多一句隨機的鼓勵話（cheer.js）；晴天又不冷不熱也會跳這一次
   const cheer = () => { try { return window.Cheer ? window.Cheer.pick() : ''; } catch (e) { return ''; } };
@@ -289,5 +323,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
-  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where };
+  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where, chip };
 })();

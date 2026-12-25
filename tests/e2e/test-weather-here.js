@@ -25,6 +25,14 @@ const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index
  chk(ar.bq==='板橋區' && ar.tp==='桃園區' && ar.far==='', `對得到區名，北北桃以外不寫：${JSON.stringify(ar)}`);
  await A.pg.evaluate(async()=>{ localStorage.setItem('weather-now', JSON.stringify({ at:Date.now(), kind:'rain', near:true, area:'板橋區', temp:18 })); await window.Weather.refresh(); });
  chk(await A.pg.evaluate(()=>window.Weather.where())==='板橋區', '有定位時字卡寫區名（不是「新莊」）');
+ // 版本 657：分頁列右邊一直在的小標；離區中心遠一點寫縣市；舊版沒有區名的記錄當作過期
+ const cp=await A.pg.evaluate(()=>{ const b=document.querySelector('#tabs .wx-chip'); const r=b.getBoundingClientRect(); return { t:b.textContent, ask:b.classList.contains('is-ask'), in:r.left>=0 && r.right<=innerWidth, n:document.querySelectorAll('.wx-chip').length }; });
+ chk(/板橋區/.test(cp.t) && /18°/.test(cp.t) && !cp.ask && cp.in && cp.n===1, `小標寫區名、天氣、幾度，在畫面裡：${JSON.stringify(cp)}`);
+ const far2=await A.pg.evaluate(()=>[window.Weather.areaOf(24.70,121.60), window.Weather.areaOf(25.036,121.45)]);
+ chk(/^(新北市|桃園市)$/.test(far2[0]) && far2[1]==='新莊區', `離區中心遠一點至少寫縣市：${far2.join('／')}`);
+ await A.pg.evaluate(async()=>{ localStorage.setItem('weather-now', JSON.stringify({ at:Date.now(), kind:'rain', temp:18, why:'timeout' })); await window.Weather.refresh(); });
+ const cq=await A.pg.evaluate(()=>{ const b=document.querySelector('#tabs .wx-chip'); const r=b.getBoundingClientRect(); return { t:b.textContent, ask:b.classList.contains('is-ask'), in:r.right<=document.querySelector('#tabs').scrollWidth }; });
+ chk(/定位/.test(cq.t) && cq.ask, `沒拿到位置時小標寫「點我定位」：${JSON.stringify(cq)}`);
  await A.pg.evaluate(async()=>{ localStorage.setItem('weather-now', JSON.stringify({ at:Date.now()-6*60*1000, kind:'clear', why:'timeout' })); });
  const stale=await A.pg.evaluate(()=>{ const c=JSON.parse(localStorage.getItem('weather-now')); return Date.now()-c.at > 5*60*1000; });
  chk(stale, '沒拿到位置的記錄 5 分鐘就過期（會再試）');
