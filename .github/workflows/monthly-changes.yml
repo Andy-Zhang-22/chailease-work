@@ -1,10 +1,11 @@
 # 每月公司變更歷程（版本 536）：找名單的公司（跟可談外幣同一份候選）查 g0v 變更紀錄，近兩年增資幾次、一年內遷址、一年內換董監
-# → leads/changes/index.json（只有統編、次數、年月）。每家 30 天重查，時間到就停、下次接著查。免金鑰。記錄只印筆數。
+# → leads/changes/index.json（只有統編、次數、年月）。每家 30 天重查，時間到就停、下次接著查。帶歐噴資料庫金鑰（OPENFUN_TOKEN，版本 667；沒有也能查，只是慢）。記錄只印筆數。
 name: 每月公司變更歷程
 
 on:
   schedule:
-    - cron: '7 19 17 * *'   # 每月 18 日台灣 03:07
+    # 版本 667：g0v 限流後一次只查得完八千多家，每月排三天（18～20 日台灣 03:07），每次接著上次沒查完的
+    - cron: '7 19 17,18,19 * *'
   workflow_dispatch:
     inputs:
       all:
@@ -23,6 +24,7 @@ defaults:
 
 permissions:
   contents: write
+  actions: write   # 版本 667：一次查不完時自己再開一次接著查
 
 concurrency:
   group: monthly-changes
@@ -42,11 +44,12 @@ jobs:
       - name: 查變更歷程
         env:
           ALL_INPUT: ${{ inputs.all || 'no' }}
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}   # 版本 667：帶歐噴資料庫的金鑰查公司資料不被限流（沒有就匿名慢慢查）
         run: |
           ALL=""
           # 版本 563：多記了「最近一次增資從多少到多少」。舊資料沒有這一欄的時候（第一次上線）全部重查一次
-          # 版本 663：多記了「有沒有登記綜合營造業」（bd）。舊資料沒有這一欄的時候一樣全部重查一次
-          if [ "$ALL_INPUT" = "yes" ] || ! grep -q '"cap":' leads/changes/index.json 2>/dev/null || ! grep -q '"bd":' leads/changes/index.json 2>/dev/null; then ALL="--all"; fi
+          # 版本 667：還沒看過營造牌的（版本 663 加的 bd）由程式自己認（上次查的日期早於 BD_SINCE），接著查，不用整份重來
+          if [ "$ALL_INPUT" = "yes" ] || ! grep -q '"cap":' leads/changes/index.json 2>/dev/null; then ALL="--all"; fi
           node tools/fetch-changes.mjs --minutes 200 $ALL | tee fetch-changes.log
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-changes.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
 
@@ -59,3 +62,10 @@ jobs:
           git commit -m "公司變更歷程：$(date -u +%Y-%m-%d)"
           git pull --rebase -X theirs origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
+
+      # 版本 667：g0v 限流，一次查不完；這次有進度、還有剩的話，自己再開一次接著查（沒進度就不接，等下個月或手動）
+      - name: 還沒查完就接著查
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if grep -q '^接著查：是' fetch-changes.log; then gh workflow run monthly-changes.yml --ref "$GITHUB_REF_NAME"; echo "已排下一次"; else echo "不用接"; fi
