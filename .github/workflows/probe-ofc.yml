@@ -1,0 +1,49 @@
+# 一次性探路（看完就刪）：查公司資料帶歐噴金鑰會不會不被限流；歐噴有沒有公司資料集可以改用。只印次數與欄位名。
+name: 探路 歐噴公司資料
+on:
+  push:
+    branches: [claude/probe-openfun-company]
+    paths: ['.github/workflows/probe-ofc.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
+        run: |
+          cat > /tmp/p.mjs <<'JS'
+          import fs from 'node:fs';
+          const TOKEN = String(process.env.OPENFUN_TOKEN || '').trim();
+          console.log('有金鑰', !!TOKEN);
+          const d = JSON.parse(fs.readFileSync('leads/changes/index.json', 'utf8'));
+          const ids = Object.keys(d.checked).filter((t) => d.checked[t] < '2026-12-25');
+          const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36';
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          async function pace(label, gapMs, n, off, auth) {
+            const seq = [];
+            for (let i = 0; i < n; i++) { const t = ids[(off + i * 97) % ids.length];
+              try { const r = await fetch(`https://company.g0v.ronny.tw/api/show/${t}?with_changelog=true`, { headers: { 'User-Agent': UA, ...(auth ? { Authorization: `Bearer ${TOKEN}` } : {}) }, signal: AbortSignal.timeout(30000) }); seq.push(r.status === 200 ? '.' : r.status === 429 ? 'x' : String(r.status)); await r.arrayBuffer(); } catch (e) { seq.push('E'); }
+              await sleep(gapMs); }
+            console.log(label, seq.join(''));
+          }
+          // 歐噴資料庫上的公司資料集長什麼樣（只印欄位名與型別）
+          const shape = (o, depth = 0) => (o && typeof o === 'object' ? (Array.isArray(o) ? `[${o.length}]${o.length && depth < 2 ? shape(o[0], depth + 1) : ''}` : `{${Object.keys(o).slice(0, 30).map((k) => (depth < 2 ? `${k}:${shape(o[k], depth + 1)}` : k)).join(',')}}`) : typeof o);
+          for (const u of ['https://data.openfun.tw/api/v1/datasets/tw.openfun~api~company', 'https://data.openfun.tw/api/v1/datasets/tw.openfun~api~company/records?per_page=1']) {
+            try { const r = await fetch(u, { headers: { Authorization: `Bearer ${TOKEN}`, 'User-Agent': UA }, signal: AbortSignal.timeout(30000) }); const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch (e) { /* 不是 JSON */ }
+              console.log('歐噴', u.split('/datasets/')[1], r.status, j ? shape(j) : `非 JSON ${txt.length} 字`);
+              if (j) { const s = JSON.stringify(j); const urls = [...new Set(s.match(/https?:\/\/[a-z0-9.\-]+/gi) || [])].slice(0, 12); console.log('  提到的主機', urls.join(' ')); const m = s.match(/.{0,60}(rate|限流|流量|limit).{0,80}/i); if (m) console.log('  限流說明', m[0]); }
+            } catch (e) { console.log('歐噴', u.split('/datasets/')[1], '連不上', e.name); }
+          }
+          await sleep(45000);
+          await pace('帶金鑰 間隔 0.3 秒', 300, 120, 200, true);
+          await sleep(45000);
+          await pace('不帶金鑰 間隔 0.3 秒（對照）', 300, 60, 6000, false);
+          JS
+          node /tmp/p.mjs
