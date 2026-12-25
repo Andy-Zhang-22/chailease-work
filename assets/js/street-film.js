@@ -131,6 +131,8 @@
     let v = host.querySelector(':scope > .sf-still');
     if (!v) { v = document.createElement('div'); v.className = `sf-still street3d-view sf-still-${name}`; v.setAttribute('aria-hidden', 'true'); host.prepend(v); }
     if (name === 'sky' && !host.querySelector(':scope > .s3d-veil')) { const veil = document.createElement('i'); veil.className = 's3d-veil'; v.after(veil); }
+    // 版本 658：不會動的小景也讓海面閃一下（兩張閃光交替亮，只動 opacity；詳細頁打開、減少動態效果時停）
+    if (name !== 'sky' && !v.querySelector('.sf-sg')) { ['1', '2'].forEach((k) => { const g = document.createElement('i'); g.className = `sf-sg sf-sg${k}`; g.dataset.k = k; v.append(g); }); }
     v.dataset.name = name; stills.add(v); paintStill(v);
     host.classList.add('has-view');
     document.documentElement.classList.add(`has-3d-${name}`);
@@ -144,6 +146,7 @@
     v.style.backgroundSize = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? 'auto 265%' : 'cover') : 'auto 100%')).join(',');
     v.style.backgroundRepeat = ls.map((k) => (k === 'back' ? 'no-repeat' : 'repeat-x')).join(',');
     v.style.backgroundPosition = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? '50% 0%' : '55% 50%') : '0 0')).join(',');
+    v.querySelectorAll('.sf-sg').forEach((g) => { g.style.backgroundImage = `url("${url(`${t}-glint${g.dataset.k}`)}")`; });
   }
   // 版本 658：詳細頁右下角的背圖跟著天色換（real.css 看 html[data-pano]）
   const sky = () => { try { const t = tod(); if (document.documentElement.dataset.pano !== t) document.documentElement.dataset.pano = t; } catch (e) { /* 算不出天色就用黃昏那張 */ } };
