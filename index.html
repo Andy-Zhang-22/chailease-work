@@ -3,27 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>電話推廣名單系統</title>
+<title>企業融資開發系統</title>
 <meta name="description" content="把電話推廣名單 PDF 轉成可搜尋、可撥號、可追蹤的工作台。資料只存在本機瀏覽器。">
 <meta name="theme-color" content="#a3167a">
-<link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg?v=20261225-644">
+<link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg?v=20261225-646">
 <!-- 加到主畫面（PWA）：圖示、App 名稱、離線快取在 sw.js -->
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=20261225-644">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=20261225-646">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="電推名單">
+<meta name="apple-mobile-web-app-title" content="融資開發">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <!-- 中文字型：只有沒有蘋方的裝置（Windows）會真的下載（見 app.css 的字型說明） -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..900&display=swap">
-<link rel="stylesheet" href="assets/css/app.css?v=20261225-644">
-<link rel="stylesheet" href="assets/css/luxe.css?v=20261225-644">
-<link rel="stylesheet" href="assets/css/film.css?v=20261225-644">
-<link rel="stylesheet" href="assets/css/real.css?v=20261225-644">
+<link rel="stylesheet" href="assets/css/app.css?v=20261225-646">
+<link rel="stylesheet" href="assets/css/luxe.css?v=20261225-646">
+<link rel="stylesheet" href="assets/css/film.css?v=20261225-646">
+<link rel="stylesheet" href="assets/css/real.css?v=20261225-646">
 <!-- 密碼鎖要在畫面畫出來之前就生效，不然會先閃一下內容 -->
 <style>html[data-locked] body > *:not(.lock-gate) { display: none !important; }</style>
-<script src="assets/js/lock.js?v=20261225-644"></script>
+<script src="assets/js/lock.js?v=20261225-646"></script>
 </head>
 <body data-theme="auto">
 
@@ -31,7 +31,7 @@
   <div class="brand">
     <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6.2 6.2l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></span>
     <div>
-      <h1>電話推廣名單系統</h1>
+      <h1>企業融資開發系統</h1>
       <p class="brand-sub" id="brandSub">尚未匯入名單</p>
     </div>
   </div>
@@ -84,10 +84,10 @@
 
 <!-- 分頁列只留三個：每天待的名單、找名單（各來源收在第二排）、篩選。規則搬到右上選單（使用者：分頁在版面上有點多） -->
 <nav class="tabs" id="tabs">
-  <button class="tab is-active" data-tab="all">重點推廣名單 <span class="pill" id="countAll">0</span></button>
+  <button class="tab is-active" data-tab="all">主力名單 <span class="pill" id="countAll">0</span></button>
   <!-- 行事曆：哪天要拜訪誰、打給誰（下次聯絡日攤開來看）；數字是今天還沒做的家數 -->
   <button class="tab" data-tab="cal">行事曆 <span class="pill" id="countCal" hidden></span></button>
-  <button class="tab" data-tab="sources">找名單</button>
+  <button class="tab" data-tab="sources">名單池</button>
 </nav>
 <!--
   找名單底下只有一排：全部（合併）＋商行／企業社＋上市櫃。
@@ -421,55 +421,55 @@
 })();
 </script>
 
-<script src="assets/vendor/pdfjs/pdf.min.js?v=20261225-644"></script>
-<script src="assets/vendor/xlsx/xlsx.min.js?v=20261225-644"></script>
+<script src="assets/vendor/pdfjs/pdf.min.js?v=20261225-646"></script>
+<script src="assets/vendor/xlsx/xlsx.min.js?v=20261225-646"></script>
 <script src="assets/vendor/tesseract/tesseract.min.js"></script>
-<script src="assets/js/pdf-table.js?v=20261225-644"></script>
-<script src="assets/js/normalize.js?v=20261225-644"></script>
-<script src="assets/js/money-input.js?v=20261225-644"></script>
-<script src="assets/js/date-ime.js?v=20261225-644"></script>
-<script src="assets/js/holidays.js?v=20261225-644"></script>
-<script src="assets/js/registry.js?v=20261225-644"></script>
-<script src="assets/js/ocr.js?v=20261225-644"></script>
-<script src="assets/js/rules.js?v=20261225-644"></script>
-<script src="assets/js/store.js?v=20261225-644"></script>
-<script src="assets/js/sync.js?v=20261225-644"></script>
-<script src="assets/js/leads.js?v=20261225-644"></script>
-<script src="assets/js/chattel.js?v=20261225-644"></script>
-<script src="assets/js/listed.js?v=20261225-644"></script>
-<script src="assets/js/biz.js?v=20261225-644"></script>
-<script src="assets/js/trade.js?v=20261225-644"></script>
-<script src="assets/js/nhi.js?v=20261225-644"></script>
-<script src="assets/js/einv.js?v=20261225-644"></script>
-<script src="assets/js/factory.js?v=20261225-644"></script>
-<script src="assets/js/industry.js?v=20261225-644"></script>
-<script src="assets/js/pcc-yearly.js?v=20261225-644"></script>
-<script src="assets/js/tender-terms.js?v=20261225-644"></script>
-<script src="assets/js/pcc.js?v=20261225-644"></script>
-<script src="assets/js/hire104.js?v=20261225-644"></script>
-<script src="assets/js/exclusion.js?v=20261225-644"></script>
-<script src="assets/js/fx.js?v=20261225-644"></script>
-<script src="assets/js/govnews.js?v=20261225-644"></script>
-<script src="assets/js/openfun.js?v=20261225-644"></script>
-<script src="assets/js/lawsuit.js?v=20261225-644"></script>
-<script src="assets/js/taxind.js?v=20261225-644"></script>
-<script src="assets/js/why.js?v=20261225-644"></script>
-<script src="assets/js/mix.js?v=20261225-644"></script>
-<script src="assets/js/film-art.js?v=20261225-644"></script>
-<script src="assets/js/real-data.js?v=20261225-644"></script>
-<script src="assets/js/real-art.js?v=20261225-644"></script>
-<script src="assets/js/street3d.js?v=20261225-644"></script>
-<script src="assets/js/fx3d.js?v=20261225-644"></script>
-<script src="assets/js/hud-art.js?v=20261225-644"></script>
-<script src="assets/js/cinema.js?v=20261225-644"></script>
-<script src="assets/js/effects.js?v=20261225-644"></script>
-<script src="assets/js/feel.js?v=20261225-644"></script>
-<script src="assets/js/rituals.js?v=20261225-644"></script>
-<script src="assets/js/weather.js?v=20261225-644"></script>
-<script src="assets/js/travel.js?v=20261225-644"></script>
-<script src="assets/js/gcal.js?v=20261225-644"></script>
-<script src="assets/js/mail.js?v=20261225-644"></script>
-<script src="assets/js/voice.js?v=20261225-644"></script>
-<script src="assets/js/app.js?v=20261225-644"></script>
+<script src="assets/js/pdf-table.js?v=20261225-646"></script>
+<script src="assets/js/normalize.js?v=20261225-646"></script>
+<script src="assets/js/money-input.js?v=20261225-646"></script>
+<script src="assets/js/date-ime.js?v=20261225-646"></script>
+<script src="assets/js/holidays.js?v=20261225-646"></script>
+<script src="assets/js/registry.js?v=20261225-646"></script>
+<script src="assets/js/ocr.js?v=20261225-646"></script>
+<script src="assets/js/rules.js?v=20261225-646"></script>
+<script src="assets/js/store.js?v=20261225-646"></script>
+<script src="assets/js/sync.js?v=20261225-646"></script>
+<script src="assets/js/leads.js?v=20261225-646"></script>
+<script src="assets/js/chattel.js?v=20261225-646"></script>
+<script src="assets/js/listed.js?v=20261225-646"></script>
+<script src="assets/js/biz.js?v=20261225-646"></script>
+<script src="assets/js/trade.js?v=20261225-646"></script>
+<script src="assets/js/nhi.js?v=20261225-646"></script>
+<script src="assets/js/einv.js?v=20261225-646"></script>
+<script src="assets/js/factory.js?v=20261225-646"></script>
+<script src="assets/js/industry.js?v=20261225-646"></script>
+<script src="assets/js/pcc-yearly.js?v=20261225-646"></script>
+<script src="assets/js/tender-terms.js?v=20261225-646"></script>
+<script src="assets/js/pcc.js?v=20261225-646"></script>
+<script src="assets/js/hire104.js?v=20261225-646"></script>
+<script src="assets/js/exclusion.js?v=20261225-646"></script>
+<script src="assets/js/fx.js?v=20261225-646"></script>
+<script src="assets/js/govnews.js?v=20261225-646"></script>
+<script src="assets/js/openfun.js?v=20261225-646"></script>
+<script src="assets/js/lawsuit.js?v=20261225-646"></script>
+<script src="assets/js/taxind.js?v=20261225-646"></script>
+<script src="assets/js/why.js?v=20261225-646"></script>
+<script src="assets/js/mix.js?v=20261225-646"></script>
+<script src="assets/js/film-art.js?v=20261225-646"></script>
+<script src="assets/js/real-data.js?v=20261225-646"></script>
+<script src="assets/js/real-art.js?v=20261225-646"></script>
+<script src="assets/js/street3d.js?v=20261225-646"></script>
+<script src="assets/js/fx3d.js?v=20261225-646"></script>
+<script src="assets/js/hud-art.js?v=20261225-646"></script>
+<script src="assets/js/cinema.js?v=20261225-646"></script>
+<script src="assets/js/effects.js?v=20261225-646"></script>
+<script src="assets/js/feel.js?v=20261225-646"></script>
+<script src="assets/js/rituals.js?v=20261225-646"></script>
+<script src="assets/js/weather.js?v=20261225-646"></script>
+<script src="assets/js/travel.js?v=20261225-646"></script>
+<script src="assets/js/gcal.js?v=20261225-646"></script>
+<script src="assets/js/mail.js?v=20261225-646"></script>
+<script src="assets/js/voice.js?v=20261225-646"></script>
+<script src="assets/js/app.js?v=20261225-646"></script>
 </body>
 </html>
