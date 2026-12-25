@@ -1,0 +1,75 @@
+/*
+ * 劇場版動畫質感（版本 635；使用者 2026/12/25「系統主題不變但畫風跟特效改成這個風格」「所有物件都改這個風格」）。
+ * 圖本身在 assets/js/film-art.js；這裡是三格海報的動態、字的打光、大特效的電影層。
+ * 只動 transform／opacity；不用 filter、mix-blend-mode（捲動要順）。接在 luxe.css 後面。
+ */
+
+/* ── 三格海報：字壓在畫上要讀得到，左邊壓暗一點、字有一點光 ── */
+.hud-cell::after { background: linear-gradient(90deg, rgba(29, 18, 64, .82) 0%, rgba(29, 18, 64, .5) 42%, rgba(29, 18, 64, 0) 78%); }
+@media (max-width: 720px) { .hud-cell::after { background: linear-gradient(180deg, rgba(29, 18, 64, .55), rgba(29, 18, 64, .3)); } }
+.hud-txt b { text-shadow: 0 0 14px rgba(255, 190, 120, .55), 2px 2px 0 #1d1240; }
+.hud-txt small { letter-spacing: .2em; }
+
+/* ── 三格海報裡的動態（前中遠景各自移＝運鏡、光束呼吸、粒子漂、霞雲流、雨、浪花） ── */
+.hud-art .fm-mote, .hud-art .fm-far, .hud-art .fm-mid, .hud-art .fm-near, .hud-art .fm-kasumi, .hud-art .fm-car, .hud-art .fm-ghost,
+.hud-art .fm-foam, .hud-art .fm-rain, .hud-art .fm-flare, .hud-art .fm-cloud { transform-box: view-box; }
+.hud-art .fm-mote { animation: fm-m 7s ease-in-out infinite alternate; }
+.hud-art .fm-mote.m1 { animation-duration: 9s; }
+.hud-art .fm-mote.m2 { animation-duration: 11s; animation-direction: alternate-reverse; }
+@keyframes fm-m { from { transform: translate(0, 4px); opacity: .25; } 50% { opacity: 1; } to { transform: translate(6px, -10px); opacity: .5; } }
+.hud-art .fm-ray { animation: fm-r 5s ease-in-out infinite alternate; }
+.hud-art .fm-ray.r1 { animation-duration: 6.5s; }
+.hud-art .fm-ray.r2 { animation-duration: 8s; animation-delay: -3s; }
+@keyframes fm-r { from { opacity: .15; } to { opacity: .75; } }
+.hud-art .fm-far { animation: fm-p1 14s ease-in-out infinite alternate; }
+.hud-art .fm-mid { animation: fm-p2 14s ease-in-out infinite alternate; }
+.hud-art .fm-near { animation: fm-p3 14s ease-in-out infinite alternate; }
+@keyframes fm-p1 { to { transform: translateX(-3px); } }
+@keyframes fm-p2 { to { transform: translateX(-7px); } }
+@keyframes fm-p3 { to { transform: translateX(-14px); } }
+.hud-art .fm-kasumi { animation: fm-k 18s ease-in-out infinite alternate; }
+@keyframes fm-k { to { transform: translateX(22px); } }
+.hud-art .fm-car { animation: fm-c .45s ease-in-out infinite alternate; }
+@keyframes fm-c { to { transform: translateY(-1.2px); } }
+.hud-art .fm-ghost { animation: fm-g .45s linear infinite; }
+@keyframes fm-g { from { opacity: 1; transform: translateX(0); } to { opacity: .55; transform: translateX(-6px); } }
+.hud-art .fm-foam { animation: fm-fo 1.6s ease-in-out infinite alternate; }
+@keyframes fm-fo { from { opacity: .4; transform: translateY(2px); } to { opacity: 1; transform: translateY(-3px); } }
+.hud-art .fm-glint { animation: fm-gl 2.4s steps(2) infinite; }
+@keyframes fm-gl { 50% { opacity: .2; } }
+.hud-art .fm-rain { animation: fm-rn .7s linear infinite; }
+@keyframes fm-rn { to { transform: translate(-6px, 22px); } }
+.hud-art .fm-flare { animation: fm-fl 6s ease-in-out infinite alternate; }
+@keyframes fm-fl { to { opacity: .45; transform: translate(3px, 2px); } }
+.hud-art .fm-cloud { animation: fm-cl 16s ease-in-out infinite alternate; }
+@keyframes fm-cl { to { transform: translateX(-10px); } }
+.no-motion .hud-art [class*="fm-"] { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .hud-art [class*="fm-"] { animation: none !important; } }
+
+/* ── 大特效的電影層（cinema.js frame） ── */
+.cine-film { position: absolute; inset: 0; z-index: 2; display: block; }
+.cine-film svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cine-film g { transform-box: view-box; }
+.cine-film .fll { transform-origin: 50% 50%; animation: fl-lines var(--cine-ms, 3s) ease-out both; }
+@keyframes fl-lines { 0% { opacity: 0; transform: scale(1.4); } 14% { opacity: 1; transform: scale(1); } 60% { opacity: .75; } 80%, 100% { opacity: 0; transform: scale(.96); } }
+.cine-film .flb { transform-box: view-box; transform-origin: 50% 50%; animation: fl-burst var(--cine-ms, 3s) ease-out both; }
+@keyframes fl-burst { 0%, 26% { opacity: 0; transform: scale(.3); } 38% { opacity: 1; transform: scale(1.1); } 72% { opacity: .55; } 100% { opacity: 0; transform: scale(1.3); } }
+.cine-film .flr { clip-path: inset(0 100% 0 0); animation: fl-ribbon var(--cine-ms, 3s) cubic-bezier(.6, 0, .2, 1) both; }
+.cine-film .flr1 { animation-delay: 70ms; }
+.cine-film .flr2 { animation-delay: 140ms; }
+@keyframes fl-ribbon { 0%, 10% { clip-path: inset(0 100% 0 0); opacity: 1; } 34% { clip-path: inset(0 0 0 0); } 70% { clip-path: inset(0 0 0 0); opacity: 1; } 86%, 100% { clip-path: inset(0 0 0 100%); opacity: 0; } }
+.cine-film .flk { animation: fl-kasumi var(--cine-ms, 3s) cubic-bezier(.3, .7, .2, 1) both; }
+.cine-film .flkL { --k: -160px; }
+.cine-film .flkR { --k: 160px; }
+@keyframes fl-kasumi { 0%, 26% { transform: translateX(calc(var(--k) * -.2)); opacity: 0; } 38% { opacity: 1; transform: translateX(0); } 75% { opacity: 1; } 100% { transform: translateX(var(--k)); opacity: 0; } }
+.cine-film .is-minor .flk { animation-name: fl-drift; }
+@keyframes fl-drift { 0% { transform: translateX(calc(var(--k) * -.5)); opacity: 0; } 25%, 70% { opacity: .9; } 100% { transform: translateX(calc(var(--k) * .5)); opacity: 0; } }
+.cine-film .fls { opacity: 0; animation: fl-spark calc(var(--cine-ms, 3s) * .5) cubic-bezier(.1, .8, .3, 1) both; }
+@keyframes fl-spark { 0% { opacity: 0; transform: translate(0, 0); } 10% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 30px)); } }
+
+/* 字卡：墨線描邊、兩道殘影（偏移的淡色影子），像推近時留下的殘像 */
+.cine-title { font-style: normal; color: #fff; -webkit-text-stroke: 2px #1d1240; paint-order: stroke fill;
+  text-shadow: -10px 4px 0 rgba(255, 92, 152, .28), -20px 8px 0 rgba(255, 92, 152, .14), 4px 4px 0 #1d1240, 0 0 22px rgba(255, 200, 120, .85), 0 0 46px rgba(255, 92, 152, .5); }
+.cine-kicker { letter-spacing: .24em; }
+.cine-card::before { background: linear-gradient(transparent, rgba(29, 18, 64, .4) 30%, rgba(29, 18, 64, .4) 70%, transparent); }
+@media (prefers-reduced-motion: reduce) { .cine-film { display: none; } }

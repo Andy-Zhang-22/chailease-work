@@ -26,7 +26,8 @@
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 無痕 */ } };
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const INK = '#2a1750';
-  const svgUri = (vb, inner) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}">${inner}</svg>`)}")`;
+  const inkF = (x) => (typeof window !== 'undefined' && window.Film ? window.Film.ink(x) : x);   // 版本 635：劇場版畫法（film-art.js）
+  const svgUri = (vb, inner) => `url("data:image/svg+xml,${encodeURIComponent(inkF(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}">${inner}</svg>`))}")`;
 
   // ── 自己畫的小圖 ──
   const ART = {
@@ -61,6 +62,7 @@
    * 回傳那一層（字卡可以放進去）。同一時間只留一個：新的來了舊的直接收掉。
    */
   let current = null;
+  const FILM_FX = {};
   function frame(o) {
     const opt = o || {};
     if (AUTO() || !document.body) return null;
@@ -86,6 +88,13 @@
         }
         d.append(dust);
       }
+    }
+    // 版本 635：劇場版的電影層（集中線、流動的光帶＋殘影、霞雲散開、光粒子；次要的只飄兩條霞雲）
+    if (!still && window.Film && window.Film.fxLayer) {
+      const key = `${opt.tone || 'gold'}|${opt.minor ? 1 : 0}`;
+      if (!FILM_FX[key]) FILM_FX[key] = window.Film.fxLayer(opt.tone || 'gold', !!opt.minor);
+      const fl = h('i', 'cine-film'); fl.innerHTML = FILM_FX[key];   // 自己畫的向量圖字串
+      d.append(fl);
     }
     if (opt.bars !== false) d.append(h('i', 'cine-bar is-top'), h('i', 'cine-bar is-bot'));
     document.body.append(d);

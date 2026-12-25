@@ -217,7 +217,14 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     },
   };
   const seasonKey = typeof window !== 'undefined' && window.__season !== undefined ? window.__season : seasonOf(new Date());
-  const uri = (s) => `url("data:image/svg+xml,${encodeURIComponent(s.replace(/\n/g, ''))}")`;
+  /*
+   * 版本 635（使用者 2026/12/25「系統主題不變但畫風跟特效改成這個風格」「所有物件都改這個風格」）：
+   * 同樣的物件，交給 film-art.js 換畫法（粗細會變的墨線＋亮暗上色）；三格海報與頁首整張重畫。沒載到 film-art.js 就照舊。
+   */
+  const FILM = typeof window !== 'undefined' ? window.Film : null;
+  const INKED = {};
+  const inked = (s) => (FILM ? FILM.ink(s) : s);
+  const uri = (s) => `url("data:image/svg+xml,${encodeURIComponent(inked(s).replace(/\n/g, ''))}")`;
   try {
     const st = document.documentElement.style;
     const day = DAY[new Date().getDay()];
@@ -226,7 +233,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     st.setProperty('--art-sun', uri(sticker('sun')));
     st.setProperty('--art-island', uri(sticker('island')));
     st.setProperty('--art-drink', uri(sticker('drink')));
-    st.setProperty('--art-top', uri(top));
+    st.setProperty('--art-top', FILM ? `url("data:image/svg+xml,${encodeURIComponent(FILM.top(ANIM))}")` : uri(top));   // 頁首整張重畫過，不用再換畫法
     st.setProperty('--art-tabs', uri(tabs));
     st.setProperty('--art-strip', uri(strip));
     st.setProperty('--art-footer', uri(footer));
@@ -306,11 +313,11 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
   } catch (e) { /* 沒有 document（單元測試）就算了 */ }
   const svg = (viewBox, inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">${inner}</svg>`;
   window.HudArt = {
-    sunset: svg('0 0 440 220', sunset),
-    night: svg('430 0 390 220', night),
-    beach: svg('800 0 400 220', beach),
+    sunset: FILM ? FILM.sunset : svg('0 0 440 220', sunset),
+    night: FILM ? FILM.night : svg('430 0 390 220', night),
+    beach: FILM ? FILM.beach : svg('800 0 400 220', beach),
     stickers: Object.keys(STICKERS),
-    sticker: (k) => (STICKERS[k] ? `data:image/svg+xml,${encodeURIComponent(sv(64, 64, STICKERS[k]))}` : ''),   // 貼紙簿用：不會動的那張
+    sticker: (k) => (STICKERS[k] ? (INKED[k] || (INKED[k] = `data:image/svg+xml,${encodeURIComponent(inked(sv(64, 64, STICKERS[k])))}`)) : ''),   // 貼紙簿用：不會動的那張
     seasonOf, season: seasonKey,
   };
 })();

@@ -174,7 +174,8 @@
   // ── 被拒絕：一道海浪輕輕沖上來又退下去，帶一句打氣的話 ──
   const CHEERS = ['沒關係，下一通會更好', '被拒絕一次，離約到又近一步', '他今天不需要，不代表以後不需要', '辛苦了，喝口水再打下一通', '浪會退，也會再來', '有打就有機會，繼續'];
   let cheerAt = Math.floor(Math.random() * CHEERS.length);
-  const waveTile = (c) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 30" preserveAspectRatio="none"><path d="M0,30 V16 Q15,2 30,16 T60,16 T90,16 T120,16 V30Z" fill="${c}"/><path d="M0,16 Q15,2 30,16 T60,16 T90,16 T120,16" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`)}")`;
+  const inkF = (x) => (typeof window !== 'undefined' && window.Film ? window.Film.ink(x) : x);   // 版本 635：劇場版畫法（film-art.js）
+  const waveTile = (c) => `url("data:image/svg+xml,${encodeURIComponent(inkF(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 30" preserveAspectRatio="none"><path d="M0,30 V16 Q15,2 30,16 T60,16 T90,16 T120,16 V30Z" fill="${c}"/><path d="M0,16 Q15,2 30,16 T60,16 T90,16 T120,16" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`))}")`;
   function comfort() {
     if (!document.body) return;
     cheerAt = (cheerAt + 1) % CHEERS.length;
@@ -311,7 +312,7 @@
     if (kind === 'done') top = `<path d="M17,20 q1,-8 3,-12" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/><path d="M20,8 q-7,-3 -10,2 M20,8 q6,-4 10,1 M20,8 q-2,-6 -7,-6 M20,8 q3,-6 8,-5" fill="none" stroke="#17a08f" stroke-width="2.6" stroke-linecap="round"/>`;
     else if (kind === 'booked') top = `<path d="M18,20 v-15" stroke="${INK}" stroke-width="1.8"/><path d="M18,5 l9,3.5 l-9,3.5Z" fill="#ff5c98" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`;
     else if (kind === 'goal') top = `<path d="M18,20 v-16" stroke="${INK}" stroke-width="1.8"/><path d="M18,4 h10 v7 h-10Z" fill="#fff" stroke="${INK}" stroke-width="1.4"/><path d="M18,4 h3.3 v3.5 h-3.3Z M24.6,4 h3.3 v3.5 h-3.3Z M21.3,7.5 h3.3 v3.5 h-3.3Z" fill="${INK}"/>`;
-    return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 30"><ellipse cx="18" cy="26" rx="17" ry="3.5" fill="${sea}"/><path d="M5,25 q13,-12 26,0Z" fill="${sand}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>${top}</svg>`)}")`;
+    return `url("data:image/svg+xml,${encodeURIComponent(inkF(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 30"><ellipse cx="18" cy="26" rx="17" ry="3.5" fill="${sea}"/><path d="M5,25 q13,-12 26,0Z" fill="${sand}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>${top}</svg>`))}")`;
   };
   let isleLast = null;
   const ISLE = 34;   // 一座島的寬（px）

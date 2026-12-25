@@ -140,9 +140,10 @@
     } finally { busy = false; }
   }
 
+  const inkF = (x) => (typeof window !== 'undefined' && window.Film ? window.Film.ink(x) : x);   // 版本 635：劇場版畫法（film-art.js）
   // 吉祥物撐的傘（自己畫的）：粉紅與藍綠相間的傘面、彎把手
   const UMB = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g stroke="#2a1750" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M32,24 V54 q0,6 -6,6 q-5,0 -5,-5" fill="none"/><path d="M4,26 Q8,6 32,4 Q56,6 60,26 Q53,21 46,26 Q39,21 32,26 Q25,21 18,26 Q11,21 4,26Z" fill="#ff5c98"/><path d="M18,26 Q22,8 32,4 Q42,8 46,26 Q39,21 32,26 Q25,21 18,26Z" fill="#22bdb6"/><path d="M32,4 V1"/></g><path d="M12,14 Q16,9 21,8" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/></svg>`;
-  try { document.documentElement.style.setProperty('--wx-umb', `url("data:image/svg+xml,${encodeURIComponent(UMB)}")`); } catch (e) { /* 單元測試 */ }
+  try { document.documentElement.style.setProperty('--wx-umb', `url("data:image/svg+xml,${encodeURIComponent(inkF(UMB))}")`); } catch (e) { /* 單元測試 */ }
 
   /*
    * 街景跟著時間走（版本 588；使用者 2026/12/20「GTA6的沈浸感很強，你有辦法做嗎」→ 選了「街景隨時間變」）：
@@ -150,7 +151,7 @@
    * 天亮再暗掉。全部自己畫的剪影；只動 transform／opacity，自動化瀏覽器與「減少動態」不動。
    */
   const INK = '#2a1750';
-  const svgUri = (w, hh, inner) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${hh}">${inner}</svg>`)}")`;
+  const svgUri = (w, hh, inner) => `url("data:image/svg+xml,${encodeURIComponent(inkF(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${hh}">${inner}</svg>`))}")`;
   const ART = {
     car: svgUri(44, 18, `<g stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"><path d="M2,13 L6,8 L14,7 L18,2 L30,2 L33,7 L41,8 L43,13Z" fill="#7ad3ff"/><path d="M19,3.5 L29,3.5 L31,7 L16,7Z" fill="#fff"/></g><circle cx="11" cy="14" r="3" fill="${INK}"/><circle cx="34" cy="14" r="3" fill="${INK}"/>`),
     bike: svgUri(30, 22, `<g stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M6,17 L12,11 H21 L25,17" fill="none"/><path d="M10,11 Q10,7 15,7 H20 L21,11Z" fill="#ff8a3c"/><circle cx="16" cy="3.6" r="3" fill="#ffd978"/><path d="M16,7 L18,11" /></g><circle cx="6" cy="17" r="3.6" fill="${INK}"/><circle cx="25" cy="17" r="3.6" fill="${INK}"/>`),
