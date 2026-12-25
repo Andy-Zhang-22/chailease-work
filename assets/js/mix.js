@@ -209,6 +209,11 @@
     ? el('a', { href: global.Normalize.findbizUrl(taxId, text), target: '_blank', rel: 'noopener', textContent: text, title: '商工登記公示資料（開新分頁）' })
     : el('span', { textContent: text }));
   const copyName = (name) => (typeof global.copyDot === 'function' ? global.copyDot(name, '複製公司名稱', `已複製：${name}`) : '');
+  const fitBadges = (it) => {
+    if (!global.Fit || !global.Fit.ready()) return [];
+    const f = global.Fit.of({ capital: (it.d.capital || 0) / 1000, revenue: 0, dealing: false, text: '', risks: it.signals.filter((s) => /^⚠ /.test(s)), flags: it.builder ? ['builder'] : [], group: 0 });
+    return f ? f.badges.filter((x) => !x.quiet).slice(0, 2) : [];
+  };
   const whyOf = (it) => (global.Why ? global.Why.of(it.signals) : { line: '', lead: '', layer: '', layers: [], rest: it.signals.filter((s) => !/^⚠ /.test(s)) });
   function card(it) {
     const d = it.d;
@@ -226,6 +231,8 @@
       ...it.signals.filter((s) => /^⚠ /.test(s)).map((s) => el('span', { className: 'badge badge-risk', textContent: s })),
       // 版本 663：有營造牌（商工登記有綜合營造業）的標出來——一般組不能做，除非老闆另有一家沒有營造牌的公司；順序不動
       it.builder && global.builderMark ? el('span', { className: 'badge badge-builder', textContent: `${global.builderMark.badge}・一般組不能做`, title: global.builderMark.title }) : '',
+      // 能不能做（版本 666）：公開資料看得到的只有資本額與警示籤；要注意的才標
+      ...fitBadges(it).map((x) => el('span', { className: `badge badge-fit badge-fit-${x.level}`, textContent: x.text, title: '照你教的規則判斷的，只是提醒' })),
       it.topic ? el('span', { className: 'badge badge-up badge-topic', textContent: `時事（${it.topic}）` }) : '',
       d.branchKey ? el('span', { className: 'badge badge-branch', textContent: d.branchKey }) : '',
       !it.mine ? '' : it.mine.declined
