@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-664';
+  const APP_VERSION = '20261225-666';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3168,10 +3168,10 @@
   };
   window.callBriefOf = callBriefOf;
   /*
-   * 能不能做（版本 664，assets/js/fit.js）：規則在會同步的設定 fit-rules（使用者的雲端硬碟，不放公開的 repo），這裡只把名單上看得到的事實交給它判斷。
+   * 能不能做（版本 666，assets/js/fit.js）：規則在會同步的設定 fit-rules（使用者的雲端硬碟，不放公開的 repo），這裡只把名單上看得到的事實交給它判斷。
    * 看得到的：資本額、自己填的營業額、中租往來與那句話、警示籤（拒絕往來、欠薪、重大欠稅…）、同老闆幾家。只是提醒，不改狀態、日期、排序。
    */
-  // 詳細頁收著的區塊（版本 664）：點開過就記在這台裝置，下一家也是開的；再收起來就都收著
+  // 詳細頁收著的區塊（版本 666）：點開過就記在這台裝置，下一家也是開的；再收起來就都收著
   const foldOpen = (key) => { try { return localStorage.getItem(key) === '1'; } catch (e) { return false; } };
   const foldSave = (key, open) => { try { localStorage.setItem(key, open ? '1' : '0'); } catch (e) { /* 無痕模式 */ } };
   const fitOf = (r) => {
@@ -7172,7 +7172,7 @@
     node.append(top);
     // 公司名底下：Google／地圖／104／1111＋貼電話的框，只給還沒電話的；有電話的這排搬進詳細頁（畫面瘦身）
     if (!r.phones.length) node.append(phoneSearchRow(r));
-    // 能不能做（版本 664）：只有要注意的才標，最多兩個；可以做的不標
+    // 能不能做（版本 666）：只有要注意的才標，最多兩個；可以做的不標
     const fit = fitOf(r);
     const tags = [
       ...(fit ? fit.badges.filter((x) => !x.quiet).slice(0, 2).map((x) => el('span', { className: `badge badge-fit badge-fit-${x.level}`, textContent: x.text, title: '照你教的規則判斷的，只是提醒；細節在詳細頁「能不能做」' })) : []),
@@ -9253,7 +9253,7 @@
         window.Pcc.yearlyLive(tax).then((x) => paint(x, false));
       }).catch(() => {});
     }
-    // 能不能做（版本 664）：預設收成一行（結論＋原因），點了才展開條件與拜訪要問的（使用者：「我這樣詳細頁好像會有點多東西」）
+    // 能不能做（版本 666）：預設收成一行（結論＋原因），點了才展開條件與拜訪要問的（使用者：「我這樣詳細頁好像會有點多東西」）
     {
       const fit = fitOf(r);
       if (fit) {
@@ -9324,7 +9324,7 @@
     if (r.mobileSource && r.phones.length) body.append(el('p', { className: 'muted phone-source', textContent: `📱 手機來自${r.mobileSource.name}（公開登記）` }));
     if (!r.phones.length && !r.blocked) body.append(phoneFinder(r));
     /*
-     * 詳細頁重排（版本 664；使用者 2026/12/25「我這樣詳細頁好像會有點多東西」「你看能不能調整一下」，看了對照圖選「照調整後這樣排」）：
+     * 詳細頁重排（版本 666；使用者 2026/12/25「我這樣詳細頁好像會有點多東西」「你看能不能調整一下」，看了對照圖選「照調整後這樣排」）：
      * 打電話時用的留在上面——電話、能不能做、被拒絕時、記錄這通電話；
      * 查資料用的收進底下一行「公司資料」（點了才展開）：統編地址那張表、更多資料、還沒連結時的同老闆、Google／地圖／104／1111。往來情形也收成一行。功能都在。
      */
@@ -9572,7 +9572,7 @@
         more.append(node, ...dds);
       });
       if (r.source) more.append(el('dt', { textContent: '名單來源' }), el('dd', { textContent: r.source.replace(/\.pdf$/i, '') }));
-      // 版本 664：整張資料表收成一行「公司資料」，預設收著（版本 314 是只收後半、預設展開）
+      // 版本 666：整張資料表收成一行「公司資料」，預設收著（版本 314 是只收後半、預設展開）
       const det = el('details', { className: 'detail-section detail-more', open: foldOpen('detail-more-open') });
       det.addEventListener('toggle', () => foldSave('detail-more-open', det.open));
       det.append(el('summary', {}, [el('h3', { textContent: '公司資料（統編、地址、同老闆、變更登記…）' })]), dl);
@@ -10227,7 +10227,7 @@
 
     // 往來情形：先講二分法的結論，再列往來對象當佐證
     {
-      // 版本 664：收成一行（標題旁邊直接寫有沒有往來），點了才展開成交日、營業額、怎麼來的
+      // 版本 666：收成一行（標題旁邊直接寫有沒有往來），點了才展開成交日、營業額、怎麼來的
       const sec = el('details', { className: 'detail-section dealing-fold', open: foldOpen('dealing-fold-open') }, [el('summary', {}, [el('h3', { textContent: `往來情形：${window.Normalize.DEALING_LABEL[r.dealingKind]}` })])]);
       sec.addEventListener('toggle', () => foldSave('dealing-fold-open', sec.open));
       sec.append(el('p', { className: `dealing-verdict dealing-${r.dealingKind}` }, [

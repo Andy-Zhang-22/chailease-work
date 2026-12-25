@@ -1,4 +1,4 @@
-// 能不能做（版本 664）：設定 fit-rules 有規則 → 卡片小標（只有要注意的）＋詳細頁一行小卡（點了才展開）；沒設定就什麼都沒有
+// 能不能做（版本 666）：設定 fit-rules 有規則 → 卡片小標（只有要注意的）＋詳細頁一行小卡（點了才展開）；沒設定就什麼都沒有
 // 規則是假的（真的只在使用者的同步設定）。只是提醒：不改洽談狀態、下次聯絡日。
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -54,7 +54,7 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  const st=await pg.evaluate(async()=>(await window.Store.allStates()).map(s=>s.outcome+s.nextDate).join());
  chk(st==='contacted2026-10-07,contacted2026-10-07,contacted2026-10-07,contacted2026-10-07', `洽談狀態與下次聯絡日沒被改：${st}`);
 
- // 2b) 詳細頁重排（版本 664）：記錄這通電話在公司資料上面；公司資料、往來情形預設收著，點開過就記著
+ // 2b) 詳細頁重排（版本 666）：記錄這通電話在公司資料上面；公司資料、往來情形預設收著，點開過就記著
  await open('沒事的');
  let lay=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody'); const kids=[...b.children]; const log=kids.findIndex(e=>/^記錄這通電話/.test(e.textContent)); const more=b.querySelector(':scope > details.detail-more'); const deal=b.querySelector(':scope > details.dealing-fold');
    return {logBefore:log>=0&&log<kids.indexOf(more),moreOpen:more.open,dealOpen:deal.open,grid:!!more.querySelector('dl.detail-grid'),grp:!!more.querySelector('.group-section'),search:!!more.querySelector('.phone-search'),sum:more.querySelector('summary').textContent,dsum:deal.querySelector('summary').textContent}; });

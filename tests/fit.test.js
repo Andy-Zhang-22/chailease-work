@@ -1,4 +1,4 @@
-// 能不能做（版本 664）：照設定判斷的機器。規則是假的（真的規則只在使用者的同步設定，不進 repo）。
+// 能不能做（版本 666）：照設定判斷的機器。規則是假的（真的規則只在使用者的同步設定，不進 repo）。
 const test = require('node:test');
 const assert = require('node:assert');
 const Fit = require('../assets/js/fit.js');

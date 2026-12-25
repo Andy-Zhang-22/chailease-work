@@ -231,7 +231,7 @@
       ...it.signals.filter((s) => /^⚠ /.test(s)).map((s) => el('span', { className: 'badge badge-risk', textContent: s })),
       // 版本 663：有營造牌（商工登記有綜合營造業）的標出來——一般組不能做，除非老闆另有一家沒有營造牌的公司；順序不動
       it.builder && global.builderMark ? el('span', { className: 'badge badge-builder', textContent: `${global.builderMark.badge}・一般組不能做`, title: global.builderMark.title }) : '',
-      // 能不能做（版本 664）：公開資料看得到的只有資本額與警示籤；要注意的才標
+      // 能不能做（版本 666）：公開資料看得到的只有資本額與警示籤；要注意的才標
       ...fitBadges(it).map((x) => el('span', { className: `badge badge-fit badge-fit-${x.level}`, textContent: x.text, title: '照你教的規則判斷的，只是提醒' })),
       it.topic ? el('span', { className: 'badge badge-up badge-topic', textContent: `時事（${it.topic}）` }) : '',
       d.branchKey ? el('span', { className: 'badge badge-branch', textContent: d.branchKey }) : '',

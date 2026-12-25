@@ -288,7 +288,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .card-next.is-overdue { color: var(--danger); font-weight: 600; }
 /* 詳細頁「更多資料」 */
 details.detail-more > summary { cursor: pointer; list-style: none; }
-/* 版本 664：往來情形也收成一行，樣子跟公司資料一樣 */
+/* 版本 666：往來情形也收成一行，樣子跟公司資料一樣 */
 details.dealing-fold > summary { cursor: pointer; list-style: none; }
 details.dealing-fold > summary::-webkit-details-marker { display: none; }
 details.dealing-fold > summary h3 { display: inline; }
@@ -2159,6 +2159,11 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .wx-setup p { flex: 1 0 100%; margin: 0 0 2px; }
 .wx-setup select { flex: 1 1 130px; min-height: 36px; padding: 4px 8px; border: 1px solid #c9a96a; border-radius: 8px; background: #fff; color: #2a1750; font: inherit; font-size: 16px; }
 .wx-setup .wx-geo { background: #b0155a; }
+.wx-setup .wx-dry { background: #1f6f8b; }
+.wx-setup .wx-key { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(42, 23, 80, .25); }
+.wx-setup .wx-key p { flex: 1 1 100%; margin: 0; font-size: 12.5px; }
+.wx-setup .wx-key input { flex: 1 1 140px; min-width: 0; padding: 7px 9px; border: 1.5px solid #c9b27a; border-radius: 9px; font: inherit; font-size: 13px; background: #fff; }
+.wx-setup .wx-key .wx-key-x { background: none; color: #6b5a8a; text-decoration: underline; padding: 6px 4px; }
 .wx-help button { padding: 6px 16px; border: 0; border-radius: 8px; background: #2a1750; color: #fff6dd; font: inherit; font-weight: 800; cursor: pointer; }
 @media print { .cine-lt, .fx-combo, .wx-here, .wx-help { display: none !important; } }
 
@@ -2330,7 +2335,7 @@ html.is-still .feel-top { display: none; }
 .call-brief-v1 { background: #f6d98a; }
 .call-brief-v4 { background: #bfe3c6; }
 .call-brief-foot { font-size: 12px; }
-/* 能不能做（版本 664）：卡片小標只在要注意時出現；詳細頁小卡預設收成一行 */
+/* 能不能做（版本 666）：卡片小標只在要注意時出現；詳細頁小卡預設收成一行 */
 .badge-fit { border: 1px solid #c9772b; color: #9a4d0c; background: #fff4e6; font-weight: 600; }
 .badge-fit-no { border-color: #b3261e; color: #b3261e; background: #fdecea; }
 .fit-card { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--lx-line, var(--border)); border-radius: var(--lx-r, var(--radius)); background: var(--surface); line-height: 1.6; box-shadow: inset 4px 0 0 #2e8b57, var(--lx-s1, 0 0 0 transparent); }

@@ -21,7 +21,7 @@
  *   只能配 report（不寫回），拿來看另一個模型在同一批候選上查到幾家訊號。
  *   recheck（版本 328）：主力客戶每月 1 日上網查一次擴張訊號（customerIntel，一個月最多 120 家，約 NT$80）
  *   --deals <檔>（版本 493）：使用者給的成交客戶 [{ taxId, dealWon }] 補記成交日（只動名單上已經有的那幾家的成交日）就寫回，只印家數
- *   --fit-rules <檔>（版本 664）：「能不能做」的規則整份換進設定 fit-rules（assets/js/fit.js 讀；規則不放 repo）就寫回，只印條數；檔案是 { clear: true } 就清掉
+ *   --fit-rules <檔>（版本 666）：「能不能做」的規則整份換進設定 fit-rules（assets/js/fit.js 讀；規則不放 repo）就寫回，只印條數；檔案是 { clear: true } 就清掉
  *   --found-phones <檔>（版本 473）：把上網查到的電話併進設定 found-phones（依統編，同一家新的蓋舊的；tel 空白＝拿掉那一家）就寫回，只印家數
  *   --new-quota <N>（或環境變數 NEW_QUOTA；版本 471）：只把「每天的新名單幾家」改成 N 就寫回，不挑名單
  *   --import-json <檔> --import-name <來源名稱.csv>（版本 454；使用者 11/29 看了整理好的名單：「請直接匯入給我」）：
@@ -70,7 +70,7 @@ const FOUND_PHONES = opt('found-phones', '');
 // 版本 493：使用者給的成交客戶補記成交日。檔案是 [{ taxId, dealWon: 'YYYY-MM-DD', note?（版本 497：來源與用途，寫進訪談內容）}]
 const DEALS = opt('deals', '');
 const WEB_CHECK = opt('web-check', '');   // 版本 496：新名單上網查到在做什麼 [{ taxId, ok, what, opener, src, parent }]
-const FIT_RULES = opt('fit-rules', '');   // 版本 664：「能不能做」的規則（只在使用者的同步設定，不進 repo）
+const FIT_RULES = opt('fit-rules', '');   // 版本 666：「能不能做」的規則（只在使用者的同步設定，不進 repo）
 const CALL_BRIEF = opt('call-brief', '');   // 版本 616：名單逐家整理的通話重點 [{ id, v, when, why, stuck, opener, boss, bw }]
 // 版本 642：通話重點自動更新（tools/call-brief.mjs）。只用專用金鑰 CALL_BRIEF_API_KEY（有促銷額度的那個組織建的），沒設就不跑
 const BRIEF_AUTO = opt('brief-auto', 'no') === 'yes';
@@ -374,7 +374,7 @@ async function main() {
       return;
     }
 
-    // 2-00a. 「能不能做」的規則（版本 664）：整份換進設定 fit-rules 就寫回，其他都不跑。只印條數，不印內容
+    // 2-00a. 「能不能做」的規則（版本 666）：整份換進設定 fit-rules 就寫回，其他都不跑。只印條數，不印內容
     if (FIT_RULES) {
       const cfg = JSON.parse(fs.readFileSync(FIT_RULES, 'utf8'));
       const res = await page.evaluate(async ({ cfg: c }) => {

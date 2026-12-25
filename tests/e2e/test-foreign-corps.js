@@ -17,7 +17,7 @@ const G0V={
  let bad=0; const chk=(ok,m)=>{ if(!ok)bad++; console.log(`${ok?'PASS':'FAIL'} ${m}`); };
  const br=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
  const ctx=await br.newContext({viewport:{width:1300,height:1000}});
- await ctx.addInitScript(()=>{try{localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('hide-dealing','0'); if(!localStorage.getItem('registry-auto')) localStorage.setItem('registry-auto','0'); localStorage.setItem('detail-more-open','1'); localStorage.setItem('dealing-fold-open','1'); /* 版本 664：公司資料、往來情形預設收著，這支測的在裡面，先記成展開 */}catch(e){}});
+ await ctx.addInitScript(()=>{try{localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('hide-dealing','0'); if(!localStorage.getItem('registry-auto')) localStorage.setItem('registry-auto','0'); localStorage.setItem('detail-more-open','1'); localStorage.setItem('dealing-fold-open','1'); /* 版本 666：公司資料、往來情形預設收著，這支測的在裡面，先記成展開 */}catch(e){}});
  await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
  let calls=[];
  await ctx.route('https://company.g0v.ronny.tw/**',r=>{ const id=r.request().url().split('/').pop(); calls.push(id); const d=G0V[id];

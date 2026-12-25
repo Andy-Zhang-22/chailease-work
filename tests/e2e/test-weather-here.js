@@ -68,6 +68,25 @@ const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index
  const hp=await B.pg.evaluate(()=>{ const d=document.querySelector('.wx-help'); return d ? d.textContent : ''; });
  chk(/位置/.test(hp) && /知道了/.test(hp), `不允許時說明要去哪裡開：${hp.slice(0,40)}…`);
  await B.pg.click('.wx-help button'); chk(!(await B.pg.$('.wx-help')), '按「知道了」收掉說明');
+ // 版本 665：畫面在下雨、外面沒下 → 點頁首天氣那行按「我這裡沒下雨」，兩小時內當多雲；可以改回來
+ { const pg=B.pg;
+   const r=await pg.evaluate(async()=>{ const W=window.Weather; const R=document.documentElement; window.__weather='rain'; await W.refresh(); const a=R.dataset.weather;
+     W.setup(); const b=document.querySelector('.wx-setup .wx-dry'); const t1=b?b.textContent:''; if(b) b.click(); await new Promise(r=>setTimeout(r,400)); const c=R.dataset.weather;
+     W.setup(); const b2=document.querySelector('.wx-setup .wx-dry'); const t2=b2?b2.textContent:''; if(b2) b2.click(); await new Promise(r=>setTimeout(r,400)); const d=R.dataset.weather;
+     const kept=localStorage.getItem('weather-dry'); window.__weather=undefined; return {a,t1,c,t2,d,kept}; });
+   chk(r.a==='rain' && /沒下雨/.test(r.t1) && r.c==='cloud' && /其實有下雨/.test(r.t2) && r.d==='rain' && !r.kept, `按「我這裡沒下雨」→ 多雲，再按改回下雨：${JSON.stringify(r)}`); }
+ // 版本 665：氣象署雨量站——挑 8 公里內最近、資料夠新的那一站；量到雨＝下雨、沒量到＝不畫雨；授權碼只存這台
+ { const pg=B.pg;
+   const r=await pg.evaluate(()=>{ const W=window.Weather; const now=Date.parse('2026-12-25T21:50:00+08:00');
+     const st=(n,la,lo,m10,m60,t)=>({StationName:n,ObsTime:{DateTime:t||'2026-12-25T21:40:00+08:00'},GeoInfo:{Coordinates:[{CoordinateName:'TWD67',StationLatitude:la-0.002,StationLongitude:lo-0.008},{CoordinateName:'WGS84',StationLatitude:la,StationLongitude:lo}]},RainfallElement:{Past10Min:{Precipitation:m10},Past1hr:{Precipitation:m60}}});
+     const j={records:{Station:[st('甲',24.60,121.85,0,1.5),st('乙',24.62,121.86,2.5,4),st('壞的',24.596,121.851,-99,-99),st('舊的',24.596,121.851,3,3,'2026-12-25T19:00:00+08:00'),st('遠的',25.03,121.45,5,9)]}};
+     const a=W.gaugeOf(j,24.597,121.852,now); const b=W.gaugeOf(j,24.621,121.861,now); const c=W.gaugeOf(j,23.5,120.5,now); const tr=W.gaugeOf({records:{Station:[st('微',24.6,121.85,-998,-998)]}},24.6,121.85,now);
+     W.cwaKey('CWA-FAKE-0000'); const k=localStorage.getItem('cwa-key'); const u=W.cwaUrl('CWA-FAKE-0000'); W.cwaKey('');
+     W.setup(); const box=!!document.querySelector('.wx-setup .wx-key input[type=password]'); document.querySelector('.wx-setup').remove();
+     return {a,b,c,tr,k,u,gone:localStorage.getItem('cwa-key'),box, k1:W.byGauge('rain',a), k2:W.byGauge('cloud',b), k3:W.byGauge('storm',b), k4:W.byGauge('rain',null), k5:W.byGauge('clear',a)}; });
+   chk(r.a && r.a.name==='甲' && r.a.rain===false && r.b && r.b.name==='乙' && r.b.rain===true && r.c===null && r.tr && r.tr.mm10===0, `雨量站：挑最近、跳過故障與太舊的、太遠不算：${JSON.stringify([r.a,r.b,r.c,r.tr])}`);
+   chk(r.k1==='cloud' && r.k2==='rain' && r.k3==='storm' && r.k4==='rain' && r.k5==='clear', `雨量站說了算：${[r.k1,r.k2,r.k3,r.k4,r.k5]}`);
+   chk(r.k==='CWA-FAKE-0000' && r.gone===null && r.box && /opendata\.cwa\.gov\.tw/.test(r.u) && !/latitude|lat=/.test(r.u), `授權碼只存這台、網址不帶位置、設定裡有貼的地方：${r.u.replace(/Authorization=[^&]+/,'Authorization=…')}`); }
  await B.ctx.close();
 
  console.log(bad?`失敗 ${bad} 項`:'全部通過');

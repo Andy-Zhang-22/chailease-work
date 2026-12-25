@@ -14,7 +14,7 @@
 #   web   ＝新名單上網查到在做什麼（版本 496）併進設定 web-check；檔案是 [{ taxId, ok, what, opener, src: [https 網址], why: 沒資料｜讀不到｜分不清 }]，查不到的每日新名單跳過
 #           Claude 每天晚上的排程任務自己跑（使用者 2026/12/06 要每天查新名單），不用等使用者開口
 #   brief ＝名單逐家整理的通話重點（版本 616）整份換進設定 call-brief；檔案是 [{ id: 名單 id, v, when, why, stuck, opener, boss, bw }]，只在詳細頁顯示
-#   fit   ＝「能不能做」的規則（版本 664）整份換進設定 fit-rules；規則只在使用者的同步設定，不進 repo、不印內容。檔案是 assets/js/fit.js 開頭寫的那個樣子
+#   fit   ＝「能不能做」的規則（版本 666）整份換進設定 fit-rules；規則只在使用者的同步設定，不進 repo、不印內容。檔案是 assets/js/fit.js 開頭寫的那個樣子
 # 先 mode=report 空跑看家數，再 write。使用者開口才用。
 name: 名單放進使用者的資料（經雲端硬碟暫存檔）
 
