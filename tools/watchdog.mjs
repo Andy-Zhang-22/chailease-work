@@ -44,7 +44,8 @@ export const JOBS = [
 ];
 // 有排程但不在上面清單的（版本 611：測試會逐一比對，新排程沒放進 JOBS 也沒列在這裡就會失敗）：看門狗自己、放颱風假（沒抓到不影響名單）、鏡像網站（每次推送也會跑）
 // holidays-gov.yml（版本 634）：每月一次，抓不到網站照內建假日表，不用盯
-export const UNWATCHED = ['watchdog.yml', 'nightly-typhoon.yml', 'deploy-mirror.yml', 'holidays-gov.yml'];
+// call-brief.yml（版本 642）：花 API 額度，不自動補跑；一天三次，下一次會接著補
+export const UNWATCHED = ['watchdog.yml', 'nightly-typhoon.yml', 'deploy-mirror.yml', 'holidays-gov.yml', 'call-brief.yml'];
 // 失敗就重新執行同一次（輸入是電腦推上來的檔案）
 export const RERUN_ON_FAIL = [{ file: 'inbox-gcis.yml', name: '收電腦下載的清冊' }];
 export const MAX_BOT_DISPATCH_PER_DAY = 2;

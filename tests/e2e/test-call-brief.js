@@ -25,7 +25,7 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
    for (const id of ['1','2','3','4','5']) await window.Store.setState({recordId:id,nextDate:'2026-10-07',outcome:'contacted',updatedAt:now});
    const b=(v,x)=>({v,when:'',why:'上週老闆說月底要進料',stuck:'老闆在忙，請月底再打',opener:'王董您好，上次說月底進料，想跟您對一下',boss:'會',bw:'老闆接過',at,...x});
    await window.Store.setSetting('call-brief',JSON.stringify({at,by:{
-     '1':b('等到期再打',{when:'2027-03',why:'<b>粗體</b>不會變標籤'}),
+     '1':b('等到期再打',{when:'2027-03',why:'<b>粗體</b>不會變標籤',auto:1}),
      '2':b('馬上打'),
      '4':b('現在打'),
      '5':b('排後面',{boss:'亂填',opener:''}),
@@ -36,7 +36,7 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
 
  await open('有重點的');
  let b=await brief();
- chk(b && b.v==='等到期再打（2027 年 3 月）' && /上次卡在：老闆在忙，請月底再打/.test(b.text) && /開場：王董您好/.test(b.text) && /老闆多半自己接（老闆接過）/.test(b.text) && /整理的通話重點/.test(b.text), `有重點的：建議、卡在哪、開場、老闆都顯示：${b&&b.text}`);
+ chk(b && b.v==='等到期再打（2027 年 3 月）' && /上次卡在：老闆在忙，請月底再打/.test(b.text) && /開場：王董您好/.test(b.text) && /老闆多半自己接（老闆接過）/.test(b.text) && /自動整理的通話重點/.test(b.text) && /後台當天會照新紀錄重寫/.test(b.text), `有重點的：建議、卡在哪、開場、老闆都顯示：${b&&b.text}`);
  chk(b && b.tags===0 && /<b>粗體<\/b>/.test(b.text), '內容只當文字顯示，不會變成標籤');
  await open('格式不對的');
  chk(!(await brief()), '建議不是五種之一：不顯示');
@@ -44,7 +44,7 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  chk(!(await brief()), '沒整理過的：不顯示');
  await open('只記備註的');
  b=await brief();
- chk(b && b.v==='排後面' && !/開場/.test(b.text) && !/自己接/.test(b.text), `沒開場、老闆欄亂填的：那兩行不出現：${b&&b.text}`);
+ chk(b && b.v==='排後面' && !/自動整理/.test(b.text) && !/開場/.test(b.text) && !/自己接/.test(b.text), `沒開場、老闆欄亂填的：那兩行不出現：${b&&b.text}`);
 
  // 2) 整理之後又記了通話 → 收起來
  await open('會再記通話的');
