@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   const KEY = 'weather-now';
-  const TTL = 30 * 60 * 1000;
+  const TTL = 10 * 60 * 1000;   // 版本 665：30 → 10 分鐘（雨停了要跟得上）
   const LAT = 25.036; const LON = 121.45;   // 新莊分公司一帶（沒有定位時用這裡）
   const urlOf = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,precipitation,temperature_2m&timezone=Asia%2FTaipei`;
   /*
@@ -19,6 +19,8 @@
    * 不允許、定位失敗、等不到，都照舊用新莊（版本 656 起會再試，見下面）。被拒絕過就不再跳出來問（瀏覽器自己記著）。
    */
   let here = null;   // { lat, lon }，只放在記憶體
+  let spot = null;   // 沒四捨五入的位置，只放記憶體（找最近的雨量站），不存、不送
+  let gauge = null;  // 最近一次雨量站的結果 { name, km, mm10, mm60, rain }
   let temp = null;   // 現在幾度（版本 600：冷圍圍巾、熱戴草帽）
   let nearMe = false;
   /*
@@ -107,6 +109,7 @@
             const r1 = (x) => Math.round(x * 10) / 10;
             why = '';
             const la = p.coords.latitude; const lo = p.coords.longitude;
+            spot = { lat: la, lon: lo };   // 只放記憶體：在裝置上找最近的雨量站用，不存、不送
             townOf(la, lo).catch(() => '').then((n) => { area = n || areaOf(la, lo); ok({ lat: r1(la), lon: r1(lo) }); });
           }, (e) => { clearTimeout(t); why = e && e.code === 1 ? 'denied' : e && e.code === 3 ? 'timeout' : 'fail'; ok(null); },
           { enableHighAccuracy: false, maximumAge: 10 * 60 * 1000, timeout: 20000 });
@@ -122,19 +125,82 @@
   const AUTO = typeof navigator !== 'undefined' && navigator.webdriver && !window.__forceMotion;
 
   // WMO 天氣代碼 → 我們的四種
+  // 版本 665：這個來源是「氣象模型算出來的」，不是雨量站量的；以前只要代碼是毛毛雨或算出 0.1 毫米就畫下雨，常常外面沒下系統卻在下。
+  // 現在要「算出來這一小時有 0.5 毫米以上」才算下雨（或代碼是雨而且至少 0.3 毫米）；不到的當多雲。雷雨、下雪照舊。
   function kindOf(code, rain) {
-    const c = Number(code);
+    const c = Number(code); const mm = Number(rain) || 0;
     if (c >= 95) return 'storm';
-    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 86) || (c >= 71 && c <= 77) || Number(rain) > 0.1) return 'rain';
-    if (c === 2 || c === 3 || c === 45 || c === 48) return 'cloud';
+    if (c >= 71 && c <= 77) return 'rain';
+    const wetCode = (c >= 51 && c <= 67) || (c >= 80 && c <= 86);
+    if (mm >= 0.5 || (wetCode && mm >= 0.3)) return 'rain';
+    if (wetCode || mm > 0 || c === 2 || c === 3 || c === 45 || c === 48) return 'cloud';
     return 'clear';
   }
+  // 版本 665：他說「這裡沒下雨」＝那一區兩小時內都當多雲（只記區名與時間，換區就不算）
+  const DRY = 'weather-dry'; const DRY_MS = 2 * 60 * 60 * 1000;
+  function dryNow() { try { const d = JSON.parse(localStorage.getItem(DRY) || 'null'); return !!(d && d.w === where() && Date.now() - d.at < DRY_MS); } catch (e) { return false; } }
+  function sayDry(on) { try { if (on) localStorage.setItem(DRY, JSON.stringify({ at: Date.now(), w: where() })); else localStorage.removeItem(DRY); } catch (e) { /* 無痕 */ } }
+  const seen = (k) => ((k === 'rain' || k === 'storm') && dryNow() ? 'cloud' : k);
   const LABEL = { clear: '晴天', cloud: '多雲', rain: '下雨', storm: '雷雨' };
   const COLD = 15; const HOT = 30;
   const tempFeel = (t) => (t === null || t === undefined || !Number.isFinite(Number(t)) ? '' : Number(t) <= COLD ? 'cold' : Number(t) >= HOT ? 'hot' : '');
 
   function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* 無痕 */ } }
+
+  // ── 版本 665：中央氣象署自動雨量站（實際量到的雨）──
+  // 授權碼是使用者自己申請的，只存在這台裝置（localStorage cwa-key），不進程式、不同步；位置不送出去：抓全台測站回來在裝置上找最近的。
+  const CWA = 'cwa-key';
+  function cwaKey(v) {
+    try { if (v === undefined) return localStorage.getItem(CWA) || ''; if (v) localStorage.setItem(CWA, String(v).trim()); else localStorage.removeItem(CWA); } catch (e) { /* 無痕 */ }
+    return '';
+  }
+  const cwaUrl = (key) => `https://opendata.cwa.gov.tw/api/v1/rest/datastore/O-A0002-001?Authorization=${encodeURIComponent(key)}&RainfallElement=Past10Min,Past1hr&GeoInfo=Coordinates`;
+  const NEAR_KM = 8; const FRESH_MS = 40 * 60 * 1000;
+  // 回來的 JSON → 離 (lat, lon) 最近、資料夠新的那一站；8 公里內沒有就 null。量到負數（-99 故障／-998 連續沒雨）當 0。
+  function gaugeOf(j, lat, lon, now) {
+    const list = j && j.records && Array.isArray(j.records.Station) ? j.records.Station : [];
+    const num = (x) => { const n = Number(x && x.Precipitation !== undefined ? x.Precipitation : x); return Number.isFinite(n) ? n : NaN; };
+    let best = null;
+    const kx = 111.32 * Math.cos(lat * Math.PI / 180);
+    list.forEach((st) => {
+      const cs = st && st.GeoInfo && Array.isArray(st.GeoInfo.Coordinates) ? st.GeoInfo.Coordinates : [];
+      const c = cs.find((x) => /WGS84/i.test(x.CoordinateName || '')) || cs[cs.length - 1];
+      if (!c) return;
+      const la = Number(c.StationLatitude); const lo = Number(c.StationLongitude);
+      if (!Number.isFinite(la) || !Number.isFinite(lo)) return;
+      const t = Date.parse(st.ObsTime && st.ObsTime.DateTime ? st.ObsTime.DateTime : '');
+      if (Number.isFinite(t) && (now || Date.now()) - t > FRESH_MS) return;
+      const el = st.RainfallElement || {};
+      const m10 = num(el.Past10Min); const m60 = num(el.Past1hr);
+      if (Number.isNaN(m10) || m10 <= -90 && m10 > -900) return;   // 這一站故障
+      const km = Math.hypot((la - lat) * 110.57, (lo - lon) * kx);
+      if (km <= NEAR_KM && (!best || km < best.km)) best = { name: String(st.StationName || ''), km: Math.round(km * 10) / 10, mm10: Math.max(0, m10), mm60: Math.max(0, Number.isNaN(m60) ? 0 : m60) };
+    });
+    if (best) best.rain = best.mm10 > 0;
+    return best;
+  }
+  // 雨量站說了算：量到雨＝下雨（模型說雷雨就留雷雨）；沒量到＝不畫雨（模型說雨／雷雨的改多雲）
+  function byGauge(kind, g) {
+    if (!g) return kind;
+    if (g.rain) return kind === 'storm' ? 'storm' : 'rain';
+    return kind === 'rain' || kind === 'storm' ? 'cloud' : kind;
+  }
+  let cwaErr = '';
+  async function gaugeNow(at) {
+    const key = cwaKey();
+    if (!key || !at) return null;
+    try {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const t = setTimeout(() => ctl && ctl.abort(), 12000);
+      const r = await fetch(cwaUrl(key), { signal: ctl ? ctl.signal : undefined, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+      clearTimeout(t);
+      if (!r.ok) { cwaErr = r.status === 401 || r.status === 403 ? 'key' : 'net'; return null; }
+      const g = gaugeOf(await r.json(), at.lat, at.lon);
+      cwaErr = g ? '' : 'far';
+      return g;
+    } catch (e) { cwaErr = 'net'; return null; }
+  }
 
   let lastLook = 0;
   async function fetchNow() {
@@ -149,14 +215,14 @@
         const was = c.area; const p = await placeNow();
         if (p && area && area !== was) moved = true; else area = was;
       }
-      if (!moved) { nearMe = !!c.near; area = (c.near && c.area) || ''; why = c.why || ''; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
+      if (!moved) { gauge = c.g || null; nearMe = !!c.near; area = (c.near && c.area) || ''; why = c.why || ''; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
     }
     if (typeof navigator !== 'undefined' && navigator.webdriver) return c ? c.kind : 'clear';   // 自動化瀏覽器（測試）一律不連網
     try {
       area = '';
       const pk = picked();
       const xy = pk ? await centerOf(pk) : null;
-      if (xy) { here = { lat: Math.round(xy[0] * 10) / 10, lon: Math.round(xy[1] * 10) / 10 }; area = pk; why = ''; } else { here = (await placeNow()) || null; lastLook = Date.now(); }
+      if (xy) { here = { lat: Math.round(xy[0] * 10) / 10, lon: Math.round(xy[1] * 10) / 10 }; spot = { lat: xy[0], lon: xy[1] }; area = pk; why = ''; } else { here = (await placeNow()) || null; lastLook = Date.now(); }
       nearMe = !!here;
       if (!here) area = '';
       const ctl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -166,9 +232,12 @@
       if (!r.ok) throw new Error(String(r.status));
       const j = await r.json();
       const cur = j && j.current ? j.current : {};
-      const kind = kindOf(cur.weather_code, cur.precipitation);
+      let kind = kindOf(cur.weather_code, cur.precipitation);
+      // 版本 665：有氣象署授權碼就用最近雨量站「實際量到的」決定有沒有下雨（沒有、抓不到、附近沒站就照上面模型算的）
+      gauge = await gaugeNow(spot || { lat: LAT, lon: LON });
+      kind = byGauge(kind, gauge);
       temp = Number.isFinite(Number(cur.temperature_2m)) && cur.temperature_2m !== null ? Math.round(Number(cur.temperature_2m)) : null;
-      save({ at: Date.now(), kind, near: nearMe, temp, area: nearMe ? area : '', why: nearMe ? '' : why, pick: pk });   // 只記天氣、「是不是用定位查的」和區名，不記座標
+      save({ at: Date.now(), kind, near: nearMe, temp, area: nearMe ? area : '', why: nearMe ? '' : why, pick: pk, g: gauge ? { name: gauge.name, km: gauge.km, mm10: gauge.mm10, rain: gauge.rain } : null });   // 只記天氣、「是不是用定位查的」和區名，不記座標
       return kind;
     } catch (e) {
       save({ at: Date.now(), kind: c ? c.kind : 'clear', why });   // 失敗也等一下再試（沒定位 5 分鐘），不要一直打
@@ -276,7 +345,34 @@
       await refresh();
     });
     const x = document.createElement('button'); x.type = 'button'; x.textContent = '關閉'; x.addEventListener('click', () => d.remove());
-    d.append(p, g, sel, x); document.body.append(d);
+    // 版本 665：畫面在下雨但外面沒下 → 按一下，這一區兩小時內不畫雨
+    const cur = (document.documentElement.dataset.weather || '');
+    let dry = null;
+    if (cur === 'rain' || cur === 'storm' || dryNow()) {
+      dry = document.createElement('button'); dry.type = 'button'; dry.className = 'wx-dry';
+      const on = dryNow();
+      dry.textContent = on ? '☔ 其實有下雨（照系統查到的）' : '🌂 我這裡沒下雨';
+      dry.addEventListener('click', async () => { sayDry(!on); d.remove(); told = ''; await refresh(); });
+    }
+    // 版本 665：氣象署授權碼（用雨量站實際量到的雨）
+    const kb = document.createElement('div'); kb.className = 'wx-key';
+    const has = !!cwaKey();
+    const ks = document.createElement('p');
+    ks.textContent = has
+      ? (gauge ? `☔ 雨量站：${gauge.name}站（${gauge.km} 公里）這 10 分鐘 ${gauge.rain ? `量到 ${gauge.mm10} 毫米` : '沒量到雨'}`
+        : cwaErr === 'key' ? '⚠ 授權碼不對，請重貼' : cwaErr === 'far' ? '附近 8 公里沒有雨量站，先照預報' : cwaErr === 'net' ? '⚠ 氣象署連不上，先照預報' : '已貼授權碼，下次更新就會用雨量站')
+      : '想更準：貼上中央氣象署的授權碼，就改用雨量站實際量到的雨';
+    const ki = document.createElement('input'); ki.type = 'password'; ki.autocomplete = 'off'; ki.placeholder = has ? '已貼好（要換再貼新的）' : '貼上授權碼（CWA- 開頭）'; ki.setAttribute('aria-label', '氣象署授權碼');
+    const kok = document.createElement('button'); kok.type = 'button'; kok.textContent = has ? '更新' : '存起來';
+    kok.addEventListener('click', async () => {
+      const v = ki.value.trim(); if (!v && !has) return;
+      if (v) cwaKey(v);
+      try { localStorage.removeItem(KEY); } catch (e) { /* 無痕 */ }
+      d.remove(); told = ''; await refresh(); setup();
+    });
+    kb.append(ks, ki, kok);
+    if (has) { const kx = document.createElement('button'); kx.type = 'button'; kx.className = 'wx-key-x'; kx.textContent = '拿掉'; kx.addEventListener('click', () => { cwaKey(''); gauge = null; d.remove(); setup(); }); kb.append(kx); }
+    d.append(...[p, dry, g, sel, kb, x].filter(Boolean)); document.body.append(d);
   }
 
   let told = '';
@@ -343,7 +439,7 @@
     busy = true;
     try {
       const forced = window.__weather;
-      apply(forced !== undefined ? forced : await fetchNow());
+      apply(forced !== undefined ? seen(forced) : seen(await fetchNow()));
       if (forced === undefined) offer();
     } finally { busy = false; }
   }
@@ -418,5 +514,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
-  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where, chip, setup, picked, townOf, loadTowns };
+  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where, chip, setup, picked, townOf, loadTowns, sayDry, dryNow, gaugeOf, byGauge, cwaKey, cwaUrl };
 })();
