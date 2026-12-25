@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-652';
+  const APP_VERSION = '20261225-653';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1120,12 +1120,50 @@
     if (!PH.ids.includes(PH.cur) || force) PH.cur = pickPhoto(PH.cur);
     if (!PH.ids.includes(PH.bill) || force) PH.bill = pickPhoto(PH.cur);
     const url = PH.urls.get(PH.cur) || '';
-    const img = $('#photoFrame .pf-mat img');
-    if (img && url && img.getAttribute('src') !== url) {
-      img.classList.add('is-out');
-      setTimeout(() => { img.src = url; img.classList.remove('is-out'); }, 380);
-    }
+    document.querySelectorAll('#photoFrame .pf-mat img, .topbar .brand-mark img.bm-photo, #photoBig img').forEach((img) => {
+      if (img && url && img.getAttribute('src') !== url) {
+        img.classList.add('is-out');
+        setTimeout(() => { img.src = url; img.classList.remove('is-out'); }, 380);
+      }
+    });
+    renderBrandPhoto();
     try { if (window.Street3D) window.Street3D.photo(PH.urls.get(PH.bill) || ''); } catch (e) { /* 沒有 3D 就算了 */ }
+  }
+  /*
+   * 版本 653（使用者 2026/12/25「我希望在這邊，取代掉電話的符號」）：
+   *   我的照片放在左上角系統名稱旁那一格（原本的電話圖示），跟名單頁下面的相框同一張、一起隨機換；
+   *   點一下（電腦按一下）放大看整張，再點一下縮回去。沒放照片時照舊是電話圖示。
+   */
+  function closePhotoBig() { const b = $('#photoBig'); if (b) b.remove(); }
+  function openPhotoBig() {
+    closePhotoBig();
+    const url = PH.urls.get(PH.cur) || ''; if (!url) return;
+    const big = el('div', { id: 'photoBig', className: 'photo-big', onclick: () => closePhotoBig() }, [el('span', { className: 'pb-frame' }, [el('img', { alt: '', src: url, draggable: false })])]);
+    big.setAttribute('aria-label', '點一下縮回去');
+    document.body.append(big);
+  }
+  function renderBrandPhoto() {
+    if (BACKEND_RUN || !document.body) return;
+    const m = $('.topbar .brand-mark'); if (!m) return;
+    const url = PH.ids.length ? (PH.urls.get(PH.cur) || '') : '';
+    if (!m.dataset.icon) m.dataset.icon = m.innerHTML;   // 記住原本的電話圖示
+    let img = m.querySelector('img.bm-photo');
+    if (!url) {
+      if (img || m.classList.contains('has-photo')) { m.innerHTML = m.dataset.icon; m.classList.remove('has-photo'); m.removeAttribute('role'); m.removeAttribute('tabindex'); m.removeAttribute('aria-label'); m.setAttribute('aria-hidden', 'true'); }
+      return;
+    }
+    if (!img) {
+      m.innerHTML = '';
+      img = el('img', { className: 'bm-photo', alt: '', src: url, draggable: false });
+      m.append(img);
+      m.classList.add('has-photo');
+      m.removeAttribute('aria-hidden'); m.setAttribute('role', 'button'); m.setAttribute('tabindex', '0'); m.setAttribute('aria-label', '我的照片（點一下放大）');
+      if (!m.dataset.wired) {
+        m.dataset.wired = '1';
+        m.addEventListener('click', () => { if (m.classList.contains('has-photo')) openPhotoBig(); });
+        m.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && m.classList.contains('has-photo')) { e.preventDefault(); openPhotoBig(); } });
+      }
+    } else if (!img.getAttribute('src')) img.src = url;
   }
   function photoTick() {
     clearInterval(PH.timer); PH.timer = 0;

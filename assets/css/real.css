@@ -139,3 +139,37 @@ html.has-3d-shore .content::after { display: none; }
 .rt-done-band small { color: #e9c77e; letter-spacing: .5em; font-weight: 700; }
 .rt-done-band b { font-style: normal; letter-spacing: .12em; color: #f6dc9c; background: linear-gradient(180deg, #fff8e2 0%, #f4d58a 42%, #c9963e 58%, #f8e2a6 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }
 .rt-done-band span { border: 1px solid rgba(233, 199, 126, .6); border-radius: 999px; background: rgba(255, 250, 240, .08); color: #f3e6c8; font-weight: 600; }
+/*
+ * 版本 653：我的照片放在左上角系統名稱旁那一格（取代電話圖示，app.js renderBrandPhoto），點一下放大。
+ */
+.topbar .brand-mark.has-photo { width: 44px; height: 44px; padding: 0; overflow: hidden; transform: none; cursor: zoom-in; border-radius: 10px; background: #f6efe1; border: 0; box-shadow: 0 0 0 2px #f6efe1, 0 0 0 3px rgba(201, 169, 106, .9), 0 8px 18px -8px rgba(30, 12, 50, .6); }
+.topbar .brand-mark.has-photo img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; user-select: none; transition: opacity .38s ease; }
+.topbar .brand-mark.has-photo:focus-visible { outline: 2px solid #f3dfb0; outline-offset: 3px; }
+.topbar .brand-mark img.is-out, .photo-big img.is-out { opacity: 0; }
+@media (max-width: 900px) { .topbar .brand-mark.has-photo { width: 40px; height: 40px; border-radius: 9px; } }
+/* 點一下放大 */
+.photo-big { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; background: rgba(24, 12, 36, .55); cursor: zoom-out; animation: pb-in .25s ease-out both; }
+.pb-frame { display: block; width: min(78vw, 420px); padding: 12px; border-radius: 6px; background: linear-gradient(160deg, #3b2a20, #1c120c 55%, #3a2719); box-shadow: 0 0 0 1px #c9a96a, 0 30px 60px -20px rgba(0, 0, 0, .7); }
+.pb-frame img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border: 10px solid #f6efe1; transition: opacity .38s ease; }
+@keyframes pb-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@media print { .photo-big { display: none !important; } }
+/*
+ * 版本 653（使用者 2026/12/25「字寫的不完整」）：最窄的 iPhone（320px）也要看得到完整的「企業融資開發系統」，不用「…」也不換行。
+ * 字依螢幕寬度縮一點、字距收緊，右邊三顆鈕的內距收小，讓出位子給名稱。
+ */
+@media (max-width: 430px) {
+  .topbar .brand { gap: 8px; }
+  .topbar .brand > div { min-width: max-content; }   /* 名稱那塊不准比字窄（不同字型寬度差一兩 px 也不會被切） */
+  .topbar .brand h1 { overflow: visible; text-overflow: clip; letter-spacing: 0; font-size: clamp(12.5px, calc(3.25vw + 2px), 16px); }
+  .topbar .topbar-actions { gap: 4px; }
+  .topbar .topbar-actions #btnImport { padding: 7px 10px; font-size: 14px; }
+  .topbar .topbar-actions #btnMenu, .topbar .topbar-actions #btnSync { padding: 7px 7px; }
+}
+@media (max-width: 359px) {
+  .topbar .brand-mark, .topbar .brand-mark.has-photo { width: 36px; height: 36px; }
+  .topbar { padding-left: 12px; padding-right: 12px; column-gap: 6px; }
+  .topbar .topbar-actions { gap: 2px; }
+  .topbar .brand h1 { letter-spacing: -.01em; }
+  .topbar .topbar-actions #btnImport { padding: 7px 7px; font-size: 13.5px; }
+  .topbar .topbar-actions #btnMenu, .topbar .topbar-actions #btnSync { padding: 7px 6px; }
+}
