@@ -698,6 +698,44 @@
   /** 本機資料有沒有變：exportedAt 每次都不同，不算 */
   const fingerprint = (d) => JSON.stringify([d.records, d.logs, d.states, d.tombstones, d.settings]);
 
+  /*
+   * 我的照片（版本 640；使用者 2026/12/25「照片為什麼要各放一次？」→「好」「放一次兩邊有」）：
+   * 每張照片是他雲端硬碟裡的一個 JPEG 檔（名稱「電話推廣-我的照片-<id>.jpg」，appProperties myPhoto=1、pid=<id>），
+   * 跟名單同步檔分開（張數沒上限，放進同步檔會拖慢名單同步）。drive.file 權限：只看得到這個網站自己建的檔，只有他看得到。
+   */
+  const PHOTO_PREFIX = '電話推廣-我的照片-';
+  async function photoList() {
+    const token = await getToken({ interactive: false });
+    const q = encodeURIComponent("appProperties has { key='myPhoto' and value='1' } and trashed=false");
+    const out = []; let page = '';
+    for (let i = 0; i < 50; i += 1) {
+      const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,appProperties,createdTime)&orderBy=createdTime&pageSize=1000${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`, {}, token);
+      const data = await res.json();
+      (data.files || []).forEach((f) => { const pid = f.appProperties && f.appProperties.pid; if (pid) out.push({ id: f.id, pid }); });
+      if (!data.nextPageToken) break; page = data.nextPageToken;
+    }
+    return out;
+  }
+  async function photoUpload(pid, blob) {
+    const token = await getToken({ interactive: false });
+    const boundary = 'tmph' + Math.random().toString(36).slice(2);
+    const meta = { name: `${PHOTO_PREFIX}${pid}.jpg`, mimeType: 'image/jpeg', appProperties: { myPhoto: '1', pid } };
+    const body = new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: image/jpeg\r\n\r\n`, blob, `\r\n--${boundary}--`]);
+    const res = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body }, token);
+    return (await res.json()).id;
+  }
+  async function photoDownload(fileId) {
+    const token = await getToken({ interactive: false });
+    const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {}, token);
+    const b = await res.blob();
+    return b.type === 'image/jpeg' ? b : new Blob([b], { type: 'image/jpeg' });
+  }
+  async function photoDelete(fileId) {
+    const token = await getToken({ interactive: false });
+    try { await driveFetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, { method: 'DELETE' }, token); }
+    catch (e) { if (!/ 404/.test(String(e.message || e))) throw e; }   // 別台已經刪了
+  }
+
   let running = null;
 
   /**
@@ -781,5 +819,6 @@
     sync, mergeDumps, sameContent, STATE_SPECIAL, diffSummary, mergeTombstones, mergeState, mergeRegChanges, regHistoryOf, regDateISO,
     isConfigured, clientId, setClientId, signOut, getToken, describeAuthError, calendarToken, hasCalScope, CAL_SCOPE, mailToken, MAIL_SCOPE,
     FILE_NAME, SCOPE, listBackups, backupNow, restoreBackup, BACKUP_PREFIX, writeSummary, SUMMARY_PREFIX, writeSheet,
+    photoList, photoUpload, photoDownload, photoDelete, PHOTO_PREFIX,
   };
 })(window);

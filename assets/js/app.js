@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261225-639';
+  const APP_VERSION = '20261225-640';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1090,10 +1090,11 @@
    * 我的照片（版本 639；使用者 2026/12/25 貼了一張照片「我想把他放在我的系統裡」→ 看板與相框「1、2都做」，
    * 接著「我想要照片是可以放多張的」「並且沒有上限」「讓他可以隨機播放」）：
    * 3D 大道路邊的大看板、名單頁最下面一個相框，隨機輪流放他自己選的照片，張數不設上限（裝置空間放不下時明白告訴他）。
-   * 照片只存在這台裝置的 IndexedDB（meta 的 my-photo:<id>，清單在 my-photos），不進同步檔、不放進網站的程式、不上傳到別的地方；
+   * 照片存在這台裝置的 IndexedDB（meta 的 my-photo:<id>，清單在 my-photos），版本 640 起另外一張一個檔同步到他自己的雲端硬碟（見 syncPhotos），
+   * 不進名單同步檔、不放進網站的程式；
    * 每張先縮成 600×800 的 JPEG（約 60～150 KB）。還沒放時相框是一個「＋放照片」的空框，看板是一張夕陽海報。
    */
-  const PH = { ids: [], urls: new Map(), loaded: false, cur: '', bill: '', timer: 0 };
+  const PH = { ids: [], urls: new Map(), loaded: false, ready: false, loading: null, cur: '', bill: '', timer: 0 };
   const PH_EVERY = 9000;   // 幾毫秒換一張
   async function loadMyPhotos() {
     try {
@@ -1106,7 +1107,7 @@
       }
       PH.ids = PH.ids.filter((id) => PH.urls.has(id));
     } catch (e) { console.error('我的照片', e); }
-    PH.loaded = true;
+    PH.loaded = true; PH.ready = true;
   }
   /** 隨機挑一張，盡量不跟現在這張一樣。 */
   const pickPhoto = (not) => {
@@ -1134,7 +1135,11 @@
   function renderPhotoFrame() {
     const pane = $('#paneList');
     if (!pane) return;
-    if (!PH.loaded) { PH.loaded = true; loadMyPhotos().then(() => { renderPhotoFrame(); photoTick(); }); return; }
+    if (!PH.ready) {
+      if (!PH.loading) { PH.loaded = true; PH.loading = loadMyPhotos().then(() => { PH.ready = true; }); }
+      if (!PH.waiting) { PH.waiting = true; PH.loading.then(() => { renderPhotoFrame(); photoTick(); }); }
+      return;
+    }
     let f = $('#photoFrame');
     if (!f) { f = el('div', { id: 'photoFrame', className: 'photo-frame' }); pane.append(f); }
     const n = PH.ids.length;
@@ -1195,7 +1200,63 @@
     await window.Store.setMeta(`my-photo:${id}`, null);
     const u = PH.urls.get(id); if (u) URL.revokeObjectURL(u);
     PH.urls.delete(id);
+    // 已經放上雲端硬碟的：記下來，下次同步照片時從雲端刪掉（別台也會跟著拿掉）
+    const map = (await window.Store.getMeta('my-photos-drive')) || {};
+    if (map[id]) { const gone = (await window.Store.getMeta('my-photos-gone')) || []; gone.push(map[id]); delete map[id]; await window.Store.setMeta('my-photos-gone', gone); await window.Store.setMeta('my-photos-drive', map); }
+    photoSyncSoon();
   }
+  /*
+   * 照片放一次、手機電腦都有（版本 640；使用者 2026/12/25「放一次兩邊有」）：每張照片另外存成他自己雲端硬碟裡的一個 JPEG
+   * （sync.js photoList／photoUpload…），跟名單同步檔分開。每次名單同步完、加照片或刪照片後跑一次：
+   *   這台新加的 → 傳上去；雲端有、這台沒有的 → 抓下來；這台傳過、雲端已經沒有的（別台刪了）→ 這台也拿掉；這台刪的 → 雲端刪掉。
+   * my-photos-drive＝這台每張照片對應的雲端檔 id；my-photos-gone＝這台刪了、還沒從雲端刪掉的。
+   */
+  let photoSyncing = null; let photoAgain = false; let photoTimer = 0;
+  const photoSyncSoon = () => { clearTimeout(photoTimer); photoTimer = setTimeout(() => { syncPhotos().catch((e) => console.error('照片同步', e)); }, 1500); };
+  async function syncPhotos() {
+    if (!window.DriveSync || !window.DriveSync.isConfigured() || !window.DriveSync.photoList) return null;
+    if (photoSyncing) { photoAgain = true; return photoSyncing; }
+    photoSyncing = (async () => {
+      if (!PH.ready) { if (!PH.loading) { PH.loaded = true; PH.loading = loadMyPhotos().then(() => { PH.ready = true; }); } await PH.loading; }
+      const S = window.Store; const DS = window.DriveSync;
+      const gone = (await S.getMeta('my-photos-gone')) || [];
+      for (const fid of gone.slice()) { await DS.photoDelete(fid); gone.splice(gone.indexOf(fid), 1); await S.setMeta('my-photos-gone', gone); }
+      const map = (await S.getMeta('my-photos-drive')) || {};
+      const remote = await DS.photoList();
+      const byPid = new Map(remote.map((f) => [f.pid, f.id]));
+      let changed = 0; let up = 0; let down = 0;
+      // 別台刪掉的
+      for (const pid of PH.ids.slice()) {
+        if (map[pid] && !byPid.has(pid)) { delete map[pid]; await S.setMeta('my-photos-drive', map); await removeMyPhotoLocal(pid); changed++; }
+      }
+      // 這台新加的
+      for (const pid of PH.ids.slice()) {
+        if (map[pid]) continue;
+        if (byPid.has(pid)) { map[pid] = byPid.get(pid); await S.setMeta('my-photos-drive', map); continue; }
+        const b = await S.getMeta(`my-photo:${pid}`); if (!(b instanceof Blob)) continue;
+        map[pid] = await DS.photoUpload(pid, b); await S.setMeta('my-photos-drive', map); up++;
+      }
+      // 別台新加的
+      for (const f of remote) {
+        if (PH.ids.includes(f.pid) || gone.includes(f.id)) continue;
+        const b = await DS.photoDownload(f.id);
+        await S.setMeta(`my-photo:${f.pid}`, b);
+        PH.ids.push(f.pid); PH.urls.set(f.pid, URL.createObjectURL(b)); map[f.pid] = f.id;
+        await S.setMeta('my-photos', PH.ids.slice()); await S.setMeta('my-photos-drive', map); down++; changed++;
+      }
+      if (changed) { renderPhotoFrame(); showPhotos(true); photoTick(); const g = $('#editorBody .pf-grid'); if (g && g.refresh) g.refresh(); }
+      return { up, down, total: PH.ids.length };
+    })().finally(() => { photoSyncing = null; if (photoAgain) { photoAgain = false; photoSyncSoon(); } });
+    return photoSyncing;
+  }
+  async function removeMyPhotoLocal(id) {
+    PH.ids = PH.ids.filter((x) => x !== id);
+    await window.Store.setMeta('my-photos', PH.ids.slice());
+    await window.Store.setMeta(`my-photo:${id}`, null);
+    const u = PH.urls.get(id); if (u) URL.revokeObjectURL(u);
+    PH.urls.delete(id);
+  }
+  window.syncPhotos = syncPhotos;   // 測試用
   function openMyPhoto() {
     const host = $('#editorBody');
     host.textContent = '';
@@ -1215,14 +1276,16 @@
       const fs = Array.from(file.files || []); if (!fs.length) return;
       file.disabled = true; count.textContent = `處理中…（${fs.length} 張）`;
       const r = await addMyPhotos(fs, refresh);
+      photoSyncSoon();
       file.disabled = false; file.value = '';
       refresh(); renderPhotoFrame(); showPhotos(true); photoTick();
       if (r.full) toast(`裝置空間不夠，只放進 ${r.ok} 張；刪掉一些照片或清出手機空間再加`);
       else toast(`放進 ${r.ok} 張${r.bad ? `，${r.bad} 個檔案不是看得懂的圖片` : ''}`);
     };
+    grid.refresh = () => refresh();
     host.append(
       el('h2', { textContent: '我的照片' }),
-      el('p', { className: 'muted', textContent: '可以一次選很多張，張數沒有上限。照片會隨機輪流放在名單頁最下面的相框，也會掛上三格裡大道旁的大看板（晚上會亮）。照片只存在這台裝置，不會放到網站上、也不進雲端同步檔，所以手機和電腦要各自放。' }),
+      el('p', { className: 'muted', textContent: '可以一次選很多張，張數沒有上限。照片會隨機輪流放在名單頁最下面的相框，也會掛上三格裡大道旁的大看板（晚上會亮）。照片存在這台裝置和你自己的 Google 雲端硬碟（跟名單同步同一個帳號，只有你看得到），不會放到網站上；放一次，手機和電腦都會有。' }),
       el('label', { className: 'btn btn-primary pf-add' }, [el('span', { textContent: '＋加照片' }), file]),
       count, grid,
     );
@@ -12708,6 +12771,7 @@ export default {
       autoRegistryTick();   // 今天的自動查核等同步成功才跑（見 maybeAutoRegistry）
       pushCalendar({ quiet: true });   // 版本 606：約到的拜訪寫進 Google 日曆（有接上才跑）
       monthSheetMaybe();   // 版本 609：每月第一次同步後做上個月的月報（Google 試算表）
+      syncPhotos().catch((e) => console.error('照片同步', e));   // 版本 640：我的照片放一次、兩邊都有
       writeSummaryMaybe();   // 雲端硬碟上的小摘要檔（使用統計＋成效數字），最多半小時一次
       if (!quiet) {
         const g = result.gained;
