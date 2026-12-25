@@ -1,0 +1,46 @@
+name: 探路新聞來源
+on:
+  push:
+    branches: [claude/probe-news]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: 試抓
+        run: |
+          cat > p.mjs <<'JS'
+          const Q = (q) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant`;
+          const U = [
+            ['gnews 央行利率', Q('央行 利率 when:2d')],
+            ['gnews 中小企業融資', Q('中小企業 融資 OR 信保 when:3d')],
+            ['gnews 營造公共工程', Q('營造 OR 公共工程 OR 工程款 when:2d')],
+            ['gnews AI伺服器', Q('AI伺服器 供應鏈 when:2d')],
+            ['gnews 新北 產業', Q('新北 OR 桃園 廠房 OR 工業區 when:3d')],
+            ['cna finance', 'https://feeds.feedburner.com/rsscna/finance'],
+            ['udn money 金融', 'https://money.udn.com/rssfeed/news/1001/5591?ch=money'],
+            ['udn money 產業', 'https://money.udn.com/rssfeed/news/1001/5612?ch=money'],
+            ['ltn business', 'https://news.ltn.com.tw/rss/business.xml'],
+            ['yahoo finance', 'https://tw.news.yahoo.com/rss/finance'],
+            ['cnyes tw_macro', 'https://api.cnyes.com/media/api/v1/newslist/category/tw_macro?limit=10'],
+            ['ctee', 'https://www.ctee.com.tw/rss_web/livenews/policy'],
+            ['moea news', 'https://www.moea.gov.tw/MNS/populace/news/NewsRSS.aspx?menu_id=40'],
+            ['cbc', 'https://www.cbc.gov.tw/tw/rss-302-1.xml'],
+          ];
+          for (const [n, u] of U) {
+            try {
+              const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 (news-probe)' }, signal: AbortSignal.timeout(20000) });
+              const t = await r.text();
+              const titles = [...t.matchAll(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/g)].map((m) => m[1].trim()).slice(1, 4);
+              const items = (t.match(/<item>/g) || []).length;
+              const dates = [...t.matchAll(/<pubDate>([^<]+)/g)].map(m=>m[1]).slice(0,2);
+              console.log(`== ${n}: HTTP ${r.status} ${t.length}B items=${items} ${dates.join(' | ')}`);
+              if (n.startsWith('cnyes')) console.log(t.slice(0, 400));
+              for (const x of titles) console.log('   ', x.slice(0, 90));
+              const link = (t.match(/<item>[\s\S]*?<link>([^<]+)/) || [])[1]; if (link) console.log('   link', link.slice(0, 140));
+            } catch (e) { console.log(`== ${n}: ERR ${e.message}`); }
+          }
+          JS
+          node p.mjs
