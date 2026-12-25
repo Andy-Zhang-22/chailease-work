@@ -14,6 +14,8 @@
  *
  * 版本 667：g0v 開始限流（12/26 在 Actions 探路：間隔 1.5 秒連查 60 家全過，間隔 0.7 秒就開始回 429；版本 663 上線那兩次全部重查各只查成 1,609、544 家，其餘都是 429）。
  *   改成一次一家、每家間隔 1.3 秒，碰到 429 退 10 秒再試；一次（200 分鐘）大約查 8,000 多家，查不完下次接著查。
+ *   使用者 12/26：「查商工登記不能用歐噴的金鑰去查嗎」→ 探路實測可以：帶歐噴資料庫的金鑰（OPENFUN_TOKEN，Bearer）間隔 0.3 秒連查 120 家全過，
+ *   不帶的對照組第 19 家起一半回 429（這個 API 就是歐噴的「台灣公司資料 API」tw.openfun~api~company）。有金鑰時間隔預設 0.3 秒，一次就查得完；沒有金鑰照 1.3 秒。金鑰不印出來。
  *   還沒看過營造牌的（上次查的日期早於 BD_SINCE）也算要重查——不用再靠 --all 從頭來。每月排三天跑，才輪得完 1.8 萬家。
  *
  * 用法：node tools/fetch-changes.mjs [--out leads] [--minutes 200] [--gap 1300] [--limit N] [--dry] [--all]
@@ -25,7 +27,8 @@ const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
 const OUT = opt('out', 'leads');
 const MINUTES = Number(opt('minutes', '200')) || 200;
-const GAP = Math.max(300, Number(opt('gap', '1300')) || 1300);   // 版本 667：每家間隔（毫秒）；g0v 限流，一秒超過一家就擋
+const TOKEN = String(process.env.OPENFUN_TOKEN || '').trim();   // 版本 667：歐噴資料庫的金鑰，帶了不被限流
+const GAP = Math.max(200, Number(opt('gap', TOKEN ? '300' : '1300')) || 1300);   // 版本 667：每家間隔（毫秒）；匿名一秒超過一家就擋
 const LIMIT = Number(opt('limit', '0')) || 0;
 const DRY = args.includes('--dry');
 const ALL = args.includes('--all');   // 版本 563：不管上次什麼時候查的，全部重查一次（多記了欄位時用）
@@ -107,7 +110,7 @@ async function show(t) {
   let limited = false;
   for (let i = 0; i < 3; i++) {
     try {
-      const r = await fetch(`https://company.g0v.ronny.tw/api/show/${t}?with_changelog=true`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+      const r = await fetch(`https://company.g0v.ronny.tw/api/show/${t}?with_changelog=true`, { headers: { 'User-Agent': UA, ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}) }, signal: AbortSignal.timeout(30000) });
       if (r.ok) { const j = await r.json(); return { ok: true, data: j.data || null }; }
       if (r.status === 404) return { ok: true, data: null };
       limited = r.status === 429;
@@ -129,7 +132,7 @@ async function main() {
   const stale = (d) => isStale(d);
   let todo = [...pool.keys()].filter((t) => ALL || stale(checked[t]));
   if (LIMIT) todo = todo.slice(0, LIMIT);
-  console.log(`候選 ${pool.size} 家；這次要查 ${todo.length} 家`);
+  console.log(`候選 ${pool.size} 家；這次要查 ${todo.length} 家（${TOKEN ? '帶歐噴資料庫金鑰' : '沒有金鑰，匿名查'}，每家間隔 ${GAP} 毫秒）`);
   let done = 0; let fail = 0; let timeUp = false; let limitedRow = 0; let gaveUp = false;
   for (const t of todo) {
     if (Date.now() > DEADLINE) { timeUp = true; break; }
