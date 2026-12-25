@@ -3,7 +3,7 @@
  * 下雨頁首就下雨、吉祥物撐傘；陰天飄雲；打雷偶爾閃一下。晴天照舊（天色跟時間走，版本 576）。
  *
  * 天氣從 Open-Meteo 的公開預報拿（免金鑰、免註冊），送的是大概的所在區域（版本 589 起；沒定位就是新莊一帶），不送任何名單或使用者的資料；
- * 30 分鐘最多查一次，結果記在這台裝置（localStorage weather-now）。查不到（沒網路、被擋）就當晴天，什麼都不顯示。
+ * 30 分鐘最多查一次（沒拿到位置的 5 分鐘後再試，版本 656），結果記在這台裝置（localStorage weather-now）。查不到（沒網路、被擋）就當晴天，什麼都不顯示。
  * 動畫只動真元素的 transform／opacity（版本 580 的教訓：手機要順），自動化瀏覽器、減少動態時不跑。
  * 測試：window.__weather = 'rain'｜'cloud'｜'storm'｜'clear' 直接指定，不連網。
  */
@@ -16,31 +16,64 @@
   /*
    * 跟著人在哪裡（版本 589；使用者 2026/12/20「天氣能隨著我在的地區改變嗎？」）：用手機／瀏覽器的定位，第一次會跳出「允許取用位置」。
    * 只取大概的區域（經緯度四捨五入到小數一位，約 10 公里一格），只拿來查天氣：不存進裝置、不同步、不送去別的地方。
-   * 不允許、定位失敗、10 秒等不到，都照舊用新莊。被拒絕過就不再問（瀏覽器自己記著）。
+   * 不允許、定位失敗、等不到，都照舊用新莊（版本 656 起會再試，見下面）。被拒絕過就不再跳出來問（瀏覽器自己記著）。
    */
   let here = null;   // { lat, lon }，只放在記憶體
   let temp = null;   // 現在幾度（版本 600：冷圍圍巾、熱戴草帽）
   let nearMe = false;
-  async function placeNow() {
-    const geo = typeof navigator !== 'undefined' && navigator.geolocation;
-    if (!geo) return null;
+  /*
+   * 版本 656（使用者 2026/12/25「左下角那個怎麼沒跟著我的定位跑，還是顯示新莊」）：
+   *   1. iPhone 跳出「允許取用位置」時，以前 10 秒沒按就當作不允許、記成新莊 30 分鐘 → 問的時候等到 60 秒。
+   *   2. 拿不到位置的結果不再記 30 分鐘：5 分鐘後、或下次打開系統就再試一次（已經允許的不會再跳出來問）。
+   *   3. 字卡寫你在哪一區（例如「板橋區」）：用手機給的位置在這台裝置自己對行政區中心點（app.js DIST_XY），不送出去；
+   *      查天氣照舊只送四捨五入到小數一位的大概區域。北北桃以外寫「你這裡」。
+   *   4. 拿不到位置時左下角多一顆「📍 改用我的位置」，點了重新要一次位置；被擋住就告訴他手機要去哪裡打開。
+   */
+  let area = '';     // 例如「板橋區」：只放在記憶體和這台裝置的天氣快取（只有區名，沒有座標）
+  let why = '';      // 上次沒拿到位置的原因：denied（不允許）｜timeout（等不到）｜fail｜none（這台不支援）
+  const RETRY = 5 * 60 * 1000;
+  async function permState() {
     try {
       if (navigator.permissions && navigator.permissions.query) {
         const st = await navigator.permissions.query({ name: 'geolocation' });
-        if (st && st.state === 'denied') return null;
+        return (st && st.state) || '';
       }
     } catch (e) { /* 有些瀏覽器不給查，就直接問 */ }
-    return new Promise((ok) => {
-      const t = setTimeout(() => ok(null), 10000);
-      try {
-        geo.getCurrentPosition((p) => {
-          clearTimeout(t);
-          const r1 = (x) => Math.round(x * 10) / 10;
-          ok(p && p.coords ? { lat: r1(p.coords.latitude), lon: r1(p.coords.longitude) } : null);
-        }, () => { clearTimeout(t); ok(null); }, { enableHighAccuracy: false, maximumAge: 30 * 60 * 1000, timeout: 9000 });
-      } catch (e) { clearTimeout(t); ok(null); }
+    return '';
+  }
+  function areaOf(lat, lon) {
+    const T = (typeof window !== 'undefined' && window.DistXY) || {};
+    let best = ''; let bd = Infinity;
+    Object.entries(T).forEach(([k, [y, x]]) => {
+      const d = Math.hypot((lat - y) * 111, (lon - x) * 101);   // 公里（台灣這個緯度一度經度約 101 公里）
+      if (d < bd) { bd = d; best = k; }
+    });
+    return best && bd <= 9 ? best.replace(/^(臺北市|新北市|桃園市)/, '') : '';
+  }
+  function placeNow(fromTap) {
+    const geo = typeof navigator !== 'undefined' && navigator.geolocation;
+    if (!geo) { why = 'none'; return Promise.resolve(null); }
+    return (fromTap ? Promise.resolve('') : permState()).then((st) => {
+      if (st === 'denied') { why = 'denied'; return null; }
+      // 還沒決定（會跳出來問）時等他按：60 秒；已經允許的 15 秒
+      const wait = st === 'granted' ? 15000 : 60000;
+      return new Promise((ok) => {
+        const t = setTimeout(() => { why = 'timeout'; ok(null); }, wait);
+        try {
+          geo.getCurrentPosition((p) => {
+            clearTimeout(t);
+            if (!p || !p.coords) { why = 'fail'; ok(null); return; }
+            const r1 = (x) => Math.round(x * 10) / 10;
+            why = '';
+            area = areaOf(p.coords.latitude, p.coords.longitude);
+            ok({ lat: r1(p.coords.latitude), lon: r1(p.coords.longitude) });
+          }, (e) => { clearTimeout(t); why = e && e.code === 1 ? 'denied' : e && e.code === 3 ? 'timeout' : 'fail'; ok(null); },
+          { enableHighAccuracy: false, maximumAge: 10 * 60 * 1000, timeout: 20000 });
+        } catch (e) { clearTimeout(t); why = 'fail'; ok(null); }
+      });
     });
   }
+  const where = () => (nearMe ? (area || '你這裡') : '新莊');
   const AUTO = typeof navigator !== 'undefined' && navigator.webdriver && !window.__forceMotion;
 
   // WMO 天氣代碼 → 我們的四種
@@ -60,11 +93,13 @@
 
   async function fetchNow() {
     const c = read();
-    if (c && Date.now() - c.at < TTL) { nearMe = !!c.near; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
+    if (c && Date.now() - c.at < (c.near ? TTL : RETRY)) { nearMe = !!c.near; area = (c.near && c.area) || ''; why = c.why || ''; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
     if (typeof navigator !== 'undefined' && navigator.webdriver) return c ? c.kind : 'clear';   // 自動化瀏覽器（測試）一律不連網
     try {
+      area = '';
       here = (await placeNow()) || null;
       nearMe = !!here;
+      if (!here) area = '';
       const ctl = typeof AbortController === 'function' ? new AbortController() : null;
       const t = setTimeout(() => ctl && ctl.abort(), 8000);
       const r = await fetch(urlOf(here ? here.lat : LAT, here ? here.lon : LON), { signal: ctl ? ctl.signal : undefined, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -74,10 +109,10 @@
       const cur = j && j.current ? j.current : {};
       const kind = kindOf(cur.weather_code, cur.precipitation);
       temp = Number.isFinite(Number(cur.temperature_2m)) && cur.temperature_2m !== null ? Math.round(Number(cur.temperature_2m)) : null;
-      save({ at: Date.now(), kind, near: nearMe, temp });   // 只記天氣和「是不是用定位查的」，不記位置
+      save({ at: Date.now(), kind, near: nearMe, temp, area: nearMe ? area : '', why: nearMe ? '' : why });   // 只記天氣、「是不是用定位查的」和區名，不記座標
       return kind;
     } catch (e) {
-      save({ at: Date.now(), kind: c ? c.kind : 'clear' });   // 失敗也等 30 分鐘再試，不要一直打
+      save({ at: Date.now(), kind: c ? c.kind : 'clear', why });   // 失敗也等一下再試（沒定位 5 分鐘），不要一直打
       return c ? c.kind : 'clear';
     }
   }
@@ -108,7 +143,7 @@
     layer(kind || 'clear');
     const m = document.querySelector('#mascot');
     tell(kind || 'clear', feel, tc);
-    if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（${nearMe ? '你這裡' : '新莊'}現在${LABEL[kind]}${Number.isFinite(tc) ? ` ${tc} 度` : ''}）` : Number.isFinite(tc) && feel ? `（${nearMe ? '你這裡' : '新莊'}現在 ${tc} 度）` : '');
+    if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（${where()}現在${LABEL[kind]}${Number.isFinite(tc) ? ` ${tc} 度` : ''}）` : Number.isFinite(tc) && feel ? `（${where()}現在 ${tc} 度）` : '');
   }
 
   /*
@@ -127,7 +162,45 @@
     const say = band === 'cold' ? (wet ? '又冷又下雨，傘撐好、圍巾圍上' : '有點涼，吉祥物圍上圍巾了')
       : band === 'hot' ? (wet ? '又熱又下雨，出門帶傘' : '好熱，吉祥物戴上草帽了')
         : kind === 'rain' ? '下雨了，吉祥物撐傘陪你打' : kind === 'storm' ? '打雷了，外出拜訪小心' : '陰陰的，適合坐著多打幾通';
-    setTimeout(() => window.Cinema.lowerThird(`${nearMe ? '你這裡' : '新莊'}・${LABEL[kind]}${Number.isFinite(t) ? `・${t}°C` : ''}`, say), first ? 2600 : 0);
+    setTimeout(() => window.Cinema.lowerThird(`${where()}・${LABEL[kind]}${Number.isFinite(t) ? `・${t}°C` : ''}`, say), first ? 2600 : 0);
+  }
+
+  /*
+   * 版本 656：拿不到位置時左下角的「📍 改用我的位置」（字卡走了之後出現，12 秒後自己收；一次打開只出現一次）。
+   * 點了直接跟手機要位置（iPhone 要從點按才肯問）；拿到就重查天氣、字卡寫你在的區；被擋住就說要去手機哪裡打開。
+   */
+  let offered = false;
+  const AUTO_B = () => typeof navigator !== 'undefined' && navigator.webdriver && !window.__forceMotion;
+  function offer() {
+    if (offered || nearMe || why === 'none' || AUTO_B() || !document.body) return;
+    offered = true;
+    setTimeout(() => {
+      if (nearMe || document.querySelector('.wx-here')) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'wx-here';
+      b.textContent = why === 'denied' ? '📍 天氣用的是新莊・點這裡看怎麼開定位' : '📍 天氣用的是新莊・點這裡改用我的位置';
+      b.addEventListener('click', () => { b.remove(); askHere(); });
+      document.body.append(b);
+      setTimeout(() => b.remove(), 12000);
+    }, 7400);
+  }
+  const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function help(msg) {
+    const old = document.querySelector('.wx-help'); if (old) old.remove();
+    const d = document.createElement('div'); d.className = 'wx-help'; d.setAttribute('role', 'dialog');
+    const p = document.createElement('p'); p.textContent = msg;
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '知道了'; x.addEventListener('click', () => d.remove());
+    d.append(p, x); document.body.append(d);
+  }
+  const HOW = () => (isIOS()
+    ? '手機沒讓系統拿位置。到 iPhone 的「設定」→「隱私權與安全性」→「定位服務」：最上面要打開，往下點「Safari 網站」選「使用 App 期間」。再到「設定」→「App」→「Safari」→「位置」選「詢問」或「允許」（舊版 iPhone 是「設定」→「Safari」→「位置」）。改好把系統整個關掉重開，跳出來問的時候按「允許」。'
+    : '瀏覽器沒讓系統拿位置。點網址列左邊的小圖示 →「位置」改成「允許」，再重新整理。電腦的話也要在 Windows「設定」→「隱私權與安全性」→「位置」打開。');
+  async function askHere() {
+    const p = await placeNow(true);
+    if (!p) { help(why === 'denied' ? HOW() : '等不到手機給的位置（室內收訊差時常這樣），過一下再點一次，或走到窗邊試試。'); return; }
+    try { localStorage.removeItem(KEY); } catch (e) { /* 無痕 */ }
+    told = '';
+    await refresh();
   }
 
   let busy = false;
@@ -137,6 +210,7 @@
     try {
       const forced = window.__weather;
       apply(forced !== undefined ? forced : await fetchNow());
+      if (forced === undefined) offer();
     } finally { busy = false; }
   }
 
@@ -208,5 +282,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
-  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel };
+  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where };
 })();
