@@ -10,7 +10,7 @@ const mk=(id,company,taxId,owner)=>({id,source:'A.csv',company,aliases:[],taxId,
  let bad=0; const chk=(ok,m)=>{ if(!ok)bad++; console.log(`${ok?'PASS':'FAIL'} ${m}`); };
  const br=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
  const ctx=await br.newContext({viewport:{width:1300,height:1000}});
- await ctx.addInitScript(()=>{try{localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('hide-dealing','0');}catch(e){}});
+ await ctx.addInitScript(()=>{try{localStorage.setItem('registry-auto','0'); localStorage.setItem('detail-more-open','1'); localStorage.setItem('dealing-fold-open','1'); /* 版本 664：公司資料、往來情形預設收著，這支測的在裡面，先記成展開 */ localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('hide-dealing','0');}catch(e){}});
  await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
  await ctx.route('https://data.gcis.nat.gov.tw/**',r=>r.abort('failed'));   // 瀏覽器直接打官方會被 CORS 擋
  let asked='';

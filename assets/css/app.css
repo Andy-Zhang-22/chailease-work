@@ -288,6 +288,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .card-next.is-overdue { color: var(--danger); font-weight: 600; }
 /* 詳細頁「更多資料」 */
 details.detail-more > summary { cursor: pointer; list-style: none; }
+/* 版本 664：往來情形也收成一行，樣子跟公司資料一樣 */
+details.dealing-fold > summary { cursor: pointer; list-style: none; }
+details.dealing-fold > summary::-webkit-details-marker { display: none; }
+details.dealing-fold > summary h3 { display: inline; }
+details.dealing-fold > summary::before { content: '▸ '; color: var(--muted); }
+details.dealing-fold[open] > summary::before { content: '▾ '; }
+details.detail-more > .group-section, details.detail-more > .phone-search { margin-top: 10px; }
 details.detail-more > summary::-webkit-details-marker { display: none; }
 details.detail-more > summary h3 { display: inline; }
 details.detail-more > summary::before { content: '▸ '; color: var(--muted); }

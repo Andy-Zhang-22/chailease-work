@@ -29,7 +29,7 @@ const SEED=[mk('1','禾泰精密工業有限公司','28451237'), mk('2','昱昌�
  await ctx.route('**/leads/chattel/ntpc.csv*',r=>r.fulfill({status:200,contentType:'text/csv',body:CSV}));
  const pg=await ctx.newPage({viewport:{width:1300,height:1100}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
  await pg.goto('http://localhost:9488/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
- await pg.evaluate(async(r)=>{ await window.Store.saveRecords(r); localStorage.setItem('registry-auto','0'); localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); },SEED);
+ await pg.evaluate(async(r)=>{ await window.Store.saveRecords(r); localStorage.setItem('registry-auto','0'); localStorage.setItem('detail-more-open','1'); localStorage.setItem('dealing-fold-open','1'); /* 版本 664：公司資料、往來情形預設收著，這支測的在裡面，先記成展開 */ localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); },SEED);
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(1200);
  await pg.click('.tab[data-tab="all"]'); await pg.waitForTimeout(300);
  const c1=pg.locator('#paneList .card:has-text("禾泰")');
@@ -63,9 +63,9 @@ const SEED=[mk('1','禾泰精密工業有限公司','28451237'), mk('2','昱昌�
  chk((await rowTxt('#drawerBody .detail-chattel tr.chattel-line')).length===1, '再按收回去');
  const xs=await pg.$$eval('#drawerBody .detail-chattel tr.chattel-line',(trs)=>{ trs.forEach((t)=>{t.hidden=false;}); const x=(i)=>[...new Set(trs.map((t)=>Math.round(t.cells[i].getBoundingClientRect().left)))].length; const rr=[...new Set(trs.map((t)=>Math.round(t.cells[2].getBoundingClientRect().right)))].length; return [x(1),x(3),rr]; });
  chk(JSON.stringify(xs)==='[1,1,1]', `每一欄上下對齊（年月、到期的左邊、金額的右邊各只有一個位置）：${JSON.stringify(xs)}`);
- const order=await pg.evaluate(()=>[...document.querySelectorAll('#drawerBody > dl.detail-grid > dt')].map(x=>x.textContent.trim()));
+ const order=await pg.evaluate(()=>[...document.querySelectorAll('#drawerBody > details.detail-more > dl.detail-grid:not(.detail-more-grid) > dt')].map(x=>x.textContent.trim()));
  chk(order.indexOf('最近異動日期')>=0 && order.indexOf('動產擔保')===order.indexOf('最近異動日期')+1 && order.indexOf('下次聯絡')===order.indexOf('動產擔保')+1, `直接顯示，在最近異動日期後面、下次聯絡前面：${order.join('、')}`);
- chk(await pg.locator('#drawerBody details.detail-more .detail-chattel').count()===0, '不收在「更多資料」裡');
+ chk(await pg.locator('#drawerBody details.detail-more .detail-more-grid .detail-chattel').count()===0, '不收在後半「更多資料」那張表裡（版本 664 起兩張表都在公司資料裡）');
  chk(order[0]==='統一編號', `統編在最上面（使用者：「幫我把統編移到上面」）：${order.join('、')}`);
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
  await pg.locator('#paneList .card:has-text("沒動保") .card-name').click(); await pg.waitForSelector('#drawerBody h2'); await pg.waitForTimeout(300);

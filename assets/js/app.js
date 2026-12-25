@@ -3168,6 +3168,9 @@
    * 能不能做（版本 664，assets/js/fit.js）：規則在會同步的設定 fit-rules（使用者的雲端硬碟，不放公開的 repo），這裡只把名單上看得到的事實交給它判斷。
    * 看得到的：資本額、自己填的營業額、中租往來與那句話、警示籤（拒絕往來、欠薪、重大欠稅…）、同老闆幾家。只是提醒，不改狀態、日期、排序。
    */
+  // 詳細頁收著的區塊（版本 664）：點開過就記在這台裝置，下一家也是開的；再收起來就都收著
+  const foldOpen = (key) => { try { return localStorage.getItem(key) === '1'; } catch (e) { return false; } };
+  const foldSave = (key, open) => { try { localStorage.setItem(key, open ? '1' : '0'); } catch (e) { /* 無痕模式 */ } };
   const fitOf = (r) => {
     if (!window.Fit || !window.Fit.ready() || !r) return null;
     return window.Fit.of({
@@ -9296,10 +9299,18 @@
     }
     if (r.mobileSource && r.phones.length) body.append(el('p', { className: 'muted phone-source', textContent: `📱 手機來自${r.mobileSource.name}（公開登記）` }));
     if (!r.phones.length && !r.blocked) body.append(phoneFinder(r));
-    else body.append(phoneSearchRow(r, { detail: true }));   // 卡片上拿掉的 Google／地圖／104／1111 在這裡
+    /*
+     * 詳細頁重排（版本 664；使用者 2026/12/25「我這樣詳細頁好像會有點多東西」「你看能不能調整一下」，看了對照圖選「照調整後這樣排」）：
+     * 打電話時用的留在上面——電話、能不能做、被拒絕時、記錄這通電話；
+     * 查資料用的收進底下一行「公司資料」（點了才展開）：統編地址那張表、更多資料、還沒連結時的同老闆、Google／地圖／104／1111。往來情形也收成一行。功能都在。
+     */
+    const lateSearch = (!r.phones.length && !r.blocked) ? null : phoneSearchRow(r, { detail: true });   // 卡片上拿掉的 Google／地圖／104／1111
+    const logSlot = el('div', { hidden: true });   // 記錄這通電話做好後放回這個位置
+    body.append(logSlot);
 
     // 同一老闆的公司
     const members = groupMembers(r);
+    let lateGroup = null;
     {
       const sec = el('div', { className: 'detail-section group-section' });
       const head = el('div', { className: 'group-head' }, [el('h3', { textContent: `同一老闆的公司${members.length ? `（${members.length + 1} 家）` : ''}` })]);
@@ -9321,7 +9332,7 @@
       } else {
         sec.append(el('p', { className: 'muted', textContent: '這家還沒連結其他公司。' }));
       }
-      body.append(sec);
+      if (members.length) body.append(sec); else lateGroup = sec;   // 有連結的照舊放上面（打哪一家都是同一個老闆），沒連結的收進公司資料
     }
 
     const dl = el('dl', { className: 'detail-grid' });
@@ -9534,13 +9545,14 @@
         more.append(node, ...dds);
       });
       if (r.source) more.append(el('dt', { textContent: '名單來源' }), el('dd', { textContent: r.source.replace(/\.pdf$/i, '') }));
-      body.append(dl);
-      if (more.childElementCount) {
-        // 預設展開（版本 314）：收著的時候每次都要先點開才看得到
-        const det = el('details', { className: 'detail-section detail-more', open: true });
-        det.append(el('summary', {}, [el('h3', { textContent: '更多資料（統編、產業、變更登記…）' })]), more);
-        body.append(det);
-      }
+      // 版本 664：整張資料表收成一行「公司資料」，預設收著（版本 314 是只收後半、預設展開）
+      const det = el('details', { className: 'detail-section detail-more', open: foldOpen('detail-more-open') });
+      det.addEventListener('toggle', () => foldSave('detail-more-open', det.open));
+      det.append(el('summary', {}, [el('h3', { textContent: '公司資料（統編、地址、同老闆、變更登記…）' })]), dl);
+      if (more.childElementCount) det.append(more);
+      if (lateGroup) det.append(lateGroup);
+      if (lateSearch) det.append(lateSearch);
+      body.append(det);
     }
     {
       const near = nearbySection(r);
@@ -10180,7 +10192,7 @@
       form.append(el('p', { className: 'muted apply-group', textContent: `這通電話同老闆的 ${members.length} 家（${members.map((m) => m.company).join('、')}）也會一起看到，日期與狀態一起連動。` }));
     }
     section.append(form);
-    body.append(section);
+    logSlot.replaceWith(section);
     const logSec = section; const logMemo = memo;
 
     // 回撥提醒放在記通話的下面、往來情形的上面：掛了電話先記錄、再設提醒
@@ -10188,7 +10200,9 @@
 
     // 往來情形：先講二分法的結論，再列往來對象當佐證
     {
-      const sec = el('div', { className: 'detail-section' }, [el('h3', { textContent: '往來情形' })]);
+      // 版本 664：收成一行（標題旁邊直接寫有沒有往來），點了才展開成交日、營業額、怎麼來的
+      const sec = el('details', { className: 'detail-section dealing-fold', open: foldOpen('dealing-fold-open') }, [el('summary', {}, [el('h3', { textContent: `往來情形：${window.Normalize.DEALING_LABEL[r.dealingKind]}` })])]);
+      sec.addEventListener('toggle', () => foldSave('dealing-fold-open', sec.open));
       sec.append(el('p', { className: `dealing-verdict dealing-${r.dealingKind}` }, [
         el('strong', { textContent: window.Normalize.DEALING_LABEL[r.dealingKind] }),
         el('span', { className: 'muted', textContent: r.dealingKind === 'active'

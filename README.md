@@ -8803,4 +8803,5 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 - **詳細頁小卡**：電話下面一行（結論＋一句原因或大概額度），點了才展開條件、拜訪要問的。
 - 只是提醒：不改洽談狀態、下次聯絡日、排序、每日新名單。
 - 寫設定：`drive-list.yml` 多 `kind=fit`（`feed-drive.mjs --fit-rules`），整份換掉、只印條數；檔案是 `{ clear: true }` 就清掉。
-- 測試：`tests/fit.test.js`、`tests/e2e/test-fit.js`（都用假規則）。
+- **詳細頁重排**（使用者同日：「你看能不能調整一下」，看了現在與調整後的對照圖選「照調整後這樣排」）：打電話用的留在上面——電話、能不能做、被拒絕時、記錄這通電話；查資料用的收進一行「公司資料」（統編地址那張表、後半的更多資料、還沒連結時的同老闆、Google／地圖／104／1111），往來情形也收成一行（標題直接寫有沒有往來）。功能都在；點開過就記在這台裝置（`detail-more-open`、`dealing-fold-open`），下一家也是開的。同老闆已經有連結的照舊放上面。版本 314 的「更多資料預設展開」由這個取代。
+- 測試：`tests/fit.test.js`、`tests/e2e/test-fit.js`（都用假規則，含重排的順序與記住展開）；測的東西在公司資料／往來情形裡的七支（calendar、chattel-link、copy-dot、foreign-corps、owner-companies、recurring、referral-long）先記成展開，其中兩支的選取器跟著改。

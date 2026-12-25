@@ -17,7 +17,7 @@ const G0V={
  let bad=0; const chk=(ok,m)=>{ if(!ok)bad++; console.log(`${ok?'PASS':'FAIL'} ${m}`); };
  const br=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
  const ctx=await br.newContext({viewport:{width:1300,height:1000}});
- await ctx.addInitScript(()=>{try{localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('hide-dealing','0'); if(!localStorage.getItem('registry-auto')) localStorage.setItem('registry-auto','0');}catch(e){}});
+ await ctx.addInitScript(()=>{try{localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0'); localStorage.setItem('hide-dealing','0'); if(!localStorage.getItem('registry-auto')) localStorage.setItem('registry-auto','0'); localStorage.setItem('detail-more-open','1'); localStorage.setItem('dealing-fold-open','1'); /* 版本 664：公司資料、往來情形預設收著，這支測的在裡面，先記成展開 */}catch(e){}});
  await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
  let calls=[];
  await ctx.route('https://company.g0v.ronny.tw/**',r=>{ const id=r.request().url().split('/').pop(); calls.push(id); const d=G0V[id];
@@ -37,7 +37,7 @@ const G0V={
  const again=await pg.evaluate(()=>window.refreshCorps(['1']));
  chk(JSON.stringify(again)==='{}' && calls.length===2, `90 天內不重查：${calls.length} 次`);
  await pg.locator('#cards .card:has-text("境外控股有限公司") .card-name').click(); await pg.waitForSelector('#drawerBody h2'); await pg.waitForTimeout(300);
- const order=await pg.evaluate(()=>[...document.querySelectorAll('#drawerBody > dl.detail-grid > dt')].map(x=>x.textContent.trim()));
+ const order=await pg.evaluate(()=>[...document.querySelectorAll('#drawerBody > details.detail-more > dl.detail-grid:not(.detail-more-grid) > dt')].map(x=>x.textContent.trim()));
  chk(order.indexOf('境外法人股東')===order.indexOf('負責人')+1, `詳細頁負責人下面直接顯示：${order.join('、')}`);
  chk(/🌏 薩摩亞商宏遠投資有限公司/.test(await pg.textContent('#drawerBody dl.detail-grid')), '寫出法人名稱');
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
