@@ -1422,6 +1422,7 @@
     ]);
     c.setAttribute('aria-expanded', String(visitGoalOpen));
     bar.append(a, b2, c);
+    try { if (window.Street3D) window.Street3D.attach(bar); } catch (e) { console.error('3D 大道', e); }   // 版本 637 試作
     try { renderMascot(); } catch (e) { console.error('吉祥物', e); }
     // 版本 576：天色、太陽高度、連續紀錄火焰（每天的通數＝不是備註的紀錄則數）
     try {
