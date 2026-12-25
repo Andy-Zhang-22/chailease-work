@@ -78,6 +78,9 @@ body:has(.drawer:not([hidden])) .photo-dock { display: none; }
   .pd-pic .pd-glass { inset: 9px; }
   .pd-hide { right: 6px; bottom: -26px; padding: 2px 10px; }
   .photo-dock.is-off { top: auto; bottom: 150px; transform: none; }
+  /* 右邊留位子給相框，不擋名單 */
+  body:has(#photoDock:not(.is-off)) .layout { padding-right: 186px; }
+  body:has(.drawer:not([hidden])) .layout { padding-right: 0; }
 }
 @media (max-width: 1099px) {
   .photo-dock { right: 10px; bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }

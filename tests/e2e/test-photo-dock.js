@@ -27,7 +27,7 @@ async function addPhotos(pg, n) {
     await addPhotos(pg, 3);
     await pg.waitForSelector('#photoDock .pd-pic img');
     const box = await pg.evaluate(() => { const r = document.querySelector('#photoDock .pd-pic').getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, pos: getComputedStyle(document.getElementById('photoDock')).position }; });
-    if (vp.name === '電腦') chk(box.pos === 'fixed' && box.r > vp.width - 40 && box.h > box.w * 1.2, `電腦：右邊固定直幅 ${JSON.stringify(box)}`);
+    if (vp.name === '電腦') { const cr = await pg.evaluate(() => Math.max(...[...document.querySelectorAll('#cards .card')].map((c) => c.getBoundingClientRect().right))); chk(box.pos === 'fixed' && box.r > vp.width - 40 && box.h > box.w * 1.2 && cr < box.l, `電腦：右邊固定直幅、不擋名單 ${JSON.stringify(box)} 名單右緣 ${cr}`); }
     else chk(box.pos === 'fixed' && Math.abs(box.w - box.h) < 2 && box.w < 80 && box.b > vp.height - 260, `手機：右下角小圓框 ${JSON.stringify(box)}`);
     // 捲動後還在
     await pg.mouse.wheel(0, 600); await pg.waitForTimeout(200);
