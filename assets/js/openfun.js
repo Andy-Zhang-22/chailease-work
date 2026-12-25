@@ -58,6 +58,12 @@
     const grade = from < GRADE_A && to >= GRADE_A ? '甲等' : from < GRADE_B_OLD && to >= GRADE_B ? '乙等' : '';
     return grade ? { grade, at: ch.capAt || ch.upAt || '', from, to } : null;
   }
+  /*
+   * 有營造牌（版本 663；使用者 12/25：一般組不能做有甲、乙、丙營造牌的公司，除非客戶另有一家沒有營造牌的公司 →「好啊」排最後並標出來）。
+   * 營造業的名冊程式連不到（同上），改看商工登記的所營事業：有 E101011 綜合營造業的才算（甲、乙、丙等登記的都是這一項；是許可業務，
+   * 拿到營造業許可才登記得上去）。每月查變更歷程時順便記在 leads/changes 的 bd。不看公司名稱、不看稅籍行業；專業營造業、土木包工業不算。
+   */
+  const builderOf = (taxId) => !!pick(data.ch && data.ch.bd, clean(taxId));
   const qian = (yuan) => Math.round(yuan / 1000).toLocaleString('en-US');
   /** 「營造廠可能升等（增資到甲等門檻・2026/9・12,000 → 22,500 仟）」 */
   function gradeLabelsOf(taxId, name) {
@@ -94,5 +100,5 @@
   }
   const info = () => ({ of: data.of ? { at: data.of.generatedAt, counts: data.of.counts || {} } : null, ch: data.ch ? { at: data.ch.generatedAt, counts: data.ch.counts || {} } : null });
   const _set = (of, ch) => { data.of = of || null; data.ch = ch || null; loading = null; };   // 測試用
-  global.OpenFun = { ensureData, lookup, labelsOf, gradeUpOf, gradeLabelsOf, eventsOf, info, _set };
+  global.OpenFun = { ensureData, lookup, labelsOf, builderOf, gradeUpOf, gradeLabelsOf, eventsOf, info, _set };
 })(window);

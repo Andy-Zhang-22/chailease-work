@@ -2561,6 +2561,9 @@
     out.foreignCorps = (mine && mine.corps && mine.corps.foreign) || [];
     out.havenCorps = (mine && mine.corps && mine.corps.haven) || [];
     out.corpsAt = (mine && mine.corps && mine.corps.at) || 0;
+    // 版本 663：有營造牌（所營事業有綜合營造業）——每月查好的那份，或這家自己查董監事時看到的；只標出來，不改狀態、排序、下次聯絡日
+    out.corpsBd = mine && mine.corps && mine.corps.bd != null ? Number(mine.corps.bd) : null;
+    out.builder = out.corpsBd === 1 || builderTax(out.taxId);
     // 版本 565：自己從找名單加入的公司，母公司是上市櫃／成立 12 年以上的提醒 { kind: 'listed'｜'old', name, year }
     out.parentHint = (mine && mine.corps && mine.corps.parent && /^(listed|old)$/.test(String(mine.corps.parent.kind || ''))) ? mine.corps.parent : null;
     // 電話是從 Google 地圖找來的話，詳細頁要標明來源
@@ -5398,7 +5401,23 @@
   window.webUnfound = webUnfound;   // 測試用
   // 版本 554：母公司是大企業／老公司的，就算晚上查得到也排在所有人後面（不然查得到的先挑會把它又挑回來）
   const PARENT_AGE_OLD = 12;   // 版本 559：母公司成立幾年以上算「老公司」（跟 Rules.AGE_OLD 的 15 年分開）
-  const parentLater = (why) => Number(/^母公司/.test(String(why || '')));
+  /*
+   * 有營造牌的排最後並標出來（版本 663；使用者 12/25 講中租企金的組別分工：「一般組…只有兩種不能服務——有專業營造牌的公司（甲、乙、丙級營造公司），
+   * 但同集團／同老闆有其他非營造牌的公司就能服務」，問要不要排到最後並標出來，由他決定要不要打 →「好啊」）。
+   * 怎麼知道有營造牌：商工登記的所營事業有 E101011 綜合營造業（甲、乙、丙等登記的都是這一項；是許可業務，拿到營造業許可才登記得上去）——
+   *   1. 登記清冊那一頁的資料本身帶營業項目；2. 每月查變更歷程時順便記（OpenFun.builderOf，leads/changes 的 bd）；
+   *   3. 後台挑完、匯入前查董監事的同一次查詢（Registry.corpHolders 的 builder）；4. 名單上的公司 90 天查一次董監事時順便記（corps.bd）。
+   * 不看公司名稱、不看稅籍行業（猜的不標）；專業營造業（E103…）、土木包工業（E102011）不算——他講的是甲、乙、丙。
+   * 不剔除、不改狀態、不動下次聯絡日：每日新名單排到所有人後面（跟母公司是大企業同一級），挑到的訪談內容寫「（非必要：有營造牌…）」；
+   * 名單池的卡片、主力名單的卡片與詳細頁標「🚧 有營造牌」。名單池合併頁的順序沒動。
+   */
+  const BUILDER_ITEM_RE = /(^|[^A-Z0-9])E101011(?!\d)/;
+  const BUILDER_LATER = '有營造牌，一般組不能做，除非老闆另有一家沒有營造牌的公司';
+  const BUILDER_BADGE = '🚧 有營造牌';
+  const BUILDER_TITLE = '商工登記的所營事業有「綜合營造業」（甲、乙、丙營造牌）：一般組不能做，除非老闆另有一家沒有營造牌的公司。只是提醒，要不要打你決定。';
+  const builderTax = (tax) => { const t = String(tax || '').replace(/\D/g, ''); return !!(t.length === 8 && window.OpenFun && window.OpenFun.builderOf && window.OpenFun.builderOf(t)); };
+  window.builderMark = { badge: BUILDER_BADGE, title: BUILDER_TITLE };   // mix.js 的卡片用同一組字
+  const parentLater = (why) => Number(/^(母公司|有營造牌)/.test(String(why || '')));
   /*
    * 學使用者手挑的（版本 553；使用者 12/13 看了約訪效率——系統挑的 203 家約到 11 家（5.4%）、他自己從找名單加的 91 家約到 12 家（13.2%）——
    * 顧問會議建議「讓系統照你手挑的挑」「先主推剛做進出口、剛拿到補助，四種沒效的訊號先暫停」→「好」「照你說的做」）：
@@ -5455,6 +5474,7 @@
   const laterWhyOf = (c) => {
     const tax = /^\d{8}$/.test(String(c.key || '')) ? String(c.key) : '';
     const code = String(c.indCode || '');
+    if (c.builder || builderTax(tax)) return BUILDER_LATER;   // 版本 663：有營造牌的排在所有人後面
     if (code ? LOGI_CODE_RE.test(code) : LOGI_IND_RE.test(String(c.industry || ''))) return '運輸倉儲';
     if (LOGI_NAME_RE.test(String(c.name || ''))) return '運輸倉儲';
     if (FOREIGN_CO_RE.test(String(c.name || '').trim())) return '母公司是大企業';
@@ -5483,6 +5503,7 @@
         if (!c) { c = { key: f.key, name: f.name, recs: {}, signals: new Set(), ageRank: f.ageRank, capOk: f.capOk, phone: f.phone, mobile: !!f.mobile, branchRank: f.branchRank, order: idx, industry: '', indRank: 1, sigSrc: {} }; byKey.set(f.key, c); }
         if (c.recs[src.key]) return;   // 動保一家好幾件：留在那一頁排最前面的那件
         c.recs[src.key] = r;
+        if (!c.builder && BUILDER_ITEM_RE.test(String(r['營業項目'] || ''))) c.builder = true;   // 版本 663：登記清冊帶的營業項目有綜合營造業
         f.signals.forEach((x) => { c.signals.add(x); if (!c.sigSrc[x]) c.sigSrc[x] = src.key; });   // sigSrc：這個訊號是哪一份名單給的（版本 460，合併頁照那份的日期排）
         c.ageRank = Math.min(c.ageRank, f.ageRank);
         if (f.capOk) c.capOk = true;
@@ -5514,6 +5535,7 @@
       const lenders = tax && window.Chattel.lenderCountOf ? window.Chattel.lenderCountOf(tax) : 0;
       if (lenders >= 2) c.signals.add(`動保 ${lenders} 家金主`);
       if (tax && window.Exclusion) window.Exclusion.labelsOf(tax).forEach((s) => c.signals.add(s));   // 版本 481：⚠ 拒絕往來廠商、⚠ 欠薪
+      if (tax && builderTax(tax)) c.builder = true;   // 版本 663：有營造牌（不是籤：不進「符合：」、不進訊號篩選，只在卡片標出來、每日新名單排最後）
       // 版本 523（使用者 12/08 要找有 OBU、外幣需求的客戶 →「請做」）：董監事有境外公司（薩摩亞、BVI…）的標「可談外幣」；只是籤，不改排序、不算需求證據
       if (tax && window.Fx) window.Fx.labelsOf(tax).forEach((s) => c.signals.add(s));
       // 版本 535（使用者 12/08「做」）：政府公告提到在創投媒合找資金、拿參展補助、園區核准投資的，標「政府公告（創投媒合 12/08）」；只是籤，不改排序、不算需求證據
@@ -5640,7 +5662,7 @@
     window.mixOldHidden = all.filter(isOld).length;   // 合併頁底下寫「成立 15 年以上的 N 家不列」
     const mineOf = mixMineOf();
     return all.map((c) => ({
-      old: isOld(c), key: c.key, name: c.name, signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {}, found: c.found || null,
+      old: isOld(c), key: c.key, name: c.name, builder: !!c.builder, signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {}, found: c.found || null,
       facts: srcs.filter((x) => c.recs[x.key]).map((x) => ({ key: x.key, tab: x.tab, label: x.label, ...(x.mod().cardFacts ? x.mod().cardFacts(c.recs[x.key]) : { name: c.name }) })),
     }));
   };
@@ -6156,7 +6178,7 @@
       merged = merged.map((c, i) => [c, i]).sort((a, b) => parentLater(a[0].later) - parentLater(b[0].later) || webUnfound(a[0].key) - webUnfound(b[0].key) || Number(!!a[0].later) - Number(!!b[0].later) || a[1] - b[1]).map(([c]) => c);
       bz.forEach((r) => { if (!laterB.get(r) && (/^4[123]/.test(String(r.code || '')) || ENG_NAME_RE.test(String(r.name || '')))) { engN += 1; if (engN > ENG_PER_DAY) laterB.set(r, '工程類今天已滿 3 家'); } });   // 版本 534：商行的工程行一起算
       bz = bz.map((r, i) => [r, i]).sort((a, b) => parentLater(laterB.get(a[0])) - parentLater(laterB.get(b[0])) || webUnfound(bizKey(a[0])) - webUnfound(bizKey(b[0])) || Number(!!laterB.get(a[0])) - Number(!!laterB.get(b[0])) || a[1] - b[1]).map(([r]) => r);
-      const later = { logistics: merged.filter((c) => c.later === '運輸倉儲').length + [...laterB.values()].filter((x) => x === '運輸倉儲').length, group: merged.filter((c) => c.later === '母公司是大企業').length + [...laterB.values()].filter((x) => x === '母公司是大企業').length, person: merged.filter((c) => c.later === '個人／診所名義').length, eng: merged.filter((c) => c.later === '工程類今天已滿 3 家').length + [...laterB.values()].filter((x) => x === '工程類今天已滿 3 家').length, web: merged.filter((c) => c.later === '網路大概查不到').length, oldParent: merged.filter((c) => c.later === '母公司是老公司').length + [...laterB.values()].filter((x) => x === '母公司是老公司').length, groupReg: 0, groupOld: 0 };
+      const later = { logistics: merged.filter((c) => c.later === '運輸倉儲').length + [...laterB.values()].filter((x) => x === '運輸倉儲').length, group: merged.filter((c) => c.later === '母公司是大企業').length + [...laterB.values()].filter((x) => x === '母公司是大企業').length, person: merged.filter((c) => c.later === '個人／診所名義').length, eng: merged.filter((c) => c.later === '工程類今天已滿 3 家').length + [...laterB.values()].filter((x) => x === '工程類今天已滿 3 家').length, web: merged.filter((c) => c.later === '網路大概查不到').length, oldParent: merged.filter((c) => c.later === '母公司是老公司').length + [...laterB.values()].filter((x) => x === '母公司是老公司').length, groupReg: 0, groupOld: 0, builder: merged.filter((c) => c.later === BUILDER_LATER).length + [...laterB.values()].filter((x) => x === BUILDER_LATER).length, builderReg: 0 };
       // 時事優先（版本 458）：對得上時事的最多 perDay 家排到最前面；超過的、又沒有其他需求證據的今天不挑
       const boostMatched = merged.filter((c) => c.topic).length;
       const topicFirst = merged.filter((c) => c.topic).slice(0, boost.perDay);
@@ -6215,7 +6237,8 @@
               const res = await window.Registry.corpHolders(c.key);
               if (res && res.ok) {
                 const ids = (res.ids || []).filter((id) => id !== c.key);
-                if (ids.some((id) => bigGroup && bigGroup.listed.has(id)) || (res.foreign || []).some((n) => !(res.haven || []).includes(n))) hit = '母公司是大企業';
+                if (res.builder) hit = BUILDER_LATER;   // 版本 663：同一次查詢看到所營事業有綜合營造業
+                else if (ids.some((id) => bigGroup && bigGroup.listed.has(id)) || (res.foreign || []).some((n) => !(res.haven || []).includes(n))) hit = '母公司是大企業';
                 else if (ids.length && await oldParent(ids)) hit = '母公司是老公司';
               } else if (res && /連不上|HTTP/.test(String(res.reason || ''))) fails += 1;
             } catch (e) { hit = ''; }
@@ -6227,7 +6250,7 @@
           for (const p of picks) {
             if (p.c.later) continue;
             const h = await hitOf(p.c);
-            if (h) { p.c.later = h; if (h === '母公司是老公司') later.groupOld += 1; else later.groupReg += 1; changed = true; }
+            if (h) { p.c.later = h; if (h === BUILDER_LATER) later.builderReg += 1; else if (h === '母公司是老公司') later.groupOld += 1; else later.groupReg += 1; changed = true; }
           }
           if (!changed) break;
           merged = merged.map((c, i) => [c, i]).sort((a, b) => parentLater(a[0].later) - parentLater(b[0].later) || webUnfound(a[0].key) - webUnfound(b[0].key) || Number(!!a[0].later) - Number(!!b[0].later) || a[1] - b[1]).map(([c]) => c);
@@ -7144,6 +7167,7 @@
       r.blocked ? el('span', { className: 'badge badge-blocked', textContent: `禁止推廣${r.blockedAt ? ` ${regKindDateLabel(r.blockedAt)}` : ''}`, title: r.blockedReason ? `${r.blockedAt ? `${dateLabel(r.blockedAt)}：` : ''}${r.blockedReason}` : '原因未填' }) : '',
       !r.blocked && r.groupBlocked ? el('span', { className: 'badge badge-blocked', textContent: '關係企業禁止推廣', title: `同老闆的「${r.groupBlockedFrom}」標了禁止推廣` }) : '',
       ...(r.risk || []).map((s) => el('span', { className: 'badge badge-risk', textContent: s, title: r.riskTitle })),
+      r.builder ? el('span', { className: 'badge badge-builder', textContent: BUILDER_BADGE, title: BUILDER_TITLE }) : '',
     ].filter(Boolean));
     node.append(top);
     // 公司名底下：Google／地圖／104／1111＋貼電話的框，只給還沒電話的；有電話的這排搬進詳細頁（畫面瘦身）
@@ -9341,6 +9365,7 @@
       ['統一編號', r.taxId, r.taxId], ['負責人', r.owner],
       ['境外法人股東', r.foreignCorps.length ? `🌏 ${r.foreignCorps.join('、')}` : ''],
       ['母公司', r.parentHint ? `${parentHintLabel(r.parentHint)}${r.parentHint.name ? `：${r.parentHint.name}` : ''}` : ''],
+      ['營造牌', r.builder ? '🚧 有營造牌（登記有綜合營造業）：一般組不能做，除非老闆另有一家沒有營造牌的公司' : ''],
       ['KEYMAN', r.keyman ? `${r.keyman}${r.keymanFrom === 'notes' ? `　（${r.keymanInfo.reason}：「${r.keymanInfo.snippet}」）` : r.keymanFrom === 'owner' ? '　（訪談看不出 KEYMAN，先填負責人）' : ''}` : ''],
       ['產業別', r.industry], ['成立年', r.founded],
       ['資本總額', r.capital ? `${kComma(r.capital)} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : ''],
@@ -9372,6 +9397,8 @@
     if (corpsAuto() && corpsStale(r)) {
       refreshCorps([r], 1, { quiet: true }).then((got) => {
         const f = got.get(r.id);
+        // 版本 663：這次查到有營造牌的，直接補一列（不重畫詳細頁）
+        if (dl.isConnected) { const now = allViews().find((x) => x.id === r.id); if (now && now.builder && ![...dl.children].some((n) => n.tagName === 'DT' && n.textContent.trim() === '營造牌')) { const o = [...dl.children].find((n) => n.tagName === 'DT' && n.textContent.trim() === '負責人'); const pr = [el('dt', { textContent: '營造牌' }), el('dd', { textContent: '🚧 有營造牌（登記有綜合營造業）：一般組不能做，除非老闆另有一家沒有營造牌的公司' })]; if (o && o.nextElementSibling) o.nextElementSibling.after(...pr); else dl.prepend(...pr); } }
         if (dl.isConnected) { const now = allViews().find((x) => x.id === r.id); if (now && now.parentHint && ![...dl.children].some((n) => n.tagName === 'DT' && n.textContent.trim() === '母公司')) { const o = [...dl.children].find((n) => n.tagName === 'DT' && n.textContent.trim() === '負責人'); const pr = [el('dt', { textContent: '母公司' }), el('dd', { textContent: `${parentHintLabel(now.parentHint)}${now.parentHint.name ? `：${now.parentHint.name}` : ''}` })]; if (o && o.nextElementSibling) o.nextElementSibling.after(...pr); else dl.prepend(...pr); } }
         if (!f || !f.length || !dl.isConnected) return;
         const owner = [...dl.children].find((n) => n.tagName === 'DT' && n.textContent.trim() === '負責人');
@@ -11378,21 +11405,24 @@ export default {
     corpsBusy = true;
     return refreshCorps(list, 5).catch(() => {}).finally(() => { corpsBusy = false; });
   }
-  const corpsStale = (v) => /^\d{8}$/.test(String(v.taxId || '').replace(/\D/g, '')) && Date.now() - (v.corpsAt || 0) > CORPS_TTL;
+  // 版本 663：以前查過、但那時還沒看營造牌的（corpsBd 沒記）也算要重查——每天補 60 家，名稱像營造、工程的先
+  const corpsStale = (v) => /^\d{8}$/.test(String(v.taxId || '').replace(/\D/g, '')) && (Date.now() - (v.corpsAt || 0) > CORPS_TTL || v.corpsBd == null);
+  const BUILDER_FIRST_RE = /營造|建設|土木|工程/;
   let corpsBusy = false;
   // 跟「商工登記自動更新」同一個開關：關掉就不自動查（測試也靠這個不去打外面的網站）
   const corpsAuto = () => registryPref('registry-auto') !== '0';
   async function refreshCorps(list, cap = 60, { quiet = false } = {}) {
     const got = new Map();
     if (!window.Registry || !window.Registry.corpHolders) return got;
-    const todo = list.filter(corpsStale).slice(0, cap);
+    const todo = list.filter(corpsStale).map((v, i) => [v, i]).sort((a, b) => Number(BUILDER_FIRST_RE.test(String(b[0].company || ''))) - Number(BUILDER_FIRST_RE.test(String(a[0].company || ''))) || a[1] - b[1]).map(([v]) => v).slice(0, cap);
     let saved = 0; let hinted = false;
     for (const v of todo) {
       const res = await window.Registry.corpHolders(v.taxId);
       // 連不上的不記，下次再查；查得到（或確定查不到這家）的記下時間，90 天內不重查
       if (res.ok || res.reason === '查不到這家' || /^HTTP 404/.test(res.reason || '')) {
-        const corps = { at: Date.now(), foreign: res.foreign || [], haven: res.haven || [], n: (res.corps || []).length };
-        if (res.ok && selfAdded(v)) { const ph = await parentHintOf(v, res); if (ph) { corps.parent = ph; hinted = true; } }
+        const corps = { at: Date.now(), foreign: res.foreign || [], haven: res.haven || [], n: (res.corps || []).length, bd: res.ok && res.builder ? 1 : 0 };
+        if (corps.bd !== (v.builder ? 1 : 0)) hinted = true;   // 版本 663：營造牌的標記有變就重畫一次
+        if (res.ok && selfAdded(v)) { const ph = await parentHintOf(v, res); if (ph) { corps.parent = ph; hinted = true; } else if (v.parentHint) corps.parent = v.parentHint; }
         try { await saveState(v.id, { corps }); saved += 1; got.set(v.id, corps.foreign); } catch (e) { /* 存不進去下次再查 */ }
       }
       if (todo.length > 1) await new Promise((r) => setTimeout(r, 250));

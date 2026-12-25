@@ -843,6 +843,8 @@ body.has-registry-bar .update-bar { bottom: 60px; }
 /* 版本 562：工程款訴訟，中性的參考籤 */
 .badge-suit { background: var(--surface); color: var(--text); border: 1px dashed var(--border); }
 .badge-risk { border-color: var(--danger); color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
+/* 版本 663：有營造牌（一般組不能做）——跟 ⚠ 同一種提醒的樣子，用琥珀色分開 */
+.badge-builder { border-color: #b7791f; color: #8a5a12; background: color-mix(in srgb, #d69e2e 14%, var(--surface)); }
 .blocked-warning {
   margin: 10px 0; padding: 10px 12px; border-radius: 2px;
   border: 1px solid var(--danger); border-right-width: 4px;

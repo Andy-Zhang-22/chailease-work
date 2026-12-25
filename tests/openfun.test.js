@@ -103,3 +103,23 @@ test('營造廠可能升等：跨過甲等、乙等門檻才標；補足修法�
   assert.deepEqual(OpenFun.labelsOf('88000001', '假甲營造股份有限公司'), ['近兩年增資（1 次，最近 2026/9）', '營造廠可能升等（增資到甲等門檻・2026/9・12,000 → 22,500 仟）']);
   assert.deepEqual(OpenFun.labelsOf('88000001'), ['近兩年增資（1 次，最近 2026/9）']);
 });
+
+// 版本 663：有營造牌＝商工登記的所營事業有 E101011 綜合營造業（甲、乙、丙等）；專業營造業、土木包工業、名稱有營造的不算
+test('有營造牌：所營事業有綜合營造業才算；後台記在 bd，網站用統編查', async () => {
+  const { isBuilder } = await chTool();
+  assert.equal(isBuilder({ 所營事業資料: [['E101011', '綜合營造業'], ['F111090', '建材批發業']] }), true);
+  assert.equal(isBuilder({ 所營事業資料: 'E101011 綜合營造業；F111090 建材批發業' }), true, '字串也收');
+  assert.equal(isBuilder({ 所營事業資料: [['E102011', '土木包工業'], ['E103011', '鋼構工程專業營造業']] }), false, '土木包工業、專業營造業不算');
+  assert.equal(isBuilder({ 公司名稱: '假甲營造有限公司', 所營事業資料: [['E801010', '室內裝潢業']] }), false, '只有名稱像營造廠的不算');
+  assert.equal(isBuilder({ 所營事業資料: [['EE1010110', '別的代碼']] }), false, '代碼要整段一樣');
+  assert.equal(isBuilder({}), false);
+  assert.equal(isBuilder(null), false);
+  const { OpenFun } = loadModules(['exclusion', 'openfun']);
+  OpenFun._set(null, { ch: {}, bd: { 88000001: 1 } });
+  assert.equal(OpenFun.builderOf('88000001'), true);
+  assert.equal(OpenFun.builderOf('88000002'), false);
+  assert.equal(OpenFun.builderOf(''), false);
+  assert.deepEqual(OpenFun.labelsOf('88000001', '假甲營造有限公司'), [], '不是籤：不進訊號');
+  OpenFun._set(null, { ch: {} });
+  assert.equal(OpenFun.builderOf('88000001'), false, '舊資料沒有 bd 也不會壞');
+});

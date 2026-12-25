@@ -864,7 +864,11 @@
     // 版本 565：統編跟名稱配成一對（自己加入的公司要提醒「母公司是誰」）
     const holders = []; const seenH = new Set();
     list.map((x) => x && x['所代表法人']).filter(Array.isArray).forEach((x) => { const hid = String(x[0] || '').replace(/\D/g, ''); if (/^\d{8}$/.test(hid) && !seenH.has(hid)) { seenH.add(hid); holders.push({ id: hid, name: String(x[1] || '').trim() }); } });
-    return { ok: true, corps: names, ids, holders, foreign, haven: foreign.filter((n) => HAVEN_RE.test(n)) };
+    // 版本 663：所營事業有沒有 E101011 綜合營造業（甲、乙、丙營造牌；一般組不能做）。「所營事業資料」是 [[代碼, 名稱], …]
+    let items = '';
+    try { items = d['所營事業資料'] ? (typeof d['所營事業資料'] === 'string' ? d['所營事業資料'] : JSON.stringify(d['所營事業資料'])) : ''; } catch (e) { items = ''; }
+    const builder = /(^|[^A-Z0-9])E101011(?!\d)/.test(items);
+    return { ok: true, corps: names, ids, holders, foreign, haven: foreign.filter((n) => HAVEN_RE.test(n)), builder };
   }
 
   // 版本 554：查一家公司的成立年（每日新名單看「母公司是不是成立 15 年以上的老公司」）。g0v 的核准設立日期是 { year, month, day }，也收字串
