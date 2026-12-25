@@ -1,0 +1,149 @@
+/*
+ * 三格後面的海濱大道：預先精算的高畫質分層圖（版本 649）。
+ *
+ * 使用者 2026/12/25 看 Mac 寬螢幕：「看起來還是很粗糙，照片也是」，並貼一段畫面說明「參考一下」→「只學習」
+ * （學它的前中後景分層、遠處霧氣、滑鼠輕微視差、燈火微閃與光暈、漂浮微塵；主題還是海邊大道、亮底不變）。
+ *
+ * 原本的 3D 大道是每格即時算的，寬螢幕上只算得到約 1.3 倍解析度，棕櫚、大樓也只能做得很簡單。
+ * 這裡改成開發時就用 tools/real-art/pano.js 每個像素 16 個取樣算好的圖（白天／黃昏／夜晚各一套），
+ * 網站只把幾層圖疊起來：天空與海（不重複）→ 海面閃光（兩張交替）→ 地平線的霧 → 沙灘、欄杆、路燈、一排棕櫚（左右無縫重複）
+ * → 路燈的光暈（入夜或點燈時，會微微閃）→ 我的照片看板（原圖直接貼，不經過 3D 縮小）→ 人行道與路 → 兩棵近的大棕櫚（微微擺）→ 微塵。
+ * 滑鼠移動時各層移動的量不一樣（近的多、遠的少）。只動 transform／opacity，捲動中、看不到、詳細頁打開時全部停住。
+ *
+ * street3d.js 的 attach／photo／lights／signs 在這裡有對應；約到拜訪的一鏡到底照舊用即時 3D（只在那幾秒開）。
+ * 自動化瀏覽器預設不開（window.__forceFilm 才開），舊的測試照舊看得到即時 3D。
+ */
+(() => {
+  const AUTO = navigator.webdriver && !window.__forceFilm;
+  const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+  const VER = (() => { const s = document.currentScript && document.currentScript.src; const m = s && s.match(/[?&]v=([^&]+)/); return m ? m[1] : ''; })();
+  const BASE = 'assets/img/real/pano/';
+  const url = (f) => `${BASE}${f}.webp${VER ? `?v=${VER}` : ''}`;
+  const META = { h: 400, backW: 3760, midW: 2104, heroW: 400, horizon: 0.52 };
+  // 時段：照真實時間（16:30～18:30 黃昏、19:00～5:00 夜晚）；__tod 可以指定（0 白天、0.5 黃昏、1 夜晚，跟 street3d 一樣）
+  const tod = () => {
+    if (typeof window.__tod === 'number') return window.__tod >= 0.85 ? 'night' : window.__tod >= 0.35 ? 'dusk' : 'day';
+    const d = new Date(); const hh = d.getHours() + d.getMinutes() / 60;
+    if (hh >= 19 || hh < 5) return 'night'; if (hh >= 16.5) return 'dusk'; return 'day';
+  };
+  let F = null;   // 掛著的那一份
+  const want = () => !AUTO && !!document.body && typeof window.IntersectionObserver === 'function';
+  const el = (cls, kids) => { const e = document.createElement('div'); e.className = cls; (kids || []).forEach((k) => e.append(k)); return e; };
+
+  function build() {
+    const root = el('sfilm street3d'); root.setAttribute('aria-hidden', 'true');
+    const L = {};
+    const layer = (k, depth) => { const e = el(`sf-l sf-${k}`); e.dataset.depth = depth; L[k] = e; root.append(e); return e; };
+    layer('back', 0.15); layer('glint1', 0.15); layer('glint2', 0.15); layer('fog', 0.25); layer('mid', 0.45);
+    const glow = layer('glow', 0.45);
+    const bill = el('sf-bill', [el('sf-post'), el('sf-post r'), el('sf-board', [document.createElement('img'), el('sf-sheen')])]);
+    bill.querySelector('img').alt = ''; bill.querySelector('img').decoding = 'async';
+    L.billWrap = el('sf-l sf-billwrap', [bill]); L.billWrap.dataset.depth = 0.5; root.append(L.billWrap);
+    L.signs = el('sf-l sf-signs'); L.signs.dataset.depth = 0.55; root.append(L.signs);
+    layer('near', 0.8);
+    L.heroes = el('sf-l sf-heroes', [el('sf-hero a'), el('sf-hero b')]); L.heroes.dataset.depth = 0.65; root.append(L.heroes);
+    const dust = el('sf-l sf-dust'); for (let i = 0; i < 14; i += 1) { const s = document.createElement('i'); s.style.setProperty('--x', `${(i * 37 + 11) % 100}%`); s.style.setProperty('--y', `${(i * 53 + 7) % 90}%`); s.style.setProperty('--d', `${9 + (i * 7) % 11}s`); s.style.setProperty('--dl', `${-(i * 1.7)}s`); dust.append(s); }
+    L.dust = dust; dust.dataset.depth = 0.9; root.append(dust);
+    return { root, L, glow, bill, t: '', photo: '', lights: false, signs: '', look: [0, 0], lookT: [0, 0], raf: 0, visible: true };
+  }
+  function paint() {
+    const t = tod();
+    if (F.t === t) return;
+    F.t = t; F.root.dataset.tod = t;
+    ['back', 'mid', 'near', 'glint1', 'glint2'].forEach((k) => { F.L[k].style.backgroundImage = `url("${url(`${t}-${k}`)}")`; });
+    F.root.querySelectorAll('.sf-hero').forEach((h) => { h.style.backgroundImage = `url("${url(`${t}-hero`)}")`; });
+    // 確認圖載得到，載不到就退回即時 3D（或原本的插畫）
+    const im = new Image();
+    im.onload = () => { F.root.classList.add('is-ready'); };
+    im.onerror = () => { fail(); };
+    im.src = url(`${t}-back`);
+  }
+  function fail() {
+    if (!F) return;
+    F.root.remove(); F.dead = true; document.documentElement.classList.remove('has-3d', 'has-film');
+    try { if (window.Street3D && window.Street3D.__live) window.Street3D.__live(F.bar); } catch (e) { /* 沒有就是原本的插畫 */ }
+  }
+  // 中景一段的寬度（像素）＝圖寬 ÷ 圖高 × 現在的高度；路燈的光暈、招牌照這個間距排
+  function fit() {
+    const h = F.root.clientHeight || 150;
+    const p = META.midW / META.h * h;
+    F.root.style.setProperty('--p', `${p}px`);
+    F.root.style.setProperty('--hero', `${META.heroW / META.h * h}px`);
+  }
+  // 滑鼠 → 視差（近的動得多）；手機用傾斜
+  function loop() {
+    F.raf = 0;
+    if (!running()) return;
+    const k = 0.08; F.look[0] += (F.lookT[0] - F.look[0]) * k; F.look[1] += (F.lookT[1] - F.look[1]) * k;
+    const moving = Math.abs(F.lookT[0] - F.look[0]) + Math.abs(F.lookT[1] - F.look[1]) > 0.002;
+    F.root.querySelectorAll('.sf-l').forEach((e) => { const d = +e.dataset.depth || 0; e.style.transform = `translate3d(${(-F.look[0] * 22 * d).toFixed(2)}px,${(F.look[1] * 5 * d).toFixed(2)}px,0)`; });
+    if (moving) F.raf = requestAnimationFrame(loop);
+  }
+  const running = () => F && !F.dead && F.visible && !document.hidden && !document.documentElement.classList.contains('is-still');
+  const kick = () => { if (F && !F.raf && running()) F.raf = requestAnimationFrame(loop); };
+
+  function mount(bar) {
+    if (!bar || !want()) return false;
+    if (F && F.dead) return false;
+    if (!F) {
+      F = build(); F.bar = bar;
+      window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; F.lookT = [(e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * -2]; kick(); }, { passive: true });
+      window.addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; F.lookT = [Math.max(-1, Math.min(1, e.gamma / 25)), 0]; kick(); }, { passive: true });
+      const io = new IntersectionObserver((es) => { es.forEach((x) => { F.visible = x.isIntersecting; F.root.classList.toggle('is-off', !x.isIntersecting); }); });
+      io.observe(F.root);
+      window.addEventListener('resize', () => { if (F && !F.dead) fit(); }, { passive: true });
+      setInterval(() => { if (F && !F.dead && !document.hidden) paint(); }, 60000);
+    }
+    F.bar = bar;
+    if (F.root.parentNode !== bar) bar.prepend(F.root);
+    document.documentElement.classList.add('has-3d', 'has-film');
+    paint(); fit();
+    if (RM) F.root.classList.add('is-calm');
+    return true;
+  }
+  // 我的照片 → 看板（原圖，不經過 3D 縮小）
+  function photo(u) {
+    if (!F) return;
+    const img = F.bill.querySelector('img');
+    F.photo = u || '';
+    F.bill.classList.toggle('is-empty', !u);
+    if (!u) { img.removeAttribute('src'); return; }
+    if (img.getAttribute('src') !== u) { img.classList.add('is-out'); const go = () => { img.src = u; img.classList.remove('is-out'); }; if (img.getAttribute('src')) setTimeout(go, 380); else go(); }
+  }
+  // 本週達標、收工：路燈亮起來（白天也看得到光暈）
+  function lights(on) { if (!F) return; F.lights = !!on; F.root.classList.toggle('is-lit', !!on); }
+  // 今天約到的客戶：路邊立小招牌（最多三家，名字只在這台裝置的畫面上）
+  function signs(names) {
+    if (!F) return;
+    const list = (names || []).filter(Boolean).slice(0, 3).map((x) => String(x).slice(0, 14));
+    const key = list.join('|'); if (key === F.signs) return; F.signs = key;
+    F.L.signs.textContent = '';
+    list.forEach((n, i) => { const s = el(`sf-sign s${i}`); s.append(document.createElement('b')); s.firstChild.textContent = n; F.L.signs.append(s); });
+  }
+  /*
+   * 其他地方的小景（原本是即時 3D 的別的鏡頭）：頁首 sky、詳細頁右上 beach、行事曆上方 cove、名單頁最底下 shore。
+   * 一樣用這套精算好的圖疊起來，不會動、不用算；時段跟三格一樣。
+   */
+  const STILL = { sky: ['back'], beach: ['mid', 'back'], cove: ['mid', 'back'], shore: ['near', 'mid', 'back'] };
+  const stills = new Set();
+  function still(host, name) {
+    if (!want() || !STILL[name] || !host) return false;
+    let v = host.querySelector(':scope > .sf-still');
+    if (!v) { v = document.createElement('div'); v.className = `sf-still street3d-view sf-still-${name}`; v.setAttribute('aria-hidden', 'true'); host.prepend(v); }
+    if (name === 'sky' && !host.querySelector(':scope > .s3d-veil')) { const veil = document.createElement('i'); veil.className = 's3d-veil'; v.after(veil); }
+    v.dataset.name = name; stills.add(v); paintStill(v);
+    host.classList.add('has-view');
+    document.documentElement.classList.add(`has-3d-${name}`);
+    return true;
+  }
+  function paintStill(v) {
+    const t = tod(); if (v.dataset.tod === t) return; v.dataset.tod = t;
+    const ls = STILL[v.dataset.name];
+    v.style.backgroundImage = ls.map((k) => `url("${url(`${t}-${k}`)}")`).join(',');
+    v.style.backgroundSize = ls.map((k) => (k === 'back' ? 'cover' : 'auto 100%')).join(',');
+    v.style.backgroundRepeat = ls.map((k) => (k === 'back' ? 'no-repeat' : 'repeat-x')).join(',');
+    v.style.backgroundPosition = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? '55% 8%' : '55% 50%') : '0 0')).join(',');
+  }
+  setInterval(() => { stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
+  window.StreetFilm = { still, mount, photo, lights, signs, want, refresh: () => { if (F && !F.dead) paint(); stills.forEach(paintStill); }, get on() { return !!F && !F.dead && F.root.isConnected; }, get tod() { return F ? F.t : ''; }, get ready() { return !!F && F.root.classList.contains('is-ready'); } };
+})();

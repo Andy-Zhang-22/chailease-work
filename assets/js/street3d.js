@@ -9,7 +9,7 @@
  * 不用任何函式庫：一支片段著色器（光線求交：地面、海、六棟樓、看板式的棕櫚與超跑），貼圖用 real-data.js 已經有的寫實圖。
  */
 (function () {
-  const AUTO = typeof navigator !== 'undefined' && !!navigator.webdriver && !window.__force3d;
+  const AUTO = typeof navigator !== 'undefined' && !!navigator.webdriver && !window.__force3d && !window.__forceFilm;
   const RM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const D = window.RealData;
   const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
@@ -666,7 +666,15 @@ void main(){
   }
   let tried = false;
   // renderHud 每次清空重畫三格，畫布要放回去（同一張，不重開 WebGL）
+  // 版本 649：三格後面平常是預先精算的高畫質分層圖（street-film.js）；即時 3D 只在約到拜訪的一鏡到底那幾秒開
+  const FILM = () => window.StreetFilm && window.StreetFilm.want() && !window.__force3d;
+  let filmBar = null;
   function attach(bar) {
+    if (!bar) return;
+    if (FILM() && window.StreetFilm.mount(bar)) { filmBar = bar; window.StreetFilm.photo(lastPhoto); if (main && main.cv.classList.contains('is-shot') && main.cv.parentNode !== bar) bar.prepend(main.cv); return; }
+    live(bar);
+  }
+  function live(bar) {
     if (!bar) return;
     if (!main && !tried) { tried = true; main = start(bar, 'street'); }
     if (!main) return;
@@ -675,7 +683,10 @@ void main(){
     main.fit(); main.draw(true); main.kick();
   }
   // 使用者自己選的照片 → 路邊大看板（app.js 畫三格時給；空字串＝拿掉，看板換回夕陽海報）
+  let lastPhoto = '';
   function photo(url) {
+    lastPhoto = url || '';
+    if (filmBar) window.StreetFilm.photo(url || '');
     if (!main || main.dead) return;
     const u = url || '';
     if (u === (main.photoSrc || '')) return;
@@ -705,6 +716,15 @@ void main(){
   }
   // 約到拜訪：三格看得到就馬上演，看不到就等下次回到畫面（90 秒內）
   function shot() {
+    if (filmBar && !RM) {
+      // 平常是分層圖：一鏡到底那幾秒才開即時 3D，蓋在上面、播完淡出拿掉
+      if (!main && !tried) { tried = true; main = start(filmBar, 'street'); if (main) { main.cv.classList.add('is-shot'); if (lastPhoto) { main.photoSrc = ''; photo(lastPhoto); } } }
+      if (!main || main.dead) return false;
+      if (main.cv.parentNode !== filmBar) filmBar.prepend(main.cv);
+      main.fit(); main.cv.classList.add('is-shot');
+      requestAnimationFrame(() => main.cv.classList.add('is-in'));
+      clearTimeout(main.shotOut); main.shotOut = setTimeout(() => { main.cv.classList.remove('is-in'); setTimeout(() => { if (!main.shot) main.cv.remove(); }, 700); }, 7400);
+    }
     if (!main || main.dead || RM) return false;
     main.shot = { asked: performance.now(), t0: null }; main.kick();
     return true;
@@ -714,6 +734,7 @@ void main(){
    * 名字畫在一張 1024×384 的透明圖上，一列一家，著色器照列取。
    */
   function signs(names) {
+    if (filmBar) window.StreetFilm.signs(names);
     if (!main || main.dead) return;
     const list = (names || []).filter(Boolean).slice(0, 3).map((x) => String(x).slice(0, 14));
     const key = list.join('|');
@@ -739,6 +760,7 @@ void main(){
   }
   // 本週拜訪達標／今天收工了 → 整條街點燈（窗全亮、路燈提早亮）
   function lights(on) {
+    if (filmBar) window.StreetFilm.lights(on);
     if (!main || main.dead) return;
     const v = on ? 1 : 0; if (main.lampT === v) return;
     if (!main.seenLamp) main.lamp = v;
@@ -755,6 +777,7 @@ void main(){
   const views = {}; const failed = {};
   function view(host, name) {
     if (!host || !VIEW[name] || name === 'street' || failed[name]) return false;
+    if (FILM() && window.StreetFilm.still && window.StreetFilm.still(host, name)) return true;   // 版本 649：其他鏡頭也用精算好的圖
     let v = views[name];
     if (!v) { v = start(host, name); if (!v) { failed[name] = true; return false; } views[name] = v; }
     if (v.dead) return false;
@@ -763,5 +786,5 @@ void main(){
     v.fit(); v.draw(true); v.kick();
     return true;
   }
-  window.Street3D = { attach, stats, shot, photo, signs, lights, crane, view, views: () => Object.keys(views).filter((k) => !views[k].dead), get lamp() { return main ? main.lampT : 0; }, get signsOn() { return main ? main.signs : 0; }, get closed() { return !!(main && (main.closed || main.crane != null)); }, get hasPhoto() { return !!(main && main.photo); }, get on() { return !!main && !main.dead; }, get lit() { return main ? main.litT : 0; }, get shooting() { return !!(main && main.shot); }, get story() { return main ? main.story : null; } };
+  window.Street3D = { attach, __live: (bar) => { filmBar = null; live(bar); }, stats, shot, photo, signs, lights, crane, view, views: () => Object.keys(views).filter((k) => !views[k].dead), get lamp() { return main ? main.lampT : 0; }, get signsOn() { return main ? main.signs : 0; }, get closed() { return !!(main && (main.closed || main.crane != null)); }, get hasPhoto() { return !!(main && main.photo); }, get on() { return !!main && !main.dead; }, get lit() { return main ? main.litT : 0; }, get shooting() { return !!(main && main.shot); }, get story() { return main ? main.story : null; } };
 })();
