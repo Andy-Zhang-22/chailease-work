@@ -123,3 +123,14 @@ test('有營造牌：所營事業有綜合營造業才算；後台記在 bd，�
   OpenFun._set(null, { ch: {} });
   assert.equal(OpenFun.builderOf('88000001'), false, '舊資料沒有 bd 也不會壞');
 });
+
+// 版本 667：g0v 限流後一次查不完——還沒看過營造牌的（上次查的日期早於 BD_SINCE）也算要重查，下次接著查
+test('要不要重查：沒查過、超過 30 天、還沒看過營造牌的都要；看過且 30 天內的不用', async () => {
+  const { isStale, BD_SINCE } = await chTool();
+  const now = Date.parse('2026-12-26T00:00:00Z');
+  assert.equal(BD_SINCE, '2026-12-25');
+  assert.equal(isStale(undefined, now), true, '沒查過');
+  assert.equal(isStale('2026-12-17', now), true, '30 天內查過，但那時還沒看營造牌');
+  assert.equal(isStale('2026-12-25', now), false, '看過營造牌、30 天內');
+  assert.equal(isStale('2026-12-25', Date.parse('2027-01-26T00:00:00Z')), true, '超過 30 天');
+});
