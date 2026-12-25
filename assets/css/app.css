@@ -2152,6 +2152,7 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .wx-setup p { flex: 1 0 100%; margin: 0 0 2px; }
 .wx-setup select { flex: 1 1 130px; min-height: 36px; padding: 4px 8px; border: 1px solid #c9a96a; border-radius: 8px; background: #fff; color: #2a1750; font: inherit; font-size: 16px; }
 .wx-setup .wx-geo { background: #b0155a; }
+.wx-setup .wx-dry { background: #1f6f8b; }
 .wx-help button { padding: 6px 16px; border: 0; border-radius: 8px; background: #2a1750; color: #fff6dd; font: inherit; font-weight: 800; cursor: pointer; }
 @media print { .cine-lt, .fx-combo, .wx-here, .wx-help { display: none !important; } }
 

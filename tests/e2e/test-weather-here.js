@@ -68,6 +68,13 @@ const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index
  const hp=await B.pg.evaluate(()=>{ const d=document.querySelector('.wx-help'); return d ? d.textContent : ''; });
  chk(/位置/.test(hp) && /知道了/.test(hp), `不允許時說明要去哪裡開：${hp.slice(0,40)}…`);
  await B.pg.click('.wx-help button'); chk(!(await B.pg.$('.wx-help')), '按「知道了」收掉說明');
+ // 版本 664：畫面在下雨、外面沒下 → 點頁首天氣那行按「我這裡沒下雨」，兩小時內當多雲；可以改回來
+ { const pg=B.pg;
+   const r=await pg.evaluate(async()=>{ const W=window.Weather; const R=document.documentElement; window.__weather='rain'; await W.refresh(); const a=R.dataset.weather;
+     W.setup(); const b=document.querySelector('.wx-setup .wx-dry'); const t1=b?b.textContent:''; if(b) b.click(); await new Promise(r=>setTimeout(r,400)); const c=R.dataset.weather;
+     W.setup(); const b2=document.querySelector('.wx-setup .wx-dry'); const t2=b2?b2.textContent:''; if(b2) b2.click(); await new Promise(r=>setTimeout(r,400)); const d=R.dataset.weather;
+     const kept=localStorage.getItem('weather-dry'); window.__weather=undefined; return {a,t1,c,t2,d,kept}; });
+   chk(r.a==='rain' && /沒下雨/.test(r.t1) && r.c==='cloud' && /其實有下雨/.test(r.t2) && r.d==='rain' && !r.kept, `按「我這裡沒下雨」→ 多雲，再按改回下雨：${JSON.stringify(r)}`); }
  await B.ctx.close();
 
  console.log(bad?`失敗 ${bad} 項`:'全部通過');
