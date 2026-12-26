@@ -331,6 +331,7 @@ html.dp-push .content > div:not([hidden]) { animation: dp-push .7s cubic-bezier(
 .sf-sg { position: absolute; inset: 0; pointer-events: none; background: 55% 50% / cover no-repeat; animation: sf-tw 3.2s ease-in-out infinite; }
 .sf-sg2 { animation-delay: -1.6s; }
 html.is-still .sf-sg, html.no-motion .sf-sg { animation-play-state: paused; }
+.sf-still.is-scene .sf-sg { display: none; }   /* 版本 669：最底下換成別的場景時是一整張圖，不疊大道那張的海面閃光 */
 @media (prefers-reduced-motion: reduce) { .sf-sg { animation: none; opacity: .5; } }
 @media (max-width: 900px) { .hud-txt small { font-size: 1em; letter-spacing: .06em; white-space: nowrap; } }
 /*

@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-669';
+  const APP_VERSION = '20261226-670';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -9200,7 +9200,7 @@
       }
     }
     /*
-     * 版本 669（使用者 2026/12/26 貼了最下面收著的四列：「我想要這些排在詳細頁的上方位置」「這我常在看」）：
+     * 版本 670（使用者 2026/12/26 貼了最下面收著的四列：「我想要這些排在詳細頁的上方位置」「這我常在看」）：
      * 公司資料、附近可以順訪的、回撥提醒、往來情形這四列從最底下搬到電話下面，照舊各收成一行、點了才展開、開過會記著。只動位置。
      */
     const foldSlot = el('div', { hidden: true });   // 四列做好後放回這個位置
@@ -10359,7 +10359,7 @@
       }
       body.append(sec);
     }
-    // 版本 669：四列搬到電話下面（順序照舊：公司資料、附近順訪、回撥提醒、往來情形）
+    // 版本 670：四列搬到電話下面（順序照舊：公司資料、附近順訪、回撥提醒、往來情形）
     foldSlot.replaceWith(...['detail-more', 'nearby', 'remind-section', 'dealing-fold'].map((c) => body.querySelector(`:scope > details.${c}`)).filter(Boolean));
 
     // 時間軸：本機紀錄 + PDF 原始訪談內容
@@ -13912,6 +13912,7 @@ export default {
     render();
     syncSearchBox();
     fxFire('page');   // 版本 581：換頁過場、卡片依序進場，只是畫面
+    try { if (window.StreetFilm && window.StreetFilm.foot) window.StreetFilm.foot(); } catch (e) { /* 只是最底下那張圖 */ }   // 版本 669：每換一個分頁，最底下換一個場景
   }
   window.switchTab = switchTab;   // 測試用：直接切到某個來源
 

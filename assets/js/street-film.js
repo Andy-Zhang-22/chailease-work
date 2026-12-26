@@ -179,8 +179,38 @@
     document.documentElement.classList.add(`has-3d-${name}`);
     return true;
   }
+  /*
+   * 最底下那張圖的場景（版本 669；使用者 2026/12/26「不要都同一個場景」「每個分頁都隨機換一下」）：
+   * 除了原本的海濱大道（road），另外六張從同一套圖重新取景的（tools/real-art/build-footers.py → assets/img/real/foot/）。
+   * 每換一個分頁抽下一張：一輪七張抽完才重洗，所以連著幾個分頁不會重複。都是一張不會動的圖，沒有重畫成本。
+   */
+  const FOOTS = ['road', 'sea', 'city', 'hills', 'isles', 'palms', 'drive'];
+  let footNow = ''; let footBag = [];
+  function foot(k) {
+    if (!FOOTS.includes(k)) {
+      if (!footBag.length) { footBag = FOOTS.filter((x) => x !== footNow).sort(() => Math.random() - 0.5); if (footNow) footBag.splice(1 + Math.floor(Math.random() * footBag.length), 0, footNow); }
+      k = footBag.shift();
+    }
+    footNow = k;
+    stills.forEach((v) => { if (v.dataset.name === 'shore') { v.dataset.tod = ''; paintStill(v); } });
+    return k;
+  }
   function paintStill(v) {
-    const t = tod(); if (v.dataset.tod === t) return; v.dataset.tod = t;
+    const t = tod();
+    if (v.dataset.name === 'shore') {
+      if (!footNow) footNow = FOOTS[Math.floor(Math.random() * FOOTS.length)];
+      const scene = footNow !== 'road';
+      if (v.dataset.tod === t && v.dataset.scene === footNow) return;
+      v.dataset.scene = footNow; v.classList.toggle('is-scene', scene);
+      if (scene) {
+        v.dataset.tod = t;
+        v.style.backgroundImage = `url("assets/img/real/foot/${footNow}-${t}.webp${VER ? `?v=${VER}` : ''}")`;
+        v.style.backgroundSize = 'cover'; v.style.backgroundRepeat = 'no-repeat'; v.style.backgroundPosition = '50% 50%';
+        return;
+      }
+      v.dataset.tod = '';
+    }
+    if (v.dataset.tod === t) return; v.dataset.tod = t;
     const ls = STILL[v.dataset.name];
     v.style.backgroundImage = ls.map((k) => `url("${url(`${t}-${k}`)}")`).join(',');
     // 頁首（sky）取天空＋地平線遠方的城市＋一點海（版本 659：照預覽那張的取景），是天氣圖、不是大道；天氣（多雲、下雨、雷雨）由 real.css 疊上去
@@ -193,5 +223,5 @@
   const sky = () => { try { const t = tod(); if (document.documentElement.dataset.pano !== t) document.documentElement.dataset.pano = t; } catch (e) { /* 算不出天色就用黃昏那張 */ } };
   sky();
   setInterval(() => { sky(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
-  window.StreetFilm = { still, mount, photo, lights, signs, want, refresh: () => { if (F && !F.dead) paint(); stills.forEach(paintStill); }, get on() { return !!F && !F.dead && F.root.isConnected; }, get tod() { return F ? F.t : ''; }, get ready() { return !!F && F.root.classList.contains('is-ready'); } };
+  window.StreetFilm = { still, foot, FOOTS, mount, photo, lights, signs, want, refresh: () => { if (F && !F.dead) paint(); stills.forEach(paintStill); }, get on() { return !!F && !F.dead && F.root.isConnected; }, get tod() { return F ? F.t : ''; }, get ready() { return !!F && F.root.classList.contains('is-ready'); } };
 })();

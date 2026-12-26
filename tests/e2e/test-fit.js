@@ -54,7 +54,7 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  const st=await pg.evaluate(async()=>(await window.Store.allStates()).map(s=>s.outcome+s.nextDate).join());
  chk(st==='contacted2026-10-07,contacted2026-10-07,contacted2026-10-07,contacted2026-10-07', `洽談狀態與下次聯絡日沒被改：${st}`);
 
- // 2b) 詳細頁重排（版本 666）：公司資料、往來情形預設收著，點開過就記著；版本 669：收著的四列在電話下面、能不能做與記錄這通電話上面，順序照舊
+ // 2b) 詳細頁重排（版本 666）：公司資料、往來情形預設收著，點開過就記著；版本 670：收著的四列在電話下面、能不能做與記錄這通電話上面，順序照舊
  await open('沒事的');
  let lay=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody'); const kids=[...b.children]; const log=kids.findIndex(e=>/^記錄這通電話/.test(e.textContent)); const more=b.querySelector(':scope > details.detail-more'); const deal=b.querySelector(':scope > details.dealing-fold');
    const ix=(q)=>kids.indexOf(b.querySelector(':scope > '+q)); const four=[ix('details.detail-more'),ix('details.nearby'),ix('details.remind-section'),ix('details.dealing-fold')];
