@@ -1,4 +1,4 @@
-// 送件資料包（版本 681）：詳細頁「📄 送件資料包」→ 公司資料＋能不能做的條件＋自己寫的每一則紀錄整理成一包文字，按一下複製。
+// 送件資料包（版本 682）：詳細頁「📄 送件資料包」→ 公司資料＋能不能做的條件＋自己寫的每一則紀錄整理成一包文字，按一下複製。
 // 公司、紀錄、規則都是假的。只讀不改：洽談狀態、下次聯絡日、紀錄則數都不動。
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -53,7 +53,7 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  await open('沒紀錄的'); await pg.click('#drawerBody .pack-btn'); await pg.waitForSelector('.pack-box .pack-text');
  const t2=await pg.inputValue('.pack-box .pack-text');
  chk(/年營業額：還沒問到/.test(t2) && /（這家還沒有紀錄）/.test(t2) && !/有紀錄的有限公司/.test(t2), '沒紀錄的公司：寫還沒問到、沒有紀錄，不會帶到別家');
- // 送件表連結（版本 681）：在視窗最下面貼連結 → 詳細頁多一顆「📊 送件表」；不是雲端硬碟的不收；清空＝拿掉
+ // 送件表連結（版本 682）：在視窗最下面貼連結 → 詳細頁多一顆「📊 送件表」；不是雲端硬碟的不收；清空＝拿掉
  chk((await pg.locator('#drawerBody .credit-link').count())===0, '還沒掛連結：詳細頁沒有「📊 送件表」');
  await pg.fill('.pack-box .pack-link','https://evil.example/x'); await pg.click('.pack-box .pack-link-row .btn');
  chk(/只收 Google 雲端硬碟/.test(await pg.textContent('.pack-box .pack-link-note')) && (await pg.locator('.pack-box').count())===1, '別的網址不收');
@@ -66,7 +66,7 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  chk((await pg.inputValue('.pack-box .pack-link'))===U, '再打開：連結帶在框裡');
  await pg.fill('.pack-box .pack-link',''); await pg.click('.pack-box .pack-link-row .btn'); await pg.waitForTimeout(400);
  chk((await pg.locator('#drawerBody .credit-link').count())===0, '清空再存：拿掉');
- // 送件表帶回來的結果（版本 681）：後台寫進設定 → 詳細頁小卡（要確認的事、還缺的文件直接看得到，重點收著）；文件算的營業額給能不能做算額度
+ // 送件表帶回來的結果（版本 682）：後台寫進設定 → 詳細頁小卡（要確認的事、還缺的文件直接看得到，重點收著）；文件算的營業額給能不能做算額度
  await pg.evaluate(async(u)=>{ const P=window.Pack; await window.Store.setSetting(P.LINKS_KEY,P.sheetSet('',{id:'2',taxId:'30000002'},{url:u,rev:3000,revNote:'2025 年 401',ask:['銀行額度用到幾成','<b>保證人</b>是誰'],docs:['聯徵','期中報表'],facts:[['合夥人','甲 60%、乙 40%']]},Date.now())); },U);
  await open('沒紀錄的');
  const sc=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody .sheet-card'); if(!b) return null; const kids=[...document.querySelector('#drawerBody').children]; return {head:b.querySelector('.sheet-head').textContent,li:[...b.querySelectorAll('.sheet-list li')].map(x=>x.textContent),text:b.textContent,tags:b.querySelectorAll('b').length,factsOpen:b.querySelector('.sheet-facts').open,afterFit:kids.indexOf(b)===kids.indexOf(document.querySelector('#drawerBody .fit-card'))+1}; });

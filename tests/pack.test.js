@@ -1,4 +1,4 @@
-// 送件資料包（版本 681）：把事實排成一包文字。公司與紀錄都是假的。
+// 送件資料包（版本 682）：把事實排成一包文字。公司與紀錄都是假的。
 const test = require('node:test');
 const assert = require('node:assert');
 const Pack = require('../assets/js/pack.js');

@@ -21,7 +21,7 @@
  *   只能配 report（不寫回），拿來看另一個模型在同一批候選上查到幾家訊號。
  *   recheck（版本 328）：主力客戶每月 1 日上網查一次擴張訊號（customerIntel，一個月最多 120 家，約 NT$80）
  *   --deals <檔>（版本 493）：使用者給的成交客戶 [{ taxId, dealWon }] 補記成交日（只動名單上已經有的那幾家的成交日）就寫回，只印家數
- *   --credit-files <檔>（版本 681）：送件表做完帶回來的 [{ taxId 或 id（名單 id）, url, name, rev（文件算的年營業額，仟元）, revNote, ask: [要跟客戶確認的事], docs: [還缺的文件], facts: [[標題, 內容]] }] 併進設定 credit-files（assets/js/pack.js 讀；詳細頁「📊 送件表」與小卡）就寫回，只印家數；同一家整筆換掉，什麼都沒有或 clear: true＝拿掉
+ *   --credit-files <檔>（版本 682）：送件表做完帶回來的 [{ taxId 或 id（名單 id）, url, name, rev（文件算的年營業額，仟元）, revNote, ask: [要跟客戶確認的事], docs: [還缺的文件], facts: [[標題, 內容]] }] 併進設定 credit-files（assets/js/pack.js 讀；詳細頁「📊 送件表」與小卡）就寫回，只印家數；同一家整筆換掉，什麼都沒有或 clear: true＝拿掉
  *   --fit-rules <檔>（版本 666）：「能不能做」的規則整份換進設定 fit-rules（assets/js/fit.js 讀；規則不放 repo）就寫回，只印條數；檔案是 { clear: true } 就清掉
  *   --found-phones <檔>（版本 473）：把上網查到的電話併進設定 found-phones（依統編，同一家新的蓋舊的；tel 空白＝拿掉那一家）就寫回，只印家數
  *   --new-quota <N>（或環境變數 NEW_QUOTA；版本 471）：只把「每天的新名單幾家」改成 N 就寫回，不挑名單
@@ -71,7 +71,7 @@ const FOUND_PHONES = opt('found-phones', '');
 // 版本 493：使用者給的成交客戶補記成交日。檔案是 [{ taxId, dealWon: 'YYYY-MM-DD', note?（版本 497：來源與用途，寫進訪談內容）}]
 const DEALS = opt('deals', '');
 const WEB_CHECK = opt('web-check', '');   // 版本 496：新名單上網查到在做什麼 [{ taxId, ok, what, opener, src, parent }]
-const CREDIT_FILES = opt('credit-files', '');   // 版本 681：送件表帶回來的 [{ taxId｜id, url, name, rev, revNote, ask, docs, facts }]（整筆換掉；什麼都沒有或 clear＝拿掉），併進設定 credit-files
+const CREDIT_FILES = opt('credit-files', '');   // 版本 682：送件表帶回來的 [{ taxId｜id, url, name, rev, revNote, ask, docs, facts }]（整筆換掉；什麼都沒有或 clear＝拿掉），併進設定 credit-files
 const FIT_RULES = opt('fit-rules', '');   // 版本 666：「能不能做」的規則（只在使用者的同步設定，不進 repo）
 const CALL_BRIEF = opt('call-brief', '');   // 版本 616：名單逐家整理的通話重點 [{ id, v, when, why, stuck, opener, boss, bw }]
 // 版本 642：通話重點自動更新（tools/call-brief.mjs）。只用專用金鑰 CALL_BRIEF_API_KEY（有促銷額度的那個組織建的），沒設就不跑
@@ -376,7 +376,7 @@ async function main() {
       return;
     }
 
-    // 2-00b. 送件表連結（版本 681）：併進設定 credit-files 就寫回，其他都不跑。只印家數，不印公司與連結
+    // 2-00b. 送件表連結（版本 682）：併進設定 credit-files 就寫回，其他都不跑。只印家數，不印公司與連結
     if (CREDIT_FILES) {
       const list = JSON.parse(fs.readFileSync(CREDIT_FILES, 'utf8'));
       if (!Array.isArray(list)) throw new Error('--credit-files 的檔案要是陣列 [{ taxId 或 id, url, name, rev, revNote, ask, docs, facts }]');
