@@ -332,7 +332,7 @@
     return im;
   };
   /*
-   * ── 本月旅程（版本 685；使用者 2026/12/26「跳島我想要換別的主題，這個我不太喜歡，沒有讓我驚訝的感覺」，三個樣張裡選「丙 神秘旅程」）──
+   * ── 本月旅程（版本 687；使用者 2026/12/26「跳島我想要換別的主題，這個我不太喜歡，沒有讓我驚訝的感覺」，三個樣張裡選「丙 神秘旅程」）──
    * 本月目標幾場就幾站。每約到一場，就開到一個沒看過的地方：那一站是一大張風景（最下面那幾個場景的圖，白天／黃昏／夜晚都有），
    * 吉祥物站在裡面；走過的縮成小張留著；還沒到的全部蓋著問號，約到才揭曉。達標那一站固定是「煙火之夜」。
    * 每個月哪一站是哪裡不一樣（用年月洗牌，所以手機、電腦看到的同一套），事先看不出來。
@@ -437,7 +437,7 @@
     const total = Math.max(goal, n);
     const at = Math.min(n, total);
     const real = !!isleReal(0);
-    if (real) return trip(o);   // 版本 685：寫實圖載得到 → 本月旅程（下面是載不到時原本的小島）
+    if (real) return trip(o);   // 版本 687：寫實圖載得到 → 本月旅程（下面是載不到時原本的小島）
     const ISLE = real ? 52 : ISLE0;
     const wrap = document.createElement('div'); wrap.className = 'isle-strip';
     const row = document.createElement('div'); row.className = 'isle-row-art';

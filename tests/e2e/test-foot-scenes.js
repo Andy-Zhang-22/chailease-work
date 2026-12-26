@@ -44,7 +44,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   const want = { road: 'board', drive: 'board', sea: 'boat', hills: 'boat', isles: 'boat', city: 'balloon', palms: 'balloon' };
   for (const sc of Object.keys(want)) {
     await pg.evaluate((x) => window.StreetFilm.foot(x), sc); const p = await pic();
-    const mv = { board: 'nonenone', boat: 'sf-sailnone', balloon: 'sf-floatnone' }[want[sc]];   // 版本 685：帆船、熱氣球慢慢漂（看板不動）
+    const mv = { board: 'nonenone', boat: 'sf-sailnone', balloon: 'sf-floatnone' }[want[sc]];   // 版本 687：帆船、熱氣球慢慢漂（看板不動）
     chk(p && p.cls === `sf-pic is-${want[sc]}` && p.src === 'blob:' && p.anim === mv && p.pe === 'none', `${sc}：照片掛在${want[sc]}、是裝置上的網址、${want[sc] === 'board' ? '不會動' : '慢慢漂'}：${JSON.stringify(p)}`);
   }
   // 沒輪到放照片：船、熱氣球還在（白帆、條紋球皮），看板照樣放

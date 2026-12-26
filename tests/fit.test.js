@@ -78,7 +78,7 @@ const RAW2 = {
       { key: 'ask', cap: '要', kind: 'amount', re: '想借|開口', not: '甲行' },
       { key: 'ask', cap: '要', kind: 'amount', re: '\\d+\\s*期', side: 'any', gap: 8 },
       { key: 'rev', cap: '營業額', kind: 'amount', re: '營業額', not: '每月' },
-      { key: 'why', cap: '用在', kind: 'text', re: '拿來', max: 10 },
+      { key: 'why', cap: '用途', kind: 'text', re: '拿來', max: 20 },
       { key: 'when', cap: '何時', kind: 'text', re: '拿來|年前' },
       { key: 'bad', kind: 'flag', re: '假退票', not: '沒有假退票' },
       { key: 'x', cap: '壞', kind: 'text', re: '(' },
@@ -139,5 +139,14 @@ test('flag 只給規則用、不列出來；同一句話不重複列；{note:key
   const r = ev2([{ date: '2026-10-20', text: '有假退票，錢要拿來買料，去年營業額2000萬' }, { date: '2026-10-21', text: '沒有假退票' }]);
   assert.strictEqual(r.level, 'no');
   assert.deepStrictEqual(r.lines, [['那句：', '錢要拿來買料／（紀錄寫的）']]);
-  assert.deepStrictEqual(r.read.map((x) => x[0]), ['營業額', '用在'], '「何時」跟「用在」是同一句，不重複');
+  assert.deepStrictEqual(r.read.map((x) => x[0]), ['營業額', '用途'], '「何時」跟「用途」是同一句，不重複');
+});
+
+test('整句的照原文引用（版本 686）：括號裡的逗號不切、括號成對、太長在頓號邊收尾、開頭的轉折詞與條列編號拿掉', () => {
+  const one = (text) => ev2([{ date: '2026-10-20', text }]).read.find((x) => x[0] === '用途');
+  assert.deepStrictEqual(one('約了下週，但錢要拿來做新品(推敲是明年，先收資料)，再聯絡'), ['用途', '「錢要拿來做新品(推敲是明年，先收資料)」', '2026-10-20']);
+  assert.strictEqual(one('1.拿來買料(漏打括號\n下一行')[1], '「拿來買料(漏打括號)」', '括號沒收：到換行為止，補成對');
+  const long = one('拿來買料、買設備、付工程款、發薪水、繳稅、還有很多很多很多很多的別的事情')[1];
+  assert.ok(/…」$/.test(long) && long.length <= 24 && !/、…/.test(long), `太長：${long}`);
+  assert.strictEqual(Fit.read(cfg2, [{ date: '2026-10-20', text: '甲行那筆(他想借900萬，沒過)' }], '2026-10-30').ask, undefined, '比對照舊一小句一小句：括號裡同一小句有 not 的還是不算');
 });

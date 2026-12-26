@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-685';
+  const APP_VERSION = '20261226-687';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -9543,7 +9543,7 @@
           const days = [...new Set(fit.read.map((x) => x[2]).filter(Boolean))].sort().reverse().map((d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`);
           box.append(el('p', { className: 'fit-read' }, [
             el('span', { className: 'fit-cap', textContent: fit.readCap }),
-            document.createTextNode(fit.read.map(([cap, text]) => `${cap} ${text}`).join('・')),
+            document.createTextNode(fit.read.map(([cap, text]) => (/^「/.test(text) ? `${cap}${text}` : `${cap} ${text}`)).join('・')),
             days.length ? el('span', { className: 'muted', textContent: `（${days.slice(0, 3).join('、')} 的紀錄）` }) : '',
           ].filter(Boolean)));
         }

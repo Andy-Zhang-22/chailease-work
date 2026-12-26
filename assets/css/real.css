@@ -479,7 +479,7 @@ h1, h2, h3, .card-name, .remind-name, .tab, #drawerBody h2 { font-family: var(--
 #drawerBody h2 .copy-dot { vertical-align: 0.19em; }
 
 /*
- * ── 版本 685：本月旅程（effects.js trip；使用者 2026/12/26 選「丙 神秘旅程」取代跳島）──
+ * ── 版本 687：本月旅程（effects.js trip；使用者 2026/12/26 選「丙 神秘旅程」取代跳島）──
  * 一排站：走過的是小張風景、現在這一站是一大張（吉祥物站在裡面）、還沒到的蓋著問號、終點鑲金邊。
  * 都是不會動的圖。會動的只有：剛約到新的一場掀開問號那一下、煙火之夜兩層交替亮（只動 opacity／transform）。
  */
@@ -523,7 +523,7 @@ html.no-motion .trip-f.is-fresh .isle-me img, html.no-motion .trip-f.is-fresh .t
 @media (max-width: 520px) { .trip-row { height: 116px; } .trip-f { flex-basis: 50px; min-width: 50px; } .trip-f.is-now { flex-basis: 214px; } }
 
 /*
- * ── 版本 685：最下面那張圖活起來（street-film.js footLive；使用者 2026/12/26「下面那個圖我希望他像3Ｄ大道一樣」）──
+ * ── 版本 687：最下面那張圖活起來（street-film.js footLive；使用者 2026/12/26「下面那個圖我希望他像3Ｄ大道一樣」）──
  * 大道、公路：掛一份跟三格後面一樣的分層大道（.sfilm）蓋在原本那張上面。其他場景：原本那張當遠景（.sf-still），上面一層會經過的東西（.sf-over），
  * 載照片的帆船、熱氣球慢慢漂；--lx 是滑鼠／傾斜的左右量，遠景與前面的東西移動的量不一樣。只動 transform／opacity／translate。
  */
@@ -551,7 +551,7 @@ html.no-motion .trip-f.is-fresh .isle-me img, html.no-motion .trip-f.is-fresh .t
 @media (prefers-reduced-motion: reduce) { .s3d-footer .sf-pic { animation: none !important; } .s3d-footer > .sf-over { display: none; } }
 
 /*
- * ── 版本 685：三格後面也換場景（street-film.js scene；使用者 2026/12/26「上面那個3Ｄ大道也是」＝不要永遠同一條大道）──
+ * ── 版本 687：三格後面也換場景（street-film.js scene；使用者 2026/12/26「上面那個3Ｄ大道也是」＝不要永遠同一條大道）──
  * 大道、公路以外的場景：遠景換成那個場景的圖（慢慢推移），大道專用的圖層（棕櫚路燈、馬路、車、看板、招牌）收起來，
  * 會經過的東西（帆船、海鷗、熱氣球、飛機雲、流星）、微塵與滑鼠視差照舊。下緣壓暗一點，三格的白字才清楚。
  */

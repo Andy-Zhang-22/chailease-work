@@ -29,7 +29,7 @@
   const want = () => !AUTO && !!document.body && typeof window.IntersectionObserver === 'function';
   const el = (cls, kids) => { const e = document.createElement('div'); e.className = cls; (kids || []).forEach((k) => e.append(k)); return e; };
   /*
-   * 版本 685（使用者 2026/12/26「下面那個圖我希望他像3Ｄ大道一樣」）：這套分層大道原本只有三格後面那一份，
+   * 版本 687（使用者 2026/12/26「下面那個圖我希望他像3Ｄ大道一樣」）：這套分層大道原本只有三格後面那一份，
    * 改成可以掛第二份（最下面那張圖用）。make() 每叫一次是獨立的一份：自己的圖層、車、小劇情、視差與停走。
    */
   function make(foot) {
@@ -60,7 +60,7 @@
       if (F.t === t && F.sc === sc) return;
       F.t = t; F.sc = sc; F.root.dataset.tod = t; F.root.dataset.scene = sc; F.root.classList.toggle('is-drive', sc === 'drive');
       ['back', 'mid', 'near', 'glint1', 'glint2'].forEach((k) => { F.L[k].style.backgroundImage = `url("${url(`${t}-${k}`)}")`; });
-      if (!roadLike) F.L.back.style.backgroundImage = `url("assets/img/real/foot/${sc}-${t}.webp${VER ? `?v=${VER}` : ''}")`;   // 版本 685：別的場景＝遠景換成那個場景的圖
+      if (!roadLike) F.L.back.style.backgroundImage = `url("assets/img/real/foot/${sc}-${t}.webp${VER ? `?v=${VER}` : ''}")`;   // 版本 687：別的場景＝遠景換成那個場景的圖
       F.root.querySelectorAll('.sf-hero').forEach((h) => { h.style.backgroundImage = `url("${url(`${t}-hero`)}")`; });
       // 確認圖載得到，載不到就退回即時 3D（或原本的插畫）
       const im = new Image();
@@ -92,7 +92,7 @@
       if (!F || F.dead) return;
       const e = F.root.querySelector(`.sf-lane.${lane}`); if (!e) return;
       const again = (ms) => setTimeout(() => drive(lane), ms);
-      if (!running() || (F.sc && F.sc !== 'road' && F.sc !== 'drive')) { again(3000); return; }   // 版本 685：沒有馬路的場景不發車
+      if (!running() || (F.sc && F.sc !== 'road' && F.sc !== 'drive')) { again(3000); return; }   // 版本 687：沒有馬路的場景不發車
       if ((F.root.clientWidth || 400) < 700 && F.root.querySelector('.sf-lane.go')) { again(2500); return; }   // 版本 661：手機上一次只過一台，不疊在一起
       const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150;
       const car = e.firstChild; car.className = `sf-car${['', '', ' c1', ' c2', ' c3', ' c4'][Math.floor(Math.random() * 6)]}`;
@@ -173,7 +173,7 @@
     }
     const unmount = () => { if (F && F.root.parentNode) F.root.remove(); };
     /*
-     * 換場景（版本 685）：road／drive 是整套分層大道（drive 是反方向看、看板在另一邊），其他是「那個場景的圖當遠景＋會經過的東西」。
+     * 換場景（版本 687）：road／drive 是整套分層大道（drive 是反方向看、看板在另一邊），其他是「那個場景的圖當遠景＋會經過的東西」。
      * 換的時候正在開的車先收掉（車道收起來後動畫不會結束，不收會卡住不再發車）。
      */
     const scene = (k) => {
@@ -264,14 +264,14 @@
   }
   function scenePhoto(u, plain) { picUrl = u || ''; picPlain = !!plain; stills.forEach((v) => { if (v.dataset.name === 'shore') placePic(v, v.dataset.scene || footNow); }); FOOT.photo(picUrl); }
   /*
-   * 最下面那張圖活起來（版本 685；使用者 2026/12/26「下面那個圖我希望他像3Ｄ大道一樣」）：
+   * 最下面那張圖活起來（版本 687；使用者 2026/12/26「下面那個圖我希望他像3Ｄ大道一樣」）：
    *   - 海濱大道、公路這兩個場景：直接掛一份跟三格後面一樣的分層大道（遠景海與城市、中景棕櫚路燈、近景馬路；超跑開過、帆船、海鷗、熱氣球；看板放我的照片）。
    *   - 其他五個場景（海、城市、遠山、沙洲、棕櫚）：原本那張圖當遠景，上面加一層會經過的東西（海鷗、遠方的帆船與熱氣球、飛機雲、晚上的流星），
    *     載照片的帆船與熱氣球慢慢漂；滑鼠移動（手機傾斜）時遠景與前面的東西錯開一點。
    * 都只動 transform／opacity；捲到看不到、詳細頁打開、分頁在背景、減少動態效果時全部停住，不排新的。
    */
   /*
-   * 三格後面的場景（版本 685；使用者 2026/12/26「上面那個3Ｄ大道也是」）：跟最下面那張一樣每換一個分頁抽下一張，一輪抽完才重洗，
+   * 三格後面的場景（版本 687；使用者 2026/12/26「上面那個3Ｄ大道也是」）：跟最下面那張一樣每換一個分頁抽下一張，一輪抽完才重洗，
    * 而且不跟最下面現在那張同一個。自動化瀏覽器固定是大道（測試要指定場景就叫 StreetFilm.hud('sea')）。
    */
   let hudBag = [];
