@@ -258,11 +258,13 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
   const cap = '<linearGradient id="cap" x1="0" x2="1"><stop offset="0" stop-color="#6d6250"/><stop offset=".5" stop-color="#e6d6a8"/><stop offset="1" stop-color="#5c513f"/></linearGradient>';
   const SEASON = {
     xmas: () => {
-      const C = [['#ffb3cf', '#ff4f8b', '#9b1446'], ['#fff1b0', '#ffc93c', '#b07a0c'], ['#b8fff6', '#22bdb6', '#0b6461'], ['#e3ccff', '#8a55e6', '#3e1a86']];
+      // 版本 690：糖果色大燈泡（卡通感）換成暖白小燈串——香檳金、暖白、玫瑰金，小顆、有一圈柔光，中間一顆小金星
+      const C = [['#fff3cf', '#ffd27a', '#c98a2a'], ['#fffaf0', '#ffe9b8', '#d9a85a'], ['#ffe6da', '#f6b79c', '#b8694a']];
       const defs = `<defs>${C.map((c, i) => glass(`b${i}`, ...c)).join('')}${cap}<linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d0"/><stop offset=".45" stop-color="#f2c75a"/><stop offset=".55" stop-color="#c8902a"/><stop offset="1" stop-color="#f6d77e"/></linearGradient></defs>`;
-      const bulbs = [[12, 7.500], [30, 9], [48, 7.500], [72, 7.500], [90, 9], [108, 7.500]].map(([x, y], i) => `<g class="a-tw" style="animation-delay:${-(i % 3) * 0.5}s"><ellipse cx="${x}" cy="${y + 6}" rx="7" ry="7.5" fill="url(#b${i % 4}g)"/><rect x="${x - 1.6}" y="${y - 2.2}" width="3.2" height="3.4" rx=".6" fill="url(#cap)"/><ellipse cx="${x}" cy="${y + 5}" rx="3.4" ry="4.4" fill="url(#b${i % 4})"/><ellipse cx="${x - 1.1}" cy="${y + 3.4}" rx=".8" ry="1.3" fill="#fff" opacity=".75"/></g>`).join('');
-      const star = '<path d="M60,5 l2.200,4.600 l5,0.600 l-3.700,3.400 l1,5 l-4.500,-2.500 l-4.500,2.500 l1,-5 l-3.700,-3.400 l5,-0.600Z" fill="url(#st)"/><path d="M60,5 l2.200,4.600 l-2.200,3.4Z M60,12.6 l4.6,4.4 l-4.6,-2.5Z" fill="#fff" opacity=".35"/><path d="M60,12.6 l-5.5,-2.5 l-3.2,-.5Z" fill="#7a5410" opacity=".25"/>';
-      return `${defs}${wire}${bulbs}${star}`;
+      const bulbs = [[8, 5.2], [22, 8], [38, 8.6], [50, 6.6], [70, 6.6], [82, 8.6], [98, 8], [112, 5.2]].map(([x, y], i) => `<g class="a-tw" style="animation-delay:${-(i % 3) * 0.5}s"><circle cx="${x}" cy="${y + 3.6}" r="6" fill="url(#b${i % 3}g)"/><rect x="${x - 1}" y="${y - 0.6}" width="2" height="2" rx=".4" fill="url(#cap)"/><ellipse cx="${x}" cy="${y + 3.8}" rx="1.9" ry="2.7" fill="url(#b${i % 3})"/><ellipse cx="${x - 0.6}" cy="${y + 2.9}" rx=".45" ry=".8" fill="#fff" opacity=".8"/></g>`).join('');
+      const star = '<g transform="translate(60 4.5) scale(.62) translate(-60 -5)"><path d="M60,5 l2.200,4.600 l5,0.600 l-3.700,3.400 l1,5 l-4.500,-2.500 l-4.500,2.500 l1,-5 l-3.700,-3.400 l5,-0.600Z" fill="url(#st)"/><path d="M60,5 l2.200,4.600 l-2.200,3.400Z M60,12.6 l4.6,4.4 l-4.6,-2.5Z" fill="#fff" opacity=".35"/></g>';
+      const thin = '<path d="M0,3 Q30,15 60,3 T120,3" fill="none" stroke="#6b5a3a" stroke-width=".7"/>';
+      return `${defs}${thin}${bulbs}${star}`;
     },
     newyear: () => {
       const C = [['#ff7aa8', '#c41d5c'], ['#ffe08a', '#c98a12'], ['#5fe0d8', '#108f8a'], ['#ffffff', '#cfc8dc'], ['#a77cf0', '#5a2db8'], ['#ffb070', '#d45a12']];

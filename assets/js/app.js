@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-689';
+  const APP_VERSION = '20261227-690';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -9961,7 +9961,7 @@
     }
 
     // 通話紀錄表單
-    const section = el('div', { className: 'detail-section' }, [el('h3', { textContent: '記錄這通電話' })]);
+    const section = el('div', { className: 'detail-section log-section' }, [el('h3', { textContent: '記錄這通電話' })]);
     const form = el('div', { className: 'logform' });
     const memo = el('textarea', { placeholder: '這通電話聊了什麼？（例如：總機轉接財務長，約下週三拜訪）' });
     const outcomeSel = el('select');
@@ -10333,6 +10333,7 @@
       if (!text && !nextInput.value && !blocking && !objection && !who && !result) { toast('請至少填寫內容或下次聯絡日'); return; }
       if (noteOnly && !text) { toast('「不是通話」是記備註用的：寫一下要記什麼'); memo.focus(); return; }
       // 勾了約到拜訪就要有日期：行事曆是靠「約的那天」標 🚗 的，沒日期等於沒約
+      if (booking() && !nextInput.value) { chipFor = ''; suggestWhen(); }   // 版本 690：內容裡寫了哪天去就先帶進來，帶不到才擋
       if (meet.checked && !nextInput.value) { toast('勾了「約到拜訪」要填下次聯絡日：哪天去？'); nextInput.focus(); return; }
       if (errandAny() && !nextInput.value) { toast(`勾了「${cardChk.checked ? '留名片／收件' : '庶務處理'}」要填下次聯絡日：哪天去？`); nextInput.focus(); return; }
       const today = todayISO();
@@ -10533,11 +10534,25 @@
     const voiceRow = el('div', { className: 'row voice-row' }, [voiceBtn, whenChip]);
     let stopVoice = null;
     let chipFor = '';
+    let autoWhen = ''; let autoTime = '';
     const suggestWhen = () => {
       const V = window.Voice; if (!V) return;
       const w = V.parseWhen(memo.value, todayISO());
       const key = `${w.date}|${w.time}`;
       if (!w.date || key === chipFor || (w.date === nextInput.value && (!w.time || arriveInput.value === w.time))) { if (!w.date || w.date === nextInput.value) whenChip.hidden = true; return; }
+      /*
+       * 版本 690：已經按了約到拜訪（或庶務、留名片），日期欄還是空的／是上一次自動帶的 → 直接帶進去，不用再點一下。
+       * 日期欄本來就帶著日期的不動（從今天要打點進來帶著今天＝今天就去，版本 611 定的；test-due-save 第 4 項）。
+       * 以前要再點這顆才填，沒點就存會被「要填下次聯絡日」擋下來。自己在日期欄選過別的日期就不動它，照舊出這顆讓他決定。
+       */
+      if (booking() && (!nextInput.value || nextInput.value === autoWhen)) {
+        autoWhen = w.date;
+        nextInput.value = w.date; nextInput.dispatchEvent(new Event('change'));
+        if (w.time && (!arriveInput.value || arriveInput.value === autoTime)) { autoTime = w.time; arriveInput.value = w.time; arriveInput.dispatchEvent(new Event('change')); }
+        chipFor = key; whenChip.hidden = true;
+        toast(`聽到 ${dateLabel(w.date)}${w.time ? ` ${w.time}` : ''}，下次聯絡帶好了（要改直接改日期）`);
+        return;
+      }
       whenChip.hidden = false;
       whenChip.textContent = `📅 聽到 ${dateLabel(w.date)}${w.time ? ` ${w.time}` : ''} → 帶進下次聯絡${w.meet && !booking() ? '（像是約到拜訪，要的話勾 🚗）' : ''}`;
       whenChip.onclick = () => {
@@ -10548,6 +10563,7 @@
       };
     };
     memo.addEventListener('input', suggestWhen);
+    [meet, errandChk, cardChk].forEach((c) => c.addEventListener('change', () => { if (c.checked) { chipFor = ''; suggestWhen(); } }));
     const paintVoice = () => { voiceBtn.textContent = stopVoice ? '⏹ 講完了' : '🎤 用講的'; voiceBtn.classList.toggle('is-on', !!stopVoice); };
     voiceBtn.onclick = () => {
       const V = window.Voice;
@@ -10565,11 +10581,17 @@
       paintVoice();
     };
     // 「讓 AI 整理」「訊息草稿」拿掉了（使用者：「把詳細頁裡的訊息草稿跟讓ai整理刪掉，我用不到」）
-    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, voiceRow, draftNote, saveErr, el('div', { className: 'row' }, [
-      el('span', { className: 'muted', textContent: '狀態' }), outcomeSel,
-      el('span', { className: 'muted', textContent: '下次聯絡' }), withDateHint(nextInput, true), meetLabel, errandLabel, cardLabel, meetTimes, pinLabel, save,
+    /*
+     * 版本 690（使用者 2026/12/26「全都做，一次做完」第 8 項：記錄欄排列不整齊）：同樣這些欄位，排成固定的幾列——
+     * 狀態｜下次聯絡｜快速日期｜勾選（約到拜訪、庶務、留名片、固定這天同一排）｜出發與抵達同一行｜最下面一整條儲存。
+     * 沒有加任何欄位或選項；儲存鈕搬到表單最後，捲動時黏在畫面最下面。
+     */
+    quick.classList.add('log-quick');
+    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, voiceRow, draftNote, saveErr, el('div', { className: 'row log-main' }, [
+      el('span', { className: 'muted log-lab', textContent: '狀態' }), outcomeSel,
+      el('span', { className: 'muted log-lab', textContent: '下次聯絡' }), withDateHint(nextInput, true), quick,
+      el('div', { className: 'log-checks' }, [meetLabel, errandLabel, cardLabel, pinLabel]), meetTimes,
     ]));
-    form.append(quick);
     form.append(objRow);
     form.append(el('div', { className: 'row long-row' }, [el('span', { className: 'muted', textContent: '⏳ 沒成的原因' }), longSel,
       el('span', { className: 'muted', textContent: r.longTrack ? `長期追蹤中（${dateLabel(r.longTrack.since)} 起）` : '被拒絕、送件沒過就選，到期自動排回來' })]));
@@ -10581,6 +10603,8 @@
     if (members.length) {
       form.append(el('p', { className: 'muted apply-group', textContent: `這通電話同老闆的 ${members.length} 家（${members.map((m) => m.company).join('、')}）也會一起看到，日期與狀態一起連動。` }));
     }
+    save.classList.add('log-save');
+    form.append(el('div', { className: 'log-savebar' }, [save]));
     section.append(form);
     logSlot.replaceWith(section);
     const logSec = section; const logMemo = memo;

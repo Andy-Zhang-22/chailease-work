@@ -28,6 +28,7 @@
   const SUN_FULL = 20;     // 打到幾通太陽升到最高
   const INK = '#2b1457';
   const COLORS = ['#ff5c98', '#ffd978', '#22bdb6', '#7a45d6', '#ff8a3c', '#ffffff'];
+  const FOIL = ['#e9c46a', '#f6e3a1', '#c9a96a', '#f2b8a0', '#fff4d6', '#d9a441', '#ecc9c0'];   // 版本 690：金箔（香檳金、玫瑰金、象牙白）
   const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const AUTO = typeof navigator !== 'undefined' && !!navigator.webdriver && !window.__forceMotion;   // 跟 hud-art.js 同一條：自動化的瀏覽器不放動態
   const still = () => AUTO || calm();
@@ -505,12 +506,18 @@
     const N = Math.min(160, Math.round(W / 6) + 60);
     for (let i = 0; i < N; i += 1) {
       const left = i % 2 === 0;
-      P.push({ x: left ? -10 : W + 10, y: rnd(H * 0.05, H * 0.35), vx: (left ? 1 : -1) * rnd(2, W / 55 + 5), vy: rnd(-9, -1), w: rnd(6, 11), h: rnd(10, 18), r: rnd(0, 6.28), vr: rnd(-0.3, 0.3), c: COLORS[i % COLORS.length], t: 0, life: rnd(110, 170), kind: 'tape', delay: 0 });
+      // 版本 690：平塗描邊的色塊（卡通感）換成金箔——香檳金、玫瑰金、象牙白，沒有描邊，翻面時亮一下
+      P.push({ x: left ? -10 : W + 10, y: rnd(H * 0.05, H * 0.35), vx: (left ? 1 : -1) * rnd(2, W / 55 + 5), vy: rnd(-9, -1), w: rnd(4, 8), h: i % 5 === 0 ? rnd(16, 24) : rnd(8, 14), r: rnd(0, 6.28), vr: rnd(-0.3, 0.3), c: FOIL[i % FOIL.length], t: 0, life: rnd(110, 170), kind: 'tape', delay: 0 });
+    }
+    // 光點：慢慢飄下來、一閃一閃（疊亮，不描邊）
+    const M = Math.round(N / 4);
+    for (let i = 0; i < M; i += 1) {
+      P.push({ x: rnd(0, W), y: rnd(-H * 0.1, H * 0.5), vx: rnd(-0.3, 0.3), vy: rnd(0.4, 1.3), w: rnd(1.2, 2.6), h: 0, r: rnd(0, 6.28), vr: rnd(0.08, 0.2), c: i % 3 ? '#ffe9b0' : '#ffd3c4', t: 0, life: rnd(120, 180), kind: 'mote', delay: Math.round(rnd(0, 30)) });
     }
     // 煙火：幾朵從中間炸開
     if (big) {
       for (let k = 0; k < 6; k += 1) {
-        const cx = rnd(W * 0.15, W * 0.85); const cy = rnd(H * 0.12, H * 0.5); const c = COLORS[k % 5]; const delay = k * 16;
+        const cx = rnd(W * 0.15, W * 0.85); const cy = rnd(H * 0.12, H * 0.5); const c = FOIL[k % FOIL.length]; const delay = k * 16;
         for (let i = 0; i < 46; i += 1) {
           const a = (i / 46) * 6.283; const sp = rnd(2.5, 6.5);
           P.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, w: 4, h: 4, r: 0, vr: 0, c: i % 4 === 0 ? '#ffffff' : c, t: 0, life: rnd(50, 80), kind: 'spark', delay });
@@ -528,16 +535,30 @@
         p.t += k;
         if (p.t > p.life) continue;
         alive += 1;
-        if (p.kind === 'tape') { p.vy += 0.22 * k; p.vx *= 1 - 0.015 * k; } else { p.vy += 0.05 * k; p.vx *= 1 - 0.04 * k; p.vy *= 1 - 0.04 * k; }
+        if (p.kind === 'mote') { /* 等速飄 */ } else if (p.kind === 'tape') { p.vy += 0.22 * k; p.vx *= 1 - 0.015 * k; } else { p.vy += 0.05 * k; p.vx *= 1 - 0.04 * k; p.vy *= 1 - 0.04 * k; }
         p.x += p.vx * k; p.y += p.vy * k; p.r += p.vr * k;
         g.globalAlpha = Math.max(0, Math.min(1, (p.life - p.t) / 25));
         g.fillStyle = p.c;
         if (p.kind === 'tape') {
-          g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.scale(1, Math.cos(p.t / 6 + p.r));
+          const f = Math.cos(p.t / 6 + p.r); const a0 = g.globalAlpha;
+          g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.scale(1, f);
           g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-          g.lineWidth = 1.5; g.strokeStyle = INK; g.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          if (f < 0) { g.globalAlpha = a0 * 0.28; g.fillStyle = '#5a3a1a'; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); }           // 背面暗一點
+          else if (f > 0.82) { g.globalAlpha = a0 * (f - 0.82) * 5; g.fillStyle = '#fffbe8'; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); }   // 正對時反光
           g.restore();
-        } else { g.beginPath(); g.arc(p.x, p.y, 3, 0, 6.283); g.fill(); }
+        } else if (p.kind === 'mote') {
+          const a0 = g.globalAlpha * (0.55 + 0.45 * Math.sin(p.t * p.vr + p.r));
+          g.globalCompositeOperation = 'lighter';
+          g.globalAlpha = a0 * 0.16; g.beginPath(); g.arc(p.x, p.y, p.w * 4, 0, 6.283); g.fill();
+          g.globalAlpha = a0 * 0.9; g.beginPath(); g.arc(p.x, p.y, p.w, 0, 6.283); g.fill();
+          g.globalCompositeOperation = 'source-over';
+        } else {
+          const a0 = g.globalAlpha;
+          g.globalCompositeOperation = 'lighter';
+          g.globalAlpha = a0 * 0.2; g.beginPath(); g.arc(p.x, p.y, 7, 0, 6.283); g.fill();
+          g.globalAlpha = a0; g.beginPath(); g.arc(p.x, p.y, 2.2, 0, 6.283); g.fill();
+          g.globalCompositeOperation = 'source-over';
+        }
       }
       if (alive && frame < MAX) requestAnimationFrame(step); else cv.remove();
     };

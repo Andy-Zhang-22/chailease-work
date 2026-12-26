@@ -2248,7 +2248,7 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
  * 新加的動態只動 transform／opacity，沒有一直在跑的動畫；版面大小都沒動（框還是 1～1.5px，多的是不佔位置的偏移色塊）。 */
 /* 一、貼紙按鈕 */
 .btn:not(.btn-ghost), .tel, .remind-tel, .chip { border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); transition: transform .07s ease-out, box-shadow .07s ease-out, border-color .15s, background .15s; }
-.btn:not(.btn-ghost):hover, .chip:hover { border-color: var(--ink); background: var(--primary-soft); }
+.btn:not(.btn-ghost):not(.is-on):hover, .chip:hover { border-color: var(--ink); background: var(--primary-soft); }
 .btn-primary:not(.btn-ghost):hover { background: var(--primary); }
 .tel, .remind-tel { background: var(--primary-soft); box-shadow: 2px 2px 0 var(--primary); border-color: var(--primary); }
 .tel:hover, .remind-tel:hover { background: #fff; }

@@ -91,8 +91,9 @@ const SEED=[
  await pg.check('#drawerBody .meet-check'); await pg.waitForTimeout(100);
  chk(await pg.locator('#drawerBody .meet-times').isVisible(), '勾了約到拜訪出現出發／抵達時間');
  await pg.fill('#drawerBody .meet-depart','13:30'); await pg.fill('#drawerBody .meet-arrive','14:00'); await pg.fill('#drawerBody .logform textarea','老闆說下週二可以'); await pg.fill('#drawerBody .logform input[type="date"]',''); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(300);
- chk(/勾了「約到拜訪」要填下次聯絡日/.test(await pg.textContent('#toast')), `勾了約到拜訪沒填日期不給存：${await pg.textContent('#toast')}`);
- await pg.fill('#drawerBody .logform input[type="date"]','2026-10-13'); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(700);
+ // 版本 690：內容裡寫了哪天去（下週二＝10/13），日期欄空的就自動帶進去，不再擋；內容沒寫日期才擋
+ chk(!/要填下次聯絡日/.test(await pg.textContent('#toast')) && await pg.evaluate(()=>document.querySelector('#drawer').hidden || !document.querySelector('#drawerBody .logform textarea') || document.querySelector('#drawerBody .logform textarea').value===''), `勾了約到拜訪、日期沒填但內容寫了下週二：自動帶 10/13 存起來：${await pg.textContent('#toast')}`);
+ await pg.waitForTimeout(500);
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(200);
  await pg.evaluate(()=>window.openCalendar('2026-10-13')); await pg.waitForTimeout(300);
  chk(JSON.stringify(await evs('2026-10-13'))==='["🚗 14:00 週三拜訪有限公司"]' && (await evs('2026-10-07')).length===0, `勾約到拜訪存起來：10/13 標 🚗 帶抵達時間、10/7 不再有：${JSON.stringify(await evs('2026-10-13'))}`);
