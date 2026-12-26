@@ -142,17 +142,7 @@ html.has-3d-shore .content::after { display: none; }
 /*
  * 版本 653：我的照片放在左上角系統名稱旁那一格（取代電話圖示，app.js renderBrandPhoto），點一下放大。
  */
-.topbar .brand-mark.has-photo { width: 44px; height: 44px; padding: 0; overflow: hidden; transform: none; cursor: zoom-in; border-radius: 10px; background: #f6efe1; border: 0; box-shadow: 0 0 0 2px #f6efe1, 0 0 0 3px rgba(201, 169, 106, .9), 0 8px 18px -8px rgba(30, 12, 50, .6); }
-.topbar .brand-mark.has-photo img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; user-select: none; transition: opacity .38s ease; }
-.topbar .brand-mark.has-photo:focus-visible { outline: 2px solid #f3dfb0; outline-offset: 3px; }
-.topbar .brand-mark img.is-out, .photo-big img.is-out { opacity: 0; }
-@media (max-width: 900px) { .topbar .brand-mark.has-photo { width: 40px; height: 40px; border-radius: 9px; } }
 /* 點一下放大 */
-.photo-big { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; background: rgba(24, 12, 36, .55); cursor: zoom-out; animation: pb-in .25s ease-out both; }
-.pb-frame { display: block; width: min(78vw, 420px); padding: 12px; border-radius: 6px; background: linear-gradient(160deg, #3b2a20, #1c120c 55%, #3a2719); box-shadow: 0 0 0 1px #c9a96a, 0 30px 60px -20px rgba(0, 0, 0, .7); }
-.pb-frame img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border: 10px solid #f6efe1; transition: opacity .38s ease; }
-@keyframes pb-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
-@media print { .photo-big { display: none !important; } }
 /*
  * 版本 657：三格後面的海濱大道改成預先精算的高畫質分層圖（assets/js/street-film.js、圖在 assets/img/real/pano/）
  *   各層都是整個三格的高度；中景、近景左右無縫重複（--p＝一段的寬度），天空與海 cover 鋪滿。
@@ -232,7 +222,6 @@ html.has-3d-sky .topbar > .sf-still { position: absolute !important; }
   .topbar .topbar-actions #btnMenu, .topbar .topbar-actions #btnSync { padding: 7px 7px; }
 }
 @media (max-width: 359px) {
-  .topbar .brand-mark, .topbar .brand-mark.has-photo { width: 36px; height: 36px; }
   .topbar { padding-left: 12px; padding-right: 12px; column-gap: 6px; }
   .topbar .topbar-actions { gap: 2px; }
   .topbar .brand h1 { letter-spacing: -.01em; }
@@ -356,13 +345,6 @@ html.is-still .sf-sg, html.no-motion .sf-sg { animation-play-state: paused; }
 .rt-mission { transform: none !important; background: none !important; color: #4a2a6b !important; box-shadow: none !important; padding: 0 !important; border: 0 !important; font-family: var(--brush-font); letter-spacing: .08em; }
 .rt-mission::before, .rt-mission::after { display: none !important; }
 /* 版本 659：照片的入口都在頁首左上角那格；放大後底下有「＋加照片／管理」 */
-.photo-big { flex-direction: column; gap: 14px; }
-.pb-frame { width: min(78vw, 420px, 56vh); }
-.pb-bar { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: default; }
-.pb-cap { color: #fff6ea; font-size: 13px; text-shadow: 0 1px 6px rgba(24, 12, 36, .6); text-align: center; padding: 0 16px; }
-.topbar .brand-mark { cursor: pointer; }
-.topbar .brand-mark.can-photo { position: relative; }
-.topbar .brand-mark.can-photo::after { content: "＋"; position: absolute; right: -5px; bottom: -5px; width: 16px; height: 16px; border-radius: 50%; background: #fff; color: #c2417a; font: 700 12px/16px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 4px rgba(60, 30, 80, .3); }
 /* 版本 659：三格大道上會經過的東西（超跑兩線道、帆船、海鷗、熱氣球、飛機雲、流星）；只動 transform／opacity */
 .sf-lane { position: absolute; inset: 0; transform: translate3d(-120vw, 0, 0); will-change: transform; }
 .sf-lane.go { animation: sf-drive var(--dur, 7s) linear both; }
@@ -562,3 +544,5 @@ html.no-motion .trip-f.is-fresh .isle-me img, html.no-motion .trip-f.is-fresh .t
 .sfilm[data-scene][data-tod="day"]:not([data-scene="road"]):not([data-scene="drive"])::after { background: linear-gradient(180deg, rgba(30, 40, 90, .22), rgba(30, 40, 90, .16) 40%, rgba(30, 34, 80, .5)); }
 .s3d-footer > .sfilm::after { display: none; }
 .sfilm.is-drive .sf-back, .sfilm.is-drive .sf-glint1, .sfilm.is-drive .sf-glint2 { scale: -1 1; }
+.mascot-photos-row { margin: 0 0 14px; padding-bottom: 14px; border-bottom: 1px solid rgba(201, 169, 106, .45); }
+.mascot-photos { font-weight: 700; color: #c2417a; border-color: rgba(194, 65, 122, .55); }

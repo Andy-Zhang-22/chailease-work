@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-687';
+  const APP_VERSION = '20261226-688';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1221,13 +1221,13 @@
     if (!PH.ids.includes(PH.cur) || force) PH.cur = pickPhoto(PH.cur);
     if (!PH.ids.includes(PH.bill) || force) PH.bill = pickPhoto(PH.cur);
     const url = PH.urls.get(PH.cur) || '';
-    document.querySelectorAll('#photoFrame .pf-mat img, .topbar .brand-mark img.bm-photo, #photoBig img').forEach((img) => {
+    document.querySelectorAll('#photoFrame .pf-mat img').forEach((img) => {
       if (img && url && img.getAttribute('src') !== url) {
         img.classList.add('is-out');
         setTimeout(() => { img.src = url; img.classList.remove('is-out'); }, 380);
       }
     });
-    renderBrandPhoto();
+    renderCardPhotos();
     try { if (window.Street3D) window.Street3D.photo(PH.urls.get(PH.bill) || ''); } catch (e) { /* 沒有 3D 就算了 */ }
     scenePhotoNext(false);
   }
@@ -1239,61 +1239,70 @@
     try { if (window.StreetFilm && window.StreetFilm.scenePhoto) window.StreetFilm.scenePhoto(PH.urls.get(PH.scene) || '', PH.scenePlain); } catch (e) { /* 只是最底下那張圖 */ }
   }
   /*
-   * 版本 653（使用者 2026/12/25「我希望在這邊，取代掉電話的符號」）：
-   *   我的照片放在左上角系統名稱旁那一格（原本的電話圖示），跟名單頁下面的相框同一張、一起隨機換；
-   *   點一下（電腦按一下）放大看整張，再點一下縮回去。沒放照片時照舊是電話圖示。
+   * 版本 688（使用者 2026/12/26 貼名單卡片右下角的小圖：「我想要把系統左上角的照片換到名單列的圖片中」；
+   *   「把加照片的功能放到吉祥物那」；左上角那一格「拿掉」；「我現在有43張照片…應該是要無上限的啊」）：
+   *   他放的照片改放在名單每張卡片右下角（圓形小相框），取代風景小圖；每張卡片輪流放不同張，張數不設上限（有幾張就輪幾張）。
+   *   左上角那一格（版本 653 放照片、原本的電話圖示）整個拿掉；加照片、刪照片改從頁首右邊的吉祥物進去。看板、最下面風景裡的照片照舊是同一組。
+   *   沒放照片的照舊是風景小圖。
+   * 效能：每張照片只縮一次成 132px 的小圓圖（一張一張做、中間讓出時間），用一段樣式照卡片的順序分給各張卡片——卡片本身不多塞任何東西，
+   *   同一張圖全頁共用；畫面外的卡片瀏覽器本來就不畫（content-visibility），所以只有看得到的那幾張會解碼。不會動，捲動時沒有額外的重畫。
+   *   照片有增減才重做；每次開站洗一次順序。
    */
-  // 版本 671（使用者 2026/12/26 貼手機相框：「文字敘述不正確」「請更正」）：手機的三格不立看板（版本 658 起窄螢幕藏起來），
-  // 那句「也掛在三格裡大道旁的看板上」在手機上是錯的。改成看現在畫面上真的有沒有看板：有才講看板，沒有就講照片在左上角。
-  const photoBoardShown = () => { try { const b = document.querySelector('.sfilm .sf-bill'); return !!b && getComputedStyle(b).display !== 'none'; } catch (e) { return false; } };
-  const photoCap = (n) => {
-    const board = photoBoardShown();
-    if (!n) return board ? '可以放很多張，會隨機播放，也會掛上三格裡大道旁的看板' : '可以放很多張，會隨機播放，顯示在左上角這一格';
-    const where = board ? '也掛在三格裡大道旁的看板上' : '顯示在左上角這一格';
-    // 版本 675：最下面的場景裡真的有掛照片（看板／帆／熱氣球）才多講一句
-    const scene = (() => { try { return !!document.querySelector('.s3d-footer .sf-pic:not(.is-plain)'); } catch (e) { return false; } })() ? '，也會出現在最下面的風景裡' : '';
-    return (n > 1 ? `${n} 張隨機播放，${where}` : (board ? where : '這張顯示在左上角這一格')) + scene;
-  };
-  function closePhotoBig() { const b = $('#photoBig'); if (b) b.remove(); }
-  function openPhotoBig() {
-    closePhotoBig();
-    const url = PH.urls.get(PH.cur) || ''; if (!url) return;
-    const big = el('div', { id: 'photoBig', className: 'photo-big', onclick: () => closePhotoBig() }, [el('span', { className: 'pb-frame' }, [el('img', { alt: '', src: url, draggable: false })])]);
-    big.setAttribute('aria-label', '點一下縮回去');
-    // 版本 659：名單頁那個大相框拿掉了，加照片、刪照片從這裡進去
-    const n = PH.ids.length;
-    big.append(el('div', { className: 'pb-bar' }, [
-      el('small', { className: 'pb-cap', textContent: photoCap(n) }),
-      el('button', { className: 'btn btn-primary pb-manage', type: 'button', textContent: '＋加照片／管理', onclick: (e) => { e.stopPropagation(); closePhotoBig(); openMyPhoto(); } }),
-    ]));
-    document.body.append(big);
+  const CARD_PH = { key: '', urls: [], busy: false, order: [] };
+  function cardThumb(url) {
+    return new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const S = 132, c = document.createElement('canvas'); c.width = S; c.height = S;
+          const g = c.getContext('2d');
+          const side = Math.min(im.naturalWidth, im.naturalHeight);
+          const sx = (im.naturalWidth - side) / 2, sy = (im.naturalHeight - side) * 0.3;   // 直幅照片取偏上面的那一塊（臉多半在上半）
+          g.save(); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 6, 0, Math.PI * 2); g.clip();
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(im, sx, sy, side, side, 0, 0, S, S); g.restore();
+          // 米白邊＋一圈淡金線的小相框
+          g.lineWidth = 4; g.strokeStyle = '#f6efe1'; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 5, 0, Math.PI * 2); g.stroke();
+          g.lineWidth = 1.5; g.strokeStyle = 'rgba(201, 169, 106, .9)'; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); g.stroke();
+          c.toBlob((b) => resolve(b ? URL.createObjectURL(b) : ''), 'image/webp', 0.9);   // 不會存 webp 的瀏覽器（Safari）自己給 PNG
+        } catch (e) { resolve(''); }
+      };
+      im.onerror = () => resolve('');
+      im.src = url;
+    });
   }
-  function renderBrandPhoto() {
-    if (BACKEND_RUN || !document.body) return;
-    const m = $('.topbar .brand-mark'); if (!m) return;
-    const url = PH.ids.length ? (PH.urls.get(PH.cur) || '') : '';
-    if (!m.dataset.icon) m.dataset.icon = m.innerHTML;   // 記住原本的電話圖示
-    // 版本 659：加照片、管理照片都從這一格進去（有照片＝先放大，底下有「＋加照片／管理」；還沒放＝直接開加照片）
-    if (!m.dataset.wired) {
-      m.dataset.wired = '1';
-      const go = () => { if (m.classList.contains('has-photo')) openPhotoBig(); else openMyPhoto(); };
-      m.addEventListener('click', go);
-      m.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-      m.removeAttribute('aria-hidden'); m.setAttribute('role', 'button'); m.setAttribute('tabindex', '0');
-    }
-    let img = m.querySelector('img.bm-photo');
-    if (!url) {
-      if (img || m.classList.contains('has-photo')) { m.innerHTML = m.dataset.icon; m.classList.remove('has-photo'); }
-      m.classList.add('can-photo'); m.setAttribute('aria-label', '放你的照片'); m.title = `放你的照片：${photoCap(0)}`;
-      return;
-    }
-    m.classList.remove('can-photo'); m.setAttribute('aria-label', '我的照片（點一下放大，可以加照片、刪照片）'); m.title = `${photoCap(PH.ids.length)}・點一下放大、加照片`;
-    if (!img) {
-      m.innerHTML = '';
-      img = el('img', { className: 'bm-photo', alt: '', src: url, draggable: false });
-      m.append(img);
-      m.classList.add('has-photo');
-    } else if (!img.getAttribute('src')) img.src = url;
+  function cardPhotoStyle(urls) {
+    let st = document.getElementById('cardPhotoStyle');
+    if (!urls.length) { if (st) st.remove(); document.documentElement.classList.remove('has-card-photo'); return; }
+    if (!st) { st = document.createElement('style'); st.id = 'cardPhotoStyle'; document.head.append(st); }
+    const n = urls.length;
+    st.textContent = urls.map((u, i) => `html.has-card-photo .card:nth-child(${n}n+${i + 1}){background-image:url("${u}")}`).join('\n');
+    document.documentElement.classList.add('has-card-photo');
+  }
+  async function renderCardPhotos() {
+    if (BACKEND_RUN || !document.body || CARD_PH.busy) return;
+    const key = PH.ids.join(',');
+    if (key === CARD_PH.key) return;
+    CARD_PH.busy = true;
+    try {
+      // 順序：已經排過的照舊（多一張不會整頁洗牌），新的隨機插進去
+      const keep = CARD_PH.order.filter((id) => PH.ids.includes(id));
+      PH.ids.filter((id) => !keep.includes(id)).forEach((id) => keep.splice(Math.floor(Math.random() * (keep.length + 1)), 0, id));
+      const had = new Map(CARD_PH.order.map((id, i) => [id, CARD_PH.urls[i]]));
+      const urls = []; const order = [];
+      for (const id of keep) {
+        let u = had.get(id);
+        if (!u) { u = await cardThumb(PH.urls.get(id) || ''); await new Promise((r) => setTimeout(r, 0)); }
+        if (u) { urls.push(u); order.push(id); }
+        if (order.length === 6 && !CARD_PH.urls.length) cardPhotoStyle(urls);   // 照片多的時候先讓前幾張出來
+      }
+      const old = CARD_PH.urls.filter((u) => !urls.includes(u));
+      CARD_PH.urls = urls; CARD_PH.order = order; CARD_PH.key = key;
+      cardPhotoStyle(urls);
+      setTimeout(() => old.forEach((u) => { try { URL.revokeObjectURL(u); } catch (e) { /* 沒差 */ } }), 1500);
+    } catch (e) { console.error('卡片上的照片', e); }
+    CARD_PH.busy = false;
+    if (PH.ids.join(',') !== CARD_PH.key) renderCardPhotos();   // 做到一半照片又有增減
   }
   function photoTick() {
     clearInterval(PH.timer); PH.timer = 0;
@@ -1451,7 +1460,7 @@
     const count = el('p', { className: 'muted pf-count' });
     const refresh = () => {
       grid.textContent = '';
-      count.textContent = PH.ids.length ? `共 ${PH.ids.length} 張，隨機播放（沒有張數上限）` : '還沒有照片';
+      count.textContent = PH.ids.length ? `共 ${PH.ids.length} 張，每張卡片輪流放（沒有張數上限）` : '還沒有照片：卡片右下角照舊是風景小圖';
       PH.ids.forEach((id) => {
         const del = el('button', { className: 'pf-del', type: 'button', textContent: '×', onclick: async () => { await removeMyPhoto(id); refresh(); renderPhotoFrame(); showPhotos(true); photoTick(); } });
         del.setAttribute('aria-label', '刪掉這張');
@@ -1472,7 +1481,7 @@
     grid.refresh = () => refresh();
     host.append(
       el('h2', { textContent: '我的照片' }),
-      el('p', { className: 'muted', textContent: '可以一次選很多張，張數沒有上限。照片會隨機輪流放在名單頁最下面的相框，也會掛上三格裡大道旁的大看板（晚上會亮）。照片存在這台裝置和你自己的 Google 雲端硬碟（跟名單同步同一個帳號，只有你看得到），不會放到網站上；放一次，手機和電腦都會有。' }),
+      el('p', { className: 'muted', textContent: '可以一次選很多張，張數沒有上限。照片放在名單每張卡片右下角的小圓框，每張卡片輪流放不同張；也會掛上大道旁的看板、出現在最下面的風景裡。照片存在這台裝置和你自己的 Google 雲端硬碟（跟名單同步同一個帳號，只有你看得到），不會放到網站上；放一次，手機和電腦都會有。' }),
       el('label', { className: 'btn btn-primary pf-add' }, [el('span', { textContent: '＋加照片' }), file]),
       count, el('p', { className: 'muted pf-sync', hidden: true }), grid,
     );
@@ -1612,7 +1621,10 @@
     const off = el('button', { className: 'btn', type: 'button', textContent: '拿掉吉祥物' });
     off.hidden = !mascotData();
     off.onclick = () => done('', '吉祥物拿掉了');
+    // 版本 688（使用者：「把加照片的功能放到吉祥物那」）：名單卡片上那些照片從這裡加、刪
+    const photos = el('button', { className: 'btn mascot-photos', type: 'button', textContent: PH.ids.length ? `名單卡片的照片（${PH.ids.length} 張）：加照片／管理` : '名單卡片的照片：＋加照片', onclick: () => openMyPhoto() });
     host.append(
+      el('div', { className: 'card-actions mascot-photos-row' }, [photos]),
       el('h2', { textContent: '我的吉祥物' }),
       el('p', { className: 'muted', textContent: '選一張你喜歡的照片（例如車上的吊飾），它會像吊飾一樣掛在頁首右邊晃，存一通電話時會跳一下。照片只存在你的裝置和你自己的雲端硬碟同步檔，不會放到網站上。' }),
       file, frame, tip,
