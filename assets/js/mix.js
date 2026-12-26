@@ -40,6 +40,8 @@
   let loading = null;
   let status = [];
   const f = { src: new Set(), sig: new Set(), cond: new Set(), phone: new Set(), mine: new Set(), topic: new Set(), q: '' };
+  // 版本 677：從新聞分頁點「名單池 N 家」進來＝只列跟那個新聞主題相關的（app.js newsTopicsOf 標在 it.news）；不存起來，按 ✕ 或換分頁就清掉
+  let news = null;   // { key, name, what }
   // 時事（版本 460）：現在有效的時事主題（設定 topic-boost）；每家對得上哪個主題由 app.js 的 mixTopics 標在 it.topic
   let topics = [];
   const markTopics = () => { topics = typeof global.mixTopics === 'function' ? global.mixTopics(items) : []; [...f.topic].forEach((t) => { if (!topics.includes(t)) f.topic.delete(t); }); };
@@ -115,6 +117,7 @@
     if (terms.length) return terms.every((t) => it.blob.includes(t));
     if (it.old) return false;   // 成立 15 年以上的平常不列（版本 452），只在搜尋時出現
     if (!showHidden && isHid(it)) return false;
+    if (news && !(it.news || []).includes(news.key)) return false;
     if (except !== 'topic' && f.topic.size && !f.topic.has(it.topic)) return false;   // 時事：按了幾個主題就列這幾個主題對得上的（或）
     if (except !== 'src' && f.src.size && !it.facts.some((x) => f.src.has(x.key))) return false;
     // 訊號是「且」（版本 424；使用者：「我在篩選訊號時，為什麼數字沒有減少」）：按「104 徵才中」再按「食品工廠」＝徵才中的食品工廠。來源、電話那幾組照舊是「或」
@@ -300,6 +303,12 @@
       const cant = (it) => !!it.builder || (Number(it.d && it.d.capital) || 0) >= large;
       if (current.some(cant)) current = [...current.filter((it) => !cant(it)), ...current.filter(cant)]; }
     saveF();
+    { const bar = $('#mix-news');
+      bar.hidden = !news; bar.textContent = '';
+      if (news) bar.append(
+        el('span', { className: 'news-bar-text' }, [el('b', { textContent: `📰 新聞「${news.name}」相關的 ${current.length.toLocaleString()} 家` }), document.createTextNode(`　${news.what}`)]),
+        el('button', { className: 'btn btn-tiny news-bar-back', type: 'button', textContent: '← 回新聞', onclick: () => { if (typeof global.switchTab === 'function') global.switchTab('news'); } }),
+        el('button', { className: 'btn btn-tiny news-bar-off', type: 'button', textContent: '✕ 看回全部', onclick: () => { news = null; limit = PAGE; render(); } })); }
     const host = $('#mix-cards');
     host.textContent = '';
     current.slice(0, limit).forEach((it) => host.append(card(it)));
@@ -361,6 +370,7 @@
     loadF();
     filters.querySelector('#mix-q').value = f.q;
     root.append(
+      el('div', { className: 'news-bar', id: 'mix-news', hidden: true }),
       filters,
       el('div', { className: 'leads-head' }, [el('div', { className: 'leads-count', id: 'mix-count', textContent: '—' })]),
       el('div', { className: 'mix-legend', 'aria-label': '旗子的意思' }, [['A', '在外面借錢'], ['B', '剛買／租場所'], ['C', '接了標案'], ['D', '在擴編增資'], ['none', '沒證據']]
@@ -378,7 +388,7 @@
     $('#mix-q').oninput = (e) => { clearTimeout(qt); qt = setTimeout(() => { f.q = e.target.value; limit = PAGE; render(); }, 120); };
     $('#mix-more').onclick = () => { limit += PAGE; render(); };
     $('#mix-hidden').onclick = () => { showHidden = !showHidden; limit = PAGE; render(); };
-    $('#mix-reset').onclick = () => { f.src.clear(); f.sig.clear(); f.cond.clear(); f.phone.clear(); f.mine.clear(); f.topic.clear(); f.q = ''; $('#mix-q').value = ''; showHidden = false; limit = PAGE; render(); };
+    $('#mix-reset').onclick = () => { f.src.clear(); f.sig.clear(); f.cond.clear(); f.phone.clear(); f.mine.clear(); f.topic.clear(); f.q = ''; $('#mix-q').value = ''; news = null; showHidden = false; limit = PAGE; render(); };
   }
 
   function show() {
@@ -396,5 +406,34 @@
     if (items && typeof global.mixMine === 'function') global.mixMine(items);   // 名單變了（別的分頁加的、同步拉的）重新比對（版本 336）
     render();
   }
-  global.Mix = { show, reload: () => (root ? reload() : Promise.resolve()) };
+  /*
+   * 新聞相關公司（版本 677）。
+   * newsCount：新聞分頁要寫「名單池 N 家」——名單池還沒合併過就先在背景合併（畫在藏著的那一頁上），算的方式跟點進去看到的一樣：
+   * 「條件」「電話」「跟我的名單比對」照他現在勾的，來源／訊號／時事／關鍵字不算（點進去時會清掉，新聞主題取代它們）。
+   * openNews：清掉來源／訊號／時事／關鍵字、只列這個主題相關的；順序照名單池原本的（需求證據在前、本命區在前）。
+   */
+  function ensureItems() {
+    if (!root) root = document.getElementById('paneMix');
+    if (!root) return Promise.resolve();
+    if (!loading) { build(); loading = reload(); if (typeof global.mixSourceStatus === 'function') global.mixSourceStatus().then((s) => { status = s; drawStatus(); }).catch(() => {}); }
+    return loading;
+  }
+  const passNews = (it, key) => !it.del && !it.old && !isHid(it) && (it.news || []).includes(key)
+    && COND.every(([k, , fn]) => !f.cond.has(k) || fn(it))
+    && (!f.phone.size || phoneKinds(it).some((k) => f.phone.has(k)))
+    && (!f.mine.size || f.mine.has(mineKey(it)));
+  async function newsCount(key) {
+    await ensureItems();
+    markDeleted(); markFound();
+    if (typeof global.mixMine === 'function') global.mixMine(items);
+    return items.filter((it) => passNews(it, key)).length;
+  }
+  function openNews(key, name, what) {
+    news = { key, name, what };
+    f.src.clear(); f.sig.clear(); f.topic.clear(); f.q = '';
+    showHidden = false; limit = PAGE;
+    if (root && root.querySelector('#mix-q')) root.querySelector('#mix-q').value = '';
+  }
+  const clearNews = () => { news = null; };
+  global.Mix = { show, reload: () => (root ? reload() : Promise.resolve()), newsCount, openNews, clearNews };
 })(window);

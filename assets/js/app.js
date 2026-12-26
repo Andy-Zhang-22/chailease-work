@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-675';
+  const APP_VERSION = '20261226-677';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -116,6 +116,7 @@
     sort: 'regchanged',
     limit: PAGE_SIZE,
     hideBlocked: true,
+    news: null,   // 版本 677：從新聞分頁點「主力名單 N 家」進來時＝{ key, name, what, ids: Set }；只列這幾家，按 ✕ 或換分頁就清掉
     // 隱藏「中租往來」（使用者：「請幫我像隱藏禁止推廣一樣，隱藏中租往來的客戶」）：預設勾、每台記自己的（hide-dealing＝'0' 是取消）
     hideDealing: (() => { try { return localStorage.getItem('hide-dealing') !== '0'; } catch (e) { return true; } })(),
     filters: { due: '', dueFrom: '', dueTo: '', dueNone: false, source: new Set(), outcome: new Set(), city: new Set(), scale: new Set(), territory: new Set(), relation: new Set(), visit: new Set(), chance: new Set(), taxKind: new Set(), phoneKind: new Set(), regChange: new Set(), chattel: new Set(), branch: new Set(), added: new Set(), cold: new Set(), opp: new Set(), industry: '' },
@@ -5375,6 +5376,41 @@
     return '';
   };
   window.targetIndOf = targetIndOf;   // 測試用
+  /*
+   * 新聞主題 ↔ 相關公司（版本 677；使用者 2026/12/26 問新聞怎麼跟主力名單、名單池結合，三個做法裡「我只想做2」：
+   * 新聞旁邊寫「主力 N 家、名單池 M 家相關」，點了直接篩出來）。
+   * 小公司幾乎不會出現在新聞標題，所以不比公司名，照主題對「查得到的事實」：稅籍主行業（財政部稅籍檔）與公開名單上的訊號。
+   * 12/02 時事名單停用的教訓（用公司名、營業項目的關鍵字對主題，四分之三對錯：「明明是賣服飾的你歸類到AI去」）——
+   * 這裡不用公司名稱、不用營業項目關鍵字；對不準的主題（利率與銀行、中小企業融資：每一家都有關）就不列。
+   *   build 營造與公共工程：稅籍 41～43＋工程顧問，或正在討／被討工程款；有營造牌的不算（一般組不能做，版本 663）
+   *   trade 進出口與匯率：批發 45～46 而且在出進口廠商名冊上（跟目標行業「貿易」同一條），或董監事有境外公司（可談外幣）
+   *   ai    AI 與電子供應鏈：電子零組件 261／262／263／269、電腦與週邊 271、通訊設備 272、半導體設備 2928
+   *         （目標行業「AI 硬體」另外含的電力設備 264／281／283／289 不算：試算時多半是太陽能電池、發電案場）
+   *   local 北北桃產業動態：剛買／剛租廠房、剛登記工廠、多了新廠、廠房剛蓋好或正在蓋（進駐新商辦不算：試算時多半是餐飲、零售）
+   *   gov   補助與政策：剛拿到研發／創業補助、縣市補助（僱用獎助、就業計畫不算）、政府公告的參展補助
+   * 只是篩選：不加籤、不提醒、不改狀態、不動每日新名單的挑選與排序、不動名單池原本的順序。
+   */
+  const NEWS_REL = {
+    build: '稅籍行業是工程（裝潢、水電、機電、土木…）或正在討工程款的；有營造牌的不算',
+    trade: '做批發而且在出進口廠商名冊上的，或董監事有境外公司（可談外幣）的',
+    ai: '稅籍行業是電子零組件、電腦與週邊、通訊設備、半導體設備製造的',
+    local: '剛買或剛租廠房、剛登記工廠、多了新廠、廠房剛蓋好的',
+    gov: '剛拿到研發／創業補助、縣市補助的（僱用獎助不算）',
+  };
+  const NEWS_LOCAL_RE = /^(剛買廠房|剛租廠房|剛登記工廠|登記工廠|剛有新廠|多了新廠|廠房剛蓋好|正在蓋廠房)/;
+  const NEWS_GOV_RE = /^(剛?拿到(研發|創業)補助|政府公告.*補助)/;
+  /** { code: 稅籍行業代號, trader: 在出進口名冊, builder: 有營造牌, sigs: [訊號字] } → 對得上的新聞主題 key */
+  const newsTopicsOf = ({ code, trader, builder, sigs }) => {
+    const c = String(code || ''); const list = sigs || []; const out = [];
+    const has = (re) => list.some((x) => re.test(String(x)));
+    if (!builder && (/^4[123]/.test(c) || ['711211', '711212', '711299'].includes(c) || has(/^被?討工程款/))) out.push('build');
+    if ((/^4[56]/.test(c) && trader) || has(/^可談外幣/)) out.push('trade');
+    if (/^(26[1239]|27[12])/.test(c) || c.startsWith('2928')) out.push('ai');
+    if (has(NEWS_LOCAL_RE)) out.push('local');
+    if (has(NEWS_GOV_RE) || list.some((x) => /^縣市補助/.test(String(x)) && !/僱用|就業/.test(String(x)))) out.push('gov');
+    return out;
+  };
+  window.newsTopicsOf = newsTopicsOf;   // 測試用
   // 版本 491：循環型 → 跟同業借＋成長 → 目標行業（有需求證據）→ 成立 2～7 年且擴張 → 其他
   const bankGapRank = (c) => (isRecurring(c) ? 0 : isCombo(c) ? 1 : (c.target && needTier(c) < NEED_TIERS.length) ? 2 : isYoungGrow(c) ? 3 : 4);
   window.bankGapRankOf = bankGapRank;   // 測試用
@@ -5725,7 +5761,7 @@
     window.mixOldHidden = all.filter(isOld).length;   // 合併頁底下寫「成立 15 年以上的 N 家不列」
     const mineOf = mixMineOf();
     return all.map((c) => ({
-      old: isOld(c), key: c.key, name: c.name, builder: !!c.builder, signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {}, found: c.found || null,
+      old: isOld(c), key: c.key, name: c.name, builder: !!c.builder, news: newsTopicsOf({ code: c.indCode, trader: isTrader(c), builder: !!c.builder, sigs: [...c.signals] }), signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {}, found: c.found || null,
       facts: srcs.filter((x) => c.recs[x.key]).map((x) => ({ key: x.key, tab: x.tab, label: x.label, ...(x.mod().cardFacts ? x.mod().cardFacts(c.recs[x.key]) : { name: c.name }) })),
     }));
   };
@@ -6776,6 +6812,8 @@
     // 「隱藏中租往來」對往來情形那組不算（家數照樣看得到）；自己在篩選點了「中租往來」就不藏，不然點了會是空的
     // 但下次聯絡日到了（今天或逾期、今天還沒在提醒列按完成）的照樣列（使用者：藏起來的到期了不能漏打）
     // 成交回訪（版本 475）也照樣列：成交的客戶多半就是中租往來，藏起來就看不到要回訪的
+    // 版本 677：從新聞點進來時只列跟那個主題相關的那幾家；其他篩選先不算（跟搜尋一樣），隱藏禁止推廣／中租往來照舊
+    if (state.news) return state.news.ids.has(r.id) && !(state.hideDealing && r.dealingKind === 'active');
     if (state.hideDealing && r.dealingKind === 'active' && skip !== 'relation' && !state.filters.relation.has('active') && !dealingDue(r) && !(r.opp || []).some((k) => k === 'referral')) return false;
     for (const key of Object.keys(FACET_VALUE)) {
       if (key === skip) continue;
@@ -7301,7 +7339,7 @@
       .join('|');
     // chattelVersion 也算進去：動保清冊是開站後才載好的，載好了卡片要重畫才標得出「跟誰借錢、什麼時候到期」
     const key = [dataVersion, chattelVersion, state.tab, state.search, state.sort,
-      state.limit, state.hideBlocked, state.hideDealing, filterKey].join('|');
+      state.limit, state.hideBlocked, state.hideDealing, filterKey, state.news ? `${state.news.key}:${state.news.ids.size}` : ''].join('|');
     if (listKey === key) return;
     listKey = key;
 
@@ -7311,7 +7349,8 @@
     list.slice(0, state.limit).forEach((r) => host.append(card(r)));
 
     const searching = searchTerms().length > 0;
-    $('#listSummary').textContent = `顯示 ${Math.min(state.limit, list.length)} / ${list.length} 筆${searching ? '（搜尋全部名單，沒套篩選）' : ''}`;
+    $('#listSummary').textContent = `顯示 ${Math.min(state.limit, list.length)} / ${list.length} 筆${searching ? '（搜尋全部名單，沒套篩選）' : state.news ? '（新聞相關，其他篩選先不算）' : ''}`;
+    renderNewsBar();
     $('#btnMore').hidden = list.length <= state.limit;
     const empty = $('#emptyState');
     if (list.length) {
@@ -7335,6 +7374,67 @@
         );
       }
     }
+  }
+
+  /*
+   * 新聞相關公司（版本 677）。主力名單這邊：每一家用統編對稅籍行業、出進口名冊、公開名單上的動靜（pubEventsOf）、可談外幣、縣市補助、
+   * 工程款訴訟（用公司名對，跟卡片上的籤同一套），算出對得上哪些新聞主題。各份資料要先載好（newsRelReady）。
+   */
+  const newsRelReady = () => Promise.all([exclusionReady(), window.ensureSourcesLoaded ? window.ensureSourcesLoaded().catch(() => null) : null]);
+  function newsTopicsOfView(v) {
+    const tax = String(v.taxId || '').replace(/\D/g, '');
+    const sigs = [];
+    let code = ''; let trader = false;
+    try {
+      if (window.Lawsuit) sigs.push(...window.Lawsuit.labelsOf(v.company));
+      if (tax.length === 8) {
+        code = window.TaxInd ? window.TaxInd.codeOf(tax) : '';
+        trader = !!(window.Trade && window.Trade.factsOf && window.Trade.factsOf(tax));
+        pubEventsOf(tax).forEach((e) => sigs.push(e.label));
+        if (v.bought) sigs.push('剛買廠房');
+        if (window.Fx) sigs.push(...window.Fx.labelsOf(tax));
+        if (window.OpenFun) sigs.push(...window.OpenFun.labelsOf(tax));
+      }
+    } catch (e) { console.error('新聞相關公司', e); }
+    return newsTopicsOf({ code, trader, builder: builderTax(tax), sigs });
+  }
+  /** 主力名單裡跟某個新聞主題相關的那幾家（禁止推廣、同老闆被禁的、藏著的中租往來不算——跟點進去看到的一樣） */
+  function newsMainIds(key) {
+    const ids = new Set();
+    allViews().forEach((v) => {
+      if (state.hideBlocked && (v.blocked || v.groupBlocked)) return;
+      if (state.hideDealing && v.dealingKind === 'active') return;
+      if (newsTopicsOfView(v).includes(key)) ids.add(v.id);
+    });
+    return ids;
+  }
+  function renderNewsBar() {
+    const bar = $('#newsBar');
+    if (!bar) return;
+    bar.hidden = !state.news;
+    bar.textContent = '';
+    if (!state.news) return;
+    const off = el('button', { className: 'btn btn-tiny news-bar-off', type: 'button', textContent: '✕ 看回全部', onclick: () => { state.news = null; render(); } });
+    const back = el('button', { className: 'btn btn-tiny news-bar-back', type: 'button', textContent: '← 回新聞', onclick: () => switchTab('news') });
+    bar.append(el('span', { className: 'news-bar-text' }, [el('b', { textContent: `📰 新聞「${state.news.name}」相關的 ${state.news.ids.size} 家` }), document.createTextNode(`　${state.news.what}`)]), back, off);
+  }
+  /** 新聞分頁每個主題要的東西（news.js 畫）：沒有對法的主題回 null */
+  function newsRelOf(key, name) {
+    const what = NEWS_REL[key];
+    if (!what) return null;
+    return {
+      what,
+      main: () => newsRelReady().then(() => newsMainIds(key).size),
+      pool: () => newsRelReady().then(() => (window.Mix && window.Mix.newsCount ? window.Mix.newsCount(key) : 0)),
+      goMain: () => {
+        state.news = { key, name, what, ids: newsMainIds(key) }; state.search = '';
+        switchTab('all', { keepNews: true });
+        // 那一條在三格海報、今天要打的下面：直接捲到它（扣掉黏在上面的頁首與分頁列），不用自己往下找
+        const bar = $('#newsBar'); const tabs = $('#tabs');
+        if (bar) window.scrollTo(0, Math.max(0, bar.getBoundingClientRect().top + window.scrollY - (tabs ? Math.max(0, tabs.getBoundingClientRect().bottom) : 0) - 10));
+      },
+      goPool: () => { if (window.Mix && window.Mix.openNews) window.Mix.openNews(key, name, what); switchTab('mix', { keepNews: true }); window.scrollTo(0, 0); },
+    };
   }
 
   /* ---------------- 誰比較值得打：給「每天打得完幾家」排順序用 ---------------- */
@@ -7614,7 +7714,7 @@
       if (window.Mix) window.Mix.show();
     } else if (tab === 'news') {
       // 版本 649：每天的生意新聞（news.js）。名單上的公司名只在這台裝置比對標題，不送出去
-      if (window.News) window.News.show({ names: () => allViews().map((v) => ({ id: v.id, company: v.company, aliases: v.aliases })), open: (id) => openDetail(id) });
+      if (window.News) window.News.show({ names: () => allViews().map((v) => ({ id: v.id, company: v.company, aliases: v.aliases })), open: (id) => openDetail(id), rel: newsRelOf });
     } else { renderList(); renderRemindBar(); }
   }
 
@@ -13953,9 +14053,11 @@ export default {
   const SOURCE_TABS = ['mix', 'leads', 'chattel', 'biz', 'trade', 'nhi', 'factory', 'industry', 'pcc', 'listed'];
   // 版本 327：第二排只剩合併、商行、上市櫃三個按鈕；其他六頁沒有按鈕（?tab= 與測試還開得到），「找名單」只記得這三個
   const SHOWN_SOURCE_TABS = ['mix', 'listed'];   // 商行那頁版本 416 收掉（找名單只剩合併頁、上市櫃；商行在合併頁裡）
-  function switchTab(tab) {
+  function switchTab(tab, opts) {
     if (tab === 'sources') { let last = ''; try { last = localStorage.getItem('sources-last') || ''; } catch (e) { last = ''; } tab = SHOWN_SOURCE_TABS.includes(last) ? last : 'mix'; }
     if (!(tab === 'all' || tab === 'cal' || tab === 'news' || tab === 'rules' || SOURCE_TABS.includes(tab))) return;
+    // 版本 677：從新聞點進來的「只看相關公司」換分頁就清掉（不留一個看不到的篩選），只有從新聞點過來那一下留著
+    if (!(opts && opts.keepNews)) { state.news = null; if (window.Mix && window.Mix.clearNews) window.Mix.clearNews(); }
     state.tab = tab;
     state.limit = PAGE_SIZE;
     const isSource = SOURCE_TABS.includes(tab);
