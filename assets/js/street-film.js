@@ -26,141 +26,169 @@
     const d = new Date(); const hh = d.getHours() + d.getMinutes() / 60;
     if (hh >= 19 || hh < 5) return 'night'; if (hh >= 16.5) return 'dusk'; return 'day';
   };
-  let F = null;   // 掛著的那一份
   const want = () => !AUTO && !!document.body && typeof window.IntersectionObserver === 'function';
   const el = (cls, kids) => { const e = document.createElement('div'); e.className = cls; (kids || []).forEach((k) => e.append(k)); return e; };
-
-  function build() {
-    const root = el('sfilm street3d'); root.setAttribute('aria-hidden', 'true');
-    const L = {};
-    const layer = (k, depth) => { const e = el(`sf-l sf-${k}`); e.dataset.depth = depth; L[k] = e; root.append(e); return e; };
-    layer('back', 0.15); layer('glint1', 0.15); layer('glint2', 0.15); L.life = el('sf-l sf-life', ['boat', 'gulls', 'balloon', 'plane', 'shoot'].map((k) => el(`sf-ev ${k}`))); L.life.dataset.depth = 0.2; root.append(L.life);
-    layer('fog', 0.25); layer('mid', 0.45);
-    const glow = layer('glow', 0.45);
-    const bill = el('sf-bill', [el('sf-post'), el('sf-post r'), el('sf-board', [document.createElement('img'), el('sf-sheen')])]);
-    bill.querySelector('img').alt = ''; bill.querySelector('img').decoding = 'async';
-    L.billWrap = el('sf-l sf-billwrap', [bill]); L.billWrap.dataset.depth = 0.5; root.append(L.billWrap);
-    L.signs = el('sf-l sf-signs'); L.signs.dataset.depth = 0.55; root.append(L.signs);
-    layer('near', 0.8);
-    L.road = el('sf-l sf-road', [el('sf-lane a', [el('sf-car')]), el('sf-lane b', [el('sf-car')])]); L.road.dataset.depth = 0.85; root.append(L.road);
-    L.heroes = el('sf-l sf-heroes', [el('sf-hero a'), el('sf-hero b')]); L.heroes.dataset.depth = 0.65; root.append(L.heroes);
-    const dust = el('sf-l sf-dust'); for (let i = 0; i < 14; i += 1) { const s = document.createElement('i'); s.style.setProperty('--x', `${(i * 37 + 11) % 100}%`); s.style.setProperty('--y', `${(i * 53 + 7) % 90}%`); s.style.setProperty('--d', `${9 + (i * 7) % 11}s`); s.style.setProperty('--dl', `${-(i * 1.7)}s`); dust.append(s); }
-    L.dust = dust; dust.dataset.depth = 0.9; root.append(dust);
-    return { root, L, glow, bill, t: '', photo: '', lights: false, signs: '', look: [0, 0], lookT: [0, 0], raf: 0, visible: true };
-  }
-  function paint() {
-    const t = tod();
-    if (F.t === t) return;
-    F.t = t; F.root.dataset.tod = t;
-    ['back', 'mid', 'near', 'glint1', 'glint2'].forEach((k) => { F.L[k].style.backgroundImage = `url("${url(`${t}-${k}`)}")`; });
-    F.root.querySelectorAll('.sf-hero').forEach((h) => { h.style.backgroundImage = `url("${url(`${t}-hero`)}")`; });
-    // 確認圖載得到，載不到就退回即時 3D（或原本的插畫）
-    const im = new Image();
-    im.onload = () => { F.root.classList.add('is-ready'); };
-    im.onerror = () => { fail(); };
-    im.src = url(`${t}-back`);
-  }
-  function fail() {
-    if (!F) return;
-    F.root.remove(); F.dead = true; document.documentElement.classList.remove('has-3d', 'has-film');
-    try { if (window.Street3D && window.Street3D.__live) window.Street3D.__live(F.bar); } catch (e) { /* 沒有就是原本的插畫 */ }
-  }
-  // 中景一段的寬度（像素）＝圖寬 ÷ 圖高 × 現在的高度；路燈的光暈、招牌照這個間距排
-  function fit() {
-    const h = F.root.clientHeight || 150;
-    const p = META.midW / META.h * h;
-    F.root.style.setProperty('--p', `${p}px`);
-    F.root.style.setProperty('--hero', `${META.heroW / META.h * h}px`);
-    F.root.style.setProperty('--cw', `${(h * ((F.root.clientWidth || 400) < 700 ? 0.17 : 0.3) * 760 / 220).toFixed(1)}px`); F.root.style.setProperty('--bh', `${h}px`); F.root.style.setProperty('--bw', `${F.root.clientWidth || 400}px`);
-  }
   /*
-   * 大道上會經過的東西（版本 659；使用者 2026/12/25「怎麼沒有超跑」「超跑任何顏色都行」）：換成分層圖時少掉的補回來——
-   * 兩線道各自隨機來車（同一台算圖的超跑，顏色、快慢不同；近的往左、遠的往右），海上偶爾有帆船，天上有海鷗、熱氣球、飛機雲，晚上有流星。
-   * 都是一張圖用 transform 橫移；捲出畫面、詳細頁打開、減少動態時不排新的。
+   * 版本 685（使用者 2026/12/26「下面那個圖我希望他像3Ｄ大道一樣」）：這套分層大道原本只有三格後面那一份，
+   * 改成可以掛第二份（最下面那張圖用）。make() 每叫一次是獨立的一份：自己的圖層、車、小劇情、視差與停走。
    */
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  function drive(lane) {
-    if (!F || F.dead) return;
-    const e = F.root.querySelector(`.sf-lane.${lane}`); if (!e) return;
-    const again = (ms) => setTimeout(() => drive(lane), ms);
-    if (!running()) { again(3000); return; }
-    if ((F.root.clientWidth || 400) < 700 && F.root.querySelector('.sf-lane.go')) { again(2500); return; }   // 版本 661：手機上一次只過一台，不疊在一起
-    const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150;
-    const car = e.firstChild; car.className = `sf-car${['', '', ' c1', ' c2', ' c3', ' c4'][Math.floor(Math.random() * 6)]}`;
-    const dur = (w + h * 1.4) / (h * rnd(1.5, 2.6));
-    e.style.setProperty('--dur', `${dur.toFixed(2)}s`);
-    e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
-    e.onanimationend = () => { e.classList.remove('go'); again(rnd(2500, lane === 'a' ? 9000 : 15000)); };
-  }
-  function life() {
-    if (!F || F.dead) return;
-    const next = (ms) => setTimeout(life, ms);
-    if (!running()) { next(4000); return; }
-    const night = F.t === 'night';
-    const pool = ['boat', 'boat', 'gulls', 'gulls'].concat(night ? ['shoot', 'shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !F.root.querySelector(`.sf-ev.${k}.go`));
-    const k = pool[Math.floor(Math.random() * pool.length)];
-    if (k) {
-      const e = F.root.querySelector(`.sf-ev.${k}`);
-      const dur = { boat: rnd(45, 70), gulls: rnd(14, 20), plane: rnd(22, 30), balloon: rnd(55, 80), shoot: 1.3 }[k];
-      e.style.setProperty('--dur', `${dur.toFixed(1)}s`);
-      e.classList.toggle('rev', k !== 'shoot' && k !== 'plane' && Math.random() < 0.5);
-      if (k === 'shoot') e.style.left = `${rnd(10, 70).toFixed(0)}%`;
-      e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
-      e.onanimationend = () => e.classList.remove('go');
-    }
-    next(rnd(7000, 20000));
-  }
-  // 滑鼠 → 視差（近的動得多）；手機用傾斜
-  function loop() {
-    F.raf = 0;
-    if (!running()) return;
-    const k = 0.08; F.look[0] += (F.lookT[0] - F.look[0]) * k; F.look[1] += (F.lookT[1] - F.look[1]) * k;
-    const moving = Math.abs(F.lookT[0] - F.look[0]) + Math.abs(F.lookT[1] - F.look[1]) > 0.002;
-    F.root.querySelectorAll('.sf-l').forEach((e) => { const d = +e.dataset.depth || 0; e.style.transform = `translate3d(${(-F.look[0] * 22 * d).toFixed(2)}px,${(F.look[1] * 5 * d).toFixed(2)}px,0)`; });
-    if (moving) F.raf = requestAnimationFrame(loop);
-  }
-  const running = () => F && !F.dead && F.visible && !document.hidden && !document.documentElement.classList.contains('is-still');
-  const kick = () => { if (F && !F.raf && running()) F.raf = requestAnimationFrame(loop); };
+  function make(foot) {
+    let pending = '';
+    let F = null;   // 掛著的那一份
 
-  function mount(bar) {
-    if (!bar || !want()) return false;
-    if (F && F.dead) return false;
-    if (!F) {
-      F = build(); F.bar = bar;
-      window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; F.lookT = [(e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * -2]; kick(); }, { passive: true });
-      window.addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; F.lookT = [Math.max(-1, Math.min(1, e.gamma / 25)), 0]; kick(); }, { passive: true });
-      const io = new IntersectionObserver((es) => { es.forEach((x) => { F.visible = x.isIntersecting; F.root.classList.toggle('is-off', !x.isIntersecting); }); });
-      io.observe(F.root);
-      window.addEventListener('resize', () => { if (F && !F.dead) fit(); }, { passive: true });
-      setInterval(() => { if (F && !F.dead && !document.hidden) paint(); }, 60000);
-      setTimeout(() => drive('a'), 900); setTimeout(() => drive('b'), rnd(4000, 9000)); setTimeout(life, rnd(1500, 3500));
+    function build() {
+      const root = el('sfilm street3d'); root.setAttribute('aria-hidden', 'true');
+      const L = {};
+      const layer = (k, depth) => { const e = el(`sf-l sf-${k}`); e.dataset.depth = depth; L[k] = e; root.append(e); return e; };
+      layer('back', 0.15); layer('glint1', 0.15); layer('glint2', 0.15); L.life = el('sf-l sf-life', ['boat', 'gulls', 'balloon', 'plane', 'shoot'].map((k) => el(`sf-ev ${k}`))); L.life.dataset.depth = 0.2; root.append(L.life);
+      layer('fog', 0.25); layer('mid', 0.45);
+      const glow = layer('glow', 0.45);
+      const bill = el('sf-bill', [el('sf-post'), el('sf-post r'), el('sf-board', [document.createElement('img'), el('sf-sheen')])]);
+      bill.querySelector('img').alt = ''; bill.querySelector('img').decoding = 'async';
+      L.billWrap = el('sf-l sf-billwrap', [bill]); L.billWrap.dataset.depth = 0.5; root.append(L.billWrap);
+      L.signs = el('sf-l sf-signs'); L.signs.dataset.depth = 0.55; root.append(L.signs);
+      layer('near', 0.8);
+      L.road = el('sf-l sf-road', [el('sf-lane a', [el('sf-car')]), el('sf-lane b', [el('sf-car')])]); L.road.dataset.depth = 0.85; root.append(L.road);
+      L.heroes = el('sf-l sf-heroes', [el('sf-hero a'), el('sf-hero b')]); L.heroes.dataset.depth = 0.65; root.append(L.heroes);
+      const dust = el('sf-l sf-dust'); for (let i = 0; i < 14; i += 1) { const s = document.createElement('i'); s.style.setProperty('--x', `${(i * 37 + 11) % 100}%`); s.style.setProperty('--y', `${(i * 53 + 7) % 90}%`); s.style.setProperty('--d', `${9 + (i * 7) % 11}s`); s.style.setProperty('--dl', `${-(i * 1.7)}s`); dust.append(s); }
+      L.dust = dust; dust.dataset.depth = 0.9; root.append(dust);
+      return { root, L, glow, bill, t: '', photo: '', lights: false, signs: '', look: [0, 0], lookT: [0, 0], raf: 0, visible: true };
     }
-    F.bar = bar;
-    if (F.root.parentNode !== bar) bar.prepend(F.root);
-    document.documentElement.classList.add('has-3d', 'has-film');
-    paint(); fit();
-    if (RM) F.root.classList.add('is-calm');
-    return true;
+    function paint() {
+      const t = tod();
+      const sc = F.scene || 'road'; const roadLike = sc === 'road' || sc === 'drive';
+      if (F.t === t && F.sc === sc) return;
+      F.t = t; F.sc = sc; F.root.dataset.tod = t; F.root.dataset.scene = sc; F.root.classList.toggle('is-drive', sc === 'drive');
+      ['back', 'mid', 'near', 'glint1', 'glint2'].forEach((k) => { F.L[k].style.backgroundImage = `url("${url(`${t}-${k}`)}")`; });
+      if (!roadLike) F.L.back.style.backgroundImage = `url("assets/img/real/foot/${sc}-${t}.webp${VER ? `?v=${VER}` : ''}")`;   // 版本 685：別的場景＝遠景換成那個場景的圖
+      F.root.querySelectorAll('.sf-hero').forEach((h) => { h.style.backgroundImage = `url("${url(`${t}-hero`)}")`; });
+      // 確認圖載得到，載不到就退回即時 3D（或原本的插畫）
+      const im = new Image();
+      im.onload = () => { F.root.classList.add('is-ready'); };
+      im.onerror = () => { fail(); };
+      im.src = roadLike ? url(`${t}-back`) : `assets/img/real/foot/${sc}-${t}.webp${VER ? `?v=${VER}` : ''}`;
+    }
+    function fail() {
+      if (!F) return;
+      F.root.remove(); F.dead = true; if (!foot) document.documentElement.classList.remove('has-3d', 'has-film');
+      if (foot) return;   // 最下面那一份掛掉：底下本來就有不會動的那張
+      try { if (window.Street3D && window.Street3D.__live) window.Street3D.__live(F.bar); } catch (e) { /* 沒有就是原本的插畫 */ }
+    }
+    // 中景一段的寬度（像素）＝圖寬 ÷ 圖高 × 現在的高度；路燈的光暈、招牌照這個間距排
+    function fit() {
+      const h = F.root.clientHeight || 150;
+      const p = META.midW / META.h * h;
+      F.root.style.setProperty('--p', `${p}px`);
+      F.root.style.setProperty('--hero', `${META.heroW / META.h * h}px`);
+      F.root.style.setProperty('--cw', `${(h * ((F.root.clientWidth || 400) < 700 ? 0.17 : 0.3) * 760 / 220).toFixed(1)}px`); F.root.style.setProperty('--bh', `${h}px`); F.root.style.setProperty('--bw', `${F.root.clientWidth || 400}px`);
+    }
+    /*
+     * 大道上會經過的東西（版本 659；使用者 2026/12/25「怎麼沒有超跑」「超跑任何顏色都行」）：換成分層圖時少掉的補回來——
+     * 兩線道各自隨機來車（同一台算圖的超跑，顏色、快慢不同；近的往左、遠的往右），海上偶爾有帆船，天上有海鷗、熱氣球、飛機雲，晚上有流星。
+     * 都是一張圖用 transform 橫移；捲出畫面、詳細頁打開、減少動態時不排新的。
+     */
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    function drive(lane) {
+      if (!F || F.dead) return;
+      const e = F.root.querySelector(`.sf-lane.${lane}`); if (!e) return;
+      const again = (ms) => setTimeout(() => drive(lane), ms);
+      if (!running() || (F.sc && F.sc !== 'road' && F.sc !== 'drive')) { again(3000); return; }   // 版本 685：沒有馬路的場景不發車
+      if ((F.root.clientWidth || 400) < 700 && F.root.querySelector('.sf-lane.go')) { again(2500); return; }   // 版本 661：手機上一次只過一台，不疊在一起
+      const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150;
+      const car = e.firstChild; car.className = `sf-car${['', '', ' c1', ' c2', ' c3', ' c4'][Math.floor(Math.random() * 6)]}`;
+      const dur = (w + h * 1.4) / (h * rnd(1.5, 2.6));
+      e.style.setProperty('--dur', `${dur.toFixed(2)}s`);
+      e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+      e.onanimationend = () => { e.classList.remove('go'); again(rnd(2500, lane === 'a' ? 9000 : 15000)); };
+    }
+    function life() {
+      if (!F || F.dead) return;
+      const next = (ms) => setTimeout(life, ms);
+      if (!running()) { next(4000); return; }
+      const night = F.t === 'night';
+      const pool = ['boat', 'boat', 'gulls', 'gulls'].concat(night ? ['shoot', 'shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !F.root.querySelector(`.sf-ev.${k}.go`));
+      const k = pool[Math.floor(Math.random() * pool.length)];
+      if (k) {
+        const e = F.root.querySelector(`.sf-ev.${k}`);
+        const dur = { boat: rnd(45, 70), gulls: rnd(14, 20), plane: rnd(22, 30), balloon: rnd(55, 80), shoot: 1.3 }[k];
+        e.style.setProperty('--dur', `${dur.toFixed(1)}s`);
+        e.classList.toggle('rev', k !== 'shoot' && k !== 'plane' && Math.random() < 0.5);
+        if (k === 'shoot') e.style.left = `${rnd(10, 70).toFixed(0)}%`;
+        e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+        e.onanimationend = () => e.classList.remove('go');
+      }
+      next(rnd(7000, 20000));
+    }
+    // 滑鼠 → 視差（近的動得多）；手機用傾斜
+    function loop() {
+      F.raf = 0;
+      if (!running()) return;
+      const k = 0.08; F.look[0] += (F.lookT[0] - F.look[0]) * k; F.look[1] += (F.lookT[1] - F.look[1]) * k;
+      const moving = Math.abs(F.lookT[0] - F.look[0]) + Math.abs(F.lookT[1] - F.look[1]) > 0.002;
+      F.root.querySelectorAll('.sf-l').forEach((e) => { const d = +e.dataset.depth || 0; e.style.transform = `translate3d(${(-F.look[0] * 22 * d).toFixed(2)}px,${(F.look[1] * 5 * d).toFixed(2)}px,0)`; });
+      if (moving) F.raf = requestAnimationFrame(loop);
+    }
+    const running = () => F && !F.dead && F.visible && !document.hidden && !document.documentElement.classList.contains('is-still');
+    const kick = () => { if (F && !F.raf && running()) F.raf = requestAnimationFrame(loop); };
+
+    function mount(bar) {
+      if (!bar || !want()) return false;
+      if (F && F.dead) return false;
+      if (!F) {
+        F = build(); F.bar = bar;
+        window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; F.lookT = [(e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * -2]; kick(); }, { passive: true });
+        window.addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; F.lookT = [Math.max(-1, Math.min(1, e.gamma / 25)), 0]; kick(); }, { passive: true });
+        const io = new IntersectionObserver((es) => { es.forEach((x) => { F.visible = x.isIntersecting; F.root.classList.toggle('is-off', !x.isIntersecting); }); });
+        io.observe(F.root);
+        window.addEventListener('resize', () => { if (F && !F.dead) fit(); }, { passive: true });
+        setInterval(() => { if (F && !F.dead && !document.hidden) paint(); }, 60000);
+        setTimeout(() => drive('a'), 900); setTimeout(() => drive('b'), rnd(4000, 9000)); setTimeout(life, rnd(1500, 3500));
+      }
+      F.bar = bar;
+      if (pending && !F.scene) F.scene = pending;
+      if (F.root.parentNode !== bar) { if (foot) bar.append(F.root); else bar.prepend(F.root); }
+      if (!foot) document.documentElement.classList.add('has-3d', 'has-film');
+      paint(); fit();
+      if (RM) F.root.classList.add('is-calm');
+      return true;
+    }
+    // 我的照片 → 看板（原圖，不經過 3D 縮小）
+    function photo(u) {
+      if (!F) return;
+      const img = F.bill.querySelector('img');
+      F.photo = u || '';
+      F.bill.classList.toggle('is-empty', !u);
+      if (!u) { img.removeAttribute('src'); return; }
+      if (img.getAttribute('src') !== u) { img.classList.add('is-out'); const go = () => { img.src = u; img.classList.remove('is-out'); }; if (img.getAttribute('src')) setTimeout(go, 380); else go(); }
+    }
+    // 本週達標、收工：路燈亮起來（白天也看得到光暈）
+    function lights(on) { if (!F) return; F.lights = !!on; F.root.classList.toggle('is-lit', !!on); }
+    // 今天約到的客戶：路邊立小招牌（最多三家，名字只在這台裝置的畫面上）
+    function signs(names) {
+      if (!F) return;
+      const list = (names || []).filter(Boolean).slice(0, 3).map((x) => String(x).slice(0, 14));
+      const key = list.join('|'); if (key === F.signs) return; F.signs = key;
+      F.L.signs.textContent = '';
+      list.forEach((n, i) => { const s = el(`sf-sign s${i}`); s.append(document.createElement('b')); s.firstChild.textContent = n; F.L.signs.append(s); });
+    }
+    const unmount = () => { if (F && F.root.parentNode) F.root.remove(); };
+    /*
+     * 換場景（版本 685）：road／drive 是整套分層大道（drive 是反方向看、看板在另一邊），其他是「那個場景的圖當遠景＋會經過的東西」。
+     * 換的時候正在開的車先收掉（車道收起來後動畫不會結束，不收會卡住不再發車）。
+     */
+    const scene = (k) => {
+      pending = k;
+      if (!F || F.dead) return;
+      if (F.scene === k) return;
+      F.scene = k;
+      F.root.querySelectorAll('.sf-lane.go').forEach((e) => { e.classList.remove('go'); e.onanimationend = null; const lane = e.classList.contains('a') ? 'a' : 'b'; setTimeout(() => drive(lane), 3000); });
+      paint(); fit();
+    };
+    return { mount, unmount, photo, lights, signs, scene, get sceneNow() { return (F && F.scene) || pending || 'road'; }, refresh: () => { if (F && !F.dead) { paint(); fit(); } }, get F() { return F; } };
   }
-  // 我的照片 → 看板（原圖，不經過 3D 縮小）
-  function photo(u) {
-    if (!F) return;
-    const img = F.bill.querySelector('img');
-    F.photo = u || '';
-    F.bill.classList.toggle('is-empty', !u);
-    if (!u) { img.removeAttribute('src'); return; }
-    if (img.getAttribute('src') !== u) { img.classList.add('is-out'); const go = () => { img.src = u; img.classList.remove('is-out'); }; if (img.getAttribute('src')) setTimeout(go, 380); else go(); }
-  }
-  // 本週達標、收工：路燈亮起來（白天也看得到光暈）
-  function lights(on) { if (!F) return; F.lights = !!on; F.root.classList.toggle('is-lit', !!on); }
-  // 今天約到的客戶：路邊立小招牌（最多三家，名字只在這台裝置的畫面上）
-  function signs(names) {
-    if (!F) return;
-    const list = (names || []).filter(Boolean).slice(0, 3).map((x) => String(x).slice(0, 14));
-    const key = list.join('|'); if (key === F.signs) return; F.signs = key;
-    F.L.signs.textContent = '';
-    list.forEach((n, i) => { const s = el(`sf-sign s${i}`); s.append(document.createElement('b')); s.firstChild.textContent = n; F.L.signs.append(s); });
-  }
+  const HUD = make(false);
+  const FOOT = make(true);
+  const { mount, photo, lights, signs } = HUD;
   /*
    * 其他地方的小景（原本是即時 3D 的別的鏡頭）：頁首 sky、詳細頁右上 beach、行事曆上方 cove、名單頁最底下 shore。
    * 一樣用這套精算好的圖疊起來，不會動、不用算；時段跟三格一樣。
@@ -178,6 +206,7 @@
     if (name === 'sky' && typeof ResizeObserver !== 'undefined' && !v.__ro) { v.__ro = new ResizeObserver(() => fitSky(v)); v.__ro.observe(v); }
     host.classList.add('has-view');
     document.documentElement.classList.add(`has-3d-${name}`);
+    if (name === 'shore') { try { footLive(host); } catch (e) { console.error('最下面的大道', e); } }
     return true;
   }
   /*
@@ -194,6 +223,8 @@
     }
     footNow = k;
     stills.forEach((v) => { if (v.dataset.name === 'shore') { v.dataset.tod = ''; paintStill(v); } });
+    try { footSync(); } catch (e) { console.error('最下面的大道', e); }
+    try { hudNext(); } catch (e) { console.error('三格的場景', e); }
     return k;
   }
   /*
@@ -231,11 +262,92 @@
     const img = p.querySelector('img');
     if (!plain && img.getAttribute('src') !== picUrl) img.src = picUrl;
   }
-  function scenePhoto(u, plain) { picUrl = u || ''; picPlain = !!plain; stills.forEach((v) => { if (v.dataset.name === 'shore') placePic(v, v.dataset.scene || footNow); }); }
+  function scenePhoto(u, plain) { picUrl = u || ''; picPlain = !!plain; stills.forEach((v) => { if (v.dataset.name === 'shore') placePic(v, v.dataset.scene || footNow); }); FOOT.photo(picUrl); }
+  /*
+   * 最下面那張圖活起來（版本 685；使用者 2026/12/26「下面那個圖我希望他像3Ｄ大道一樣」）：
+   *   - 海濱大道、公路這兩個場景：直接掛一份跟三格後面一樣的分層大道（遠景海與城市、中景棕櫚路燈、近景馬路；超跑開過、帆船、海鷗、熱氣球；看板放我的照片）。
+   *   - 其他五個場景（海、城市、遠山、沙洲、棕櫚）：原本那張圖當遠景，上面加一層會經過的東西（海鷗、遠方的帆船與熱氣球、飛機雲、晚上的流星），
+   *     載照片的帆船與熱氣球慢慢漂；滑鼠移動（手機傾斜）時遠景與前面的東西錯開一點。
+   * 都只動 transform／opacity；捲到看不到、詳細頁打開、分頁在背景、減少動態效果時全部停住，不排新的。
+   */
+  /*
+   * 三格後面的場景（版本 685；使用者 2026/12/26「上面那個3Ｄ大道也是」）：跟最下面那張一樣每換一個分頁抽下一張，一輪抽完才重洗，
+   * 而且不跟最下面現在那張同一個。自動化瀏覽器固定是大道（測試要指定場景就叫 StreetFilm.hud('sea')）。
+   */
+  let hudBag = [];
+  function hud(k) { if (FOOTS.includes(k)) HUD.scene(k); return HUD.sceneNow; }
+  function hudNext() {
+    if (navigator.webdriver && !window.__hudScenes) return;
+    if (!hudBag.length) hudBag = FOOTS.slice().sort(() => Math.random() - 0.5);
+    let k = hudBag.shift();
+    if (k === footNow || k === HUD.sceneNow) { const alt = hudBag.findIndex((x) => x !== footNow && x !== HUD.sceneNow); if (alt >= 0) { const t = hudBag[alt]; hudBag[alt] = k; k = t; } }
+    HUD.scene(k);
+  }
+  let footHost = null; let footMode = ''; let footIO = null; let footVisible = true; let footLifeT = 0; let footLook = 0; let footLookT = 0; let footRaf = 0;
+  const footRunning = () => !!footHost && footHost.isConnected && footVisible && !document.hidden && !document.documentElement.classList.contains('is-still') && !document.documentElement.classList.contains('no-motion') && !RM;
+  const rnd2 = (a, b) => a + Math.random() * (b - a);
+  function footLife() {
+    footLifeT = 0;
+    if (!footHost || !footHost.isConnected) return;
+    const next = (ms) => { footLifeT = setTimeout(footLife, ms); };
+    const box = footHost.querySelector(':scope > .sf-over');
+    if (!box || footMode !== 'over' || !footRunning()) { next(4000); return; }
+    const night = tod() === 'night';
+    const pool = ['gulls', 'gulls', 'boat'].concat(night ? ['shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !box.querySelector(`.sf-ev.${k}.go`));
+    const k = pool[Math.floor(Math.random() * pool.length)];
+    if (k) {
+      const e = box.querySelector(`.sf-ev.${k}`);
+      e.style.setProperty('--dur', `${({ boat: rnd2(50, 75), gulls: rnd2(14, 20), plane: rnd2(22, 30), balloon: rnd2(60, 85), shoot: 1.3 }[k]).toFixed(1)}s`);
+      e.classList.toggle('rev', k !== 'shoot' && k !== 'plane' && Math.random() < 0.5);
+      if (k === 'shoot') e.style.left = `${rnd2(10, 70).toFixed(0)}%`;
+      e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+      e.onanimationend = () => e.classList.remove('go');
+    }
+    next(rnd2(5000, 14000));
+  }
+  function footLoop() {
+    footRaf = 0;
+    if (!footRunning()) return;
+    footLook += (footLookT - footLook) * 0.08;
+    footHost.style.setProperty('--lx', footLook.toFixed(3));
+    if (Math.abs(footLookT - footLook) > 0.002) footRaf = requestAnimationFrame(footLoop);
+  }
+  function footSync() {
+    if (!footHost || !footHost.isConnected || !want()) return;
+    const film = footNow === 'road' || footNow === 'drive';
+    let over = footHost.querySelector(':scope > .sf-over');
+    if (film) {
+      FOOT.scene(footNow); if (FOOT.mount(footHost)) { footMode = 'film'; FOOT.scene(footNow); FOOT.photo(picUrl); } else footMode = '';
+    } else {
+      FOOT.unmount();
+      if (!over) { over = el('sf-over', ['boat', 'gulls', 'balloon', 'plane', 'shoot'].map((k) => el(`sf-ev ${k}`))); over.setAttribute('aria-hidden', 'true'); footHost.append(over); }
+      footMode = 'over';
+    }
+    if (over) over.hidden = film;
+    footHost.dataset.live = footMode; footHost.dataset.scene = footNow;
+    footHost.style.setProperty('--bh', `${footHost.clientHeight || 150}px`); footHost.style.setProperty('--bw', `${footHost.clientWidth || 400}px`);
+    if (!footLifeT) footLifeT = setTimeout(footLife, rnd2(1500, 3500));
+  }
+  function footLive(host) {
+    if (!host || !want()) return;
+    if (footHost !== host) {
+      footHost = host;
+      if (footIO) footIO.disconnect();
+      footIO = new IntersectionObserver((es) => { es.forEach((x) => { footVisible = x.isIntersecting; host.classList.toggle('is-off', !x.isIntersecting); }); });
+      footIO.observe(host);
+      if (!footLive.bound) {
+        footLive.bound = true;
+        window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; footLookT = (e.clientX / innerWidth - 0.5) * 2; if (!footRaf && footRunning()) footRaf = requestAnimationFrame(footLoop); }, { passive: true });
+        window.addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; footLookT = Math.max(-1, Math.min(1, e.gamma / 25)); if (!footRaf && footRunning()) footRaf = requestAnimationFrame(footLoop); }, { passive: true });
+        window.addEventListener('resize', () => { if (footHost && footHost.isConnected) { footHost.style.setProperty('--bh', `${footHost.clientHeight || 150}px`); footHost.style.setProperty('--bw', `${footHost.clientWidth || 400}px`); } }, { passive: true });
+      }
+    }
+    footSync();
+  }
   function paintStill(v) {
     const t = tod();
     if (v.dataset.name === 'shore') {
-      if (!footNow) footNow = FOOTS[Math.floor(Math.random() * FOOTS.length)];
+      if (!footNow) { footNow = FOOTS[Math.floor(Math.random() * FOOTS.length)]; try { hudNext(); } catch (e) { console.error('三格的場景', e); } }
       placePic(v, footNow);
       const scene = footNow !== 'road';
       if (v.dataset.tod === t && v.dataset.scene === footNow) return;
@@ -261,5 +373,5 @@
   const sky = () => { try { const t = tod(); if (document.documentElement.dataset.pano !== t) document.documentElement.dataset.pano = t; } catch (e) { /* 算不出天色就用黃昏那張 */ } };
   sky();
   setInterval(() => { sky(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
-  window.StreetFilm = { still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, signs, want, refresh: () => { if (F && !F.dead) paint(); stills.forEach(paintStill); }, get on() { return !!F && !F.dead && F.root.isConnected; }, get tod() { return F ? F.t : ''; }, get ready() { return !!F && F.root.classList.contains('is-ready'); } };
+  window.StreetFilm = { still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, signs, want, refresh: () => { HUD.refresh(); FOOT.refresh(); stills.forEach(paintStill); }, get on() { const F = HUD.F; return !!F && !F.dead && F.root.isConnected; }, get tod() { const F = HUD.F; return F ? F.t : ''; }, get ready() { const F = HUD.F; return !!F && F.root.classList.contains('is-ready'); }, get footLive() { return footMode; }, hud, get hudScene() { return HUD.sceneNow; } };
 })();

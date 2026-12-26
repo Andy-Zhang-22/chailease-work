@@ -157,9 +157,9 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
    `詳細頁打開時後面不動（小車的圖也停，版本 629）、詳細頁的圖不動且不掛在會捲的面板背景上，關掉恢復；留捲軸位置、滑到底不帶後面：${JSON.stringify({st0,st1,st2})}`);
  // 跳島地圖：在本週拜訪那張卡裡；本月幾場就站在第幾島；接下來要去的列出來，附出門前小卡
  await pg.waitForSelector('#visitGoalBar .isle-map');   /* 版本 593 起預設展開 */
- const im=await pg.evaluate(()=>{ const p=window.visitProgress(); const isles=document.querySelectorAll('#visitGoalBar .isle'); const me=document.querySelector('#visitGoalBar .isle-me');
-   return { month:p.month, goal:p.goalMonth, isles:isles.length, booked:document.querySelectorAll('#visitGoalBar .isle.is-done, #visitGoalBar .isle.is-booked').length, goalIsle:!!document.querySelector('#visitGoalBar .isle.is-goal'), me:!!me && !!me.querySelector('img').getAttribute('src'), cap:document.querySelector('#visitGoalBar .isle-cap').textContent, next:document.querySelectorAll('#visitGoalBar .isle-brief').length }; });
- chk(im.isles===Math.max(im.goal,im.month)+1 && im.booked===im.month && im.goalIsle && im.me && new RegExp(`第 ${im.month} 島／${im.goal} 島`).test(im.cap) && im.next>=1, `跳島地圖：目標幾場就幾島，站在第 ${im.month} 島，接下來的拜訪有出門前小卡：${JSON.stringify(im)}`);
+ const im=await pg.evaluate(()=>{ const p=window.visitProgress(); const isles=document.querySelectorAll('#visitGoalBar .trip-f.isle'); const me=document.querySelector('#visitGoalBar .trip-f.is-now .isle-me');
+   return { month:p.month, goal:p.goalMonth, isles:isles.length, booked:document.querySelectorAll('#visitGoalBar .isle.is-done, #visitGoalBar .isle.is-booked').length, q:document.querySelectorAll('#visitGoalBar .trip-f.is-q').length, goalIsle:!!document.querySelector('#visitGoalBar .trip-f.is-end'), me:!!me && !!me.querySelector('img').getAttribute('src'), cap:document.querySelector('#visitGoalBar .isle-cap').textContent, next:document.querySelectorAll('#visitGoalBar .isle-brief').length }; });
+ chk(im.isles===Math.max(im.goal,im.month) && im.booked===im.month && im.q===im.isles-im.month && im.goalIsle && im.me && new RegExp(`第 ${im.month} 站／${im.goal} 站`).test(im.cap) && im.next>=1, `本月旅程（版本 685 取代跳島）：目標幾場就幾站，吉祥物在第 ${im.month} 站，沒到的蓋著問號，接下來的拜訪有出門前小卡：${JSON.stringify(im)}`);
  await pg.click('#visitGoalBar .isle-brief'); await pg.waitForSelector('#editorBody .brief-card');
  const br1=await pg.evaluate(()=>({ rows:[...document.querySelectorAll('#editorBody .brief-row small')].map((x)=>x.textContent), when:document.querySelector('#editorBody .brief-when').textContent }));
  chk(br1.rows.includes('誰接過') && br1.rows.includes('上次') && /🚗/.test(br1.when), `出門前小卡：誰接過、上次、約的時間：${JSON.stringify(br1)}`);
