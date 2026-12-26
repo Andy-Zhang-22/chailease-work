@@ -1,4 +1,4 @@
-// 標題宋體（版本 676）：標題、公司名、分頁名用思源宋體；內文、電話、按鈕照舊；有筆觸感的小標照舊；字型還沒到先顯示系統字
+// 標題宋體（版本 678）：標題、公司名、分頁名用思源宋體；內文、電話、按鈕照舊；有筆觸感的小標照舊；字型還沒到先顯示系統字
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
