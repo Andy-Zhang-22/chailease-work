@@ -55,7 +55,7 @@
     ]);
 
     add('營業額、額度與承作條件（來源：系統推算，照我設定的規則估的，不是核定條件）', [
-      f.revenue > 0 ? `年營業額：${Math.round(f.revenue).toLocaleString('en-US')} 仟元（口述${s(f.revenueFrom) ? `，${s(f.revenueFrom)}` : ''}）` : '年營業額：還沒問到',
+      f.revenue > 0 ? `年營業額：${Math.round(f.revenue).toLocaleString('en-US')} 仟元${s(f.revenueFrom) ? `（${s(f.revenueFrom)}）` : ''}` : '年營業額：還沒問到',
       one(fit.head) ? `初步判斷：${one(fit.head)}${one(fit.sum) ? `（${one(fit.sum)}）` : ''}` : '',
       ...(fit.lines || []).filter((x) => x && one(x[1])).map(([cap, text]) => `${one(cap)}${one(text)}`),
       (fit.ask || []).length ? `還要跟客戶確認：${fit.ask.map(one).filter(Boolean).join('、')}` : '',
@@ -100,22 +100,60 @@
   const linkOk = (u) => LINK_RE.test(String(u || '').trim());
   const linkKey = (r) => { const t = String((r && r.taxId) || '').replace(/\D/g, ''); return t.length === 8 ? t : r && r.id ? `id:${r.id}` : ''; };
   const linkMap = (raw) => { try { const j = typeof raw === 'string' ? JSON.parse(raw || 'null') : raw; return j && j.by && typeof j.by === 'object' ? j.by : {}; } catch (e) { return {}; } };
-  /** 這家的送件表連結：{ url, name, at }｜null（連結格式不對的當作沒有） */
+  /*
+   * 送件表做完帶回來的結果（版本 681；使用者 2026/12/26 對「送件表做完後把結果帶回系統那家公司」「要確認的事、還缺的文件出現在那家」：「1、2也做」）。
+   * 同一個設定、同一筆，多幾格（都可以沒有）：
+   *   rev＝年營業額（仟元，文件算的，例如 401）、revNote＝怎麼算的（「2025 年 401」）、
+   *   ask＝要跟客戶確認的事 [字]、docs＝還缺的文件 [字]、facts＝送件表整理的重點 [[標題, 內容]]（負責人、合夥人、關係事業、不動產…）。
+   * 只當文字顯示；rev 給「能不能做」算額度（自己填的營業額優先）。不改名單上任何欄位、狀態、日期。
+   */
+  const list = (a, n, len) => (Array.isArray(a) ? a : []).map((x) => one(x).slice(0, len)).filter(Boolean).slice(0, n);
+  const clean = (x, now) => {
+    const o = {};
+    const u = String((x && x.url) || '').trim();
+    if (linkOk(u)) o.url = u;
+    if (s(x && x.name)) o.name = s(x.name).slice(0, 80);
+    const rev = Math.round(Number(x && x.rev)); if (Number.isFinite(rev) && rev > 0 && rev < 1e9) o.rev = rev;
+    if (o.rev && one(x.revNote)) o.revNote = one(x.revNote).slice(0, 40);
+    const ask = list(x && x.ask, 20, 100); if (ask.length) o.ask = ask;
+    const docs = list(x && x.docs, 20, 60); if (docs.length) o.docs = docs;
+    const facts = (Array.isArray(x && x.facts) ? x.facts : []).map((p) => (Array.isArray(p) ? [one(p[0]).slice(0, 14), one(p[1]).slice(0, 200)] : null)).filter((p) => p && p[1]).slice(0, 16);
+    if (facts.length) o.facts = facts;
+    if (!Object.keys(o).length) return null;
+    o.at = Number(x && x.at) || now || Date.now();
+    return o;
+  };
+  const entryOf = (raw, r) => { const by = linkMap(raw); return by[linkKey(r)] || (r && r.id ? by[`id:${r.id}`] : null) || null; };
+  /** 這家的送件表連結：{ url, name, at }｜null（沒有連結、或連結格式不對的當作沒有） */
   function linkOf(raw, r) {
-    const by = linkMap(raw); const x = by[linkKey(r)] || (r && r.id ? by[`id:${r.id}`] : null);
-    return x && linkOk(x.url) ? { url: String(x.url).trim(), name: s(x.name).slice(0, 80), at: Number(x.at) || 0 } : null;
+    const x = clean(entryOf(raw, r));
+    return x && x.url ? { url: x.url, name: x.name || '', at: x.at } : null;
   }
-  /** 掛上／換掉／拿掉（url 空白＝拿掉）一家的連結，回新的設定字串；連結格式不對回 null */
-  function linkSet(raw, r, url, name, now) {
-    const k = linkKey(r); const u = String(url || '').trim();
-    if (!k || (u && !linkOk(u))) return null;
+  /** 這家送件表帶回來的全部：{ url?, name?, rev?, revNote?, ask?, docs?, facts?, at }｜null */
+  const sheetOf = (raw, r) => clean(entryOf(raw, r));
+  const put = (raw, r, entry) => {
+    const k = linkKey(r); if (!k) return null;
     const by = { ...linkMap(raw) };
     if (r && r.id && k !== `id:${r.id}`) delete by[`id:${r.id}`];
-    if (u) by[k] = { url: u, name: s(name).slice(0, 80), at: now || Date.now() }; else delete by[k];
+    if (entry) by[k] = entry; else delete by[k];
     return JSON.stringify({ by });
+  };
+  /** 掛上／換掉／拿掉（url 空白＝拿掉）一家的連結，帶回來的其他格子照舊；回新的設定字串，連結格式不對回 null */
+  function linkSet(raw, r, url, name, now) {
+    const u = String(url || '').trim();
+    if (u && !linkOk(u)) return null;
+    const old = clean(entryOf(raw, r)) || {};
+    const next = { ...old }; delete next.url; delete next.name;
+    if (u) { next.url = u; if (s(name)) next.name = s(name).slice(0, 80); }
+    return put(raw, r, clean({ ...next, at: now || Date.now() }, now));
+  }
+  /** 後台用：整筆換成 x（{ url, name, rev, revNote, ask, docs, facts }；什麼都沒有、或 clear: true＝拿掉）；url 有給但格式不對回 null */
+  function sheetSet(raw, r, x, now) {
+    if (x && String(x.url || '').trim() && !linkOk(x.url)) return null;
+    return put(raw, r, x && x.clear !== true ? clean({ ...x, at: now || Date.now() }, now) : null);
   }
 
-  const api = { build, LINKS_KEY, linkOk, linkKey, linkOf, linkSet };
+  const api = { build, LINKS_KEY, linkOk, linkKey, linkOf, linkSet, sheetOf, sheetSet };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Pack = api;
 })(typeof window !== 'undefined' ? window : globalThis);

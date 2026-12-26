@@ -3236,12 +3236,26 @@
     if (!fitNotes.done.has(id)) fitNotes.done.set(id, fitNotes.by.has(id) ? window.Fit.readOf(fitNotes.by.get(id), todayISO()) : null);
     return fitNotes.done.get(id);
   };
+  /*
+   * 送件表帶回來的結果（版本 681，assets/js/pack.js）：設定 credit-files 裡這家的那一筆——連結、文件算的營業額、要確認的事、還缺的文件、整理的重點。
+   * 卡片一次畫幾百張都會問營業額，設定字串沒變就不重解。只讀，不改名單上任何東西。
+   */
+  let sheetCache = { raw: null, by: new Map() };
+  const creditSheetOf = (r) => {
+    if (!window.Pack || !r) return null;
+    let raw = ''; try { raw = localStorage.getItem(window.Pack.LINKS_KEY) || ''; } catch (e) { raw = ''; }
+    if (!raw) return null;
+    if (sheetCache.raw !== raw) sheetCache = { raw, by: new Map() };
+    if (!sheetCache.by.has(r.id)) sheetCache.by.set(r.id, window.Pack.sheetOf(raw, r));
+    return sheetCache.by.get(r.id);
+  };
+  const creditLinkOf = (r) => { const x = creditSheetOf(r); return x && x.url ? x : null; };
   const fitOf = (r) => {
     if (!window.Fit || !window.Fit.ready() || !r) return null;
     return window.Fit.of({
       notes: fitNotesOf(r.id),
       capital: Number(String(r.capital || '').replace(/[^\d.]/g, '')) || 0,
-      revenue: Math.round((Number(r.revenueWan) || 0) * 10),
+      revenue: Math.round((Number(r.revenueWan) || 0) * 10) || ((creditSheetOf(r) || {}).rev || 0),   // 自己填的優先；沒填就用送件表帶回來的（文件算的，版本 681）；都沒有 Fit 才用紀錄寫的
       dealing: r.dealingKind === 'active',
       mine: !!r.dealWon,   // 自己成交過的（詳細頁成交日）
       text: (r.dealing && r.dealing.snippet) || '',
@@ -9362,6 +9376,29 @@
         body.append(box);
       }
     }
+    // 送件表帶回來的（版本 681）：要跟客戶確認的事、還缺的文件直接看得到（拜訪前打開就看到）；整理的重點收著，點了才展開
+    {
+      const sh = creditSheetOf(r);
+      if (sh && (sh.ask || sh.docs || sh.facts || sh.rev)) {
+        const box = el('div', { className: 'sheet-card' });
+        const d = new Date(sh.at);
+        box.append(el('p', { className: 'sheet-head' }, [
+          el('span', { className: 'sheet-v', textContent: '📊 送件表' }),
+          el('span', { className: 'muted', textContent: `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} 整理${sh.ask ? `・要確認 ${sh.ask.length} 件` : ''}${sh.docs ? `・還缺 ${sh.docs.length} 份文件` : ''}` }),
+        ]));
+        const listOf = (cap, items) => { if (!items) return; box.append(el('p', { className: 'sheet-cap', textContent: cap }), el('ol', { className: 'sheet-list' }, items.map((t) => el('li', { textContent: t })))); };
+        listOf('要跟客戶確認：', sh.ask);
+        if (sh.docs) box.append(el('p', {}, [el('span', { className: 'sheet-cap', textContent: '還缺的文件：' }), document.createTextNode(sh.docs.join('、'))]));
+        if (sh.facts || sh.rev) {
+          const det = el('details', { className: 'sheet-facts', open: foldOpen('sheet-facts-open') }, [el('summary', { textContent: '送件表整理的重點' })]);
+          det.addEventListener('toggle', () => foldSave('sheet-facts-open', det.open));
+          if (sh.rev) det.append(el('p', {}, [el('span', { className: 'sheet-cap', textContent: '年營業額：' }), document.createTextNode(`${sh.rev.toLocaleString('en-US')} 仟${sh.revNote ? `（${sh.revNote}）` : ''}${r.revenueWan ? '；你自己填的營業額優先' : '，「能不能做」的額度用這個數字算'}`)]));
+          (sh.facts || []).forEach(([cap, text]) => det.append(el('p', {}, [el('span', { className: 'sheet-cap', textContent: cap ? `${cap}：` : '' }), document.createTextNode(text)])));
+          box.append(det);
+        }
+        body.append(box);
+      }
+    }
     // 通話重點（版本 616）：打之前 5 秒看完——建議、上次卡在哪、開場白、老闆會不會自己接
     {
       const cb = callBriefOf(r.id);
@@ -12871,6 +12908,7 @@ export default {
     const missing = window.Fit && window.Fit.slotCaps ? window.Fit.slotCaps().filter((c) => !have.has(c)) : [];
     const revOwn = Math.round((Number(r.revenueWan) || 0) * 10);
     const revNote = notes && notes.rev && notes.rev.value > 0 ? notes.rev.value : 0;
+    const sheet = creditSheetOf(r) || {}; const revSheet = sheet.rev || 0;
     const reg = window.Normalize.parseAddress(r.addressRegistered);
     const b = window.Rules && window.Rules.branchOf ? window.Rules.branchOf(reg.city, reg.district) : null;
     const bundle = notesBundle(r);
@@ -12889,15 +12927,13 @@ export default {
       group: groupMembers(r).map((m) => m.company),
       flags: [r.builder ? '營造牌：登記有綜合營造業' : '', r.foreignCorps && r.foreignCorps.length ? `境外法人股東：${r.foreignCorps.join('、')}` : '',
         r.parentHint ? `母公司：${parentHintLabel(r.parentHint)}${r.parentHint.name ? `（${r.parentHint.name}）` : ''}` : ''].filter(Boolean),
-      revenue: revOwn || revNote, revenueFrom: revOwn ? '我填的' : revNote ? '紀錄裡寫的' : '',
+      revenue: revOwn || revSheet || revNote, revenueFrom: revOwn ? '口述，我填的' : revSheet ? `文件，送件表${sheet.revNote ? `：${sheet.revNote}` : ''}` : revNote ? '口述，紀錄裡寫的' : '',
       pub, risks: r.risk || [], fit, missing,
       dealing: { label: window.Normalize.DEALING_LABEL[r.dealingKind], snippet: r.dealing && r.dealing.snippet },
       relations: rel, channel: ch ? CHANNEL_LABEL[ch] : '', dealWon: r.dealWon || '',
       logs, background: (r.timeline || []).filter((e) => !e.date && String(e.text || '').trim()).map((e) => e.text),
     };
   }
-  // 送件表連結（版本 681）：設定 credit-files（會同步；後台或自己貼的），這裡只讀出這家的
-  const creditLinkOf = (r) => { if (!window.Pack) return null; let raw = ''; try { raw = localStorage.getItem(window.Pack.LINKS_KEY) || ''; } catch (e) { raw = ''; } return window.Pack.linkOf(raw, r); };
   function openPack(r) {
     if (!window.Pack) return;
     const f = packFacts(r);

@@ -8,7 +8,7 @@ const FULL = {
   capital: '12,000', capitalPaid: '8,000', scale: '一般組範疇', industry: '機械設備製造', what: '做自動化輸送帶',
   addressRegistered: '新北市新莊區假想路 1 號', addressActual: '新北市新莊區假想路 1 號', branch: '新莊分公司',
   group: ['假想貿易有限公司'], flags: ['營造牌：登記有綜合營造業'],
-  revenue: 58000, revenueFrom: '紀錄裡寫的',
+  revenue: 58000, revenueFrom: '口述，紀錄裡寫的',
   pub: ['政府標案得標 2026/11/03：某機關「輸送帶採購」，決標 4,932 仟', '動產擔保：某租賃，2025/03 起，金額 3,000 仟'], risks: ['⚠ 假警示'],
   fit: { head: '有條件', sum: '甲組的', lines: [['額度：', '58,000 → 5,800']], ask: ['問甲', '問乙'], read: [['要多少', '10,000 仟', '2026-12-20'], ['用在哪', '買料', '2026-12-20']] },
   missing: ['何時用', '備案：'],
@@ -75,4 +75,23 @@ test('送件表連結：只收 Google 雲端硬碟的 https 連結；用統編�
   assert.strictEqual(Pack.linkOf(raw, r), null); assert.ok(Pack.linkOf(raw, noTax));
   assert.strictEqual(Pack.linkOf('{壞掉', r), null);
   assert.strictEqual(Pack.linkOf(JSON.stringify({ by: { 30000001: { url: 'https://evil.example/x' } } }), r), null, '設定裡混進別的網址：當作沒有');
+});
+
+test('送件表帶回來的結果：營業額、要確認的事、還缺的文件、重點；換連結不會洗掉；整筆可以換掉或拿掉', () => {
+  const r = { id: 'a1', taxId: '30000001' };
+  const U = 'https://docs.google.com/spreadsheets/d/FAKEFAKEFAKE/edit';
+  assert.strictEqual(Pack.sheetSet('', r, { url: 'https://evil.example/x', rev: 1 }, 1), null);
+  let raw = Pack.sheetSet('', r, { url: U, name: '假想.xlsx', rev: 58000.4, revNote: '2025 年 401', ask: ['銀行額度用到幾成', '', '  保證人是誰 '], docs: ['聯徵', '期中報表'], facts: [['合夥人', '甲 60%、乙 40%'], ['空的', ''], '壞的'] }, 5);
+  assert.deepStrictEqual(Pack.sheetOf(raw, r), { url: U, name: '假想.xlsx', rev: 58000, revNote: '2025 年 401', ask: ['銀行額度用到幾成', '保證人是誰'], docs: ['聯徵', '期中報表'], facts: [['合夥人', '甲 60%、乙 40%']], at: 5 });
+  assert.deepStrictEqual(Pack.linkOf(raw, r), { url: U, name: '假想.xlsx', at: 5 });
+  raw = Pack.linkSet(raw, r, '', '', 6);
+  assert.strictEqual(Pack.linkOf(raw, r), null);
+  assert.strictEqual(Pack.sheetOf(raw, r).rev, 58000, '拿掉連結：帶回來的結果還在');
+  raw = Pack.linkSet(raw, r, U, '', 7);
+  assert.ok(Pack.linkOf(raw, r) && Pack.sheetOf(raw, r).docs.length === 2);
+  raw = Pack.sheetSet(raw, r, { ask: ['只剩這件'] }, 8);
+  assert.deepStrictEqual(Pack.sheetOf(raw, r), { ask: ['只剩這件'], at: 8 }, '後台整筆換掉');
+  assert.strictEqual(Pack.sheetOf(Pack.sheetSet(raw, r, { clear: true }, 9), r), null);
+  assert.strictEqual(Pack.sheetOf(Pack.sheetSet(raw, r, {}, 9), r), null);
+  assert.strictEqual(Pack.sheetOf(JSON.stringify({ by: { 30000001: { rev: -5, ask: 'x', facts: 3 } } }), r), null, '亂填的：當作沒有');
 });

@@ -66,6 +66,21 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  chk((await pg.inputValue('.pack-box .pack-link'))===U, '再打開：連結帶在框裡');
  await pg.fill('.pack-box .pack-link',''); await pg.click('.pack-box .pack-link-row .btn'); await pg.waitForTimeout(400);
  chk((await pg.locator('#drawerBody .credit-link').count())===0, '清空再存：拿掉');
+ // 送件表帶回來的結果（版本 681）：後台寫進設定 → 詳細頁小卡（要確認的事、還缺的文件直接看得到，重點收著）；文件算的營業額給能不能做算額度
+ await pg.evaluate(async(u)=>{ const P=window.Pack; await window.Store.setSetting(P.LINKS_KEY,P.sheetSet('',{id:'2',taxId:'30000002'},{url:u,rev:3000,revNote:'2025 年 401',ask:['銀行額度用到幾成','<b>保證人</b>是誰'],docs:['聯徵','期中報表'],facts:[['合夥人','甲 60%、乙 40%']]},Date.now())); },U);
+ await open('沒紀錄的');
+ const sc=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody .sheet-card'); if(!b) return null; const kids=[...document.querySelector('#drawerBody').children]; return {head:b.querySelector('.sheet-head').textContent,li:[...b.querySelectorAll('.sheet-list li')].map(x=>x.textContent),text:b.textContent,tags:b.querySelectorAll('b').length,factsOpen:b.querySelector('.sheet-facts').open,afterFit:kids.indexOf(b)===kids.indexOf(document.querySelector('#drawerBody .fit-card'))+1}; });
+ chk(sc && /📊 送件表/.test(sc.head) && /要確認 2 件・還缺 2 份文件/.test(sc.head) && sc.afterFit, `小卡在能不能做下面，標題寫幾件：${sc&&sc.head}`);
+ chk(sc && sc.li.join('|')==='銀行額度用到幾成|<b>保證人</b>是誰' && sc.tags===0 && /還缺的文件：聯徵、期中報表/.test(sc.text), `要確認的事一條一條列、字只當文字；還缺的文件一行：${sc&&sc.li}`);
+ chk(sc && !sc.factsOpen, '整理的重點預設收著');
+ await pg.click('#drawerBody .sheet-facts summary');
+ const ft=await pg.textContent('#drawerBody .sheet-facts');
+ chk(/年營業額：3,000 仟（2025 年 401）/.test(ft) && /合夥人：甲 60%、乙 40%/.test(ft), `點開：營業額與重點：${ft}`);
+ chk(/可以大概 1,500/.test(await pg.textContent('#drawerBody .fit-card summary')), '能不能做的額度用送件表的營業額算');
+ chk((await pg.locator('#drawerBody .credit-link').count())===1, '連結也在');
+ await pg.click('#drawerBody .pack-btn'); await pg.waitForSelector('.pack-box .pack-text');
+ chk(/年營業額：3,000 仟元（文件，送件表：2025 年 401）/.test(await pg.inputValue('.pack-box .pack-text')), '送件資料包的營業額標明是文件');
+ await open('有紀錄的'); chk((await pg.locator('#drawerBody .sheet-card').count())===0, '別家沒有小卡');
  const after=await pg.evaluate(async()=>JSON.stringify([(await window.Store.allStates()).map(s=>s.outcome+s.nextDate),(await window.Store.allLogs()).length]));
  chk(before===after, `只讀不改：狀態、日期、紀錄則數都沒動：${after}`);
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
