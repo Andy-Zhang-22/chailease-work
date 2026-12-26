@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-675';
+  const APP_VERSION = '20261226-677';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -13484,7 +13484,7 @@ export default {
   /* 離線快取（sw.js）：https 或本機才註冊；file:// 開的不行 */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
-    if (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return;
+    if (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1' || /\.localhost$/.test(location.hostname))) return;
     navigator.serviceWorker.register('sw.js').catch((err) => console.warn('離線快取註冊失敗', err));
   }
   registerServiceWorker();
