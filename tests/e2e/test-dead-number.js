@@ -52,7 +52,7 @@ const SEED=[mk('1','甲範例精密有限公司','11111111','02-0000-1234'),mk('
 
  // 2. 存完紀錄自動關閉
  await open('丙範例');
- await pg.selectOption('#drawerBody select','contacted'); await pg.fill('#drawerBody textarea','接通了，下週再聊');
+ await pg.selectOption('#drawerBody .logform select','contacted'); await pg.fill('#drawerBody textarea','接通了，下週再聊');
  await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(900);
  // 版本 447：丙是今天要打的、今天還有別家要打 → 存完不用自己關、也不用回名單，直接開下一家
  const nextTitle=(await pg.isHidden('#drawer'))?'':(await pg.textContent('#drawerBody h2')).replace(/\s+/g,'');

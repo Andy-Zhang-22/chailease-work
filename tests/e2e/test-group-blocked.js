@@ -46,7 +46,7 @@ const mk=(id,company,taxId,next)=>({id,source:'A.csv',company,aliases:[],taxId,g
  chk(!/已復原/.test(await pg.textContent('#toast').catch(()=>'')), '再開不會再跑一次');
  // 自己把証宇標禁止推廣：寶絢不該跟著變
  await pg.locator('#cards .card:has-text("証宇") .card-name').click(); await pg.waitForSelector('#drawerBody h2');
- await pg.selectOption('#drawerBody select','blocked'); await pg.fill('#drawerBody textarea','老闆說不要再打'); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(700);
+ await pg.selectOption('#drawerBody .logform select','blocked'); await pg.fill('#drawerBody textarea','老闆說不要再打'); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(700);
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
  v=await views();
  chk(zy().blocked && zy().outcome==='blocked', `証宇被禁：${JSON.stringify(zy())}`);

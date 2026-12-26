@@ -291,6 +291,8 @@ details.detail-more > summary { cursor: pointer; list-style: none; }
 /* 版本 666：往來情形也收成一行，樣子跟公司資料一樣 */
 details.dealing-fold > summary { cursor: pointer; list-style: none; }
 details.dealing-fold > summary::-webkit-details-marker { display: none; }
+/* 版本 668：四列搬到電話下面，最後一列跟下面的小卡留一點距離 */
+#drawerBody > details.dealing-fold { margin-bottom: 12px; }
 details.dealing-fold > summary h3 { display: inline; }
 details.dealing-fold > summary::before { content: '▸ '; color: var(--muted); }
 details.dealing-fold[open] > summary::before { content: '▾ '; }

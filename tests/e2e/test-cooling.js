@@ -24,7 +24,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
 
  // 第 3 次未接、沒填日期 → 自動排到兩週後（10/19 是週一）
  const logMissed=async()=>{ await pg.locator('#cards .card:has-text("晨光") .card-name').click(); await pg.waitForSelector('#drawerBody h2');
-   await pg.selectOption('#drawerBody select', 'noanswer'); await pg.fill('#drawerBody textarea','未接'); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(600);
+   await pg.selectOption('#drawerBody .logform select', 'noanswer'); await pg.fill('#drawerBody textarea','未接'); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(600);
    await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(200); };
  await logMissed();
  let v=await pg.evaluate(()=>{ const x=window.customerViews().find(v=>v.company==='晨光貿易有限公司'); return {next:x.nextDate,cold:x.cold,outcome:x.outcome}; });
@@ -39,7 +39,7 @@ const mk=(id,company,taxId)=>({id,source:'A.csv',company,aliases:[],taxId,grade:
  chk(/1冷名單（未接太多次）\|1正常/.test(coldChips), `篩選有冷名單籤：${coldChips}`);
  // 打通一次就解除
  await pg.locator('#cards .card:has-text("晨光") .card-name').click(); await pg.waitForSelector('#drawerBody h2');
- await pg.selectOption('#drawerBody select', 'contacted'); await pg.fill('#drawerBody textarea','接通了，下週再聊'); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(600);
+ await pg.selectOption('#drawerBody .logform select', 'contacted'); await pg.fill('#drawerBody textarea','接通了，下週再聊'); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(600);
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(200);
  v=await pg.evaluate(()=>{ const x=window.customerViews().find(v=>v.company==='晨光貿易有限公司'); return {cold:x.cold}; });
  chk(!v.cold, `接通之後冷名單解除：${JSON.stringify(v)}`);
