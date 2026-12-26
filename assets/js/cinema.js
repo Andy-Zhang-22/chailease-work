@@ -165,7 +165,7 @@
     const m = document.querySelector('#mascot');
     if (!m || !m.querySelector('img')) return;
     let s = m.querySelector('.cine-shades');
-    if (!s) { s = h('i', 'cine-shades'); s.setAttribute('aria-hidden', 'true'); m.append(s); }
+    if (!s) { s = h('i', 'cine-shades'); s.setAttribute('aria-hidden', 'true'); (m.querySelector('.mascot-fig') || m).append(s); }   // 版本 673：掛在玩偶身上，位置照臉算
     m.classList.add('is-boss');
     clearTimeout(shadesOn.t);
     shadesOn.t = setTimeout(() => { m.classList.remove('is-boss'); if (s.isConnected) s.remove(); }, 9000);
@@ -177,7 +177,20 @@
     let shown = false;
     if (n === 1 && !opt.quiet && !AUTO()) {
       const art = h('div', 'cine-boss-art');
-      art.append(cameo('cine-me'), h('i', 'cine-boss-shades'), h('i', 'cine-boss-thumb'));
+      const me = cameo('cine-me');
+      art.append(me, h('i', 'cine-boss-shades'), h('i', 'cine-boss-thumb'));
+      // 版本 673：字卡上的墨鏡也照臉放（圖是等比例縮在方框裡，換算成方框的百分比）
+      const fitShades = () => {
+        if (!window.mascotWear || !me.naturalWidth) return;
+        const round = me.classList.contains('is-round');
+        const w = window.mascotWear(me, round ? 'photo' : 'cut');
+        const r = me.naturalWidth / me.naturalHeight;
+        const sx = round ? 1 : Math.min(1, r); const sy = round ? 1 : Math.min(1, 1 / r);
+        art.style.setProperty('--eye-x', `${(1 - sx) * 50 + w.eyeX * sx}%`);
+        art.style.setProperty('--eye-y', `${(1 - sy) * 50 + w.eyeY * sy}%`);
+        art.style.setProperty('--eye-w', `${w.eyeW * sx}%`);
+      };
+      me.addEventListener('load', fitShades); if (me.complete) fitShades();
       shown = !!card({ tone: 'gold', kicker: '今天第 1 位老闆', title: '直通老闆！', sub: opt.company ? `${opt.company}・老闆本人接的` : '老闆本人接的，這通值了', art, ms: 3400 });
     } else {
       const ic = h('i', 'cine-ic is-thumb');
