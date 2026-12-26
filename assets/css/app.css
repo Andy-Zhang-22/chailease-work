@@ -1910,9 +1910,9 @@ html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cub
 .wx-flash { inset: 0; background: #fffbe6; opacity: 0; animation: wx-flash 9s linear infinite; }
 @keyframes wx-flash { 0%, 91%, 93.5%, 100% { opacity: 0; } 92%, 94% { opacity: .55; } }
 /* 吉祥物撐傘 */
-:root[data-weather="rain"] .mascot::before, :root[data-weather="storm"] .mascot::before { content: ""; position: absolute; z-index: 1; left: 50%; top: -6px; width: 50px; height: 50px; margin-left: -14px; background: var(--wx-umb) center / contain no-repeat; transform: rotate(14deg); transform-origin: 30% 90%; pointer-events: none; }
-:root[data-weather="rain"] .mascot.is-empty::before, :root[data-weather="storm"] .mascot.is-empty::before { top: -30px; width: 38px; height: 38px; margin-left: -8px; }
-@media (max-width: 600px) { :root[data-weather="rain"] .mascot::before, :root[data-weather="storm"] .mascot::before { width: 42px; height: 42px; margin-left: -12px; } }
+/* 版本 673：傘撐在玩偶身上（.mascot-fig），大小照頭、傘面在頭頂上方不蓋臉、傘柄在身體旁邊；還沒放吉祥物的小吊牌照舊 */
+:root[data-weather="rain"] .mascot-fig::before, :root[data-weather="storm"] .mascot-fig::before { content: ""; position: absolute; z-index: 1; left: calc(var(--head-x, 50%) + 33%); top: var(--head-y, 0%); width: var(--umb-w, 110%); aspect-ratio: 1; translate: -50% -47%; rotate: -10deg; transform-origin: 50% 90%; background: var(--wx-umb) center / contain no-repeat; pointer-events: none; }
+:root[data-weather="rain"] .mascot.is-empty::before, :root[data-weather="storm"] .mascot.is-empty::before { content: ""; position: absolute; z-index: 1; left: 50%; top: -30px; width: 38px; height: 38px; margin-left: -8px; background: var(--wx-umb) center / contain no-repeat; transform: rotate(14deg); transform-origin: 30% 90%; pointer-events: none; }
 .no-motion .wx i { animation: none !important; }
 .no-motion .wx-drop { opacity: .7; transform: translate3d(-8px, 30px, 0) rotate(14deg); }
 @media (prefers-reduced-motion: reduce) { .wx i { animation: none !important; } .wx-drop { transform: translate3d(-8px, 30px, 0) rotate(14deg); } .wx-flash { display: none; } }
@@ -2046,7 +2046,7 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .cine-boss-art, .cine-clock-big { position: relative; width: 132px; height: 132px; animation: cine-pop .7s cubic-bezier(.2, 1.3, .3, 1) .1s both; }
 .cine-me { display: block; width: 132px; height: 132px; object-fit: contain; filter: drop-shadow(0 0 1px #2a1750) drop-shadow(4px 4px 0 #ff5c98); }
 .cine-me.is-round { border-radius: 50%; border: 4px solid #2a1750; background: #fff; object-fit: cover; }
-.cine-boss-shades { position: absolute; left: 14%; right: 14%; top: 26%; height: 25%; background: var(--cine-shades) center / contain no-repeat; animation: cine-shades .55s cubic-bezier(.3, 1.4, .4, 1) .75s both; }
+.cine-boss-shades { position: absolute; left: var(--eye-x, 50%); top: var(--eye-y, 38%); width: var(--eye-w, 72%); aspect-ratio: 64 / 22; translate: -50% -50%; background: var(--cine-shades) center / contain no-repeat; animation: cine-shades .55s cubic-bezier(.3, 1.4, .4, 1) .75s both; }
 .cine-boss-thumb { position: absolute; right: -26px; bottom: -6px; width: 58px; height: 58px; background: var(--cine-thumb) center / contain no-repeat; animation: cine-pop .5s cubic-bezier(.2, 1.5, .3, 1) 1.15s both; }
 .cine-clock-face { position: absolute; inset: 0; background: var(--cine-clock) center / contain no-repeat; }
 .cine-clock-hand { position: absolute; inset: 0; background: var(--cine-hand) center / contain no-repeat; transform-origin: 50% 55%; animation: cine-tick 1.4s cubic-bezier(.4, 0, .2, 1) .3s both; }
@@ -2087,7 +2087,7 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 :root[data-weather="rain"], :root[data-weather="storm"] { --amb: rgba(70, 100, 160, .18); }
 :root[data-golden] { --amb: rgba(255, 210, 60, .2); }
 /* 吉祥物：老闆接的戴墨鏡；冷圍圍巾、熱戴草帽（下雨撐傘優先，版本 588） */
-.mascot .cine-shades { position: absolute; z-index: 2; left: 50%; top: 19px; width: 42px; height: 15px; margin-left: -21px; background: var(--cine-shades) center / contain no-repeat; pointer-events: none; animation: cine-shades .5s cubic-bezier(.3, 1.4, .4, 1) both; }
+.mascot .cine-shades { position: absolute; z-index: 2; left: var(--eye-x, 50%); top: var(--eye-y, 40%); width: var(--eye-w, 70%); height: auto; margin: 0; aspect-ratio: 64 / 22; translate: -50% -50%; background: var(--cine-shades) center / contain no-repeat; pointer-events: none; animation: cine-shades .5s cubic-bezier(.3, 1.4, .4, 1) both; }
 /* 圍巾圍在脖子上、草帽戴在頭頂（版本 603）：位置從照片的輪廓算（app.js fitMascotWear 寫 --neck-y／--neck-x／--neck-w／--head-y／--head-x／--head-w），跟著玩偶一起晃、跳 */
 :root[data-temp="cold"]:not([data-weather="rain"]):not([data-weather="storm"]) .mascot-fig::after { content: ""; position: absolute; z-index: 1; left: var(--neck-x, 50%); top: var(--neck-y, 40%); width: var(--neck-w, 70%); aspect-ratio: 48 / 30; transform: translate(-50%, -32%); background: var(--cine-scarf) center / contain no-repeat; pointer-events: none; }
 :root[data-temp="hot"]:not([data-weather="rain"]):not([data-weather="storm"]) .mascot-fig::before { content: ""; position: absolute; z-index: 1; left: var(--head-x, 50%); top: var(--head-y, 0%); width: var(--head-w, 100%); aspect-ratio: 56 / 26; transform: translate(-50%, -62%) rotate(-8deg); background: var(--cine-hat) center / contain no-repeat; pointer-events: none; }

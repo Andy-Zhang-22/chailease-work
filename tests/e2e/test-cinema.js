@@ -48,6 +48,7 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
    for(const [x,r] of [[30,.5],[80,-.5]]){ g.save(); g.translate(x,80); g.rotate(r); g.beginPath(); g.ellipse(0,0,8,20,0,0,7); g.fill(); g.restore(); }
    g.fillRect(42,92,10,44); g.fillRect(58,92,10,44);
    const img=new Image(); img.src=c.toDataURL('image/png'); await img.decode(); return window.mascotWear(img,'cut'); });
+ chk(big.eyeY>=12 && big.eyeY<=32 && big.eyeY<big.neckY-8 && big.eyeW>=34 && big.eyeW<=62 && big.umbW>=85 && big.umbW<=150, `版本 673：墨鏡在臉上（頭頂與脖子中間）、雨傘照頭的大小：${JSON.stringify(big)}`);
  chk(big.neckY>=38 && big.neckY<=50 && big.neckW>=35 && big.neckW<=62 && Math.abs(big.neckX-50)<4, `頭大腿細的玩偶：圍巾在頭下面、不比頭寬：${JSON.stringify(big)}`);
  const tf=await pg.evaluate(()=>[window.Weather.tempFeel(12),window.Weather.tempFeel(22),window.Weather.tempFeel(31),window.Weather.tempFeel(null)].join(','));
  chk(tf==='cold,,hot,', `15 度以下冷、30 度以上熱、查不到不穿：${tf}`);
@@ -62,7 +63,8 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
  // 1. 今天第一位老闆：整段字卡＋吉祥物戴墨鏡，不蓋「第 1 通」
  await open('甲一'); await pg.click('#drawerBody .who-ask button[data-k="boss"]'); await pg.fill('#drawerBody .logform textarea','老闆說月底再談');
  await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForSelector('.cine-card',{timeout:3000});
- const b1=await pg.evaluate(()=>{ const c=document.querySelector('.cine'); return { title:document.querySelector('.cine-title').textContent, sub:document.querySelector('.cine-sub').textContent, bars:c.querySelectorAll('.cine-bar').length, pe:getComputedStyle(c).pointerEvents, me:!!c.querySelector('.cine-boss-art img'), stamp:document.querySelectorAll('.fx-stamp').length, shades:!!document.querySelector('#mascot.is-boss .cine-shades') }; });
+ const b1=await pg.evaluate(()=>{ const c=document.querySelector('.cine'); return { title:document.querySelector('.cine-title').textContent, sub:document.querySelector('.cine-sub').textContent, bars:c.querySelectorAll('.cine-bar').length, pe:getComputedStyle(c).pointerEvents, me:!!c.querySelector('.cine-boss-art img'), stamp:document.querySelectorAll('.fx-stamp').length, shades:!!document.querySelector('#mascot.is-boss .cine-shades'), fit:(()=>{ const f=document.querySelector('#mascot .mascot-fig'), g=document.querySelector('#mascot .mascot-fig .cine-shades'); if(!f||!g) return null; const a=f.getBoundingClientRect(), b=g.getBoundingClientRect(); return { in:b.left>=a.left-1 && b.right<=a.right+1, y:Math.round(parseFloat(getComputedStyle(g).top)/a.height*100), w:Math.round(b.width/a.width*100) }; })() }; });
+ chk(b1.fit && b1.fit.in && b1.fit.y>=30 && b1.fit.y<=55 && b1.fit.w>=40 && b1.fit.w<=80, `版本 673：墨鏡掛在玩偶臉上、不比玩偶寬：${JSON.stringify(b1.fit)}`);
  chk(b1.title==='直通老闆！' && /甲一/.test(b1.sub) && b1.bars===2 && b1.pe==='none' && b1.me && b1.stamp===0 && b1.shades, `第一位老闆 → 黑邊字卡「直通老闆！」、吉祥物戴墨鏡、不擋點擊、不蓋章：${JSON.stringify(b1)}`);
  await pg.waitForTimeout(3600);
  chk(await pg.locator('.cine').count()===0, '字卡播完整個拿掉');

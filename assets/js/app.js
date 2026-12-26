@@ -1036,10 +1036,10 @@
   // 圍巾、草帽的位置：從去背照片的輪廓找頭頂與脖子（頭最寬那排以下最窄的地方），算一次記著；圓形照片固定在下緣
   const wearCache = new Map();
   function mascotWear(img, mode) {
-    if (mode !== 'cut') return { neckY: 80, neckX: 50, neckW: 72, headY: 2, headX: 50, headW: 96 };
+    if (mode !== 'cut') return { neckY: 80, neckX: 50, neckW: 72, headY: 2, headX: 50, headW: 96, eyeY: 42, eyeX: 50, eyeW: 62, umbW: 95 };
     const key = img.currentSrc || img.src;
     if (wearCache.has(key)) return wearCache.get(key);
-    let out = { neckY: 38, neckX: 50, neckW: 60, headY: 0, headX: 50, headW: 90 };
+    let out = { neckY: 38, neckX: 50, neckW: 60, headY: 0, headX: 50, headW: 90, eyeY: 20, eyeX: 50, eyeW: 60, umbW: 110 };
     try {
       const W = 48; const H = Math.max(8, Math.round(W * img.naturalHeight / Math.max(1, img.naturalWidth)));
       const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -1085,9 +1085,14 @@
         const sw = Math.min(n.w * 1.25, hw * 0.95);   // 圍巾比脖子寬一點點，不超過頭
         const t = rows[top];
         const pct = (v, of) => Math.round(v / of * 1000) / 10;
+        // 版本 673（使用者 2026/12/26「配件請幫我都修正好」）：墨鏡、雨傘也照頭的位置與大小放。眼睛約在頭頂到脖子的中間。
+        const eye = Math.round(top + (neck - top) * 0.48);
+        const ey = rows[eye] || t;
         out = {
           neckY: pct(neck, H), neckX: pct((n.l + n.r + 1) / 2, W), neckW: Math.min(90, Math.max(30, pct(sw, W))),
           headY: pct(top, H), headX: pct((t.l + t.r + 1) / 2, W), headW: Math.min(110, Math.max(55, pct(hw * 1.25, W))),
+          eyeY: pct(eye, H), eyeX: pct((ey.l + ey.r + 1) / 2, W), eyeW: Math.min(90, Math.max(34, pct(hw * 0.74, W))),
+          umbW: Math.min(150, Math.max(85, pct(hw * 1.5, W))),
         };
       }
     } catch (e) { /* 讀不到像素就用預設位置 */ }
@@ -1102,6 +1107,10 @@
     fig.style.setProperty('--head-y', w.headY + '%');
     fig.style.setProperty('--head-x', w.headX + '%');
     fig.style.setProperty('--head-w', w.headW + '%');
+    fig.style.setProperty('--eye-y', w.eyeY + '%');
+    fig.style.setProperty('--eye-x', w.eyeX + '%');
+    fig.style.setProperty('--eye-w', w.eyeW + '%');
+    fig.style.setProperty('--umb-w', w.umbW + '%');
   }
   window.mascotWear = mascotWear;   // 測試用
   /*
