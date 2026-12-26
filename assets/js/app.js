@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-674';
+  const APP_VERSION = '20261226-675';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1155,6 +1155,14 @@
     });
     renderBrandPhoto();
     try { if (window.Street3D) window.Street3D.photo(PH.urls.get(PH.bill) || ''); } catch (e) { /* 沒有 3D 就算了 */ }
+    scenePhotoNext(false);
+  }
+  // 版本 675：最下面場景裡的那一張（看板／帆／熱氣球）。換分頁（場景換了）才換下一張，平常不輪播、不會動。
+  function scenePhotoNext(next) {
+    if (next || !PH.ids.includes(PH.scene)) PH.scene = pickPhoto(PH.scene || PH.cur);
+    // 帆船、熱氣球上的照片隨機出現（一半的機會；使用者 2026/12/26「太刻意了」→「放照片的部分是隨機出現」），看板固定放。測試：window.__picPlain
+    if (next || PH.scenePlain === undefined) PH.scenePlain = typeof window.__picPlain === 'boolean' ? window.__picPlain : Math.random() < 0.5;
+    try { if (window.StreetFilm && window.StreetFilm.scenePhoto) window.StreetFilm.scenePhoto(PH.urls.get(PH.scene) || '', PH.scenePlain); } catch (e) { /* 只是最底下那張圖 */ }
   }
   /*
    * 版本 653（使用者 2026/12/25「我希望在這邊，取代掉電話的符號」）：
@@ -1168,7 +1176,9 @@
     const board = photoBoardShown();
     if (!n) return board ? '可以放很多張，會隨機播放，也會掛上三格裡大道旁的看板' : '可以放很多張，會隨機播放，顯示在左上角這一格';
     const where = board ? '也掛在三格裡大道旁的看板上' : '顯示在左上角這一格';
-    return n > 1 ? `${n} 張隨機播放，${where}` : (board ? where : '這張顯示在左上角這一格');
+    // 版本 675：最下面的場景裡真的有掛照片（看板／帆／熱氣球）才多講一句
+    const scene = (() => { try { return !!document.querySelector('.s3d-footer .sf-pic:not(.is-plain)'); } catch (e) { return false; } })() ? '，也會出現在最下面的風景裡' : '';
+    return (n > 1 ? `${n} 張隨機播放，${where}` : (board ? where : '這張顯示在左上角這一格')) + scene;
   };
   function closePhotoBig() { const b = $('#photoBig'); if (b) b.remove(); }
   function openPhotoBig() {
@@ -13959,6 +13969,7 @@ export default {
     syncSearchBox();
     fxFire('page');   // 版本 581：換頁過場、卡片依序進場，只是畫面
     try { if (window.StreetFilm && window.StreetFilm.foot) window.StreetFilm.foot(); } catch (e) { /* 只是最底下那張圖 */ }   // 版本 669：每換一個分頁，最底下換一個場景
+    scenePhotoNext(true);
   }
   window.switchTab = switchTab;   // 測試用：直接切到某個來源
 

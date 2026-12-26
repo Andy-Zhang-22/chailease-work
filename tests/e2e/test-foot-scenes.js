@@ -36,6 +36,27 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   // 時段跟著換
   await pg.evaluate(() => { window.__tod = 1; window.StreetFilm.foot('isles'); window.StreetFilm.refresh(); }); f = await foot();
   chk(/foot\/isles-night\.webp/.test(f.bg), `夜晚換成夜晚那張：${f.bg}`);
+  // 版本 675：我的照片融進場景（看板／帆／熱氣球）；沒照片不加、不會動
+  const pic = async () => pg.evaluate(() => { const p = document.querySelector('.s3d-footer .sf-pic'); if (!p) return null; const im = p.querySelector('img'); return { cls: p.className, src: (im.getAttribute('src') || '').slice(0, 5), anim: getComputedStyle(p).animationName + getComputedStyle(im).animationName, pe: getComputedStyle(p).pointerEvents }; });
+  await pg.evaluate(() => window.StreetFilm.scenePhoto(''));
+  chk((await pic()) === null, '沒放照片：場景裡什麼都不加');
+  await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 30; c.height = 40; c.getContext('2d').fillRect(0, 0, 30, 40); return new Promise((r) => c.toBlob((b) => { window.StreetFilm.scenePhoto(URL.createObjectURL(b)); r(); })); });
+  const want = { road: 'board', drive: 'board', sea: 'boat', hills: 'boat', isles: 'boat', city: 'balloon', palms: 'balloon' };
+  for (const sc of Object.keys(want)) {
+    await pg.evaluate((x) => window.StreetFilm.foot(x), sc); const p = await pic();
+    chk(p && p.cls === `sf-pic is-${want[sc]}` && p.src === 'blob:' && p.anim === 'nonenone' && p.pe === 'none', `${sc}：照片掛在${want[sc]}、是裝置上的網址、不會動：${JSON.stringify(p)}`);
+  }
+  // 沒輪到放照片：船、熱氣球還在（白帆、條紋球皮），看板照樣放
+  const u = await pg.evaluate(() => document.querySelector('.s3d-footer .sf-pic img').getAttribute('src'));
+  await pg.evaluate((x) => window.StreetFilm.scenePhoto(x, true), u);
+  for (const sc of ['sea', 'city', 'drive']) {
+    await pg.evaluate((x) => window.StreetFilm.foot(x), sc);
+    const q = await pg.evaluate(() => { const p = document.querySelector('.s3d-footer .sf-pic'); return { cls: p.className, img: getComputedStyle(p.querySelector('img')).display, bg: getComputedStyle(p.querySelector('.sp-body')).backgroundImage.slice(0, 14) }; });
+    if (sc === 'drive') chk(q.cls === 'sf-pic is-board' && q.img !== 'none', `看板固定放照片：${JSON.stringify(q)}`);
+    else chk(/ is-plain$/.test(q.cls) && q.img === 'none' && q.bg !== 'none', `${sc}：東西還在、這次沒有照片：${JSON.stringify(q)}`);
+  }
+  await pg.evaluate(() => window.StreetFilm.scenePhoto(''));
+  chk((await pic()) === null, '照片拿掉：場景裡的也收掉');
   // 版本 674：頁首那張天空在寬螢幕也要鋪滿（原本固定高度的 170%，圖只有約 1,374px 寬，再寬就露出兩邊的底色）
   const skyW = async () => pg.evaluate(() => { const v = document.querySelector('.topbar > .sf-still-sky'); if (!v) return null; const m = /max\(100%, (\d+)px\)/.exec(v.style.backgroundSize); return { el: v.clientWidth, min: m ? +m[1] : 0, size: v.style.backgroundSize }; });
   let sk = await skyW();

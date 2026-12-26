@@ -431,3 +431,40 @@ html { --tb-h: 57px; }
 .hud-stars .is-extra { color: #fff3c4; text-shadow: 0 0 6px #fff, 0 0 14px rgba(255, 222, 130, .95); }
 .hud-stars .is-extra.is-booked { color: transparent; -webkit-text-stroke: 1.5px #fff3c4; text-shadow: 0 0 8px rgba(255, 240, 190, .8); }
 .hud-stars .is-extra.is-more { font-size: .72em; font-weight: 800; letter-spacing: 0; vertical-align: .12em; }
+
+/* ── 版本 675：我的照片融進最下面的場景（看板／帆船的帆／熱氣球的球皮）。照片在裝置上，這裡只有形狀與罩在上面的明暗；都不會動 ── */
+.sf-pic { position: absolute; z-index: 1; pointer-events: none; }
+.sf-pic .sp-body { position: absolute; inset: 0; overflow: hidden; }
+.sf-pic img { position: absolute; display: block; object-fit: cover; -webkit-user-drag: none; user-select: none; }
+.sf-pic .sp-top { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+/* 熱氣球：照片是球皮（遮罩是球的形狀），上面罩受光、接縫、繩子與吊籃 */
+.sf-pic.is-balloon { left: 27%; top: 3%; height: 92%; aspect-ratio: 240 / 336; }
+.sf-pic.is-balloon[data-scene="palms"] { left: 46%; }
+.sf-pic.is-balloon .sp-body { -webkit-mask: url("../img/real/pic/balloon-mask.webp") center / 100% 100% no-repeat; mask: url("../img/real/pic/balloon-mask.webp") center / 100% 100% no-repeat; }
+.sf-pic.is-balloon img { left: 4%; top: 2.5%; width: 92%; height: 76.5%; }
+.sf-pic.is-balloon .sp-top { background-image: url("../img/real/pic/balloon-top.webp"); }
+/* 帆船：照片是帆（形狀跟 tools/real-art/build-pics.py 的 SAIL 一致），上面罩帆的明暗、帆骨、桅杆、船身與倒影 */
+.sf-pic.is-boat { left: 61%; bottom: 3%; height: 92%; aspect-ratio: 300 / 330; }
+.sf-pic.is-boat[data-scene="isles"] { left: 8%; }
+.sf-pic.is-boat[data-scene="hills"] { left: 52%; }
+.sf-pic.is-boat[data-scene="sea"] { left: 34%; }
+.sf-pic.is-boat .sp-body { clip-path: polygon(30% 4.5%, 74% 10%, 80% 71.5%, 22% 71.5%); }
+.sf-pic.is-boat img { left: 22%; top: 4.5%; width: 58%; height: 67%; }
+.sf-pic.is-boat .sp-top { background-image: url("../img/real/pic/boat-top.webp"); }
+/* 這一次沒輪到放照片：熱氣球是紅白條紋、帆是白帆（東西都還在，只是沒有照片） */
+.sf-pic.is-plain img { display: none; }
+.sf-pic.is-balloon.is-plain .sp-body { background: url("../img/real/pic/balloon-plain.webp") center / 100% 100% no-repeat; }
+.sf-pic.is-boat.is-plain .sp-body { background: linear-gradient(100deg, #fffdf6, #f3ecdd 55%, #e2d8c6); }
+/* 路邊看板：跟三格大道那塊同一個做法（深色框、米白邊、反光、兩根柱子） */
+.sf-pic.is-board { left: 63%; bottom: -8%; height: 104%; aspect-ratio: .8; }
+.sf-pic.is-board[data-scene="drive"] { left: 9%; }
+.sf-pic.is-board .sp-body { inset: 0 0 24% 0; border-radius: 2px; background: linear-gradient(160deg, #3a2a20, #1d130d 55%, #3b281a); box-shadow: 0 0 0 1px rgba(201, 169, 106, .9), 0 6px 14px -6px rgba(20, 10, 30, .55); }
+.sf-pic.is-board img { left: 4%; top: 4%; width: 92%; height: 92%; box-sizing: border-box; border: 2px solid #f6efe1; }
+.sf-pic.is-board .sp-top { inset: 0 0 24% 0; background: linear-gradient(115deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0) 66%, rgba(255, 255, 255, .1) 86%, rgba(255, 255, 255, 0)); }
+.sf-pic.is-board::before, .sf-pic.is-board::after { content: ""; position: absolute; bottom: 0; left: 22%; width: 3.5%; height: 26%; background: linear-gradient(90deg, #2c2c34, #6a6a74 45%, #2c2c34); }
+.sf-pic.is-board::after { left: auto; right: 22%; }
+/* 跟著場景的光：黃昏偏暖、夜晚壓暗偏藍（看板有燈，沒那麼暗） */
+.sf-still[data-tod="dusk"] > .sf-pic { filter: sepia(.24) saturate(1.1) brightness(.94); }
+.sf-still[data-tod="night"] > .sf-pic { filter: brightness(.62) saturate(.72) hue-rotate(-12deg); }
+.sf-still[data-tod="night"] > .sf-pic.is-board { filter: brightness(.8) saturate(.85); }
+
