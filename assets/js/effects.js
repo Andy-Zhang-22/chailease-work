@@ -331,6 +331,104 @@
     if (kind === 'goal') return `${flag3d(true)}, ${im}`;
     return im;
   };
+  /*
+   * ── 本月旅程（版本 687；使用者 2026/12/26「跳島我想要換別的主題，這個我不太喜歡，沒有讓我驚訝的感覺」，三個樣張裡選「丙 神秘旅程」）──
+   * 本月目標幾場就幾站。每約到一場，就開到一個沒看過的地方：那一站是一大張風景（最下面那幾個場景的圖，白天／黃昏／夜晚都有），
+   * 吉祥物站在裡面；走過的縮成小張留著；還沒到的全部蓋著問號，約到才揭曉。達標那一站固定是「煙火之夜」。
+   * 每個月哪一站是哪裡不一樣（用年月洗牌，所以手機、電腦看到的同一套），事先看不出來。
+   * 場數的算法沒動（跟「本月 N/目標」同一個數字）；只有寫實圖載得到時用這個，載不到照舊是原本的小島。
+   * 都是不會動的圖；只有剛約到新的一場那一下（問號掀開、吉祥物跳一下）與煙火那一站（兩層交替亮，只動 opacity）會動。
+   */
+  const TRIP_KIND = [
+    ['car', 'drive', ['海濱公路', '夕陽公路', '夜間公路']],
+    ['palm', 'palms', ['樹下看海', '椰影黃昏', '夜裡的椰林']],
+    ['isle', 'isles', ['無人沙洲', '黃昏沙洲', '星空沙洲']],
+    ['boat', 'sea', ['白帆出航', '黃昏歸航', '月下夜航']],
+    ['balloon', 'city', ['晴空熱氣球', '熱氣球升空', '夜空熱氣球']],
+    ['city', 'city', ['海灣城市', '黃昏的海灣城市', '']],
+    ['', 'hills', ['晴空遠山', '遠山落日', '遠山夜色']],
+  ];
+  const TRIP_TOD = ['day', 'dusk', 'night'];
+  const tripImg = (f) => `assets/img/real/${f}.webp${EVER ? `?v=${EVER}` : ''}`;
+  const TRIP_PLACES = (() => {
+    const out = [];
+    TRIP_KIND.forEach(([card, foot, names], k) => TRIP_TOD.forEach((t, j) => {
+      if (!names[j]) return;   // 夜晚的海灣城市留給終點
+      out.push({ name: names[j], tod: t, wide: `foot/${foot}-${t}`, thumb: card ? `card/${card}-${t}` : `foot/${foot}-${t}`, pos: k === 4 ? '88% 50%' : k === 5 ? '30% 50%' : '50% 50%', tpos: card ? '50% 50%' : '2% 50%' });
+    }));
+    return out;
+  })();
+  const TRIP_END = { name: '煙火之夜', tod: 'night', wide: 'foot/city-night', thumb: 'card/city-night', pos: '40% 50%', tpos: '50% 50%', end: true };
+  /** 這個月第 i 站（1 起算）是哪裡；goal 那一站是煙火之夜，超過目標的接著排 */
+  function tripPlace(i, goal, ym) {
+    if (i === goal) return TRIP_END;
+    let h = 2166136261; const key = String(ym || '');
+    for (let k = 0; k < key.length; k += 1) { h ^= key.charCodeAt(k); h = Math.imul(h, 16777619); }
+    let a = h >>> 0;
+    const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const order = TRIP_PLACES.map((_, k) => k);
+    for (let k = order.length - 1; k > 0; k -= 1) { const j = Math.floor(rnd() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
+    const idx = i < goal ? i - 1 : i - 2;
+    return TRIP_PLACES[order[idx % order.length]];
+  }
+  let tripLast = null;
+  function trip(o) {
+    const goal = Math.max(1, Math.min(60, o.goal || 18));
+    const n = Math.max(0, o.n || 0); const done = Math.max(0, Math.min(n, o.done || 0));
+    const total = Math.max(goal, n);
+    const ym = o.ym || (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })();
+    const wrap = document.createElement('div'); wrap.className = 'isle-strip trip-strip';
+    const row = document.createElement('div'); row.className = 'trip-row';
+    const fresh = tripLast !== null && tripLast < n && !still();   // 剛約到新的一場：掀開那一下
+    let nowEl = null;
+    const mascot = () => {
+      const me = document.createElement('span'); me.className = 'isle-me';
+      const photo = (() => { try { return localStorage.getItem('mascot-photo') || ''; } catch (e) { return ''; } })();
+      const im = document.createElement('img'); im.alt = ''; im.draggable = false;
+      im.src = /^data:image\/(jpeg|png|webp);base64,/.test(photo) ? photo : (window.HudArt && window.HudArt.sticker ? window.HudArt.sticker('surf') : '');
+      if (/^data:image\/jpeg/.test(photo)) me.classList.add('is-round');
+      else if (/^data:image\/(png|webp)/.test(photo) && window.mascotShownUrl) { im.style.visibility = 'hidden'; window.mascotShownUrl(photo).then((u) => { if (u && im.src !== u) im.src = u; }).catch(() => {}).then(() => { im.style.visibility = ''; }); }
+      me.append(im);
+      return me;
+    };
+    if (n === 0) {   // 還沒出發：最前面一張大的，吉祥物等在那裡
+      const f = document.createElement('i'); f.className = 'trip-f is-now is-start';
+      const p = document.createElement('span'); p.className = 'trip-plate'; const b = document.createElement('b'); b.textContent = '還沒出發'; const sm = document.createElement('small'); sm.textContent = '約到第一場，第一站就揭曉'; p.append(b, sm);
+      f.append(p, mascot()); row.append(f); nowEl = f;
+    }
+    for (let i = 1; i <= total; i += 1) {
+      const f = document.createElement('i');
+      const seen = i <= n; const now = i === n; const pl = tripPlace(i, goal, ym);
+      const kind = i <= done ? 'done' : seen ? 'booked' : i === goal ? 'goal' : 'todo';
+      f.className = `trip-f isle is-${kind}${seen ? ' is-seen' : ' is-q'}${now ? ' is-now' : ''}${i === goal ? ' is-end' : ''}${i > goal ? ' is-extra' : ''}`;
+      f.dataset.i = i;
+      if (seen) {
+        f.style.backgroundImage = `url("${tripImg(now ? pl.wide : pl.thumb)}")`;
+        f.style.backgroundPosition = now ? pl.pos : pl.tpos;
+        f.title = `第 ${i} 站・${pl.name}${(o.labels && o.labels[i - 1]) ? `・${o.labels[i - 1]}` : ''}`;
+        const num = document.createElement('em'); num.textContent = i; f.append(num);
+        if (now) {
+          if (pl.end) { const fw = document.createElement('span'); fw.className = 'trip-fw'; fw.append(document.createElement('i'), document.createElement('i')); f.append(fw); }
+          const p = document.createElement('span'); p.className = 'trip-plate';
+          const b = document.createElement('b'); b.textContent = pl.name;
+          const sm = document.createElement('small'); sm.textContent = `第 ${i} 站${(o.labels && o.labels[i - 1]) ? `・${o.labels[i - 1]}` : ''}`;
+          p.append(b, sm); f.append(p, mascot());
+          if (fresh) { const veil = document.createElement('span'); veil.className = 'trip-veil'; veil.textContent = '?'; f.append(veil); f.classList.add('is-fresh'); }
+          nowEl = f;
+        }
+      } else {
+        const q = document.createElement('b'); q.textContent = i === goal ? '終' : '?'; f.append(q);
+        f.title = i === goal ? '終點：約滿才揭曉' : '還沒到：約到才揭曉';
+      }
+      row.append(f);
+    }
+    wrap.append(row);
+    // 捲到現在這一站（手機上一排放不下）
+    requestAnimationFrame(() => { if (nowEl) wrap.scrollLeft = Math.max(0, nowEl.offsetLeft - (wrap.clientWidth - nowEl.offsetWidth) / 2); });
+    tripLast = n;
+    return wrap;
+  }
+  window.__tripPlace = tripPlace;   // 測試用
   let isleLast = null;
   const ISLE0 = 34;   // 一座島的寬（px）；寫實海景那版是 52
   function islands(o) {
@@ -339,6 +437,7 @@
     const total = Math.max(goal, n);
     const at = Math.min(n, total);
     const real = !!isleReal(0);
+    if (real) return trip(o);   // 版本 687：寫實圖載得到 → 本月旅程（下面是載不到時原本的小島）
     const ISLE = real ? 52 : ISLE0;
     const wrap = document.createElement('div'); wrap.className = 'isle-strip';
     const row = document.createElement('div'); row.className = 'isle-row-art';

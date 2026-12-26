@@ -477,3 +477,88 @@ html { --tb-h: 57px; }
 h1, h2, h3, .card-name, .remind-name, .tab, #drawerBody h2 { font-family: var(--serif-title); }
 /* 公司名旁邊那顆複製的點：宋體的字身比黑體高，照舊的 0.1em 會低 2px，再抬一點才對得到字的中線 */
 #drawerBody h2 .copy-dot { vertical-align: 0.19em; }
+
+/*
+ * ── 版本 687：本月旅程（effects.js trip；使用者 2026/12/26 選「丙 神秘旅程」取代跳島）──
+ * 一排站：走過的是小張風景、現在這一站是一大張（吉祥物站在裡面）、還沒到的蓋著問號、終點鑲金邊。
+ * 都是不會動的圖。會動的只有：剛約到新的一場掀開問號那一下、煙火之夜兩層交替亮（只動 opacity／transform）。
+ */
+.trip-strip { margin: 6px -4px 2px; padding: 0 4px; }
+.trip-row { display: flex; gap: 6px; width: max-content; min-width: 100%; height: 124px; padding: 6px; box-sizing: border-box; border-radius: 12px; background: linear-gradient(180deg, #f4e9ef, #eadcea); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6); }
+.trip-f { position: relative; flex: 1 0 46px; min-width: 46px; border-radius: 7px; overflow: hidden; font-style: normal; background: #cdb9cf center / cover no-repeat; box-shadow: 0 0 0 2px #fffaf2, 0 3px 8px -3px rgba(40, 20, 60, .5); }
+.trip-row .trip-f.isle { position: relative; bottom: auto; width: auto; height: auto; padding: 0; opacity: 1; filter: none; }
+.trip-f em { position: absolute; left: 4px; top: 3px; font: 700 10px/1 system-ui, sans-serif; font-style: normal; color: #fff; text-shadow: 0 1px 2px rgba(30, 20, 60, .9); }
+.trip-f.is-booked::after { content: ""; position: absolute; right: 4px; top: 4px; width: 7px; height: 7px; border-radius: 50%; background: #ff5c98; box-shadow: 0 0 0 1.5px #fff; }
+.trip-f.is-q { background: linear-gradient(135deg, rgba(255, 255, 255, .82), rgba(238, 222, 244, .7) 55%, rgba(214, 200, 232, .75)); box-shadow: 0 0 0 2px rgba(255, 250, 242, .85); }
+.trip-f.is-q:nth-child(3n) { background: linear-gradient(135deg, rgba(255, 250, 240, .85), rgba(246, 226, 214, .72) 55%, rgba(232, 204, 210, .75)); }
+.trip-f.is-q:nth-child(3n+1) { background: linear-gradient(135deg, rgba(240, 240, 252, .85), rgba(214, 214, 240, .72) 55%, rgba(190, 188, 226, .78)); }
+.trip-f.is-q b, .trip-veil { display: grid; place-items: center; font: 700 26px/1 "Noto Serif TC", serif; color: rgba(110, 80, 140, .58); }
+.trip-f.is-q b { position: absolute; inset: 0; }
+.trip-f.is-q.is-end { box-shadow: 0 0 0 2px #e8c36a, 0 0 14px 1px rgba(255, 214, 120, .8); }
+.trip-f.is-q.is-end b { color: #b98a22; }
+.trip-f.is-now { flex: 0 0 clamp(200px, 21vw, 330px); box-shadow: 0 0 0 2px #fff, 0 0 0 4px #e86aa0, 0 6px 14px -4px rgba(40, 20, 60, .6); }
+.trip-f.is-now.is-end, .trip-f.is-now.is-extra { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #e8c36a, 0 0 16px 2px rgba(255, 214, 120, .85); }
+.trip-f.is-start { background: linear-gradient(135deg, rgba(255, 255, 255, .85), rgba(240, 226, 244, .8)); }
+.trip-plate { position: absolute; left: 8px; bottom: 7px; max-width: calc(100% - 70px); padding: 4px 9px 5px; border-radius: 6px; background: rgba(40, 26, 64, .62); color: #fff; }
+.trip-plate b { display: block; font: 700 12.5px/1.25 "Noto Serif TC", serif; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trip-plate small { display: block; font: 500 10.5px/1.25 system-ui, sans-serif; opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trip-f .isle-me { left: auto; right: 12px; bottom: 6px; width: 40px; height: 50px; z-index: 2; }
+.trip-f .isle-me img { max-width: 40px; max-height: 50px; filter: drop-shadow(0 2px 3px rgba(40, 20, 60, .5)); }
+.trip-f .isle-me.is-round img { width: 38px; height: 38px; border: 2px solid #fff; }
+.trip-fw { position: absolute; inset: 0; pointer-events: none; }
+.trip-fw i { position: absolute; inset: 0; background: url("../img/real/trip-fw.webp") center / cover no-repeat; animation: trip-fw 2.6s ease-in-out infinite alternate; }
+.trip-fw i + i { transform: scaleX(-1); animation-delay: -1.3s; animation-direction: alternate-reverse; }
+@keyframes trip-fw { from { opacity: .15; } to { opacity: 1; } }
+.trip-veil { position: absolute; inset: 0; z-index: 3; font-size: 40px; background: linear-gradient(135deg, #fffdf8, #efe0f3 55%, #d9cbea); animation: trip-open 1.5s cubic-bezier(.5, 0, .2, 1) both; }
+.trip-veil::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .9), rgba(255, 255, 255, 0)); animation: trip-shine .9s ease-out both; }
+@keyframes trip-open { 0%, 55% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.12); } }
+@keyframes trip-shine { from { transform: translate3d(-120%, 0, 0); } to { transform: translate3d(340%, 0, 0); } }
+.trip-f.is-fresh .isle-me img { animation: isle-hop .45s ease-out 1.5s 2 alternate; }
+.trip-f.is-fresh .trip-plate { animation: trip-plate .5s ease-out 1.2s both; }
+@keyframes trip-plate { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
+html.is-still .trip-fw i, html.no-motion .trip-fw i { animation-play-state: paused; opacity: .8; }
+html.no-motion .trip-veil { display: none; }
+html.no-motion .trip-f.is-fresh .isle-me img, html.no-motion .trip-f.is-fresh .trip-plate { animation: none; }
+@media (prefers-reduced-motion: reduce) { .trip-veil { display: none; } .trip-fw i { animation: none; opacity: .8; } .trip-f.is-fresh .isle-me img, .trip-f.is-fresh .trip-plate { animation: none; } }
+@media (max-width: 520px) { .trip-row { height: 116px; } .trip-f { flex-basis: 50px; min-width: 50px; } .trip-f.is-now { flex-basis: 214px; } }
+
+/*
+ * ── 版本 687：最下面那張圖活起來（street-film.js footLive；使用者 2026/12/26「下面那個圖我希望他像3Ｄ大道一樣」）──
+ * 大道、公路：掛一份跟三格後面一樣的分層大道（.sfilm）蓋在原本那張上面。其他場景：原本那張當遠景（.sf-still），上面一層會經過的東西（.sf-over），
+ * 載照片的帆船、熱氣球慢慢漂；--lx 是滑鼠／傾斜的左右量，遠景與前面的東西移動的量不一樣。只動 transform／opacity／translate。
+ */
+.s3d-footer { height: 150px; border-radius: 18px; --lx: 0; }
+@media (min-width: 900px) { .s3d-footer { height: 172px; } }
+.s3d-footer > .sfilm { z-index: 1; }
+.s3d-footer > .sfilm .sf-bill:not(.is-empty) { display: block; left: 60%; }
+.s3d-footer > .sfilm.is-drive .sf-bill { left: 12%; }
+/* 手機：近景的棕櫚剛好長在看板前面，會蓋到照片 → 看板那一層墊到棕櫚上面 */
+@media (max-width: 700px) { .s3d-footer > .sfilm .sf-billwrap { z-index: 3; } }
+.s3d-footer > .sfilm.is-drive .sf-hero.a { left: calc(38% - var(--hero, 150px) / 2); }
+.s3d-footer > .sfilm.is-drive .sf-hero.b { left: calc(90% - var(--hero, 150px) / 2); }
+.s3d-footer[data-live="film"] > .sf-still > .sf-pic { display: none; }
+.s3d-footer[data-live="over"] > .sf-still { scale: 1.03; translate: calc(var(--lx) * -6px) 0; }
+.s3d-footer > .sf-over { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; translate: calc(var(--lx) * -14px) 0; }
+.s3d-footer > .sf-over[hidden] { display: none; }
+.s3d-footer > .sf-over .sf-ev.boat { top: 44%; opacity: 0; }
+.s3d-footer > .sf-over .sf-ev.boat.go { opacity: .85; }
+.s3d-footer[data-scene="palms"] > .sf-over .sf-ev.boat { top: 50%; }
+.s3d-footer[data-live="over"] .sf-pic.is-boat { animation: sf-sail 80s ease-in-out infinite alternate; translate: calc(var(--lx) * -12px) 0; }
+.s3d-footer[data-live="over"] .sf-pic.is-balloon { animation: sf-float 46s ease-in-out infinite alternate; translate: calc(var(--lx) * -9px) 0; }
+@keyframes sf-sail { from { transform: translate3d(-70%, 0, 0) rotate(-.6deg); } 50% { transform: translate3d(0, 1%, 0) rotate(.6deg); } to { transform: translate3d(70%, 0, 0) rotate(-.6deg); } }
+@keyframes sf-float { from { transform: translate3d(-40%, 3%, 0); } 50% { transform: translate3d(0, -3%, 0); } to { transform: translate3d(40%, 2%, 0); } }
+.s3d-footer.is-off *, html.is-still .s3d-footer *, html.no-motion .s3d-footer .sf-pic, html.no-motion .s3d-footer .sf-over * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .s3d-footer .sf-pic { animation: none !important; } .s3d-footer > .sf-over { display: none; } }
+
+/*
+ * ── 版本 687：三格後面也換場景（street-film.js scene；使用者 2026/12/26「上面那個3Ｄ大道也是」＝不要永遠同一條大道）──
+ * 大道、公路以外的場景：遠景換成那個場景的圖（慢慢推移），大道專用的圖層（棕櫚路燈、馬路、車、看板、招牌）收起來，
+ * 會經過的東西（帆船、海鷗、熱氣球、飛機雲、流星）、微塵與滑鼠視差照舊。下緣壓暗一點，三格的白字才清楚。
+ */
+.sfilm[data-scene]:not([data-scene="road"]):not([data-scene="drive"]) :is(.sf-mid, .sf-near, .sf-glint1, .sf-glint2, .sf-heroes, .sf-road, .sf-glow, .sf-billwrap, .sf-signs, .sf-fog) { display: none; }
+.sfilm[data-scene]:not([data-scene="road"]):not([data-scene="drive"]) .sf-back { inset: -4% -3%; animation: sf-pan 60s ease-in-out infinite alternate; }
+@keyframes sf-pan { from { scale: 1.02; translate: -1.2% 0; } to { scale: 1.08; translate: 1.2% -1%; } }
+.sfilm[data-scene]:not([data-scene="road"]):not([data-scene="drive"])::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(40, 24, 70, .10), rgba(40, 24, 70, .06) 40%, rgba(40, 24, 70, .46)); }
+.sfilm[data-scene][data-tod="day"]:not([data-scene="road"]):not([data-scene="drive"])::after { background: linear-gradient(180deg, rgba(30, 40, 90, .22), rgba(30, 40, 90, .16) 40%, rgba(30, 34, 80, .5)); }
+.s3d-footer > .sfilm::after { display: none; }
+.sfilm.is-drive .sf-back, .sfilm.is-drive .sf-glint1, .sfilm.is-drive .sf-glint2 { scale: -1 1; }

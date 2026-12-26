@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-686';
+  const APP_VERSION = '20261226-687';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1690,10 +1690,12 @@
     const done = list.filter((x) => x.done).length;
     const wrap = el('div', { className: 'isle-map' });
     wrap.append(el('div', { className: 'isle-cap' }, [
-      el('b', { textContent: '🏝 本月跳島' }),
-      el('span', { textContent: p.month >= p.goalMonth ? `${p.month} 場，達標了！` : `第 ${p.month} 島／${p.goalMonth} 島，再 ${p.goalMonth - p.month} 場到終點` }),
+      el('b', { textContent: '🧭 本月旅程' }),
+      el('span', { textContent: p.month >= p.goalMonth ? `${p.month} 站都走完，達標了！` : p.month ? `第 ${p.month} 站／${p.goalMonth} 站，下一站約到才揭曉` : `${p.goalMonth} 站都還蓋著，約到第一場就出發` }),
     ]));
-    if (window.Effects && window.Effects.islands) wrap.append(window.Effects.islands({ n: p.month, done, goal: p.goalMonth }));
+    // 版本 685（使用者 2026/12/26 選「丙 神秘旅程」）：跳島換成本月旅程；每一站對到那一場（照日期排），大圖上寫日期與公司簡稱（只在這台裝置的畫面上）
+    const labels = [...list].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).map((x) => `${calMd(x.date)}${x.v && x.v.company ? ` ${shortCo(x.v.company)}` : ''}`);
+    if (window.Effects && window.Effects.islands) wrap.append(window.Effects.islands({ n: p.month, done, goal: p.goalMonth, ym, labels }));
     const next = upcomingVisits(3);
     if (next.length) {
       const box = el('div', { className: 'isle-next' });

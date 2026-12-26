@@ -47,8 +47,8 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   chk(px.near < px.back && px.near < -5, `滑鼠往右，近景往左移得比遠景多 ${JSON.stringify(px)}`);
   // 重畫三格（renderHud）後還是同一份、照片還在
   await pg.evaluate(() => window.switchTab('all')); await pg.waitForTimeout(300);
-  const again = await pg.evaluate(() => ({ n: document.querySelectorAll('.sfilm').length, inBar: !!document.querySelector('#hudBar > .sfilm') }));
-  chk(again.n === 1 && again.inBar, '換頁重畫三格：分層圖只有一份、還掛在三格後面');
+  const again = await pg.evaluate(() => ({ n: document.querySelectorAll('#hudBar .sfilm').length, inBar: !!document.querySelector('#hudBar > .sfilm') }));
+  chk(again.n === 1 && again.inBar, '換頁重畫三格：三格後面的分層圖只有一份、還掛在三格後面（版本 687：最下面抽到大道時另有自己的一份）');
   // 約到拜訪的一鏡到底：那幾秒才開即時 3D，播完拿掉
   const sh = await pg.evaluate(async () => { window.__shot = 0.3; const ok = window.Street3D.shot(); await new Promise((r) => setTimeout(r, 400)); const cv = document.querySelector('#hudBar canvas.street3d.is-shot'); return { ok, cv: !!cv }; });
   chk(sh.ok && sh.cv, '約到拜訪：即時 3D 畫布蓋上來');
