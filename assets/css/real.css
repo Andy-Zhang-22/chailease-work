@@ -532,6 +532,8 @@ html.no-motion .trip-f.is-fresh .isle-me img, html.no-motion .trip-f.is-fresh .t
 .s3d-footer > .sfilm { z-index: 1; }
 .s3d-footer > .sfilm .sf-bill:not(.is-empty) { display: block; left: 60%; }
 .s3d-footer > .sfilm.is-drive .sf-bill { left: 12%; }
+/* 手機：近景的棕櫚剛好長在看板前面，會蓋到照片 → 看板那一層墊到棕櫚上面 */
+@media (max-width: 700px) { .s3d-footer > .sfilm .sf-billwrap { z-index: 3; } }
 .s3d-footer > .sfilm.is-drive .sf-hero.a { left: calc(38% - var(--hero, 150px) / 2); }
 .s3d-footer > .sfilm.is-drive .sf-hero.b { left: calc(90% - var(--hero, 150px) / 2); }
 .s3d-footer[data-live="film"] > .sf-still > .sf-pic { display: none; }
