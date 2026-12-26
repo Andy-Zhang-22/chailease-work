@@ -175,6 +175,7 @@
     // 版本 659：不會動的小景也讓海面閃一下（兩張閃光交替亮，只動 opacity；詳細頁打開、減少動態效果時停）
     if (name !== 'sky' && !v.querySelector('.sf-sg')) { ['1', '2'].forEach((k) => { const g = document.createElement('i'); g.className = `sf-sg sf-sg${k}`; g.dataset.k = k; v.append(g); }); }
     v.dataset.name = name; stills.add(v); paintStill(v);
+    if (name === 'sky' && typeof ResizeObserver !== 'undefined' && !v.__ro) { v.__ro = new ResizeObserver(() => fitSky(v)); v.__ro.observe(v); }
     host.classList.add('has-view');
     document.documentElement.classList.add(`has-3d-${name}`);
     return true;
@@ -195,6 +196,17 @@
     stills.forEach((v) => { if (v.dataset.name === 'shore') { v.dataset.tod = ''; paintStill(v); } });
     return k;
   }
+  /*
+   * 頁首那張天空的大小（版本 674；使用者 2026/12/26 貼 Mac 截圖：「為什麼mac頁首的背景沒做好」）：
+   * 原本固定「高度的 170%」，圖是 3760×400 的長條，頁首 86px 高時只有約 1,374px 寬，視窗比這寬（Mac、公司電腦的大螢幕）左右就露出底色。
+   * 改成「至少跟頁首一樣寬」：窄的畫面照舊（高度的 170%），寬的畫面跟著放大鋪滿。頁首大小變了（拉視窗）再算一次。
+   */
+  const SKY_RATIO = 3760 / 400;
+  function skySize(v) {
+    const h = v.clientHeight || 86;
+    return `max(100%, ${Math.round(h * 1.7 * SKY_RATIO)}px) auto`;
+  }
+  function fitSky(v) { if (v.dataset.name === 'sky' && v.dataset.tod && v.style.backgroundImage) v.style.backgroundSize = skySize(v); }
   function paintStill(v) {
     const t = tod();
     if (v.dataset.name === 'shore') {
@@ -214,7 +226,7 @@
     const ls = STILL[v.dataset.name];
     v.style.backgroundImage = ls.map((k) => `url("${url(`${t}-${k}`)}")`).join(',');
     // 頁首（sky）取天空＋地平線遠方的城市＋一點海（版本 659：照預覽那張的取景），是天氣圖、不是大道；天氣（多雲、下雨、雷雨）由 real.css 疊上去
-    v.style.backgroundSize = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? 'auto 170%' : 'cover') : 'auto 100%')).join(',');
+    v.style.backgroundSize = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? skySize(v) : 'cover') : 'auto 100%')).join(',');
     v.style.backgroundRepeat = ls.map((k) => (k === 'back' ? 'no-repeat' : 'repeat-x')).join(',');
     v.style.backgroundPosition = ls.map((k) => (k === 'back' ? (v.dataset.name === 'sky' ? '50% 20%' : '55% 50%') : '0 0')).join(',');
     v.querySelectorAll('.sf-sg').forEach((g) => { g.style.backgroundImage = `url("${url(`${t}-glint${g.dataset.k}`)}")`; });

@@ -36,6 +36,14 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   // 時段跟著換
   await pg.evaluate(() => { window.__tod = 1; window.StreetFilm.foot('isles'); window.StreetFilm.refresh(); }); f = await foot();
   chk(/foot\/isles-night\.webp/.test(f.bg), `夜晚換成夜晚那張：${f.bg}`);
+  // 版本 674：頁首那張天空在寬螢幕也要鋪滿（原本固定高度的 170%，圖只有約 1,374px 寬，再寬就露出兩邊的底色）
+  const skyW = async () => pg.evaluate(() => { const v = document.querySelector('.topbar > .sf-still-sky'); if (!v) return null; const m = /max\(100%, (\d+)px\)/.exec(v.style.backgroundSize); return { el: v.clientWidth, min: m ? +m[1] : 0, size: v.style.backgroundSize }; });
+  let sk = await skyW();
+  chk(sk && sk.min > sk.el, `手機：照舊用高度決定大小（比頁首寬）：${JSON.stringify(sk)}`);
+  for (const w of [1470, 1920, 2400]) {
+    await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(250); sk = await skyW();
+    chk(sk && sk.el > 1400 && /^max\(100%, \d+px\) auto$/.test(sk.size), `寬 ${w}：天空至少跟頁首一樣寬：${JSON.stringify(sk)}`);
+  }
   await pg.waitForTimeout(500);
   chk(!missing.length, `圖都載得到：${missing.join('|')}`);
   chk(!errs.length, `沒有錯誤：${errs.join('|')}`);
