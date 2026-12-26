@@ -207,10 +207,34 @@
     return `max(100%, ${Math.round(h * 1.7 * SKY_RATIO)}px) auto`;
   }
   function fitSky(v) { if (v.dataset.name === 'sky' && v.dataset.tod && v.style.backgroundImage) v.style.backgroundSize = skySize(v); }
+  /*
+   * 我的照片融進最下面的場景（版本 675；使用者 2026/12/26 在四個方向裡選「1」照片融進風景裡）：
+   * 大道、公路 → 路邊的看板；海、遠山、沙洲 → 帆船的帆；城市、棕櫚 → 熱氣球的球皮。照片跟著場景的白天／黃昏／夜晚調光（real.css）。
+   * 照片是這台裝置上的 blob 網址，由 app.js 給（StreetFilm.scenePhoto），不進程式、不上傳；沒放照片就什麼都不加。不會動，捲動沒有重畫成本。
+   */
+  const PIC = { road: 'board', drive: 'board', sea: 'boat', hills: 'boat', isles: 'boat', city: 'balloon', palms: 'balloon' };
+  let picUrl = '';
+  function placePic(v, scene) {
+    let p = v.querySelector(':scope > .sf-pic');
+    const kind = PIC[scene] || '';
+    if (!picUrl || !kind) { if (p) p.remove(); return; }
+    if (!p) {
+      p = document.createElement('div');
+      const body = document.createElement('span'); body.className = 'sp-body';
+      const img = document.createElement('img'); img.alt = ''; img.decoding = 'async'; body.append(img);
+      const top = document.createElement('i'); top.className = 'sp-top';
+      p.append(body, top); v.append(p);
+    }
+    p.className = `sf-pic is-${kind}`; p.dataset.scene = scene;
+    const img = p.querySelector('img');
+    if (img.getAttribute('src') !== picUrl) img.src = picUrl;
+  }
+  function scenePhoto(u) { picUrl = u || ''; stills.forEach((v) => { if (v.dataset.name === 'shore') placePic(v, v.dataset.scene || footNow); }); }
   function paintStill(v) {
     const t = tod();
     if (v.dataset.name === 'shore') {
       if (!footNow) footNow = FOOTS[Math.floor(Math.random() * FOOTS.length)];
+      placePic(v, footNow);
       const scene = footNow !== 'road';
       if (v.dataset.tod === t && v.dataset.scene === footNow) return;
       v.dataset.scene = footNow; v.classList.toggle('is-scene', scene);
@@ -235,5 +259,5 @@
   const sky = () => { try { const t = tod(); if (document.documentElement.dataset.pano !== t) document.documentElement.dataset.pano = t; } catch (e) { /* 算不出天色就用黃昏那張 */ } };
   sky();
   setInterval(() => { sky(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
-  window.StreetFilm = { still, foot, FOOTS, todNow: tod, mount, photo, lights, signs, want, refresh: () => { if (F && !F.dead) paint(); stills.forEach(paintStill); }, get on() { return !!F && !F.dead && F.root.isConnected; }, get tod() { return F ? F.t : ''; }, get ready() { return !!F && F.root.classList.contains('is-ready'); } };
+  window.StreetFilm = { still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, signs, want, refresh: () => { if (F && !F.dead) paint(); stills.forEach(paintStill); }, get on() { return !!F && !F.dead && F.root.isConnected; }, get tod() { return F ? F.t : ''; }, get ready() { return !!F && F.root.classList.contains('is-ready'); } };
 })();
