@@ -1036,10 +1036,10 @@
   // 圍巾、草帽的位置：從去背照片的輪廓找頭頂與脖子（頭最寬那排以下最窄的地方），算一次記著；圓形照片固定在下緣
   const wearCache = new Map();
   function mascotWear(img, mode) {
-    if (mode !== 'cut') return { neckY: 78, neckX: 50, neckW: 86, headY: 2, headX: 50, headW: 96 };
+    if (mode !== 'cut') return { neckY: 80, neckX: 50, neckW: 72, headY: 2, headX: 50, headW: 96 };
     const key = img.currentSrc || img.src;
     if (wearCache.has(key)) return wearCache.get(key);
-    let out = { neckY: 40, neckX: 50, neckW: 70, headY: 0, headX: 50, headW: 90 };
+    let out = { neckY: 38, neckX: 50, neckW: 60, headY: 0, headX: 50, headW: 90 };
     try {
       const W = 48; const H = Math.max(8, Math.round(W * img.naturalHeight / Math.max(1, img.naturalWidth)));
       const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -1057,18 +1057,36 @@
       if (top >= 0 && bot - top > 6) {
         const span = bot - top + 1;
         const at = (f) => top + Math.round(span * f);
-        let head = at(0.05);
-        for (let y = at(0.05); y <= at(0.45); y++) if (rows[y] && rows[y].w > (rows[head] ? rows[head].w : 0)) head = y;
+        // 版本 672（使用者 2026/12/26「吉祥物的圍巾都做的不好」「尺寸不對」）：脖子＝輪廓上「頭跟身體中間凹進去」最上面的那一處。
+        // 以前找的是六成以上最窄的那排，頭大腿細的玩偶會找到腰、腿上；寬度也改成跟脖子差不多（以前是 2.4 倍，比玩偶還寬）。
+        const wAt = (y) => { let n = 0; let sum = 0; for (let k = y - 1; k <= y + 1; k++) if (rows[k]) { sum += rows[k].w; n++; } return n ? sum / n : 0; };
+        const lo = at(0.15); const hi = at(0.58); const end = Math.min(bot, at(0.78));
+        const depth = [];
+        let best = 0;
+        for (let y = lo; y <= hi; y++) {
+          let up = 0; let dn = 0;
+          for (let k = top; k < y; k++) up = Math.max(up, wAt(k));
+          for (let k = y + 1; k <= end; k++) dn = Math.max(dn, wAt(k));
+          depth[y] = Math.min(up, dn) - wAt(y);
+          if (depth[y] > best) best = depth[y];
+        }
         let neck = -1;
-        for (let y = head + 1; y <= at(0.62); y++) if (rows[y] && (neck < 0 || rows[y].w < rows[neck].w)) neck = y;
-        if (neck >= 0) { let e = neck; while (rows[e + 1] && rows[e + 1].w === rows[neck].w) e++; neck = Math.round((neck + e) / 2); }   // 一樣細的一段取中間
-        const hw = rows[head] ? rows[head].w : W;
-        if (neck < 0 || rows[neck].w > hw * 0.9) neck = at(0.38);   // 看不出脖子（圓滾滾的）就放在上面約四成
+        if (best >= W * 0.06) {
+          let s0 = lo; while (depth[s0] < best * 0.6) s0++;
+          let e0 = s0; while (e0 < hi && depth[e0 + 1] >= best * 0.6) e0++;
+          neck = s0; for (let y = s0; y <= e0; y++) if (depth[y] > depth[neck]) neck = y;
+          let e = neck; while (e < e0 && depth[e + 1] === depth[neck]) e++;
+          neck = Math.round((neck + e) / 2);   // 一樣細的一段取中間
+        }
+        if (neck < 0) neck = at(0.4);   // 看不出脖子（圓滾滾的）就放在上面約四成
+        let hw = 0; for (let k = top; k < neck; k++) if (rows[k]) hw = Math.max(hw, rows[k].w);
+        if (!hw) hw = W;
         const n = rows[neck] || { l: 0, r: W - 1, w: W };
+        const sw = Math.min(n.w * 1.25, hw * 0.95);   // 圍巾比脖子寬一點點，不超過頭
         const t = rows[top];
         const pct = (v, of) => Math.round(v / of * 1000) / 10;
         out = {
-          neckY: pct(neck, H), neckX: pct((n.l + n.r + 1) / 2, W), neckW: Math.min(130, Math.max(80, pct(n.w * 2.4, W))),
+          neckY: pct(neck, H), neckX: pct((n.l + n.r + 1) / 2, W), neckW: Math.min(90, Math.max(30, pct(sw, W))),
           headY: pct(top, H), headX: pct((t.l + t.r + 1) / 2, W), headW: Math.min(110, Math.max(55, pct(hw * 1.25, W))),
         };
       }
