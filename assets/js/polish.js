@@ -16,16 +16,20 @@
   const openOnes = () => drawers().filter((d) => !d.hidden);
   // 版本 691：詳細頁是從別家「附近可以順訪的」點進來的（最上面有「← 回到…」那顆）——返回、左緣往右滑都是回上一層那家，不是整個關掉
   const backOf = (d) => (d && d.id === 'drawer' ? d.querySelector('#drawerBody > .detail-back') : null);
-  let lastBack = -1e9;
-  const closeTop = () => {
+  /*
+   * 版本 692：iPhone 主畫面版從左緣往右滑，系統自己的「上一頁」手勢跟我們接的左緣滑動會同一下都觸發（先後不一定）。
+   * 版本 691 只擋了「連回兩層」，沒擋到「先回上一層、另一個接著把回到的那一家關掉」——使用者：「還是一樣，沒有回到上一層」。
+   * 現在不管是回上一層還是關掉：一個來源（pop＝返回／系統手勢、swipe＝我們接的滑動）動過之後 1.2 秒內，另一個來源的那一下不算。
+   * 同一個來源連按（連按兩次返回）不受影響。
+   */
+  let lastAct = { t: -1e9, src: '' };
+  const closeTop = (src) => {
     const d = openOnes().pop(); if (!d) return false;
+    const now = (window.performance && performance.now) ? performance.now() : 0;
+    if (src && lastAct.src && src !== lastAct.src && now - lastAct.t < 1200) return true;
+    if (src) lastAct = { t: now, src };
     const b = backOf(d);
-    if (b) {
-      // 手機的返回手勢跟我們自己接的左緣滑動可能同一下都觸發：半秒內只算一次，不然會一口氣跳兩層
-      const now = (window.performance && performance.now) ? performance.now() : 0;
-      if (now && now - lastBack < 450) return true;
-      lastBack = now; b.click(); return true;
-    }
+    if (b) { b.click(); return true; }
     const x = d.querySelector('.drawer-close[data-close], [data-close]'); if (x) x.click(); else d.hidden = true;
     return true;
   };
@@ -44,7 +48,7 @@
     if (!pushed) return;
     pushed = false;
     // 一次返回只關最上面那個；底下還有開著的就再墊一格
-    closeTop();
+    closeTop('pop');
     setTimeout(sync, 0);
   });
   const watch = () => {
@@ -83,7 +87,7 @@
     s.p.style.transform = go ? `translateX(${s.w}px)` : 'translateX(0)';
     setTimeout(() => {
       const back = go && !!backOf(s.d);
-      if (go) closeTop();
+      if (go) closeTop('swipe');
       s.p.classList.remove('is-snapping');
       if (!back) { s.p.style.transform = ''; return; }
       // 回上一層：這一頁往右滑出去之後，上一層那家從左邊滑進來（只動 transform）

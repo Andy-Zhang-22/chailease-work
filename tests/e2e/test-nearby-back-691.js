@@ -55,11 +55,11 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   chk(/回到「假名乙/.test(await backTxt()), '丙的畫面重畫（記完一通之類）：回去的按鈕還在');
   await swipe();
   chk(await isOpen() && /假名乙/.test(await title()) && /回到「假名甲/.test(await backTxt()) && await nearOpen() && (await seen()) === '假名丙有限公司', `在丙往右滑：回到乙，名單展開、丙標看過，上面接著是「${await backTxt()}」`);
-  // 手機的返回手勢／返回鍵也一樣回上一層
-  await pg.goBack(); await pg.waitForTimeout(500);
+  // 手機的返回手勢／返回鍵也一樣回上一層（隔一下再按：版本 692 起滑動後 1.2 秒內的返回算同一下）
+  await pg.waitForTimeout(700); await pg.goBack(); await pg.waitForTimeout(500);
   chk(await isOpen() && /假名甲/.test(await title()) && !(await backTxt()) && await nearOpen() && /index\.html/.test(pg.url()), `在乙按返回：回到甲（「${await title()}」），人還在系統裡`);
   chk(await pg.evaluate(() => window.Polish.pushed), '回上一層後瀏覽紀錄那一格還墊著（再按返回不會離開系統）');
-  await swipe();
+  await pg.waitForTimeout(1300); await swipe();
   chk(!(await isOpen()), '回到最底那家（甲）再往右滑：關掉詳細頁');
 
   // 按鈕照舊；叉叉照舊整個關、下次打開是乾淨的
@@ -78,6 +78,27 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   chk(await isOpen() && /假名甲/.test(await title()) && !(await backTxt()), '滑兩次回到最一開始的甲');
   await swipe();
   chk(!(await isOpen()), '再滑一次關掉');
+  // 版本 692（使用者 2026/12/27 在 iPhone 主畫面版試了：「還是一樣，沒有回到上一層」）：
+  // 系統的上一頁手勢跟我們接的左緣滑動同一下都觸發——不管誰先，只回一層，也不會把回到的那一家關掉
+  const fireSwipe = () => pg.evaluate(async () => { const p = document.querySelector('#drawer .drawer-panel'); const t = (x) => new Touch({ identifier: 1, target: p, clientX: x, clientY: 400 });
+    const fire = (type, x, end) => document.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: end ? [] : [t(x)], changedTouches: [t(x)] }));
+    fire('touchstart', 8); for (let i = 1; i <= 6; i += 1) { fire('touchmove', 8 + (240 * i) / 6); await new Promise((r) => setTimeout(r, 16)); }
+    fire('touchend', 248, true); });
+  await pg.waitForTimeout(1400);
+  await openOf('假名甲'); await pg.waitForTimeout(400); await goNear('假名乙'); await goNear('假名丙');
+  await fireSwipe(); await pg.waitForTimeout(450); await pg.goBack(); await pg.waitForTimeout(900);   // 我們的滑動先、系統的上一頁後到
+  chk(await isOpen() && /假名乙/.test(await title()) && /回到「假名甲/.test(await backTxt()), `丙：滑動先、系統上一頁後到——只回一層到乙（現在「${await title()}」、開著 ${await isOpen()}）`);
+  chk(await pg.evaluate(() => window.Polish.pushed) && /index\.html/.test(pg.url()), '瀏覽紀錄那一格補回去了，人還在系統裡');
+  await pg.waitForTimeout(1400);
+  await fireSwipe(); await pg.evaluate(() => history.back()); await pg.waitForTimeout(1200);   // 系統的上一頁先、我們的滑動後到
+  chk(await isOpen() && /假名甲/.test(await title()) && !(await backTxt()) && await nearOpen(), `乙：系統上一頁先、滑動後到——回到甲而且甲還開著（現在「${await title()}」、開著 ${await isOpen()}）`);
+  chk(await pg.evaluate(() => { const p = document.querySelector('#drawer .drawer-panel'); return !p.style.transform && !p.classList.contains('is-snapping') && !p.classList.contains('is-swiping'); }), '視窗回到原位');
+  await pg.waitForTimeout(1400);
+  await fireSwipe(); await pg.evaluate(() => history.back()); await pg.waitForTimeout(1200);
+  chk(!(await isOpen()) && /index\.html/.test(pg.url()), '回到最底那家再滑（兩個一起觸發）：關掉詳細頁，人還在系統裡');
+  await pg.waitForTimeout(300); await openOf('假名甲'); await pg.waitForTimeout(400);
+  await pg.goBack(); await pg.waitForTimeout(300); await openOf('假名甲'); await pg.waitForTimeout(300); await pg.goBack(); await pg.waitForTimeout(400);
+  chk(!(await isOpen()), '同一種方式連按（開、返回、再開、再返回）不受影響');
   chk(errs.length === 0, `沒有錯誤：${errs.join(' | ')}`);
   await br.close(); srv.close();
   if (fail) { console.log(`${fail} 項沒過`); process.exit(1); }
