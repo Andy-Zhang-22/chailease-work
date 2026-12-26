@@ -47,7 +47,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     const s = await pg.evaluate(() => ({ on: window.Street3D.on, ph: window.Street3D.hasPhoto, story: !!window.Street3D.story && Array.isArray(window.Street3D.story.cars) }));
     chk(s.on && s.ph && s.story, `3D 大道：看板放上照片、有隨機小劇情：${JSON.stringify(s)}`);
     // 小劇情：時間往前推，車子、事件會換（不是一直同一段）
-    const ev = await pg.evaluate(async () => { const S = window.Street3D.story; const kinds = new Set(); for (let t = 0; t < 120; t += 2) { window.__t3d = t; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30)))); Object.keys(S.ev || {}).forEach((k) => kinds.add(k)); } return { kinds: [...kinds], cars: S.cars.length, on: window.Street3D.on }; });
+    const ev = await pg.evaluate(async () => { const S = window.Street3D.story; const kinds = new Set(); for (let t = 0; t < 120; t += 2) { window.__t3d = t; for (let w = 0; w < 40 && !(S.last >= t); w += 1) await new Promise((r) => setTimeout(r, 25)); /* 版本 668：等 3D 真的畫到這個時間點再看（機器忙的時候兩格畫面不一定畫得到，以前有時只看到一種就判失敗） */ Object.keys(S.ev || {}).forEach((k) => kinds.add(k)); } return { kinds: [...kinds], cars: S.cars.length, on: window.Street3D.on }; });
     // 機器很忙（四組同時跑）時 3D 會自己降解析度、太慢就停畫——那就沒有劇情可看，不算失敗
     chk(ev.kinds.length >= 2 || !ev.on, `兩分鐘內出現不同的小劇情：${JSON.stringify(ev)}`);
   } else chk(true, '這台沒有 WebGL，跳過 3D 檢查');
