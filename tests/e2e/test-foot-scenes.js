@@ -46,6 +46,15 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     await pg.evaluate((x) => window.StreetFilm.foot(x), sc); const p = await pic();
     chk(p && p.cls === `sf-pic is-${want[sc]}` && p.src === 'blob:' && p.anim === 'nonenone' && p.pe === 'none', `${sc}：照片掛在${want[sc]}、是裝置上的網址、不會動：${JSON.stringify(p)}`);
   }
+  // 沒輪到放照片：船、熱氣球還在（白帆、條紋球皮），看板照樣放
+  const u = await pg.evaluate(() => document.querySelector('.s3d-footer .sf-pic img').getAttribute('src'));
+  await pg.evaluate((x) => window.StreetFilm.scenePhoto(x, true), u);
+  for (const sc of ['sea', 'city', 'drive']) {
+    await pg.evaluate((x) => window.StreetFilm.foot(x), sc);
+    const q = await pg.evaluate(() => { const p = document.querySelector('.s3d-footer .sf-pic'); return { cls: p.className, img: getComputedStyle(p.querySelector('img')).display, bg: getComputedStyle(p.querySelector('.sp-body')).backgroundImage.slice(0, 14) }; });
+    if (sc === 'drive') chk(q.cls === 'sf-pic is-board' && q.img !== 'none', `看板固定放照片：${JSON.stringify(q)}`);
+    else chk(/ is-plain$/.test(q.cls) && q.img === 'none' && q.bg !== 'none', `${sc}：東西還在、這次沒有照片：${JSON.stringify(q)}`);
+  }
   await pg.evaluate(() => window.StreetFilm.scenePhoto(''));
   chk((await pic()) === null, '照片拿掉：場景裡的也收掉');
   // 版本 674：頁首那張天空在寬螢幕也要鋪滿（原本固定高度的 170%，圖只有約 1,374px 寬，再寬就露出兩邊的底色）

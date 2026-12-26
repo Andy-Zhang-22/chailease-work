@@ -209,11 +209,12 @@
   function fitSky(v) { if (v.dataset.name === 'sky' && v.dataset.tod && v.style.backgroundImage) v.style.backgroundSize = skySize(v); }
   /*
    * 我的照片融進最下面的場景（版本 675；使用者 2026/12/26 在四個方向裡選「1」照片融進風景裡）：
-   * 大道、公路 → 路邊的看板；海、遠山、沙洲 → 帆船的帆；城市、棕櫚 → 熱氣球的球皮。照片跟著場景的白天／黃昏／夜晚調光（real.css）。
+   * 大道、公路 → 路邊的看板（固定放）；海、遠山、沙洲 → 帆船；城市、棕櫚 → 熱氣球。船與熱氣球都在，但帆、球皮上的照片是隨機出現（沒有時是白帆、紅白條紋）。照片跟著場景的白天／黃昏／夜晚調光（real.css）。
    * 照片是這台裝置上的 blob 網址，由 app.js 給（StreetFilm.scenePhoto），不進程式、不上傳；沒放照片就什麼都不加。不會動，捲動沒有重畫成本。
    */
   const PIC = { road: 'board', drive: 'board', sea: 'boat', hills: 'boat', isles: 'boat', city: 'balloon', palms: 'balloon' };
   let picUrl = '';
+  let picPlain = false;   // 帆船、熱氣球這一次不放照片（使用者 2026/12/26：「船、熱氣球也一樣留著但放照片的部分是隨機出現」；看板固定放）
   function placePic(v, scene) {
     let p = v.querySelector(':scope > .sf-pic');
     const kind = PIC[scene] || '';
@@ -225,11 +226,12 @@
       const top = document.createElement('i'); top.className = 'sp-top';
       p.append(body, top); v.append(p);
     }
-    p.className = `sf-pic is-${kind}`; p.dataset.scene = scene;
+    const plain = picPlain && kind !== 'board';
+    p.className = `sf-pic is-${kind}${plain ? ' is-plain' : ''}`; p.dataset.scene = scene;
     const img = p.querySelector('img');
-    if (img.getAttribute('src') !== picUrl) img.src = picUrl;
+    if (!plain && img.getAttribute('src') !== picUrl) img.src = picUrl;
   }
-  function scenePhoto(u) { picUrl = u || ''; stills.forEach((v) => { if (v.dataset.name === 'shore') placePic(v, v.dataset.scene || footNow); }); }
+  function scenePhoto(u, plain) { picUrl = u || ''; picPlain = !!plain; stills.forEach((v) => { if (v.dataset.name === 'shore') placePic(v, v.dataset.scene || footNow); }); }
   function paintStill(v) {
     const t = tod();
     if (v.dataset.name === 'shore') {

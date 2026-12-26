@@ -451,6 +451,10 @@ html { --tb-h: 57px; }
 .sf-pic.is-boat .sp-body { clip-path: polygon(30% 4.5%, 74% 10%, 80% 71.5%, 22% 71.5%); }
 .sf-pic.is-boat img { left: 22%; top: 4.5%; width: 58%; height: 67%; }
 .sf-pic.is-boat .sp-top { background-image: url("../img/real/pic/boat-top.webp"); }
+/* 這一次沒輪到放照片：熱氣球是紅白條紋、帆是白帆（東西都還在，只是沒有照片） */
+.sf-pic.is-plain img { display: none; }
+.sf-pic.is-balloon.is-plain .sp-body { background: url("../img/real/pic/balloon-plain.webp") center / 100% 100% no-repeat; }
+.sf-pic.is-boat.is-plain .sp-body { background: linear-gradient(100deg, #fffdf6, #f3ecdd 55%, #e2d8c6); }
 /* 路邊看板：跟三格大道那塊同一個做法（深色框、米白邊、反光、兩根柱子） */
 .sf-pic.is-board { left: 63%; bottom: -8%; height: 104%; aspect-ratio: .8; }
 .sf-pic.is-board[data-scene="drive"] { left: 9%; }

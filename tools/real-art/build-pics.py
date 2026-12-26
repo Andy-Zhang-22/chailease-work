@@ -3,7 +3,7 @@
    熱氣球（照片是球皮）、帆船（照片是帆）、路邊看板（純 CSS，不用圖）。
    照片本身只在使用者的裝置，這裡只畫「罩在照片上面」的那一層：明暗、布的接縫、繩子、吊籃、船身、桅杆、倒影，
    以及熱氣球球皮的形狀（當遮罩）。都是不會動的圖。
-   python3 tools/real-art/build-pics.py → assets/img/real/pic/{balloon-mask,balloon-top,boat-top}.webp"""
+   python3 tools/real-art/build-pics.py → assets/img/real/pic/{balloon-mask,balloon-plain,balloon-top,boat-top}.webp"""
 import math, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -23,6 +23,10 @@ z = np.sqrt(np.clip(1 - dx * dx - dy * dy, 0, 1))
 lit = np.clip(-.5 * dx - .45 * dy + .74 * z, 0, 1)
 mask = np.zeros((H, W, 4), np.uint8); mask[..., :3] = 255; mask[..., 3] = inside * 255
 save(Image.fromarray(mask, 'RGBA').filter(ImageFilter.GaussianBlur(S * .6)), 'balloon-mask', (240, 336))
+# 沒放照片時的球皮：紅白直條（跟遠方那幾顆同一個樣子），一樣由上層罩明暗
+ang0 = np.arctan2(dx, np.maximum(z, 1e-3)); stripe = (np.floor((ang0 + math.pi) / (math.pi / 6)) % 2).astype(bool)
+plain = np.zeros((H, W, 4), np.uint8); plain[..., :3] = np.where(stripe[..., None], (232, 98, 88), (250, 228, 176)); plain[..., 3] = inside * 255
+save(Image.fromarray(plain, 'RGBA'), 'balloon-plain', (240, 336))
 top = np.zeros((H, W, 4), np.float32)
 dark = np.clip(.5 - lit, 0, 1) * .95          # 背光面壓暗
 hi = np.clip(lit - .78, 0, 1) * 2.4 + lit ** 9 * .5   # 受光面提亮
