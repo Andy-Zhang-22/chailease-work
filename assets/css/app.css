@@ -2385,6 +2385,8 @@ a.credit-link { text-decoration: none; display: inline-flex; align-items: center
 .sheet-card p { margin: 2px 0; overflow-wrap: anywhere; }
 .sheet-card .sheet-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .sheet-card .sheet-v { font-weight: 700; padding: 0 8px; border-radius: 999px; background: #dbe7f5; color: #1f3d63; }
+.sheet-card a.sheet-open { text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sheet-card a.sheet-open:hover { background: #c5d8f0; }
 .sheet-card .sheet-cap { font-weight: 700; }
 .sheet-card .sheet-list { margin: 2px 0 4px; padding-left: 1.6em; }
 .sheet-card .sheet-list li { margin: 1px 0; overflow-wrap: anywhere; }
