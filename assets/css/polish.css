@@ -1,0 +1,69 @@
+/*
+ * 細膩度收尾（版本 690；使用者 2026/12/26「系統還有什麼特效或功能可以再提升細膩度的地方嗎」→ 十項「全都做，一次做完」）。
+ * 這一檔只放這十項的樣式，接在 real.css 後面；要調整改這裡就好。對應的行為在 assets/js/polish.js。
+ * 新增會動的只有頁首收合與詳細頁跟手滑動，都只動 transform，不會在捲動時重畫。
+ */
+
+/* ── 2 三格後面的路牌不要壓在字底下：手機不立（跟看板一樣），電腦靠在每一格的右邊、太長就截掉 ── */
+@media (max-width: 700px) { #hudBar .sf-signs { display: none; } }
+#hudBar .sf-sign { max-width: 13%; }
+#hudBar .sf-sign b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#hudBar .sf-sign.s0 { left: auto; right: 67.5%; }
+#hudBar .sf-sign.s1 { left: auto; right: 34.5%; }
+#hudBar .sf-sign.s2 { display: none; }
+
+/* ── 4 頁首：「⋯」看得清楚；還沒放吉祥物時那顆鈕不要壓到搜尋欄；選照片的按鈕不要瀏覽器原生的樣子 ── */
+.topbar .topbar-actions #btnMenu { color: #fff; font-weight: 900; font-size: 18px; line-height: 1; letter-spacing: .04em; background: rgba(36, 18, 63, .28); border: 1px solid rgba(255, 255, 255, .55); border-radius: 999px; min-width: 38px; text-shadow: 0 1px 2px rgba(20, 8, 40, .5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.topbar .topbar-actions #btnMenu:hover { background: rgba(36, 18, 63, .42); }
+.topbar > .mascot.is-empty { top: calc(100% + 1px); }
+@media (max-width: 350px) { .topbar > .mascot.is-empty { top: calc(100% - 16px); } }   /* 最窄的手機分頁那排是滿的，放回原位 */
+.mascot-file, .photo-file { max-width: 100%; font: inherit; font-size: 13px; color: var(--muted, #6b6480); }
+.mascot-file::file-selector-button, .photo-file::file-selector-button { margin-right: 10px; padding: 9px 16px; border: 1px solid rgba(36, 18, 63, .16); border-radius: 10px; font: inherit; font-weight: 700; font-size: 14px; color: #c0136f; background: #fff; box-shadow: 0 6px 14px -10px rgba(36, 18, 63, .55); cursor: pointer; }
+
+/* ── 5 行事曆：圖例不要壓在右上角那張圖上 ── */
+@media (min-width: 721px) { .cal-head { padding-right: min(46%, 300px); } }
+
+/* ── 8 記錄欄排整齊：狀態｜下次聯絡｜快速日期｜勾選一排｜出發抵達一行｜最下面一整條儲存 ── */
+.logform .log-main { gap: 8px 10px; align-items: center; }
+.logform .log-main > .log-lab { flex: 0 0 4.6em; white-space: nowrap; }
+.logform .log-main > select { flex: 1 1 calc(100% - 6.4em); min-width: 0; min-height: 38px; }
+.logform .log-main > .date-with-hint { flex: 1 1 calc(100% - 6.4em); min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.logform .log-main > .date-with-hint > input[type="date"] { flex: 1 1 9.5em; min-width: 0; min-height: 38px; }
+.logform .log-main > .date-with-hint > .date-hint { flex: 0 1 auto; white-space: normal; }
+.logform .log-main > .log-quick { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.logform .log-main > .log-checks { flex: 0 0 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .55); border: 1px solid rgba(36, 18, 63, .08); }
+.logform .log-checks .meet-label { gap: 7px; font-size: 14px; min-height: 26px; }
+.logform .log-checks input[type="checkbox"] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: #c0136f; }
+.logform .log-main > .meet-times:not([hidden]) { flex: 0 0 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px 8px; align-items: center; margin: 0; }
+.logform .log-main > .meet-times > input[type="time"] { width: 100%; min-width: 0; min-height: 38px; }
+.logform .log-main > .meet-times > :not(span):not(input) { grid-column: 1 / -1; }
+.logform .log-savebar { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 3; margin-top: 16px; }
+.logform .log-savebar::before { content: ""; position: absolute; inset: -14px -6px -10px; z-index: -1; border-radius: 16px; background: linear-gradient(180deg, rgba(250, 240, 246, 0), rgba(250, 240, 246, .94) 38%); pointer-events: none; }
+.logform .log-save { display: block; width: 100%; min-height: 50px; font-size: 17px; letter-spacing: .12em; }
+@media (max-width: 480px) { .logform .log-main > .meet-times:not([hidden]) { grid-template-columns: auto minmax(0, 1fr); } }
+
+/* ── 9 手機：往下滑頁首收起來（只剩分頁那排），往上滑再出現；沒有搜尋的分頁不留那條搜尋欄 ── */
+@media (max-width: 700px) {
+  .topbar .search-wrap:has(#search:disabled) { display: none; }
+  .tabs { top: calc(var(--tb-h, 117px) - 1px); }
+  /* 不能加 will-change：頁首一有 transform，裡面「⋯」的選單（手機是貼在畫面底的 fixed）就會改成跟著頁首定位 */
+  .topbar, .tabs { transition: transform .24s cubic-bezier(.2, .8, .3, 1); }
+  html.hdr-up .topbar { transform: translateY(-100%); }
+  html.hdr-up .tabs { transform: translateY(calc(1px - var(--tb-h, 117px))); }
+  html.hdr-up .topbar > .mascot.is-empty { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .topbar, .tabs { transition: none !important; } }
+@media print { html.hdr-up .topbar, html.hdr-up .tabs { transform: none; } }
+
+/* ── 10 電腦：詳細頁加寬，公司資料在左、記錄欄在右，不用捲很久 ── */
+@media (min-width: 1280px) {
+  #drawer .drawer-panel:has(#drawerBody > .log-section) { width: min(1080px, 94vw); }
+  #drawerBody:has(> .log-section) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 46%); column-gap: 30px; align-items: start; align-content: start; }
+  #drawerBody:has(> .log-section) > * { grid-column: 1; min-width: 0; }
+  #drawerBody:has(> .log-section) > .log-section { grid-column: 2; grid-row: 1 / span 40; margin-top: 0; position: sticky; top: 0; max-height: calc(100vh - 84px); overflow: auto; overscroll-behavior: contain; padding-right: 4px; scrollbar-width: thin; }
+}
+
+/* ── 6 手機從左邊滑回來關詳細頁：跟著手指走 ── */
+.drawer-panel.is-swiping { transition: none !important; animation: none !important; }
+.drawer-panel.is-snapping { transition: transform .2s cubic-bezier(.2, .8, .3, 1) !important; animation: none !important; }
+@media (max-width: 350px) { .logform .log-main > .log-checks { grid-template-columns: minmax(0, 1fr); } }   /* 最窄的手機一欄一個，字才不會疊到 */
