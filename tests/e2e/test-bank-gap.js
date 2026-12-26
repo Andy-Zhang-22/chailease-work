@@ -17,7 +17,7 @@ const PCC=csv('統編,名稱,組織型態,地址,電話,最近決標日,標案�
  pcc('89000001','甲新莊有限公司','新北市新莊區中正路1號','20000000'),
  pcc('89000002','乙小資本有限公司','新北市新莊區中正路2號','6000000'),     // 600 萬：以前剔除，這版留下
  pcc('89000003','丙新竹有限公司','新竹市東區光復路3號','20000000'),       // 北北桃以外：剔除
- pcc('89000004','丁太小有限公司','新北市新莊區中正路4號','3000000'),     // 300 萬：照舊剔除
+ pcc('89000004','丁太小有限公司','新北市新莊區中正路4號','900000'),     // 900 仟：照舊剔除（版本 680 下限降到 1,000 仟）
  pcc('89000005','戊投資有限公司','新北市新莊區中正路5號','20000000')]);   // 稅籍行業是投資（沒東西可擔保）：剔除
 // 稅籍行業（版本 491）：甲是室內裝潢工程（目標行業：工程）、戊是投資有價證券；乙沒有
 const TAXIND=JSON.stringify({generatedAt:'2026-11-28T20:00:00.000Z',total:2,names:{'434011':'室內裝潢工程','649911':'投資有價證券'},by:{'89000001':'434011','89000005':'649911'}});
@@ -49,7 +49,7 @@ const IDX=JSON.stringify({generatedAt:'2026-11-28T20:00:00.000Z',cities:['新北
  await pg.evaluate(()=>{ localStorage.setItem('new-quota','5'); });
  const d=await pg.evaluate(()=>window.dailyFeed({more:true,awaitPhones:true})); await pg.waitForTimeout(800);
  const recs=await pg.evaluate(async()=>(await window.Store.allRecords()).filter(x=>/^每日新名單/.test(x.source)).map(x=>x.company.replace(/有限公司$/,'')).sort().join('|'));
- chk(recs==='乙小資本|甲新莊', `挑到甲、乙（資本額 600 萬也算），丙（新竹）、丁（300 萬）沒挑：${recs}`);
+ chk(recs==='乙小資本|甲新莊', `挑到甲、乙（資本額 600 萬也算），丙（新竹）、丁（900 仟）沒挑：${recs}`);
  chk(d && d.excluded && d.excluded.area===1 && d.excluded.capital===1 && d.excluded.industry===1, `剔除記北北桃以外 1、規模不合 1、沒東西可擔保的行業 1（戊，稅籍補上的行業）：${JSON.stringify(d&&d.excluded)}`);
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`有 ${bad} 項沒過`:'全部通過');

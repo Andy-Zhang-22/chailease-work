@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-677';
+  const APP_VERSION = '20261226-680';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -5407,14 +5407,17 @@
    * 只管每日自動挑的這份；各分頁、合併頁照舊全部列（排序不是門檻）。
    */
   // 版本 487（使用者 12/05：「這半年實際成績的客戶多半都是小公司，跟銀行不好借錢」→ 選「三點都改」）：下限 1,000 萬降到 500 萬（一般組的門檻），商行一樣
-  const FEED_CAP_MIN = 5000000; const FEED_CAP_MAX = 500000000; const FEED_LOAN_MIN = 8000000;
+  // 版本 680（學使用者手挑的第二輪，見下面 FEED_PUSH_RE 那段）：下限 5,000 仟再降到 1,000 仟（商行照舊 5,000 仟，見 FEED_BIZ_CAP_MIN）——
+  // 手挑＋系統挑合起來，資本額 1,000～4,999 仟打 64 家約到 8 家、5,000～10,000 仟打 97 家約到 13 家、超過 10,000 仟打 99 家約到 3 家；他手挑約到的 15 家有 5 家不到 5,000 仟，以前都被這條擋掉
+  const FEED_BIZ_CAP_MIN = 5000000;   // 版本 680：商行／企業社沒有訊號可看，下限照舊 5,000 仟（降下來會進來一批設計工作室、小批發，試挑 10 家佔 3 家）
+  const FEED_CAP_MIN = 1000000; const FEED_CAP_MAX = 500000000; const FEED_LOAN_MIN = 8000000;
   // 版本 438（使用者 11/18：「補助的門檻放寬到300萬以上吧」）：剛拿到研發／創業補助的公司多半小（256 家裡 117 家未達 1,000 萬），資本額門檻放寬到 300 萬；其他公司照舊 1,000 萬
   const FEED_GRANT_CAP_MIN = 3000000; const GRANT_SIGNAL_RE = /^剛拿到(研發|創業)補助/;
   const feedSizeOk = (c) => {
     const cap = Number(c.capital) || 0;
     if (cap >= FEED_CAP_MAX) return false;
     const grant = [...(c.signals || [])].some((x) => GRANT_SIGNAL_RE.test(x));
-    return cap >= (grant ? FEED_GRANT_CAP_MIN : FEED_CAP_MIN) || (c.loanMax || 0) >= FEED_LOAN_MIN;
+    return cap >= (grant ? Math.min(FEED_GRANT_CAP_MIN, FEED_CAP_MIN) : FEED_CAP_MIN) || (c.loanMax || 0) >= FEED_LOAN_MIN;   // 版本 680：下限降到 1,000 仟後，補助那條 3,000 仟的放寬不能反而比較嚴
   };
   window.feedSizeOk = feedSizeOk;   // 測試用
   /*
@@ -5493,15 +5496,31 @@
    * 順序：本命區 → 上網查得到的 → 主推 → 資本額 10,000 仟以下 → 原本的順序（循環型 → 目標行業 → 成立 2～7 年且擴張 → 其他）。
    * 上線後四週不動順序，用來源「每日新名單-日期」分上線前後比約訪率。
    */
-  const FEED_PUSH_RE = /^(剛做進出口|剛拿到(研發|創業)補助)/;
+  /*
+   * 學使用者手挑的第二輪（版本 680；使用者 12/26 對「系統學你的挑法：手挑約訪率 13%、系統挑 6%，讓系統照你約成的公司去排」：「2、3做就好」，
+   * 上線時間：「新挑法等1/11比完你再自己換」——版本 553 的四週到 2027/01/11，比完約訪率才合併這一版）。
+   * 12/24 把手挑與系統挑的對回去（到 12/26：手挑打 119 家約到 15 家＝12.6%，系統挑打 212 家約到 13 家＝6.1%；12/15 換成版本 553 後挑的打 9 家約到 0）：
+   *   1. 手挑約到的 15 家有 8 家拜訪後談出需求，多半是有實體營運、正在擴張的（新設工廠、剛買廠房、得標、進設備）；
+   *      系統約到最多的「剛做進出口」6 家拜訪後都沒需求（剛成立、認識聊聊）。
+   *      → 主推從「剛做進出口」換成「剛登記工廠、剛買廠房、剛租廠房」，補助照舊；主推的本身就算需求證據。剛做進出口留著當一般的需求證據（最後一層），不再排最前。
+   *   2. 資本額 10,000 仟以下約到率高很多（見 FEED_CAP_MIN）→ 下限降到 1,000 仟，10,000 仟以下的先（照舊）。
+   *   3. 「剛得標」「跟同業借」他手挑的約得到（得標打 19 家約到 3 家），系統挑的約不到（打 22 家 0）——差在他挑的是自己區裡的小公司。
+   *      → 這兩種恢復，但只限本命區而且資本額查得到、10,000 仟以下；其他的照舊暫停。「營造業」「104 徵才中」照舊暫停。
+   * 沒改的：「有手機的先」沒有往前挪——有手機的打 62 家約到 5 家（8%），跟沒手機的差不多，資料不支持。
+   * 順序：本命區 → 上網查得到的 → 主推 → 資本額 10,000 仟以下 → 原本的順序。只改每日新名單，名單池合併頁不動。
+   */
+  const FEED_PUSH_RE = /^(剛登記工廠|剛買廠房|剛租廠房|剛拿到(研發|創業)補助)/;
   const FEED_PAUSED = [/^剛得標/, /^跟同業借/, /^營造業/, /^104 徵才中/];
+  const FEED_RESUME_HOME = [/^剛得標/, /^跟同業借/];   // 版本 680：本命區的小資本公司照挑
   const FEED_SMALL_CAP = 10000000;
   const isFeedPush = (c) => [...(c.signals || [])].some((x) => FEED_PUSH_RE.test(x));
   // feed-pause＝'0' 整個關掉暫停（舊測試用剛得標當假資料；要全部恢復也可以用這個）
   const feedPauseOn = () => { try { return localStorage.getItem('feed-pause') !== '0'; } catch (e) { return true; } };
+  const feedHomeSmall = (c) => Number(c.branchRank) <= 1 && Number(c.capital) > 0 && Number(c.capital) <= FEED_SMALL_CAP;   // branchRank 0＝我的分公司、1＝跟我共用的共同區
   const feedPausedOf = (c) => {
     if (!feedPauseOn() || isFeedPush(c) || isRecurring(c)) return '';
-    const hit = [...(c.signals || [])].find((x) => FEED_PAUSED.some((re) => re.test(x)));
+    const home = feedHomeSmall(c);
+    const hit = [...(c.signals || [])].find((x) => FEED_PAUSED.some((re) => re.test(x)) && !(home && FEED_RESUME_HOME.some((re) => re.test(x))));
     return hit ? String(hit).replace(/（.*$/, '') : '';
   };
   const feedSmallCap = (capital) => { const n = Number(capital) || 0; return n > 0 && n <= FEED_SMALL_CAP; };
@@ -5836,7 +5855,7 @@
     await exclusionReady();
     const merged = mergeFeed(SRC).filter((c) => feedSizeOk(c) && c.phone && !isRisky(c)).slice(0, want);   // 版本 436：跟每日新名單同一個規模門檻，不會挑的不用去 104 查
     const bzAll = await window.Biz.dailyCandidates().catch(() => []);
-    const bz = bzAll.filter((r) => { const f = window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null; return f && f.phone && Number(r.capital) >= FEED_CAP_MIN && Number(r.capital) < FEED_CAP_MAX && !(Number(r.years) >= window.Rules.AGE_OLD) && !buried(r.name, r.taxId); }).slice(0, Math.ceil(want / 4));
+    const bz = bzAll.filter((r) => { const f = window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null; return f && f.phone && Number(r.capital) >= FEED_BIZ_CAP_MIN && Number(r.capital) < FEED_CAP_MAX && !(Number(r.years) >= window.Rules.AGE_OLD) && !buried(r.name, r.taxId); }).slice(0, Math.ceil(want / 4));
     let head = '';
     const rowOf = (mod, r) => { const t = mod.toStandardCsv([r], [HIRING_DAY]).replace(/^\ufeff/, ''); const nl = t.indexOf('\n'); if (!head) head = t.slice(0, nl); return t.slice(nl + 1).replace(/\n$/, ''); };
     const list = [];
@@ -6125,7 +6144,7 @@
         { const wc = webCheckOf(c.key); if (wc && wc.ok === false) { excluded.web += 1; return false; } }   // 版本 496：網路上查不到在做什麼的不給
         if (feedPausedOf(c)) { excluded.paused += 1; return false; }   // 版本 553：剛得標、跟同業借、營造業、104 徵才中先暫停
         // 版本 451：沒有任何需求證據的不挑，不再因為「104 徵才中」放行（只靠徵才挑進來的打過 13 家 0 約訪）；徵財務主管、徵才擴編照舊算證據
-        if (needTier(c) >= NEED_TIERS.length && !c.topic && !isRecurring(c) && !isYoungGrow(c)) { excluded.hiring += 1; return false; }   // 版本 458：對得上時事的算有證據
+        if (needTier(c) >= NEED_TIERS.length && !c.topic && !isRecurring(c) && !isYoungGrow(c) && !isFeedPush(c)) { excluded.hiring += 1; return false; }   // 版本 458：對得上時事的算有證據
         return true;
       });
       /*
@@ -6137,7 +6156,7 @@
       const areaRank = (n) => (n <= 1 ? 0 : n < 8 ? 1 : 2);
       const areaM = (c) => areaRank(c.branchRank);
       const areaB = (r) => areaRank(((window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null) || {}).branchRank);
-      // 版本 553：主推的先、資本額 10,000 仟以下的先，其他照原本的順序（下面再照本命區分群，群裡就是這個順序）
+      // 版本 553：主推的先、資本額 10,000 仟以下的先，其他照原本的順序；版本 680：主推換成剛登記工廠、剛買／租廠房、補助（下面再照本命區分群，群裡就是這個順序）
       merged = merged.map((c, i) => [c, i]).sort((a, b) => Number(isFeedPush(b[0])) - Number(isFeedPush(a[0])) || Number(feedSmallCap(b[0].capital)) - Number(feedSmallCap(a[0].capital)) || a[1] - b[1]).map(([c]) => c);
       merged = merged.map((c, i) => [c, i]).sort((a, b) => areaM(a[0]) - areaM(b[0]) || a[1] - b[1]).map(([c]) => c);
       const mergedKeys = new Set(merged.map((c) => c.key));
@@ -6150,7 +6169,7 @@
       bz = bz.filter((r) => { if (!oldBiz(r)) return true; excluded.old += 1; return false; });
       const mobileB = (r) => !!((window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null) || {}).mobile;   // 有手機的先（版本 347）
       const fitB = (r) => { const f = (window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null) || {}; return Number(!!(f.capOk && f.mobile)); };   // 規模符合且有手機最前面（版本 374）
-      bz = bz.filter((r) => { if (Number(r.capital) >= FEED_CAP_MIN && Number(r.capital) < FEED_CAP_MAX) return true; excluded.capital += 1; return false; });   // 商行也一樣：資本額 1,000 萬以上（版本 436；原本 200 萬，版本 362）
+      bz = bz.filter((r) => { if (Number(r.capital) >= FEED_BIZ_CAP_MIN && Number(r.capital) < FEED_CAP_MAX) return true; excluded.capital += 1; return false; });   // 商行也一樣：資本額 1,000 萬以上（版本 436；原本 200 萬，版本 362）
       // 商行也剔除沒電話的（版本 428）
       if (feedNeedPhone()) bz = bz.filter((r) => { const bf = window.Biz.dailyFacts ? window.Biz.dailyFacts(r) : null; if (bf && bf.phone) return true; excluded.phone += 1; return false; });
       // 商行剔除收現金的（版本 429；使用者 11/17：「商行的挑選邏輯能避免掉收現金的行業嗎」→「好」）：
