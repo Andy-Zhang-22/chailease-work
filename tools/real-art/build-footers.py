@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""各分頁最下面那張圖的幾種場景（使用者 2026/12/26「不要都同一個場景」「每個分頁都隨機換一下」）。
+   全部從三格大道那套精算好的分層圖（assets/img/real/pano/）重新取景、擺上帆船／熱氣球／海鷗／沙洲／棕櫚／跑車，
+   每個場景白天、黃昏、夜晚各一張，不會動（零重畫成本）。
+   python3 tools/real-art/build-footers.py → assets/img/real/foot/<場景>-<時段>.webp"""
+import os
+import numpy as np
+from PIL import Image, ImageFilter
+ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
+R = os.path.join(ROOT, 'assets', 'img', 'real')
+P = os.path.join(R, 'pano')
+OUT = os.path.join(R, 'foot')
+W, H = 1500, 300
+HOR = 208                     # 大圖的地平線（400 高的 52%）
+TINT = {'day': (1, 1, 1), 'dusk': (1, .88, .84), 'night': (.5, .55, .86)}
+def L(n, d=P): return Image.open(os.path.join(d, n + '.webp')).convert('RGBA')
+def tint(im, t, a=1.0):
+    r = np.asarray(im, np.float32).copy(); r[..., :3] *= np.array(TINT[t], np.float32); r[..., 3] *= a
+    return Image.fromarray(np.clip(r, 0, 255).astype(np.uint8), 'RGBA')
+def lum_x(back, y0=150, y1=215):
+    """太陽／月亮倒影最亮的那一欄"""
+    g = np.asarray(back.convert('L'), np.float32)[y0:y1].max(0)
+    k = np.ones(41) / 41; return int(np.argmax(np.convolve(g, k, 'same')))
+def view(back, cx, hor_at, ch):
+    """從天空海那張裁一塊：中心欄 cx、高 ch（原圖像素）、地平線放在成品高度的 hor_at（0～1）→ W×H"""
+    cw = ch * W / H; y0 = HOR - ch * hor_at
+    y0 = max(0, min(back.height - ch, y0)); x0 = max(0, min(back.width - cw, cx - cw / 2))
+    im = back.crop((int(x0), int(y0), int(x0 + cw), int(y0 + ch))).resize((W, H), Image.LANCZOS)
+    if ch < 220: im = im.filter(ImageFilter.UnsharpMask(2, 60, 2))
+    return im, (H / ch), x0, y0      # 倍率與原點，給貼東西換算位置
+def put(base, spr, cx, by, h, flip=False):
+    """把小圖貼上去：底邊中心在 (cx, by)，高 h"""
+    w = max(1, round(spr.width * h / spr.height)); s = spr.resize((w, max(1, round(h))), Image.LANCZOS)
+    if flip: s = s.transpose(Image.FLIP_LEFT_RIGHT)
+    base.alpha_composite(s, (int(cx - w / 2), int(by - h)))
+def reflect(base, spr, cx, by, h, a=.28):
+    w = max(1, round(spr.width * h / spr.height)); s = spr.resize((w, max(1, round(h))), Image.LANCZOS).transpose(Image.FLIP_TOP_BOTTOM)
+    s = s.resize((w, max(1, round(h * .55)))).filter(ImageFilter.GaussianBlur(1.6))
+    r = np.asarray(s, np.float32).copy(); r[..., 3] *= a * np.linspace(1, 0, s.height)[:, None]
+    base.alpha_composite(Image.fromarray(r.astype(np.uint8), 'RGBA'), (int(cx - w / 2), int(by)))
+def tile(base, layer, scale, dy, dx=0):
+    s = layer.resize((round(layer.width * scale), round(layer.height * scale)), Image.LANCZOS); x = -dx
+    while x < W: base.alpha_composite(s, (int(x), int(dy))) if x + s.width > 0 else None; x += s.width
+
+def build(t):
+    back = L(f'{t}-back'); sunx = lum_x(back) if t != 'night' else lum_x(back, 300, 398)
+    boat, balloon, gulls, car = (tint(L(n), t) for n in ('life-boat', 'life-balloon', 'life-gulls', 'car'))
+    hero = L(f'{t}-hero'); o = {}
+    hy = lambda hor_at: H * hor_at
+    # 1 海上的夕陽／月光：帆船、海鷗
+    im, k, x0, y0 = view(back, sunx, .46, 250)
+    put(im, gulls, W * .5 - 330, hy(.46) - 40, 46); reflect(im, boat, W * .5 + 250, hy(.46) + 20, 62); put(im, boat, W * .5 + 250, hy(.46) + 22, 62)
+    put(im, boat, W * .5 - 520, hy(.46) + 8, 30)
+    o['sea'] = im
+    # 2 遠方的城市：拉近的天際線＋熱氣球
+    im, k, x0, y0 = view(back, 1440, .62, 150)
+    put(im, balloon, W * .5 + 300, hy(.62) - 84, 104); put(im, balloon, W * .5 - 420, hy(.62) - 96, 56); put(im, gulls, W * .5 - 120, hy(.62) - 118, 34)
+    o['city'] = im
+    # 3 遠山：山影、歸帆
+    im, k, x0, y0 = view(back, 2420, .58, 160)
+    reflect(im, boat, W * .5 - 300, hy(.58) + 30, 78); put(im, boat, W * .5 - 300, hy(.58) + 33, 78); put(im, boat, W * .5 + 430, hy(.58) + 10, 36); put(im, gulls, W * .5 + 200, hy(.58) - 70, 40)
+    o['hills'] = im
+    # 4 棕櫚沙洲：一串小島
+    im, k, x0, y0 = view(back, 420 if t != 'night' else 2900, .30, 230)
+    ia, ib = L(f'isle-a-{t}', R), L(f'isle-b-{t}', R)
+    for cx, by, h, s, f in ((W * .5 - 400, 196, 120, ia, False), (W * .5 - 120, 262, 200, ib, False), (W * .5 + 200, 214, 150, ia, True), (W * .5 + 430, 176, 96, ib, True)):
+        put(im, s, cx, by + h * .12, h, f)
+    put(im, gulls, W * .5 + 60, 70, 38)
+    o['isles'] = im
+    # 5 逆光的棕櫚：從樹下看出去
+    im, k, x0, y0 = view(back, sunx, .66, 240)
+    for cx, h, f in ((W * .5 - 470, 520, False), (W * .5 - 270, 400, True), (W * .5 + 290, 440, False), (W * .5 + 500, 560, True)):
+        put(im, hero, cx, 20 + h * .98, h, f)
+    put(im, gulls, W * .5 + 40, 90, 40)
+    o['palms'] = im
+    # 6 跑車開過海濱大道
+    im, k, x0, y0 = view(back, sunx - 200, .52, 400); sc = H / 400
+    tile(im, L(f'{t}-mid'), sc, 0, 230); tile(im, L(f'{t}-near'), sc, 0)
+    put(im, car, W * .5 + 40, H * .985, 62)
+    o['drive'] = im
+    return o
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True); n = 0
+    for t in ('day', 'dusk', 'night'):
+        for k, im in build(t).items():
+            f = os.path.join(OUT, f'{k}-{t}.webp'); im.convert('RGB').save(f, 'WEBP', quality=82, method=6); n += os.path.getsize(f)
+    print('共', n // 1024, 'KB')
