@@ -1,4 +1,4 @@
-// 版本 676：開網頁變快（使用者 2026/12/26 在 Mac：「電腦開啟網頁的速度好像有點慢」）
+// 版本 677：開網頁變快（使用者 2026/12/26 在 Mac：「電腦開啟網頁的速度好像有點慢」）
 // 帶版本號的檔存過就直接用、不再問網路；新版第一次開，內容沒變的檔主機只回「沒變」；本機開發（localhost）照舊每次問網路
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path'); const crypto = require('crypto');
