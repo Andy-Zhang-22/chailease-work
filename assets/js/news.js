@@ -94,7 +94,37 @@
     return li;
   }
 
+  /*
+   * 相關公司（版本 683；使用者 2026/12/26「我只想做2」）：主題底下一行「🔎 相關公司：主力名單 N 家・名單池 M 家」，點了直接到那一頁、只列那幾家。
+   * 怎麼算相關、點了做什麼都在 app.js（ctx.rel）；對不準的主題（利率、中小企業融資）ctx.rel 回 null，整行不出現。
+   * 家數要等各份名單載好才算得出來（背景算），算好才把按鈕放上去；兩邊都是 0 就整行拿掉。
+   */
+  let relSeq = 0;
+  function relRow(t) {
+    const rel = ctx && ctx.rel ? ctx.rel(t.key, t.name) : null;
+    if (!rel) return null;
+    const seq = relSeq;
+    const row = h('div', 'news-rel');
+    row.title = `怎麼算相關：${rel.what}`;
+    row.append(h('span', 'news-rel-h', '🔎 相關公司'));
+    const wait = h('span', 'news-rel-wait', '計算中…');
+    row.append(wait);
+    const got = {};
+    const done = () => {
+      if (seq !== relSeq || !('main' in got) || !('pool' in got)) return;
+      wait.remove();
+      if (!got.main && !got.pool) { row.remove(); return; }
+      const btn = (cls, label, n, go) => { const b = h('button', `news-rel-btn ${cls}`); b.type = 'button'; b.append(h('span', '', label), h('b', '', n.toLocaleString()), h('span', '', '家')); b.onclick = go; return b; };
+      if (got.main) row.append(btn('is-main', '主力名單', got.main, rel.goMain));
+      if (got.pool) row.append(btn('is-pool', '名單池', got.pool, rel.goPool));
+    };
+    const run = (k) => Promise.resolve().then(rel[k]).then((n) => { got[k] = Number(n) || 0; }, () => { got[k] = 0; }).then(done);
+    run('main'); run('pool');
+    return row;
+  }
+
   function draw() {
+    relSeq += 1;
     if (!root) return;
     root.textContent = '';
     if (!data) return;
@@ -132,6 +162,8 @@
       sum.append(h('span', 'news-topic-name', t.name), h('span', 'news-count', String(t.items.length)));
       d.append(sum);
       if (t.hint) d.append(h('p', 'news-topic-hint', t.hint));
+      const rel = relRow(t);
+      if (rel) d.append(rel);
       const ul = h('ul', 'news-list');
       t.items.forEach((it, i) => { const li = itemRow(it); if (i >= FIRST) li.hidden = true; ul.append(li); });
       d.append(ul);
