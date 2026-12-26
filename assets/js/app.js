@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-677';
+  const APP_VERSION = '20261226-679';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -116,7 +116,7 @@
     sort: 'regchanged',
     limit: PAGE_SIZE,
     hideBlocked: true,
-    news: null,   // 版本 677：從新聞分頁點「主力名單 N 家」進來時＝{ key, name, what, ids: Set }；只列這幾家，按 ✕ 或換分頁就清掉
+    news: null,   // 版本 679：從新聞分頁點「主力名單 N 家」進來時＝{ key, name, what, ids: Set }；只列這幾家，按 ✕ 或換分頁就清掉
     // 隱藏「中租往來」（使用者：「請幫我像隱藏禁止推廣一樣，隱藏中租往來的客戶」）：預設勾、每台記自己的（hide-dealing＝'0' 是取消）
     hideDealing: (() => { try { return localStorage.getItem('hide-dealing') !== '0'; } catch (e) { return true; } })(),
     filters: { due: '', dueFrom: '', dueTo: '', dueNone: false, source: new Set(), outcome: new Set(), city: new Set(), scale: new Set(), territory: new Set(), relation: new Set(), visit: new Set(), chance: new Set(), taxKind: new Set(), phoneKind: new Set(), regChange: new Set(), chattel: new Set(), branch: new Set(), added: new Set(), cold: new Set(), opp: new Set(), industry: '' },
@@ -5377,7 +5377,7 @@
   };
   window.targetIndOf = targetIndOf;   // 測試用
   /*
-   * 新聞主題 ↔ 相關公司（版本 677；使用者 2026/12/26 問新聞怎麼跟主力名單、名單池結合，三個做法裡「我只想做2」：
+   * 新聞主題 ↔ 相關公司（版本 679；使用者 2026/12/26 問新聞怎麼跟主力名單、名單池結合，三個做法裡「我只想做2」：
    * 新聞旁邊寫「主力 N 家、名單池 M 家相關」，點了直接篩出來）。
    * 小公司幾乎不會出現在新聞標題，所以不比公司名，照主題對「查得到的事實」：稅籍主行業（財政部稅籍檔）與公開名單上的訊號。
    * 12/02 時事名單停用的教訓（用公司名、營業項目的關鍵字對主題，四分之三對錯：「明明是賣服飾的你歸類到AI去」）——
@@ -6812,7 +6812,7 @@
     // 「隱藏中租往來」對往來情形那組不算（家數照樣看得到）；自己在篩選點了「中租往來」就不藏，不然點了會是空的
     // 但下次聯絡日到了（今天或逾期、今天還沒在提醒列按完成）的照樣列（使用者：藏起來的到期了不能漏打）
     // 成交回訪（版本 475）也照樣列：成交的客戶多半就是中租往來，藏起來就看不到要回訪的
-    // 版本 677：從新聞點進來時只列跟那個主題相關的那幾家；其他篩選先不算（跟搜尋一樣），隱藏禁止推廣／中租往來照舊
+    // 版本 679：從新聞點進來時只列跟那個主題相關的那幾家；其他篩選先不算（跟搜尋一樣），隱藏禁止推廣／中租往來照舊
     if (state.news) return state.news.ids.has(r.id) && !(state.hideDealing && r.dealingKind === 'active');
     if (state.hideDealing && r.dealingKind === 'active' && skip !== 'relation' && !state.filters.relation.has('active') && !dealingDue(r) && !(r.opp || []).some((k) => k === 'referral')) return false;
     for (const key of Object.keys(FACET_VALUE)) {
@@ -7377,7 +7377,7 @@
   }
 
   /*
-   * 新聞相關公司（版本 677）。主力名單這邊：每一家用統編對稅籍行業、出進口名冊、公開名單上的動靜（pubEventsOf）、可談外幣、縣市補助、
+   * 新聞相關公司（版本 679）。主力名單這邊：每一家用統編對稅籍行業、出進口名冊、公開名單上的動靜（pubEventsOf）、可談外幣、縣市補助、
    * 工程款訴訟（用公司名對，跟卡片上的籤同一套），算出對得上哪些新聞主題。各份資料要先載好（newsRelReady）。
    */
   const newsRelReady = () => Promise.all([exclusionReady(), window.ensureSourcesLoaded ? window.ensureSourcesLoaded().catch(() => null) : null]);
@@ -13584,7 +13584,7 @@ export default {
   /* 離線快取（sw.js）：https 或本機才註冊；file:// 開的不行 */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
-    if (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return;
+    if (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1' || /\.localhost$/.test(location.hostname))) return;
     navigator.serviceWorker.register('sw.js').catch((err) => console.warn('離線快取註冊失敗', err));
   }
   registerServiceWorker();
@@ -14056,7 +14056,7 @@ export default {
   function switchTab(tab, opts) {
     if (tab === 'sources') { let last = ''; try { last = localStorage.getItem('sources-last') || ''; } catch (e) { last = ''; } tab = SHOWN_SOURCE_TABS.includes(last) ? last : 'mix'; }
     if (!(tab === 'all' || tab === 'cal' || tab === 'news' || tab === 'rules' || SOURCE_TABS.includes(tab))) return;
-    // 版本 677：從新聞點進來的「只看相關公司」換分頁就清掉（不留一個看不到的篩選），只有從新聞點過來那一下留著
+    // 版本 679：從新聞點進來的「只看相關公司」換分頁就清掉（不留一個看不到的篩選），只有從新聞點過來那一下留著
     if (!(opts && opts.keepNews)) { state.news = null; if (window.Mix && window.Mix.clearNews) window.Mix.clearNews(); }
     state.tab = tab;
     state.limit = PAGE_SIZE;

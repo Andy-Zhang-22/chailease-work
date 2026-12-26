@@ -40,7 +40,7 @@
   let loading = null;
   let status = [];
   const f = { src: new Set(), sig: new Set(), cond: new Set(), phone: new Set(), mine: new Set(), topic: new Set(), q: '' };
-  // 版本 677：從新聞分頁點「名單池 N 家」進來＝只列跟那個新聞主題相關的（app.js newsTopicsOf 標在 it.news）；不存起來，按 ✕ 或換分頁就清掉
+  // 版本 679：從新聞分頁點「名單池 N 家」進來＝只列跟那個新聞主題相關的（app.js newsTopicsOf 標在 it.news）；不存起來，按 ✕ 或換分頁就清掉
   let news = null;   // { key, name, what }
   // 時事（版本 460）：現在有效的時事主題（設定 topic-boost）；每家對得上哪個主題由 app.js 的 mixTopics 標在 it.topic
   let topics = [];
@@ -407,7 +407,7 @@
     render();
   }
   /*
-   * 新聞相關公司（版本 677）。
+   * 新聞相關公司（版本 679）。
    * newsCount：新聞分頁要寫「名單池 N 家」——名單池還沒合併過就先在背景合併（畫在藏著的那一頁上），算的方式跟點進去看到的一樣：
    * 「條件」「電話」「跟我的名單比對」照他現在勾的，來源／訊號／時事／關鍵字不算（點進去時會清掉，新聞主題取代它們）。
    * openNews：清掉來源／訊號／時事／關鍵字、只列這個主題相關的；順序照名單池原本的（需求證據在前、本命區在前）。

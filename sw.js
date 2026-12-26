@@ -16,6 +16,7 @@
 const CACHE = 'shell-v1';
 const NET_WAIT = 3000;
 const NET_WAIT_LOOSE = 10000;
+const FAST = !/^(localhost|127\.0\.0\.1)$/.test(self.location.hostname);   // 本機開發不走「存過就直接用」
 
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (event) => {
@@ -33,6 +34,41 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;               // 外站不碰
   const rel = url.pathname.slice(new URL(self.registration.scope).pathname.length);
   if (rel.startsWith('leads/') || rel === 'version.json') return; // 清冊資料與版本檢查照走網路
+  /*
+   * 帶版本號的檔案（?v=…）：存過一模一樣的就直接用，不問網路（版本 677；使用者 12/26 在 Mac：「電腦開啟網頁的速度好像有點慢」）。
+   * 在他的 Mac 上量線上網站：主機那邊每個檔只記 10 分鐘，過了就要回原站確認，而頁面上五十幾個程式檔是照順序一個等一個，
+   * 一個約 0.2～0.3 秒，全部排完十幾二十秒（實測 23 秒），圖又排在程式後面，所以畫面先出來、圖和場景很久才到。
+   * 同一個版本號的檔內容不會變，存過的那份就是對的；新版上線時網址的版本號會換，自然抓新的。
+   * 沒存過的（新版第一次開）：用網址自己去抓，不帶原本「照順序」的排隊，主機會同時回；
+   * 上一版存著的同一個檔帶著它的 ETag 去問，內容沒變主機只回一句「沒變」，不用整個重抓。
+   * 本機開發（localhost）照舊每次問網路，改了檔才看得到。影片的分段請求不接。
+   */
+  if (FAST && url.searchParams.has('v') && req.mode !== 'navigate' && !req.headers.has('range')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const exact = await cache.match(req);
+      if (exact) return exact;
+      const old = await cache.match(req, { ignoreSearch: true });
+      const tag = old && old.headers.get('etag');
+      const drop = async () => {
+        const same = await cache.keys(req, { ignoreSearch: true });
+        await Promise.all(same.filter((k) => k.url !== req.url).map((k) => cache.delete(k)));
+      };
+      try {
+        const res = await fetch(req.url, tag ? { headers: { 'If-None-Match': tag } } : {});
+        if (res.status === 304 && old) {
+          event.waitUntil(cache.put(req, old.clone()).then(drop).catch(() => {}));
+          return old;
+        }
+        if (res.ok && res.type === 'basic') event.waitUntil(cache.put(req, res.clone()).then(drop).catch(() => {}));
+        return res;
+      } catch (err) {
+        if (old) return old;   // 沒網路：先用上一版存著的
+        throw err;
+      }
+    })());
+    return;
+  }
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const exact = await cache.match(req);
