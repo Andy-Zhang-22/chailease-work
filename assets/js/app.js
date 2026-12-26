@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-688';
+  const APP_VERSION = '20261226-689';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1257,7 +1257,7 @@
           const S = 132, c = document.createElement('canvas'); c.width = S; c.height = S;
           const g = c.getContext('2d');
           const side = Math.min(im.naturalWidth, im.naturalHeight);
-          const sx = (im.naturalWidth - side) / 2, sy = (im.naturalHeight - side) * 0.3;   // 直幅照片取偏上面的那一塊（臉多半在上半）
+          const sx = (im.naturalWidth - side) / 2, sy = 0;   // 直幅照片從最上面取（版本 689：原本往下 30% 起，頭頂、頭飾會被切掉）
           g.save(); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 6, 0, Math.PI * 2); g.clip();
           g.imageSmoothingQuality = 'high';
           g.drawImage(im, sx, sy, side, side, 0, 0, S, S); g.restore();
