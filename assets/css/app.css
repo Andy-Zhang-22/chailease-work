@@ -1917,21 +1917,24 @@ html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cub
 @media print { .wx { display: none; } }
 
 /* 行事曆旅遊手帳（版本 588）：選到那天每場拜訪一張拍立得，去過的蓋「到此一遊」章 */
-.jr-strip { display: flex; gap: 14px; overflow-x: auto; padding: 10px 6px 14px; margin: 4px -6px 8px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
-.jr-card { position: relative; flex: 0 0 132px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 10px; background: #fff; border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--primary); transform: rotate(var(--r, 0deg)); font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
-.jr-card:hover { transform: rotate(0deg) translateY(-2px); }
-.jr-photo { position: relative; display: block; height: 92px; overflow: hidden; border: 2px solid var(--ink); background: linear-gradient(180deg, hsl(var(--h), 90%, 88%) 0 58%, #ffe3a8 58% 70%, hsl(calc(var(--h) + 150), 60%, 72%) 70%); }
-.jr-photo img { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; transform: translate(-50%, -54%); }
-.jr-photo small { position: absolute; left: 4px; bottom: 3px; padding: 0 5px; font-size: 11px; font-weight: 800; background: #fff; border: 1.5px solid var(--ink); }
-.jr-cap { display: block; font-size: 13px; font-weight: 700; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.jr-cap b { display: block; font-size: 12px; font-style: italic; color: var(--primary); }
-.jr-card.is-done .jr-photo { filter: saturate(.8); }
-.jr-stamp { position: absolute; right: -8px; top: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 70px; height: 70px; border-radius: 50%; border: 3px double #d6336c; color: #d6336c; background: rgba(255, 255, 255, .55); transform: rotate(-16deg); pointer-events: none; }
-.jr-stamp b { font-size: 13px; font-weight: 900; letter-spacing: 1px; }
+.jr-strip { display: flex; gap: 12px; overflow-x: auto; padding: 8px 4px 14px; margin: 6px -4px 8px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+/* 版本 669：行程小卡換成清楚的照片（熱氣球、帆船…），照片上標拜訪／庶務／留名片；不歪、不會動 */
+.jr-card { --c: #b3206f; position: relative; flex: 0 0 150px; scroll-snap-align: start; display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; font: inherit; color: inherit; background: #fff; border: 1px solid rgba(80, 50, 90, .12); border-radius: 14px; box-shadow: 0 6px 16px rgba(80, 50, 90, .16), 0 1px 2px rgba(80, 50, 90, .18); cursor: pointer; transition: transform .15s; }
+.jr-card.is-errand { --c: #4a6078; }
+.jr-card.is-card { --c: #9a6a14; }
+.jr-card:hover { transform: translateY(-2px); }
+.jr-photo { position: relative; display: block; height: 92px; background: #e9dfe8 center / cover no-repeat; }
+.jr-kind { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, .92); color: var(--c); font-size: 12px; font-weight: 800; box-shadow: 0 1px 3px rgba(40, 20, 50, .25); }
+.jr-cap { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; min-width: 0; }
+.jr-cap b { font-size: 18px; font-weight: 900; color: var(--c); font-variant-numeric: tabular-nums; }
+.jr-co { font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jr-cap small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.jr-card.is-done .jr-photo { filter: saturate(.7); }
+.jr-stamp { position: absolute; right: 6px; top: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 62px; height: 62px; border-radius: 50%; border: 2px solid #c23a6b; color: #c23a6b; background: rgba(255, 255, 255, .88); transform: rotate(-14deg); line-height: 1.15; pointer-events: none; }
+.jr-stamp b { font-size: 12px; font-weight: 900; }
 .jr-stamp small { font-size: 10px; font-weight: 800; }
 .jr-card.is-new .jr-stamp { animation: jr-press .5s cubic-bezier(.3, 1.5, .5, 1) .3s both; }
-@keyframes jr-press { from { transform: rotate(-16deg) scale(1.9); opacity: 0; } to { transform: rotate(-16deg) scale(1); opacity: 1; } }
-@media (max-width: 600px) { .jr-card { flex-basis: 118px; } .jr-photo { height: 80px; } }
+@keyframes jr-press { from { transform: rotate(-14deg) scale(1.9); opacity: 0; } to { transform: rotate(-14deg) scale(1); opacity: 1; } }
 .no-motion .jr-card.is-new .jr-stamp { animation: none; }
 @media (prefers-reduced-motion: reduce) { .jr-card.is-new .jr-stamp { animation: none; } }
 @media print { .jr-strip { display: none; } }

@@ -223,5 +223,5 @@
   const sky = () => { try { const t = tod(); if (document.documentElement.dataset.pano !== t) document.documentElement.dataset.pano = t; } catch (e) { /* 算不出天色就用黃昏那張 */ } };
   sky();
   setInterval(() => { sky(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
-  window.StreetFilm = { still, foot, FOOTS, mount, photo, lights, signs, want, refresh: () => { if (F && !F.dead) paint(); stills.forEach(paintStill); }, get on() { return !!F && !F.dead && F.root.isConnected; }, get tod() { return F ? F.t : ''; }, get ready() { return !!F && F.root.classList.contains('is-ready'); } };
+  window.StreetFilm = { still, foot, FOOTS, todNow: tod, mount, photo, lights, signs, want, refresh: () => { if (F && !F.dead) paint(); stills.forEach(paintStill); }, get on() { return !!F && !F.dead && F.root.isConnected; }, get tod() { return F ? F.t : ''; }, get ready() { return !!F && F.root.classList.contains('is-ready'); } };
 })();
