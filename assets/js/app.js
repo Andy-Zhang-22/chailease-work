@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-683';
+  const APP_VERSION = '20261226-684';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -9357,7 +9357,7 @@
         chanceBtn('yes'),
         chanceBtn('no'),
         watchBtn,
-        creditLinkOf(r) ? el('a', { className: 'btn btn-tiny credit-link', href: creditLinkOf(r).url, target: '_blank', rel: 'noopener noreferrer', textContent: '📊 送件表', title: `開你雲端硬碟裡這家的送件表${creditLinkOf(r).name ? `（${creditLinkOf(r).name}）` : ''}` }) : '',   // 版本 682
+        creditLinkOf(r) ? el('a', { className: 'btn btn-tiny credit-link', href: creditLinkOf(r).url, target: '_blank', rel: 'noopener', textContent: '📊 送件表', title: `開你雲端硬碟裡這家的送件表${creditLinkOf(r).name ? `（${creditLinkOf(r).name}）` : ''}` }) : '',   // 版本 682
         window.Pack ? el('button', { className: 'btn btn-tiny pack-btn', type: 'button', textContent: '📄 送件資料包', title: '把這家的公司資料和你寫的拜訪、通話紀錄整理成一包，一按複製，貼給 Claude 做徵授信文件', onclick: () => openPack(r) }) : '',   // 版本 682
         window.Mail && !r.blocked ? el('button', { className: 'btn btn-tiny mail-btn', type: 'button', textContent: '✉️ 寄應備資料', title: '用你的 Gmail 寄應備資料清單給這家，寄過的記在紀錄裡', onclick: () => openMailDocs(r) }) : '',   // 版本 607
         editBtn,
@@ -9555,18 +9555,21 @@
     {
       const sh = creditSheetOf(r);
       if (sh && (sh.ask || sh.docs || sh.facts || sh.rev)) {
-        const box = el('div', { className: 'sheet-card' });
+        // 版本 684（使用者：「送件表那個有幫我預設整個收起來」「不要只收一半」）：整張預設收成一行，點了才全部展開；每次打開詳細頁都是收著的
+        const box = el('details', { className: 'sheet-card' });
         const d = new Date(sh.at);
-        box.append(el('p', { className: 'sheet-head' }, [
-          el('span', { className: 'sheet-v', textContent: '📊 送件表' }),
+        box.append(el('summary', { className: 'sheet-head' }, [
+          // 版本 684：使用者在 Mac 點這顆藍色的「送件表」（「送件表沒辦法點連結」）——它長得像按鈕卻不是連結。有掛連結就讓它直接開
+          creditLinkOf(r)
+            ? el('a', { className: 'sheet-v sheet-open', href: creditLinkOf(r).url, target: '_blank', rel: 'noopener', textContent: '📊 送件表 ↗', title: '開你雲端硬碟裡這家的送件表' })
+            : el('span', { className: 'sheet-v', textContent: '📊 送件表' }),
           el('span', { className: 'muted', textContent: `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} 整理${sh.ask ? `・要確認 ${sh.ask.length} 件` : ''}${sh.docs ? `・還缺 ${sh.docs.length} 份文件` : ''}` }),
         ]));
         const listOf = (cap, items) => { if (!items) return; box.append(el('p', { className: 'sheet-cap', textContent: cap }), el('ol', { className: 'sheet-list' }, items.map((t) => el('li', { textContent: t })))); };
         listOf('要跟客戶確認：', sh.ask);
         if (sh.docs) box.append(el('p', {}, [el('span', { className: 'sheet-cap', textContent: '還缺的文件：' }), document.createTextNode(sh.docs.join('、'))]));
         if (sh.facts || sh.rev) {
-          const det = el('details', { className: 'sheet-facts', open: foldOpen('sheet-facts-open') }, [el('summary', { textContent: '送件表整理的重點' })]);
-          det.addEventListener('toggle', () => foldSave('sheet-facts-open', det.open));
+          const det = el('div', { className: 'sheet-facts' }, [el('p', { className: 'sheet-facts-cap', textContent: '送件表整理的重點' })]);
           if (sh.rev) det.append(el('p', {}, [el('span', { className: 'sheet-cap', textContent: '年營業額：' }), document.createTextNode(`${sh.rev.toLocaleString('en-US')} 仟${sh.revNote ? `（${sh.revNote}）` : ''}${r.revenueWan ? '；你自己填的營業額優先' : '，「能不能做」的額度用這個數字算'}`)]));
           (sh.facts || []).forEach(([cap, text]) => det.append(el('p', {}, [el('span', { className: 'sheet-cap', textContent: cap ? `${cap}：` : '' }), document.createTextNode(text)])));
           box.append(det);

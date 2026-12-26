@@ -18,6 +18,7 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  await ctx.addInitScript(`{ const real=Date; window.__now=new real('${TODAY}T10:00:00').getTime();
    class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; }`);
  await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
+ await ctx.route('https://docs.google.com/**',r=>r.fulfill({status:200,contentType:'text/html',body:'<title>FAKE</title>ok'}));
  const pg=await ctx.newPage({viewport:{width:1300,height:1000}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
  await pg.goto('http://localhost:9993/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
  await pg.evaluate(async({r,c})=>{ await window.Store.saveRecords(r); ['registry-auto','daily-feed-auto','auto-rebalance','leads-hunt','hide-dealing'].forEach(k=>localStorage.setItem(k,'0'));
@@ -60,7 +61,7 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  const U='https://docs.google.com/spreadsheets/d/FAKEFAKEFAKE/edit';
  await pg.fill('.pack-box .pack-link',U); await pg.click('.pack-box .pack-link-row .btn'); await pg.waitForSelector('#drawerBody .credit-link');
  const lk=await pg.evaluate(()=>{ const a=document.querySelector('#drawerBody .credit-link'); return a.getAttribute('href')+'|'+a.target+'|'+a.rel+'|'+a.textContent; });
- chk(lk===U+'|_blank|noopener noreferrer|📊 送件表', `掛好了：詳細頁的連結開新分頁：${lk}`);
+ chk(lk===U+'|_blank|noopener|📊 送件表', `掛好了：詳細頁的連結開新分頁：${lk}`);
  await open('有紀錄的'); chk((await pg.locator('#drawerBody .credit-link').count())===0, '別家沒有');
  await open('沒紀錄的'); await pg.click('#drawerBody .pack-btn'); await pg.waitForSelector('.pack-box .pack-link');
  chk((await pg.inputValue('.pack-box .pack-link'))===U, '再打開：連結帶在框裡');
@@ -69,15 +70,23 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  // 送件表帶回來的結果（版本 682）：後台寫進設定 → 詳細頁小卡（要確認的事、還缺的文件直接看得到，重點收著）；文件算的營業額給能不能做算額度
  await pg.evaluate(async(u)=>{ const P=window.Pack; await window.Store.setSetting(P.LINKS_KEY,P.sheetSet('',{id:'2',taxId:'30000002'},{url:u,rev:3000,revNote:'2025 年 401',ask:['銀行額度用到幾成','<b>保證人</b>是誰'],docs:['聯徵','期中報表'],facts:[['合夥人','甲 60%、乙 40%']]},Date.now())); },U);
  await open('沒紀錄的');
- const sc=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody .sheet-card'); if(!b) return null; const kids=[...document.querySelector('#drawerBody').children]; return {head:b.querySelector('.sheet-head').textContent,li:[...b.querySelectorAll('.sheet-list li')].map(x=>x.textContent),text:b.textContent,tags:b.querySelectorAll('b').length,factsOpen:b.querySelector('.sheet-facts').open,afterFit:kids.indexOf(b)===kids.indexOf(document.querySelector('#drawerBody .fit-card'))+1}; });
+ const sc=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody .sheet-card'); if(!b) return null; const kids=[...document.querySelector('#drawerBody').children]; return {head:b.querySelector('.sheet-head').textContent,li:[...b.querySelectorAll('.sheet-list li')].map(x=>x.textContent),text:b.textContent,tags:b.querySelectorAll('b').length,factsOpen:b.open,liShown:b.querySelector('.sheet-list li').checkVisibility({contentVisibilityAuto:true}),afterFit:kids.indexOf(b)===kids.indexOf(document.querySelector('#drawerBody .fit-card'))+1}; });
  chk(sc && /📊 送件表/.test(sc.head) && /要確認 2 件・還缺 2 份文件/.test(sc.head) && sc.afterFit, `小卡在能不能做下面，標題寫幾件：${sc&&sc.head}`);
  chk(sc && sc.li.join('|')==='銀行額度用到幾成|<b>保證人</b>是誰' && sc.tags===0 && /還缺的文件：聯徵、期中報表/.test(sc.text), `要確認的事一條一條列、字只當文字；還缺的文件一行：${sc&&sc.li}`);
- chk(sc && !sc.factsOpen, '整理的重點預設收著');
- await pg.click('#drawerBody .sheet-facts summary');
+ chk(sc && !sc.factsOpen && !sc.liShown, '整張小卡預設收成一行（要確認的事也收著）');
+ await pg.click('#drawerBody .sheet-card > summary .muted');
+ chk(await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody .sheet-card'); return b.open && b.querySelector('.sheet-list li').checkVisibility({contentVisibilityAuto:true}); }), '點標題那一行：整張展開');
  const ft=await pg.textContent('#drawerBody .sheet-facts');
  chk(/年營業額：3,000 仟（2025 年 401）/.test(ft) && /合夥人：甲 60%、乙 40%/.test(ft), `點開：營業額與重點：${ft}`);
  chk(/可以大概 1,500/.test(await pg.textContent('#drawerBody .fit-card summary')), '能不能做的額度用送件表的營業額算');
  chk((await pg.locator('#drawerBody .credit-link').count())===1, '連結也在');
+ // 版本 684：真的點下去要開新分頁——上面那顆、小卡標題那顆都要（使用者在 Mac 點小卡標題那顆沒反應）
+ for (const [sel,nm] of [['#drawerBody .credit-link','上面的按鈕'],['#drawerBody .sheet-card a.sheet-open','小卡標題']]) {
+  const [pop]=await Promise.all([ctx.waitForEvent('page',{timeout:8000}).catch(()=>null), pg.click(sel)]);
+  if (pop) await pop.waitForLoadState('domcontentloaded').catch(()=>{});
+  chk(pop && pop.url().indexOf('docs.google.com/spreadsheets/d/FAKEFAKEFAKE')>=0, `點${nm}：開了新分頁到送件表：${pop&&pop.url()}`);
+  if (pop) await pop.close().catch(()=>{});
+ }
  await pg.click('#drawerBody .pack-btn'); await pg.waitForSelector('.pack-box .pack-text');
  chk(/年營業額：3,000 仟元（文件，送件表：2025 年 401）/.test(await pg.inputValue('.pack-box .pack-text')), '送件資料包的營業額標明是文件');
  await open('有紀錄的'); chk((await pg.locator('#drawerBody .sheet-card').count())===0, '別家沒有小卡');
