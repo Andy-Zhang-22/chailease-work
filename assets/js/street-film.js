@@ -280,7 +280,12 @@
     if (navigator.webdriver && !window.__hudScenes) return;
     if (!hudBag.length) hudBag = FOOTS.slice().sort(() => Math.random() - 0.5);
     let k = hudBag.shift();
-    if (k === footNow || k === HUD.sceneNow) { const alt = hudBag.findIndex((x) => x !== footNow && x !== HUD.sceneNow); if (alt >= 0) { const t = hudBag[alt]; hudBag[alt] = k; k = t; } }
+    if (k === footNow || k === HUD.sceneNow) {
+      // 袋子裡剩下的都不能用（常見：最後一張剛好是最下面那張）→ 重洗一袋接上，再換
+      if (!hudBag.some((x) => x !== footNow && x !== HUD.sceneNow)) hudBag = hudBag.concat(FOOTS.filter((x) => x !== k).sort(() => Math.random() - 0.5));
+      const alt = hudBag.findIndex((x) => x !== footNow && x !== HUD.sceneNow);
+      if (alt >= 0) { const t = hudBag[alt]; hudBag[alt] = k; k = t; }
+    }
     HUD.scene(k);
   }
   let footHost = null; let footMode = ''; let footIO = null; let footVisible = true; let footLifeT = 0; let footLook = 0; let footLookT = 0; let footRaf = 0;
