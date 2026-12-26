@@ -1013,6 +1013,34 @@
       if (den > 60 * 60 && num / den < 0.5) rim.push(i);
     }
     for (const i of rim) tag[i] = BG;
+    // 同一版（使用者看了樣張：「兔耳朵的部分再修飾一下」）：舞台背景被燈打亮的地方（比較亮的藍）跟背景差太多，上面清不到，
+    // 留在兩隻耳朵中間、耳朵上緣。背景偏藍時，離圈線不遠（不會深到玩偶身上，像手上的藍色麥克風）、一樣偏藍又不太亮、
+    // 而且連著已經清掉的地方的，也當背景清掉。接著把白毛邊跟背景混出來的灰點削掉（最多兩排）。
+    const blue0 = ref[2] - Math.max(ref[0], ref[1]);
+    if (blue0 >= 12) {
+      const far = new Int16Array(N).fill(-1); const FAR = Math.round(Math.min(W, H) * 0.15); let fq = seeds.slice();
+      for (const i of fq) far[i] = 0;
+      for (let k = 0; k < fq.length; k++) { const i = fq[k]; if (far[i] >= FAR) continue; nb(i, (j) => { if (far[j] < 0 && p[j * 4 + 3] >= 24 && tag[j] !== OUT && tag[j] !== RING) { far[j] = far[i] + 1; fq.push(j); } }); }
+      const lit = (i) => { const r = p[i * 4]; const g = p[i * 4 + 1]; const b = p[i * 4 + 2]; return far[i] >= 0 && b - Math.max(r, g) >= Math.max(12, blue0 * 0.6) && b < 215 && r < 150 && g < b * 0.8; };
+      fq = [];
+      for (let i = 0; i < N; i++) if (!tag[i] && lit(i)) { let edge = false; nb(i, (j) => { if (tag[j] === BG) edge = true; }); if (edge) { tag[i] = BG; fq.push(i); } }
+      for (let k = 0; k < fq.length; k++) nb(fq[k], (j) => { if (!tag[j] && p[j * 4 + 3] >= 24 && lit(j)) { tag[j] = BG; fq.push(j); } });
+    }
+    for (let round = 0; round < 2; round++) {
+      const dust = [];
+      for (let i = 0; i < N; i++) {
+        if (tag[i] || p[i * 4 + 3] < 24) continue;
+        let edge = false; nb(i, (j) => { if (tag[j] === BG) edge = true; });
+        if (!edge) continue;
+        const c = bgAt(i); let num = 0; let den = 0;
+        for (let k = 0; k < 3; k++) { const v = 255 - c[k]; num += (p[i * 4 + k] - c[k]) * v; den += v * v; }
+        const t = num / Math.max(1, den); if (t < 0.08 || t > 0.8) continue;
+        let r2 = 0; for (let k = 0; k < 3; k++) { const e = p[i * 4 + k] - (c[k] + (255 - c[k]) * t); r2 += e * e; }
+        if (r2 < 26 * 26) dust.push(i);
+      }
+      if (!dust.length) break;
+      for (const i of dust) tag[i] = BG;
+    }
     // 圈線上殘留的細線、碎點：只留最大的那一塊（和夠大的）
     const comp = new Int32Array(N).fill(-1); const sizes = [];
     for (let i = 0; i < N; i++) {
