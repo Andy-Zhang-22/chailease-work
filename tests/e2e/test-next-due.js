@@ -63,7 +63,7 @@ const SEED=[
 
  // 1a. 存完：今天要打的 → 開下一家（名單上這一家後面那一家）
  const i0=dueOrder.findIndex(n=>/甲範例/.test(n)); const expect1=dueOrder[(i0+1)%dueOrder.length];
- await pg.selectOption('#drawerBody select','contacted'); await pg.fill('#drawerBody textarea','接通了，下週再聊');
+ await pg.selectOption('#drawerBody .logform select','contacted'); await pg.fill('#drawerBody textarea','接通了，下週再聊');
  await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(900);
  const t1=await title();
  chk(t1 && !/甲範例/.test(t1) && expect1.startsWith(t1.slice(0,3)), `存完直接開今天要打的下一家（名單順序 ${dueOrder.map(n=>n.slice(0,3)).join('→')}）：開的是 ${t1}`);
@@ -88,7 +88,7 @@ const SEED=[
  chk(t3 && t3!==t2 && /範例/.test(t3), `刪除這筆選了原因，刪完開下一家：${t2} → ${t3}`);
 
  // 1c. 最後一家：存完沒有下一家 → 回名單、講一聲
- await pg.selectOption('#drawerBody select','noanswer'); await pg.fill('#drawerBody textarea','沒接');
+ await pg.selectOption('#drawerBody .logform select','noanswer'); await pg.fill('#drawerBody textarea','沒接');
  await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(900);
  chk(await pg.isHidden('#drawer') && /今天要打的都打完了/.test(await pg.textContent('#toast')), `最後一家存完：回名單、講今天打完了（今天已經記過通話的甲不算下一家，就算它的日期還停在今天）：${await pg.textContent('#toast')}／${await title()}`);
  await closeAll();
@@ -97,7 +97,7 @@ const SEED=[
  if(await pg.locator('#cards .card:has-text("戊範例")').count()){
    await open('戊範例');
    chk((await pg.locator('#drawerBody .not-target').count())===1, '改天的客戶沒動過也有「不是目標」');
-   await pg.selectOption('#drawerBody select','contacted'); await pg.fill('#drawerBody textarea','補記一筆');
+   await pg.selectOption('#drawerBody .logform select','contacted'); await pg.fill('#drawerBody textarea','補記一筆');
    await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(900);
    chk(await pg.isHidden('#drawer'), '不是今天要打的：存完照舊回名單，不會跳到別家');
    // 2c. 有通話紀錄的：沒有「不是目標」，要走「刪除這筆」看清楚再選
