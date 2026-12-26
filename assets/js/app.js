@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-678';
+  const APP_VERSION = '20261226-680';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -926,42 +926,121 @@
     for (let i = 0; i < N; i++) if (p[i * 4 + 3] < 24) { tag[i] = OUT; q.push(i); }
     // 白邊：從外面連進來的白色
     for (let k = 0; k < q.length; k++) nb(q[k], (j) => { if (!tag[j] && white(j)) { tag[j] = RING; q.push(j); } });
-    // 邊上的顏色
+    /*
+     * 版本 680（使用者 2026/12/26 換了新的吉祥物：「再幫我修正一下吉祥物的去背」「我沒有修的很完美」）：
+     * 他那張圈進一圈舞台的深藍背景，以前完全沒清——以前拿「緊貼白邊的那一排」當背景色，但那一排是白邊跟背景混出來的過渡色，
+     * 對不出一個主要的顏色就整張放棄；背景偏藍（不是灰的）也會被跳過。現在：
+     *   1. 背景色看白邊往內第 2～4 排（不含混色的那一排）；深色就清，不管偏不偏藍。
+     *   2. 背景常常上下不一樣深（上面深藍、下面近黑），每個位置跟「附近的背景色」比，不是跟整張的平均比。
+     *   3. 深色頭髮跟深色背景只差在偏不偏藍，比的時候把「偏藍／偏紅」的差別加重，頭髮才不會被當背景啃掉。
+     */
+    const depth = new Int16Array(N).fill(-1);
     const seeds = [];
-    for (let i = 0; i < N; i++) if (!tag[i]) { let edge = false; nb(i, (j) => { if (tag[j]) edge = true; }); if (edge) seeds.push(i); }
+    for (let i = 0; i < N; i++) if (!tag[i]) { let edge = false; nb(i, (j) => { if (tag[j]) edge = true; }); if (edge) { seeds.push(i); depth[i] = 0; } }
     if (seeds.length < 12) return null;
+    q = seeds.slice();
+    for (let k = 0; k < q.length; k++) { const i = q[k]; if (depth[i] >= 3) continue; nb(i, (j) => { if (!tag[j] && depth[j] < 0 && p[j * 4 + 3] >= 24) { depth[j] = depth[i] + 1; q.push(j); } }); }
+    let band = q.filter((i) => depth[i] >= 1);
+    if (band.length < seeds.length) band = q;   // 很小的貼紙：連最外面那排一起看
     const bins = new Map();
-    for (const i of seeds) { const k = (p[i * 4] >> 5) * 64 + (p[i * 4 + 1] >> 5) * 8 + (p[i * 4 + 2] >> 5); bins.set(k, (bins.get(k) || 0) + 1); }
+    for (const i of band) { const k = (p[i * 4] >> 5) * 64 + (p[i * 4 + 1] >> 5) * 8 + (p[i * 4 + 2] >> 5); bins.set(k, (bins.get(k) || 0) + 1); }
     let top = -1; let tn = 0; for (const [k, n] of bins) if (n > tn) { tn = n; top = k; }
     const c0 = [((top >> 6) << 5) + 16, (((top >> 3) & 7) << 5) + 16, ((top & 7) << 5) + 16];
     const d2 = (i, c) => { const a = p[i * 4] - c[0]; const b = p[i * 4 + 1] - c[1]; const e = p[i * 4 + 2] - c[2]; return a * a + b * b + e * e; };
-    const T = opt.t || 70;
-    const near = seeds.filter((i) => d2(i, c0) < T * T);
-    const ref = [0, 1, 2].map((c) => near.reduce((s, i) => s + p[i * 4 + c], 0) / near.length);
+    const T0 = opt.t || 70;
+    const near = band.filter((i) => d2(i, c0) < T0 * T0);
+    const ref = [0, 1, 2].map((c) => near.reduce((s, i) => s + p[i * 4 + c], 0) / Math.max(1, near.length));
     const lum = 0.3 * ref[0] + 0.59 * ref[1] + 0.11 * ref[2];
     const sat = Math.max(...ref) - Math.min(...ref);
-    // 只清深色、偏灰的背景（車內、桌面）；邊上大多是玩偶本身的顏色就不動，免得把玩偶啃掉
-    if (near.length < seeds.length * 0.35 || lum > 110 || sat > 70) return null;
-    const depth = new Int16Array(N).fill(-1); const D = opt.depth || Math.round(Math.min(W, H) * 0.4);
+    // 只清深色的背景（車內、桌面、舞台）；邊上大多是玩偶本身的顏色、或背景是亮的就不動，免得把玩偶啃掉
+    if (near.length < band.length * 0.35 || lum > 110 || (sat > 70 && lum > 70)) return null;
+    // 附近的背景色：把背景樣本抹開（兩次方框模糊），沒有樣本的地方用整張的
+    const R = Math.max(4, Math.round(Math.min(W, H) * 0.09));
+    const acc = [0, 1, 2, 3].map(() => new Float32Array(N));
+    for (const i of near) { acc[0][i] = p[i * 4]; acc[1][i] = p[i * 4 + 1]; acc[2][i] = p[i * 4 + 2]; acc[3][i] = 1; }
+    const blur = (src) => {
+      const tmp = new Float32Array(N); const out = new Float32Array(N);
+      for (let y = 0; y < H; y++) { let s = 0; for (let x = -R; x < W; x++) { const a = x + R; if (a < W) s += src[y * W + a]; const d = x - R - 1; if (d >= 0) s -= src[y * W + d]; if (x >= 0) tmp[y * W + x] = s; } }
+      for (let x = 0; x < W; x++) { let s = 0; for (let y = -R; y < H; y++) { const a = y + R; if (a < H) s += tmp[a * W + x]; const d = y - R - 1; if (d >= 0) s -= tmp[d * W + x]; if (y >= 0) out[y * W + x] = s; } }
+      return out;
+    };
+    const est = acc.map((ch) => blur(blur(ch)));
+    const bgAt = (i) => { const w = est[3][i]; return w > 0.5 ? [est[0][i] / w, est[1][i] / w, est[2][i] / w] : ref; };
+    // 跟附近背景色差多少：紅綠藍的差，再加重「偏藍／偏紅」的差
+    const off = (i) => { const c = bgAt(i); const a = p[i * 4] - c[0]; const b = p[i * 4 + 1] - c[1]; const e = p[i * 4 + 2] - c[2]; const h = (e - a) * 2; return Math.sqrt(a * a + b * b + e * e + h * h); };
+    // 門檻跟著背景自己的起伏：平的背景抓緊一點（少啃到玩偶），雜的背景放寬
+    const offs = near.map(off).sort((x, y) => x - y);
+    const T = Math.min(T0, Math.max(26, offs[Math.floor(offs.length * 0.9)] * 1.5 + 10));
+    const bgLike = (i) => off(i) < T;
+    // 緊貼白邊那一排：背景色、或白邊跟背景混出來的過渡色
+    const mixed = (i) => { const c = bgAt(i); let num = 0; let den = 0; for (let k = 0; k < 3; k++) { const v = 255 - c[k]; num += (p[i * 4 + k] - c[k]) * v; den += v * v; } const t = Math.max(0, Math.min(1, num / Math.max(1, den))); let r2 = 0; for (let k = 0; k < 3; k++) { const e = p[i * 4 + k] - (c[k] + (255 - c[k]) * t); r2 += e * e; } return r2 < 30 * 30; };
+    const reach = new Int16Array(N).fill(-1); const D = opt.depth || Math.round(Math.min(W, H) * 0.45);
     q = [];
-    for (const i of seeds) if (d2(i, ref) < T * T) { tag[i] = BG; depth[i] = 0; q.push(i); }
+    for (const i of seeds) if (bgLike(i) || mixed(i)) { tag[i] = BG; reach[i] = 0; q.push(i); }
     for (let k = 0; k < q.length; k++) {
-      const i = q[k]; if (depth[i] >= D) continue;
-      nb(i, (j) => { if (tag[j] || p[j * 4 + 3] < 24) return; if (d2(j, ref) < T * T && d2(j, [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]]) < 60 * 60) { tag[j] = BG; depth[j] = depth[i] + 1; q.push(j); } });
+      const i = q[k]; if (reach[i] >= D) continue;
+      nb(i, (j) => { if (tag[j] || p[j * 4 + 3] < 24) return; if (bgLike(j)) { tag[j] = BG; reach[j] = reach[i] + 1; q.push(j); } });
     }
     // 版本 593（使用者 2026/12/21 看了頁首的玩偶「一起調整」）：被玩偶圍起來的背景（兩腿中間那塊）連不到邊，上面清不到；
     // 顏色跟背景一樣、又夠大塊（不是眼睛那種小點）的也清掉。再把貼著背景、偏背景色的一圈毛邊削掉一層
-    const bgLike = (i) => !tag[i] && p[i * 4 + 3] >= 24 && d2(i, ref) < T * T;
+    const free = (i) => !tag[i] && p[i * 4 + 3] >= 24 && bgLike(i);
     const seen = new Uint8Array(N); const HOLE = Math.max(16, Math.round(N * 0.003));
     for (let i = 0; i < N; i++) {
-      if (seen[i] || !bgLike(i)) continue;
+      if (seen[i] || !free(i)) continue;
       const part = [i]; seen[i] = 1;
-      for (let k = 0; k < part.length; k++) nb(part[k], (j) => { if (!seen[j] && bgLike(j)) { seen[j] = 1; part.push(j); } });
+      for (let k = 0; k < part.length; k++) nb(part[k], (j) => { if (!seen[j] && free(j)) { seen[j] = 1; part.push(j); } });
       if (part.length >= HOLE) for (const j of part) tag[j] = BG;
     }
     const fr = [];
-    for (let i = 0; i < N; i++) if (!tag[i] && d2(i, ref) < T * T * 2.25) { let edge = false; nb(i, (j) => { if (tag[j]) edge = true; }); if (edge) fr.push(i); }
+    for (let i = 0; i < N; i++) if (!tag[i] && off(i) < T * 1.5) { let edge = false; nb(i, (j) => { if (tag[j] === BG) edge = true; }); if (edge) fr.push(i); }
     for (const i of fr) tag[i] = BG;
+    // 版本 680：玩偶跟背景交界那一排是兩邊混出來的暗色（手、腿外面一圈黑點）。比較像背景（混了一半以上）的那一排也削掉
+    const rim = [];
+    for (let i = 0; i < N; i++) {
+      if (tag[i] || p[i * 4 + 3] < 24) continue;
+      let edge = false; nb(i, (j) => { if (tag[j] === BG) edge = true; });
+      if (!edge) continue;
+      const x = i % W; const y = (i / W) | 0; const inn = [0, 0, 0]; let n = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const xx = x + dx; const yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const j = yy * W + xx; if (tag[j] || p[j * 4 + 3] < 24) continue;
+        let deep = true; nb(j, (k) => { if (tag[k]) deep = false; });
+        if (deep) { inn[0] += p[j * 4]; inn[1] += p[j * 4 + 1]; inn[2] += p[j * 4 + 2]; n++; }
+      }
+      if (!n) continue;
+      const c = bgAt(i); let num = 0; let den = 0;
+      for (let k = 0; k < 3; k++) { const v = inn[k] / n - c[k]; num += (p[i * 4 + k] - c[k]) * v; den += v * v; }
+      if (den > 60 * 60 && num / den < 0.5) rim.push(i);
+    }
+    for (const i of rim) tag[i] = BG;
+    // 同一版（使用者看了樣張：「兔耳朵的部分再修飾一下」）：舞台背景被燈打亮的地方（比較亮的藍）跟背景差太多，上面清不到，
+    // 留在兩隻耳朵中間、耳朵上緣。背景偏藍時，離圈線不遠（不會深到玩偶身上，像手上的藍色麥克風）、一樣偏藍又不太亮、
+    // 而且連著已經清掉的地方的，也當背景清掉。接著把白毛邊跟背景混出來的灰點削掉（最多兩排）。
+    const blue0 = ref[2] - Math.max(ref[0], ref[1]);
+    if (blue0 >= 12) {
+      const far = new Int16Array(N).fill(-1); const FAR = Math.round(Math.min(W, H) * 0.15); let fq = seeds.slice();
+      for (const i of fq) far[i] = 0;
+      for (let k = 0; k < fq.length; k++) { const i = fq[k]; if (far[i] >= FAR) continue; nb(i, (j) => { if (far[j] < 0 && p[j * 4 + 3] >= 24 && tag[j] !== OUT && tag[j] !== RING) { far[j] = far[i] + 1; fq.push(j); } }); }
+      const lit = (i) => { const r = p[i * 4]; const g = p[i * 4 + 1]; const b = p[i * 4 + 2]; return far[i] >= 0 && b - Math.max(r, g) >= Math.max(12, blue0 * 0.6) && b < 215 && r < 150 && g < b * 0.8; };
+      fq = [];
+      for (let i = 0; i < N; i++) if (!tag[i] && lit(i)) { let edge = false; nb(i, (j) => { if (tag[j] === BG) edge = true; }); if (edge) { tag[i] = BG; fq.push(i); } }
+      for (let k = 0; k < fq.length; k++) nb(fq[k], (j) => { if (!tag[j] && p[j * 4 + 3] >= 24 && lit(j)) { tag[j] = BG; fq.push(j); } });
+    }
+    for (let round = 0; round < 2; round++) {
+      const dust = [];
+      for (let i = 0; i < N; i++) {
+        if (tag[i] || p[i * 4 + 3] < 24) continue;
+        let edge = false; nb(i, (j) => { if (tag[j] === BG) edge = true; });
+        if (!edge) continue;
+        const c = bgAt(i); let num = 0; let den = 0;
+        for (let k = 0; k < 3; k++) { const v = 255 - c[k]; num += (p[i * 4 + k] - c[k]) * v; den += v * v; }
+        const t = num / Math.max(1, den); if (t < 0.08 || t > 0.8) continue;
+        let r2 = 0; for (let k = 0; k < 3; k++) { const e = p[i * 4 + k] - (c[k] + (255 - c[k]) * t); r2 += e * e; }
+        if (r2 < 26 * 26) dust.push(i);
+      }
+      if (!dust.length) break;
+      for (const i of dust) tag[i] = BG;
+    }
     // 圈線上殘留的細線、碎點：只留最大的那一塊（和夠大的）
     const comp = new Int32Array(N).fill(-1); const sizes = [];
     for (let i = 0; i < N; i++) {
@@ -984,7 +1063,7 @@
     for (let a = 0; a < 16; a++) { const r = a % 2 ? pad : pad - 1.5; og.drawImage(sil, pad - x0 + Math.cos(a / 16 * Math.PI * 2) * r, pad - y0 + Math.sin(a / 16 * Math.PI * 2) * r); }
     og.drawImage(sil, pad - x0, pad - y0);
     og.drawImage(cv, pad - x0, pad - y0);
-    return { url: out.toDataURL('image/png'), ref, lum, sat, removed: N - kept, seeds: seeds.length, near: near.length };
+    return { url: out.toDataURL('image/png'), ref, lum, sat, T, removed: N - kept, seeds: seeds.length, near: near.length };
   }
   const mascotClean = { src: '', url: '' };
   /** 去背貼紙要顯示的那張：修過邊的（算不出來、不用修就用原圖） */
@@ -1018,7 +1097,7 @@
       const img = own ? el('img', { alt: '', src: mode === 'cut' && mascotClean.src === own && mascotClean.url ? mascotClean.url : own }) : null;
       let fig = null;
       if (img) {
-        fig = el('span', { className: 'mascot-fig' });   // 照片＋圍巾／草帽一起晃、一起跳
+        fig = el('span', { className: 'mascot-fig' });   // 照片＋接到老闆時的墨鏡一起晃、一起跳
         fig.append(img);
         img.addEventListener('load', () => fitMascotWear(fig, img, mode));
       }
@@ -1033,7 +1112,8 @@
     document.documentElement.classList.add('has-mascot');
   }
   window.renderMascot = renderMascot;   // 測試用
-  // 圍巾、草帽的位置：從去背照片的輪廓找頭頂與脖子（頭最寬那排以下最窄的地方），算一次記著；圓形照片固定在下緣
+  // 接到老闆時那副墨鏡的位置：從去背照片的輪廓找頭頂與脖子，眼睛在中間，算一次記著。
+  // 版本 680（使用者 2026/12/26「以後吉祥物不需要跟著天氣有任何變化」）：冷天圍巾、熱天草帽、下雨的傘都拿掉，這裡只剩墨鏡在用
   const wearCache = new Map();
   function mascotWear(img, mode) {
     if (mode !== 'cut') return { neckY: 80, neckX: 50, neckW: 72, headY: 2, headX: 50, headW: 96, eyeY: 42, eyeX: 50, eyeW: 62, umbW: 95 };
@@ -1101,16 +1181,9 @@
   }
   function fitMascotWear(fig, img, mode) {
     const w = mascotWear(img, mode);
-    fig.style.setProperty('--neck-y', w.neckY + '%');
-    fig.style.setProperty('--neck-x', w.neckX + '%');
-    fig.style.setProperty('--neck-w', w.neckW + '%');
-    fig.style.setProperty('--head-y', w.headY + '%');
-    fig.style.setProperty('--head-x', w.headX + '%');
-    fig.style.setProperty('--head-w', w.headW + '%');
     fig.style.setProperty('--eye-y', w.eyeY + '%');
     fig.style.setProperty('--eye-x', w.eyeX + '%');
     fig.style.setProperty('--eye-w', w.eyeW + '%');
-    fig.style.setProperty('--umb-w', w.umbW + '%');
   }
   window.mascotWear = mascotWear;   // 測試用
   /*
@@ -1501,6 +1574,8 @@
     const done = (data, msg) => {
       registryPref('mascot-photo', data);
       renderMascot(); scheduleSync(); closeOverlays();
+      // 版本 680（使用者 2026/12/26「我吉祥物有換」「跳島那個沒跟著改」）：換了照片，本月跳島上那一隻也當下重畫（以前要等下一次整頁重畫才換）
+      try { renderVisitGoal(); } catch (e) { console.error('跳島地圖', e); }
       toast(msg);
     };
     use.onclick = () => {
