@@ -468,3 +468,13 @@ html { --tb-h: 57px; }
 .sf-still[data-tod="night"] > .sf-pic { filter: brightness(.62) saturate(.72) hue-rotate(-12deg); }
 .sf-still[data-tod="night"] > .sf-pic.is-board { filter: brightness(.8) saturate(.85); }
 
+
+/*
+ * 版本 676：標題與公司名換成宋體（思源宋體 Noto Serif TC，index.html 載入；載不到時 Mac／iPhone 用系統的宋體，其他照舊黑體）。
+ * 使用者看了五種樣張選「E」：只換標題、公司名、分頁名、三格與本週拜訪的大數字；內文、電話、金額、日期、按鈕照舊（要好讀）。
+ * 版本 659 有筆觸感的小標（--brush-font）照舊。
+ */
+:root, html, body { --serif-title: "Noto Serif TC", "Songti TC", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", serif; --hud-font: var(--serif-title); --lx-display: var(--serif-title); }
+h1, h2, h3, .card-name, .remind-name, .tab, #drawerBody h2 { font-family: var(--serif-title); }
+/* 公司名旁邊那顆複製的點：宋體的字身比黑體高，照舊的 0.1em 會低 2px，再抬一點才對得到字的中線 */
+#drawerBody h2 .copy-dot { vertical-align: 0.19em; }
