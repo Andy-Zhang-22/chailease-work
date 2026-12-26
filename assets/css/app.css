@@ -2353,6 +2353,7 @@ html.is-still .feel-top { display: none; }
 .fit-sum { color: var(--muted); font-size: 13px; flex: 1 1 0; min-width: 8em; }
 .fit-ask .fit-cap { color: #7a3e00; }
 .fit-foot { font-size: 12px; }
+.fit-read { padding: 4px 8px; border-radius: 6px; background: rgba(224, 138, 44, .09); }
 /* 版本 621：標案條件與估算預設收著，這顆點了才展開 */
 .award-terms-more { margin: 2px 0 6px; }
 .award-terms-more:has(.award-terms-toggle[hidden]) { display: none; }

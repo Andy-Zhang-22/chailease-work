@@ -12,6 +12,17 @@
  *   risk（對警示籤的正規式）、flag（有這個記號）、groupMin／groupMax（同老闆幾家，含）、revenue（營業額填了沒）。
  * 字裡可以放 {capital} {revenue} {credit} {group}：資本額、營業額、營業額 × ratio（超過 creditCap 就寫 creditCap）、同老闆幾家。
  * 結果：最重的等級當結論（no ＞ cond ＞ ok）；有 no 的只列 no 那幾條的說明，其他照順序全列，最後接 base。
+ *
+ * 讀訪談紀錄（版本 668；使用者 2026/12/26：「我的紀錄內容裡通常都會寫這些完整的資訊在裡面，因此我希望系統能自動判讀內容」——不在記錄欄加格子）：
+ * 設定多一段 read（舊版程式看不懂就略過）：
+ *   read: { cap: '紀錄寫的：', days: 只看幾天內的紀錄（0＝全部）,
+ *     slots: [ { key, cap, kind: 'amount'｜'text'｜'flag', re: 找這句的正規式, not: 同一句有這個就不算, side: 'after'（預設，金額在關鍵字後面）｜'any', gap: 金額離關鍵字最多幾個字, max: 顯示幾個字 } ],
+ *     rules: [ 跟上面 rules 同一個樣子 ] }
+ * 怎麼讀：紀錄從新到舊、一句一句看（逗號、句號、換行切開），同一個 key 取最新那一則第一句對得上的；對不上就沒有，不猜。
+ *   amount＝那一句裡關鍵字旁邊的金額（萬、千萬、億、E 都換成仟元；外幣不算）；text＝把那一句照抄（截短）；flag＝只記有這回事。
+ *   key 叫 rev 的是紀錄寫的營業額：自己沒填營業額時拿它來算額度。key 叫 ask 的是客戶開口要的金額。
+ * 條件多三種：note／noteNot（紀錄有／沒有讀到這個 key，可以給陣列）、askOver（true＝開口的金額超過營業額 × ratio；false＝沒超過；兩個數字缺一個就都不成立）。
+ * 字裡多 {ask}（開口的金額）、{revsrc}（營業額是紀錄寫的就是「（紀錄寫的）」）、{note:key}（那一句）。結果多 read: [[cap, 字, 紀錄日期]]。
  */
 (function (root) {
   'use strict';
@@ -21,6 +32,68 @@
   const num = (x) => { const n = Number(x); return Number.isFinite(n) && n > 0 ? n : 0; };
   const fmtK = (n) => Math.round(n).toLocaleString('en-US');
   const reOf = (s) => { const t = String(s || ''); if (!t || t.length > 200) return null; try { return new RegExp(t); } catch (e) { return null; } };
+
+  // ── 讀訪談紀錄（版本 668）──
+  const CN = { 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+  const UNIT = { 億: 100000, E: 100000, e: 100000, 千萬: 10000, 仟萬: 10000, 百萬: 1000, 萬: 10, 仟: 1, 千: 1, K: 1, k: 1 };
+  const AMOUNT_RE = /(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|[一二兩三四五六七八九十])\s*(億|千萬|仟萬|百萬|萬|仟|千|[EeKk](?![A-Za-z]))(\s*(?:元)?\s*(?:美金|美元|美|USD|歐元|日圓|日幣|人民幣|港幣))?/g;
+  /** 一句話裡的金額，換成仟元：[{ v, at, end }]。外幣、0 的不算；「1.1000萬」這種條列編號黏著的只取後面那個數字 */
+  function amounts(text) {
+    const out = []; const t = String(text || ''); let m;
+    AMOUNT_RE.lastIndex = 0;
+    while ((m = AMOUNT_RE.exec(t))) {
+      if (m[3]) continue;
+      let raw = m[1]; let at = m.index;
+      const li = /^(\d)\.(\d{3,})$/.exec(raw);
+      if (li) { raw = li[2]; at += 2; }
+      let n = CN[raw] != null ? CN[raw] : Number(raw.replace(/,/g, ''));
+      // 「1E3」「2萬5」＝1.3 億、2.5 萬：單位後面緊跟一個數字、後面不是別的數字或單位
+      const tail = /^(\d)(?![\d.,]|\s*[萬億仟千EeKk%％期年月日間家台個筆件])/.exec(t.slice(m.index + m[0].length));
+      if (tail && CN[raw] == null && !/\./.test(raw)) { n += Number(tail[1]) / 10; AMOUNT_RE.lastIndex += 1; }
+      const v = Math.round(n * UNIT[m[2]]);
+      if (Number.isFinite(v) && v > 0) out.push({ v, at, end: m.index + m[0].length });
+    }
+    return out;
+  }
+  const clauses = (text) => String(text || '').split(/[，,。；;！!？?\n\r]+|\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
+  function slotHit(slot, clause) {
+    if (slot.not && slot.not.test(clause)) return null;
+    const m = slot.re.exec(clause);
+    if (!m) return null;
+    if (slot.kind !== 'amount') return { text: cut(clause, slot.max) };
+    const from = m.index; const to = m.index + m[0].length;
+    let best = null;
+    amounts(clause).forEach((a) => {
+      const d = a.at >= to ? a.at - to : a.end <= from ? (slot.side === 'any' ? from - a.end : -1) : (a.at >= from ? 0 : -1);
+      if (d < 0 || d > slot.gap) return;
+      if (!best || d < best.d) best = { d, v: a.v };
+    });
+    return best ? { value: best.v, text: cut(clause, slot.max) } : null;
+  }
+  /**
+   * @param cfg parse() 的結果
+   * @param logs [{ date: 'YYYY-MM-DD', text }]（順序不拘）
+   * @param today 'YYYY-MM-DD'（有設 days 才用得到）
+   * @returns {} ｜ { key: { value（仟元，amount 才有）, text, date } }
+   */
+  function read(cfg, logs, today) {
+    const out = {};
+    if (!cfg || !cfg.read || !cfg.read.slots.length || !Array.isArray(logs)) return out;
+    let list = logs.filter((l) => l && l.text).map((l) => ({ date: String(l.date || '').slice(0, 10), text: String(l.text).slice(0, 4000) }));
+    if (cfg.read.days && /^\d{4}-\d{2}-\d{2}$/.test(String(today || ''))) {
+      const min = new Date(Date.parse(`${today}T00:00:00Z`) - cfg.read.days * 86400000).toISOString().slice(0, 10);
+      list = list.filter((l) => l.date >= min);
+    }
+    list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    for (const l of list.slice(0, 60)) {
+      const cs = clauses(l.text);
+      cfg.read.slots.forEach((slot) => {
+        if (out[slot.key]) return;
+        for (const c of cs) { const h = slotHit(slot, c); if (h) { out[slot.key] = { ...h, date: l.date, cap: slot.cap, kind: slot.kind }; break; } }
+      });
+    }
+    return out;
+  }
 
   /** 把設定整理成固定的樣子；格式不對回 null */
   function parse(raw) {
@@ -41,6 +114,10 @@
       if (c.flag) o.flag = cut(c.flag, 40);
       if (num(c.groupMin)) o.groupMin = num(c.groupMin);
       if (num(c.groupMax)) o.groupMax = num(c.groupMax);
+      const keys = (x) => (Array.isArray(x) ? x : [x]).map((k) => cut(k, 20)).filter(Boolean).slice(0, 6);
+      if (c.note) o.note = keys(c.note);
+      if (c.noteNot) o.noteNot = keys(c.noteNot);
+      if (typeof c.askOver === 'boolean') o.askOver = c.askOver;
       return o;
     };
     const lines = (a) => (Array.isArray(a) ? a : []).slice(0, 12).map((l) => ({ if: cond(l && l.if), cap: cut(l && l.cap, 20), text: cut(l && l.text, 160) })).filter((l) => l.text);
@@ -49,10 +126,21 @@
     LEVELS.forEach((k) => { heads[k] = cut(j.heads && j.heads[k], 24); });
     if (!heads.ok || !heads.cond || !heads.no) return null;
     const base = j.base && typeof j.base === 'object' ? j.base : {};
+    const rule = (r) => ({ if: cond(r && r.if), level: r && r.level === 'no' ? 'no' : 'cond', badge: cut(r && r.badge, 30), quiet: !!(r && r.quiet), lines: lines(r && r.lines), ask: asks(r && r.ask) });
+    // 讀訪談紀錄的設定（版本 668）：正規式壞掉的那一格整格不用
+    const rd = j.read && typeof j.read === 'object' ? j.read : {};
+    const slots = (Array.isArray(rd.slots) ? rd.slots : []).slice(0, 40).map((x) => {
+      if (!x || typeof x !== 'object') return null;
+      const re = reOf(x.re); const key = cut(x.key, 20);
+      if (!re || !key) return null;
+      if (x.not && !reOf(x.not)) return null;
+      return { key, cap: cut(x.cap, 12), kind: x.kind === 'amount' || x.kind === 'flag' ? x.kind : 'text', re, not: x.not ? reOf(x.not) : null, side: x.side === 'any' ? 'any' : 'after', gap: Math.min(num(x.gap) || 12, 40), max: Math.min(num(x.max) || 28, 80) };
+    }).filter(Boolean);
     return {
       ratio: num(j.ratio), creditCap: num(j.creditCap), heads, foot: cut(j.foot, 80),
-      rules: j.rules.slice(0, 40).map((r) => ({ if: cond(r && r.if), level: r && r.level === 'no' ? 'no' : 'cond', badge: cut(r && r.badge, 30), quiet: !!(r && r.quiet), lines: lines(r && r.lines), ask: asks(r && r.ask) })),
+      rules: [...j.rules.slice(0, 40).map(rule), ...(slots.length && Array.isArray(rd.rules) ? rd.rules.slice(0, 40).map(rule) : [])],
       base: { sum: lines(base.sum), lines: lines(base.lines), ask: asks(base.ask) },
+      read: { cap: cut(rd.cap, 16) || '紀錄寫的：', days: num(rd.days), slots },
     };
   }
 
@@ -69,24 +157,44 @@
     if (c.flag && !(f.flags || []).includes(c.flag)) return false;
     if (c.groupMin && !((f.group || 0) >= c.groupMin)) return false;
     if (c.groupMax && !((f.group || 0) <= c.groupMax)) return false;
+    const notes = f.notes || {};
+    if (c.note && !c.note.every((k) => notes[k])) return false;
+    if (c.noteNot && c.noteNot.some((k) => notes[k])) return false;
+    if ('askOver' in c) { if (!(f.ask > 0 && f.limit > 0) || (f.ask > f.limit) !== c.askOver) return false; }
     return true;
   }
 
   /**
    * @param cfg parse() 的結果
-   * @param f { capital 仟元, revenue 仟元, dealing, mine, text, risks: [字], flags: [字], group }
-   * @returns null｜{ level, head, sum, badges: [{ text, level }], lines: [[cap, text]], ask: [字], foot }
+   * @param f { capital 仟元, revenue 仟元, dealing, mine, text, risks: [字], flags: [字], group, notes: read() 的結果（可以不給） }
+   * @returns null｜{ level, head, sum, badges: [{ text, level }], lines: [[cap, text]], ask: [字], foot, read: [[cap, 字, 日期]] }
    */
-  function evaluate(cfg, f) {
-    if (!cfg || !f) return null;
+  function evaluate(cfg, f0) {
+    if (!cfg || !f0) return null;
+    const notes = f0.notes && typeof f0.notes === 'object' ? f0.notes : {};
+    const noteRev = !(f0.revenue > 0) && notes.rev && notes.rev.value > 0;   // 自己沒填營業額：用紀錄寫的
+    const f = { ...f0, notes, revenue: f0.revenue > 0 ? f0.revenue : noteRev ? notes.rev.value : 0 };
     const credit = f.revenue > 0 && cfg.ratio ? (cfg.creditCap ? Math.min(f.revenue * cfg.ratio, cfg.creditCap) : f.revenue * cfg.ratio) : 0;
-    const vars = { capital: f.capital ? fmtK(f.capital) : '', revenue: f.revenue ? fmtK(f.revenue) : '', credit: credit ? fmtK(credit) : '', group: f.group ? String(f.group) : '' };
-    const fill = (t) => t.replace(/\{(capital|revenue|credit|group)\}/g, (m, k) => vars[k]);
+    f.ask = notes.ask && notes.ask.value > 0 ? notes.ask.value : 0; f.limit = credit;
+    const vars = { capital: f.capital ? fmtK(f.capital) : '', revenue: f.revenue ? fmtK(f.revenue) : '', credit: credit ? fmtK(credit) : '', group: f.group ? String(f.group) : '', ask: f.ask ? fmtK(f.ask) : '', revsrc: noteRev ? '（紀錄寫的）' : '' };
+    const fill = (t) => t.replace(/\{(capital|revenue|credit|group|ask|revsrc)\}/g, (m, k) => vars[k]).replace(/\{note:([^}]{1,20})\}/g, (m, k) => (notes[k] ? notes[k].text : ''));
     const pick = (ls) => ls.filter((l) => hit(l.if, f)).map((l) => [l.cap, fill(l.text)]);
     let hits = cfg.rules.filter((r) => hit(r.if, f));
     const level = hits.some((r) => r.level === 'no') ? 'no' : hits.length ? 'cond' : 'ok';
     if (level === 'no') hits = hits.filter((r) => r.level === 'no');
-    const out = { level, head: cfg.heads[level], sum: '', badges: [], lines: [], ask: [], foot: cfg.foot };
+    const out = { level, head: cfg.heads[level], sum: '', badges: [], lines: [], ask: [], foot: cfg.foot, read: [], readCap: cfg.read ? cfg.read.cap : '' };
+    // 紀錄讀到的（版本 668）：照設定的順序列；同一句話不重複列；flag 只給規則用
+    if (cfg.read) {
+      const seen = new Set();
+      cfg.read.slots.forEach((s) => {
+        const n = notes[s.key];
+        if (!n || s.kind === 'flag' || !s.cap || seen.has(s.key)) return;
+        seen.add(s.key);
+        const text = s.kind === 'amount' ? `${fmtK(n.value)} 仟` : n.text;
+        if (s.kind !== 'amount' && out.read.some((x) => x[1] === text)) return;
+        out.read.push([s.cap, text, n.date || '']);
+      });
+    }
     hits.forEach((r) => {
       if (r.badge) out.badges.push({ text: fill(r.badge), level: r.level, quiet: r.quiet });
       out.lines.push(...pick(r.lines));
@@ -110,8 +218,10 @@
     return cache.cfg;
   }
   const of = (facts) => evaluate(config(), facts);
+  const readOf = (logs, today) => read(config(), logs, today);
+  const reads = () => { const c = config(); return !!(c && c.read && c.read.slots.length); };
 
-  const api = { KEY, parse, evaluate, of, ready: () => !!config() };
+  const api = { KEY, parse, evaluate, of, read, readOf, reads, amounts, ready: () => !!config() };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Fit = api;
 })(typeof window !== 'undefined' ? window : globalThis);
