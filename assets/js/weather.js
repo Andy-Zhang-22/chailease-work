@@ -264,7 +264,7 @@
   function apply(kind) {
     const root = document.documentElement;
     if (!kind || kind === 'clear') delete root.dataset.weather; else root.dataset.weather = kind;
-    // 冷熱（15 度以下、30 度以上）只給左下角字卡用。版本 676：吉祥物不再跟著天氣穿戴（圍巾、草帽、傘都拿掉）。測試：window.__temp
+    // 冷熱（15 度以下、30 度以上）只給左下角字卡用。版本 679：吉祥物不再跟著天氣穿戴（圍巾、草帽、傘都拿掉）。測試：window.__temp
     const tc = window.__temp !== undefined ? window.__temp : temp;
     const feel = tempFeel(tc);
     if (feel) root.dataset.temp = feel; else delete root.dataset.temp;
