@@ -40,8 +40,15 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
    const img=new Image(); img.src=c.toDataURL('image/png'); await img.decode(); const w=window.mascotWear(img,'cut');
    const cold=document.querySelector('#mascot .mascot-fig'); const r=cold.getBoundingClientRect(); const ps=getComputedStyle(cold,'::after');
    return { w, round:window.mascotWear(img,'photo'), figH:r.height, top:ps.top, width:ps.width }; });
- chk(wear.w.neckY>=30 && wear.w.neckY<=41 && wear.w.neckW>=80 && wear.w.headY<3, `站姿玩偶：圍巾在脖子（約 30～40%）、草帽在頭頂：${JSON.stringify(wear.w)}`);
- chk(wear.round.neckY===78 && parseFloat(wear.top)>wear.figH*0.7 && parseFloat(wear.width)>20, `圓形照片：圍巾在照片下緣、寬度跟著照片：${JSON.stringify(wear)}`);
+ chk(wear.w.neckY>=30 && wear.w.neckY<=41 && wear.w.neckW>=30 && wear.w.neckW<=45 && wear.w.headY<3, `站姿玩偶：圍巾在脖子（約 30～40%）、跟脖子差不多寬（版本 672：不比玩偶寬）、草帽在頭頂：${JSON.stringify(wear.w)}`);
+ chk(wear.round.neckY===80 && parseFloat(wear.top)>wear.figH*0.7 && parseFloat(wear.width)>20, `圓形照片：圍巾在照片下緣、寬度跟著照片：${JSON.stringify(wear)}`);
+ // 版本 672：頭大、手垂在身體兩邊、腿細的玩偶——圍巾要在頭跟身體中間，不是腰或腿上，也不比頭寬
+ const big=await pg.evaluate(async()=>{ const c=document.createElement('canvas'); c.width=110; c.height=144; const g=c.getContext('2d'); g.fillStyle='#d9912e';
+   g.beginPath(); g.ellipse(55,34,34,31,0,0,7); g.fill(); g.beginPath(); g.ellipse(55,74,24,26,0,0,7); g.fill();
+   for(const [x,r] of [[30,.5],[80,-.5]]){ g.save(); g.translate(x,80); g.rotate(r); g.beginPath(); g.ellipse(0,0,8,20,0,0,7); g.fill(); g.restore(); }
+   g.fillRect(42,92,10,44); g.fillRect(58,92,10,44);
+   const img=new Image(); img.src=c.toDataURL('image/png'); await img.decode(); return window.mascotWear(img,'cut'); });
+ chk(big.neckY>=38 && big.neckY<=50 && big.neckW>=35 && big.neckW<=62 && Math.abs(big.neckX-50)<4, `頭大腿細的玩偶：圍巾在頭下面、不比頭寬：${JSON.stringify(big)}`);
  const tf=await pg.evaluate(()=>[window.Weather.tempFeel(12),window.Weather.tempFeel(22),window.Weather.tempFeel(31),window.Weather.tempFeel(null)].join(','));
  chk(tf==='cold,,hot,', `15 度以下冷、30 度以上熱、查不到不穿：${tf}`);
  // 回撥倒數時鐘：丙三約 10:05 → 「還有 5 分」；乙二 9:30 已經過了 10 分鐘以上 → 不亮
