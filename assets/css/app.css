@@ -1551,6 +1551,10 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 .card { background-image: var(--art-card1); background-repeat: no-repeat; background-position: right 4px bottom 3px; background-size: 54px 54px; }
 .card:nth-child(3n+2) { background-image: var(--art-card2); }
 .card:nth-child(3n) { background-image: var(--art-card3); }
+/* 版本 688：有放照片時，卡片右下角的小圖換成他的照片（圓形小相框）。哪張卡片放哪一張由 app.js cardPhotoStyle 寫的那段樣式決定（全頁共用同一批小圖）。
+ * 手機的卡片右邊留白少，最後一行讓開，字和電話按鈕不會疊到照片上。 */
+html.has-card-photo .card { background-position: right 8px bottom 8px; background-size: 54px 54px; }
+@media (max-width: 700px) { html.has-card-photo .card > :last-child { padding-right: 50px; } }
 /* 詳細頁：右下角一棵會搖的粉彩棕櫚樹（釘在視窗右下，字捲過去照樣讀得到），上面那條海景照舊 */
 .drawer-panel { background-image: var(--art-strip), var(--art-drawer); background-repeat: no-repeat, no-repeat; background-position: right 18px top 6px, right 0 bottom 0; background-size: auto 44px, 170px auto; background-attachment: local, scroll; }
 /* 「今天要打」外框上緣：一台小車來回開（在框外面的空隙，不佔位置） */
