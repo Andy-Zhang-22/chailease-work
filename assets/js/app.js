@@ -13484,7 +13484,7 @@ export default {
   /* 離線快取（sw.js）：https 或本機才註冊；file:// 開的不行 */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
-    if (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return;
+    if (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1' || /\.localhost$/.test(location.hostname))) return;
     navigator.serviceWorker.register('sw.js').catch((err) => console.warn('離線快取註冊失敗', err));
   }
   registerServiceWorker();
