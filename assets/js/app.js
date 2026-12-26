@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-679';
+  const APP_VERSION = '20261226-681';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -9168,7 +9168,8 @@
         chanceBtn('yes'),
         chanceBtn('no'),
         watchBtn,
-        window.Pack ? el('button', { className: 'btn btn-tiny pack-btn', type: 'button', textContent: '📄 送件資料包', title: '把這家的公司資料和你寫的拜訪、通話紀錄整理成一包，一按複製，貼給 Claude 做徵授信文件', onclick: () => openPack(r) }) : '',   // 版本 679
+        creditLinkOf(r) ? el('a', { className: 'btn btn-tiny credit-link', href: creditLinkOf(r).url, target: '_blank', rel: 'noopener noreferrer', textContent: '📊 送件表', title: `開你雲端硬碟裡這家的送件表${creditLinkOf(r).name ? `（${creditLinkOf(r).name}）` : ''}` }) : '',   // 版本 681
+        window.Pack ? el('button', { className: 'btn btn-tiny pack-btn', type: 'button', textContent: '📄 送件資料包', title: '把這家的公司資料和你寫的拜訪、通話紀錄整理成一包，一按複製，貼給 Claude 做徵授信文件', onclick: () => openPack(r) }) : '',   // 版本 681
         window.Mail && !r.blocked ? el('button', { className: 'btn btn-tiny mail-btn', type: 'button', textContent: '✉️ 寄應備資料', title: '用你的 Gmail 寄應備資料清單給這家，寄過的記在紀錄裡', onclick: () => openMailDocs(r) }) : '',   // 版本 607
         editBtn,
         notTargetBtn(r),
@@ -12842,7 +12843,7 @@ export default {
   }
 
   /*
-   * 送件資料包（版本 679，assets/js/pack.js；使用者 2026/12/26「2、3做就好」「我現在會用claude做徵授信文件」）：
+   * 送件資料包（版本 681，assets/js/pack.js；使用者 2026/12/26「2、3做就好」「我現在會用claude做徵授信文件」）：
    * 詳細頁「📄 送件資料包」→ 把這家的公司資料、公開資料看到的、能不能做的條件、他自己寫的每一則拜訪與通話紀錄整理成一包文字，
    * 按一下複製，貼給他做徵授信文件的 Claude。全部在這台裝置上組（不連網、不用 AI），不存、不同步、不記進紀錄；只讀不改任何狀態。
    */
@@ -12895,6 +12896,8 @@ export default {
       logs, background: (r.timeline || []).filter((e) => !e.date && String(e.text || '').trim()).map((e) => e.text),
     };
   }
+  // 送件表連結（版本 681）：設定 credit-files（會同步；後台或自己貼的），這裡只讀出這家的
+  const creditLinkOf = (r) => { if (!window.Pack) return null; let raw = ''; try { raw = localStorage.getItem(window.Pack.LINKS_KEY) || ''; } catch (e) { raw = ''; } return window.Pack.linkOf(raw, r); };
   function openPack(r) {
     if (!window.Pack) return;
     const f = packFacts(r);
@@ -12911,6 +12914,22 @@ export default {
       text, status,
       el('div', { className: 'ask-actions' }, [cancel, copy]),
     );
+    // 送件表連結（版本 681）：做好的送件表在你的雲端硬碟，連結貼在這裡，詳細頁就多一顆「📊 送件表」；清空再存＝拿掉
+    {
+      const cur = creditLinkOf(r);
+      const linkIn = el('input', { type: 'url', className: 'pack-link', placeholder: '貼上雲端硬碟裡送件表的連結', value: cur ? cur.url : '', autocomplete: 'off' });
+      const linkSave = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '存連結' });
+      const linkNote = el('span', { className: 'muted pack-link-note', textContent: cur ? '已掛上，詳細頁有「📊 送件表」' : '' });
+      linkSave.onclick = async () => {
+        let raw = ''; try { raw = localStorage.getItem(window.Pack.LINKS_KEY) || ''; } catch (e) { raw = ''; }
+        const next = window.Pack.linkSet(raw, r, linkIn.value, '', Date.now());
+        if (next == null) { linkNote.textContent = '⚠ 只收 Google 雲端硬碟的連結（https://drive.google.com/… 或 https://docs.google.com/…）'; linkIn.focus(); return; }
+        try { await window.Store.setSetting(window.Pack.LINKS_KEY, next); } catch (err) { console.error('送件表連結存不進去', err); linkNote.textContent = `⚠ 存不進去：${err && err.message ? err.message : err}`; return; }
+        scheduleSync(); close(); openDetail(r.id);
+        toast(linkIn.value.trim() ? '送件表連結掛好了：詳細頁多一顆「📊 送件表」' : '送件表連結拿掉了');
+      };
+      box.append(el('div', { className: 'pack-link-row' }, [el('span', { className: 'muted', textContent: '📊 送件表連結' }), linkIn, linkSave]), linkNote);
+    }
     const overlay = el('div', { className: 'ask-overlay', 'aria-modal': 'true' }, [box]);
     overlay.setAttribute('role', 'dialog');
     const close = () => overlay.remove();
@@ -13569,7 +13588,7 @@ export default {
   /* 離線快取（sw.js）：https 或本機才註冊；file:// 開的不行 */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
-    if (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return;
+    if (!(location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1' || /\.localhost$/.test(location.hostname))) return;
     navigator.serviceWorker.register('sw.js').catch((err) => console.warn('離線快取註冊失敗', err));
   }
   registerServiceWorker();

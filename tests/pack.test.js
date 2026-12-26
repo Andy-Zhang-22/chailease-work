@@ -1,4 +1,4 @@
-// 送件資料包（版本 679）：把事實排成一包文字。公司與紀錄都是假的。
+// 送件資料包（版本 681）：把事實排成一包文字。公司與紀錄都是假的。
 const test = require('node:test');
 const assert = require('node:assert');
 const Pack = require('../assets/js/pack.js');
@@ -57,4 +57,22 @@ test('什麼都沒有的公司：只有基本資料、營業額沒問到、沒�
   assert.match(t, /^【送件資料包】空空有限公司\n/);
   assert.match(t, /一、基本資料（[^）]+）\n公司名稱：空空有限公司\n組織：有限公司\n\n二、營業額、額度與承作條件（[^）]+）\n年營業額：還沒問到\n\n三、我的拜訪與通話紀錄（共 0 則；來源：口述；由舊到新，原文）\n（這家還沒有紀錄）$/);
   assert.doesNotThrow(() => Pack.build(null));
+});
+
+test('送件表連結：只收 Google 雲端硬碟的 https 連結；用統編記，沒統編用名單 id；空白＝拿掉', () => {
+  const r = { id: 'a1', taxId: '30000001' }; const noTax = { id: 'b2', taxId: '' };
+  const U = 'https://docs.google.com/spreadsheets/d/FAKEFAKEFAKE/edit';
+  assert.ok(Pack.linkOk(U)); assert.ok(Pack.linkOk('https://drive.google.com/file/d/FAKEFAKE/view'));
+  ['http://docs.google.com/spreadsheets/d/x12345678', 'https://evil.example/docs.google.com/abcdefgh', 'javascript:alert(1)', 'https://docs.google.com/a b"c<d>', ''].forEach((u) => assert.ok(!Pack.linkOk(u), u));
+  assert.strictEqual(Pack.linkSet('', r, 'https://evil.example/x', '', 1), null);
+  let raw = Pack.linkSet('', r, ` ${U} `, '假想_徵信送件資料_202612.xlsx', 5);
+  assert.deepStrictEqual(JSON.parse(raw), { by: { 30000001: { url: U, name: '假想_徵信送件資料_202612.xlsx', at: 5 } } });
+  assert.deepStrictEqual(Pack.linkOf(raw, { id: 'zz', taxId: '3000-0001' }), { url: U, name: '假想_徵信送件資料_202612.xlsx', at: 5 });
+  assert.strictEqual(Pack.linkOf(raw, noTax), null);
+  raw = Pack.linkSet(raw, noTax, U, '', 6);
+  assert.ok(JSON.parse(raw).by['id:b2'] && Pack.linkOf(raw, noTax).url === U);
+  raw = Pack.linkSet(raw, r, '', '', 7);
+  assert.strictEqual(Pack.linkOf(raw, r), null); assert.ok(Pack.linkOf(raw, noTax));
+  assert.strictEqual(Pack.linkOf('{壞掉', r), null);
+  assert.strictEqual(Pack.linkOf(JSON.stringify({ by: { 30000001: { url: 'https://evil.example/x' } } }), r), null, '設定裡混進別的網址：當作沒有');
 });

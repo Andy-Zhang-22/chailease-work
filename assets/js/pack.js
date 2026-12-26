@@ -1,5 +1,5 @@
 /*
- * 送件資料包（版本 679）。使用者 2026/12/26：拜訪完回公司要做徵授信文件，他是交給 Claude 寫的——
+ * 送件資料包（版本 681）。使用者 2026/12/26：拜訪完回公司要做徵授信文件，他是交給 Claude 寫的——
  * 所以這裡不另外做一套文件，只把「這家的公司資料＋公開資料看到的＋他自己寫的每一則拜訪／通話紀錄」整理成一包文字，
  * 詳細頁按一下就複製，貼給他做徵授信的 Claude，不用自己再打一次。
  *
@@ -88,7 +88,34 @@
     return [head.join('\n'), ...secs.map(([title, lines], i) => `${NUM[i] || i + 1}、${title}\n${lines.join('\n')}`)].join('\n\n');
   }
 
-  const api = { build };
+  /*
+   * 送件表連結（版本 681；使用者 2026/12/26 對「公司詳細頁放一個連到你雲端硬碟那份 Excel 的連結」：「做4就好」）。
+   * 送件表是另外做的 Excel，放在使用者自己的雲端硬碟；這裡只記「哪一家 → 哪個連結」，存在會同步的設定 credit-files（不進 repo）：
+   *   { by: { 統編（沒統編用「id:名單 id」）: { url, name, at } } }
+   * 兩條路寫進來：後台（tools/feed-drive.mjs --credit-files，做完送件表順手掛上）、或在「📄 送件資料包」視窗最下面自己貼。
+   * 只收 Google 雲端硬碟／文件的 https 連結；其他網址一律不收（連結會變成畫面上可以點的按鈕）。
+   */
+  const LINKS_KEY = 'credit-files';
+  const LINK_RE = /^https:\/\/(drive|docs)\.google\.com\/[^\s"'<>]{8,400}$/;
+  const linkOk = (u) => LINK_RE.test(String(u || '').trim());
+  const linkKey = (r) => { const t = String((r && r.taxId) || '').replace(/\D/g, ''); return t.length === 8 ? t : r && r.id ? `id:${r.id}` : ''; };
+  const linkMap = (raw) => { try { const j = typeof raw === 'string' ? JSON.parse(raw || 'null') : raw; return j && j.by && typeof j.by === 'object' ? j.by : {}; } catch (e) { return {}; } };
+  /** 這家的送件表連結：{ url, name, at }｜null（連結格式不對的當作沒有） */
+  function linkOf(raw, r) {
+    const by = linkMap(raw); const x = by[linkKey(r)] || (r && r.id ? by[`id:${r.id}`] : null);
+    return x && linkOk(x.url) ? { url: String(x.url).trim(), name: s(x.name).slice(0, 80), at: Number(x.at) || 0 } : null;
+  }
+  /** 掛上／換掉／拿掉（url 空白＝拿掉）一家的連結，回新的設定字串；連結格式不對回 null */
+  function linkSet(raw, r, url, name, now) {
+    const k = linkKey(r); const u = String(url || '').trim();
+    if (!k || (u && !linkOk(u))) return null;
+    const by = { ...linkMap(raw) };
+    if (r && r.id && k !== `id:${r.id}`) delete by[`id:${r.id}`];
+    if (u) by[k] = { url: u, name: s(name).slice(0, 80), at: now || Date.now() }; else delete by[k];
+    return JSON.stringify({ by });
+  }
+
+  const api = { build, LINKS_KEY, linkOk, linkKey, linkOf, linkSet };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Pack = api;
 })(typeof window !== 'undefined' ? window : globalThis);

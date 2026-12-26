@@ -1,4 +1,4 @@
-// 送件資料包（版本 679）：詳細頁「📄 送件資料包」→ 公司資料＋能不能做的條件＋自己寫的每一則紀錄整理成一包文字，按一下複製。
+// 送件資料包（版本 681）：詳細頁「📄 送件資料包」→ 公司資料＋能不能做的條件＋自己寫的每一則紀錄整理成一包文字，按一下複製。
 // 公司、紀錄、規則都是假的。只讀不改：洽談狀態、下次聯絡日、紀錄則數都不動。
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
@@ -53,6 +53,19 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  await open('沒紀錄的'); await pg.click('#drawerBody .pack-btn'); await pg.waitForSelector('.pack-box .pack-text');
  const t2=await pg.inputValue('.pack-box .pack-text');
  chk(/年營業額：還沒問到/.test(t2) && /（這家還沒有紀錄）/.test(t2) && !/有紀錄的有限公司/.test(t2), '沒紀錄的公司：寫還沒問到、沒有紀錄，不會帶到別家');
+ // 送件表連結（版本 681）：在視窗最下面貼連結 → 詳細頁多一顆「📊 送件表」；不是雲端硬碟的不收；清空＝拿掉
+ chk((await pg.locator('#drawerBody .credit-link').count())===0, '還沒掛連結：詳細頁沒有「📊 送件表」');
+ await pg.fill('.pack-box .pack-link','https://evil.example/x'); await pg.click('.pack-box .pack-link-row .btn');
+ chk(/只收 Google 雲端硬碟/.test(await pg.textContent('.pack-box .pack-link-note')) && (await pg.locator('.pack-box').count())===1, '別的網址不收');
+ const U='https://docs.google.com/spreadsheets/d/FAKEFAKEFAKE/edit';
+ await pg.fill('.pack-box .pack-link',U); await pg.click('.pack-box .pack-link-row .btn'); await pg.waitForSelector('#drawerBody .credit-link');
+ const lk=await pg.evaluate(()=>{ const a=document.querySelector('#drawerBody .credit-link'); return a.getAttribute('href')+'|'+a.target+'|'+a.rel+'|'+a.textContent; });
+ chk(lk===U+'|_blank|noopener noreferrer|📊 送件表', `掛好了：詳細頁的連結開新分頁：${lk}`);
+ await open('有紀錄的'); chk((await pg.locator('#drawerBody .credit-link').count())===0, '別家沒有');
+ await open('沒紀錄的'); await pg.click('#drawerBody .pack-btn'); await pg.waitForSelector('.pack-box .pack-link');
+ chk((await pg.inputValue('.pack-box .pack-link'))===U, '再打開：連結帶在框裡');
+ await pg.fill('.pack-box .pack-link',''); await pg.click('.pack-box .pack-link-row .btn'); await pg.waitForTimeout(400);
+ chk((await pg.locator('#drawerBody .credit-link').count())===0, '清空再存：拿掉');
  const after=await pg.evaluate(async()=>JSON.stringify([(await window.Store.allStates()).map(s=>s.outcome+s.nextDate),(await window.Store.allLogs()).length]));
  chk(before===after, `只讀不改：狀態、日期、紀錄則數都沒動：${after}`);
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);

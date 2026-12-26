@@ -15,6 +15,7 @@
 #           Claude 每天晚上的排程任務自己跑（使用者 2026/12/06 要每天查新名單），不用等使用者開口
 #   brief ＝名單逐家整理的通話重點（版本 616）整份換進設定 call-brief；檔案是 [{ id: 名單 id, v, when, why, stuck, opener, boss, bw }]，只在詳細頁顯示
 #   fit   ＝「能不能做」的規則（版本 666）整份換進設定 fit-rules；規則只在使用者的同步設定，不進 repo、不印內容。檔案是 assets/js/fit.js 開頭寫的那個樣子
+#   credit＝送件表連結（版本 681）併進設定 credit-files；檔案是 [{ taxId 或 id（名單 id）, url: 使用者雲端硬碟裡那份送件表的連結, name }]，url 空白＝拿掉。詳細頁多一顆「📊 送件表」
 # 先 mode=report 空跑看家數，再 write。使用者開口才用。
 name: 名單放進使用者的資料（經雲端硬碟暫存檔）
 
@@ -28,10 +29,10 @@ on:
         type: choice
         options: [report, write]
       kind:
-        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話；deals＝補記成交日；web＝新名單上網查到在做什麼；brief＝通話重點；fit＝能不能做的規則'
+        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話；deals＝補記成交日；web＝新名單上網查到在做什麼；brief＝通話重點；fit＝能不能做的規則；credit＝送件表連結'
         required: true
         type: choice
-        options: [import, queue, phones, deals, web, brief, fit]
+        options: [import, queue, phones, deals, web, brief, fit, credit]
       file_id:
         description: '雲端硬碟暫存檔的 id'
         required: true
@@ -126,6 +127,8 @@ jobs:
               node tools/feed-drive.mjs --mode "$MODE" --call-brief list.json ;;
             fit)
               node tools/feed-drive.mjs --mode "$MODE" --fit-rules list.json ;;
+            credit)
+              node tools/feed-drive.mjs --mode "$MODE" --credit-files list.json ;;
             *) echo "不認得的 kind：$KIND"; exit 1 ;;
           esac
 
