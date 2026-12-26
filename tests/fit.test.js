@@ -150,3 +150,22 @@ test('整句的照原文引用（版本 686）：括號裡的逗號不切、括�
   assert.ok(/…」$/.test(long) && long.length <= 24 && !/、…/.test(long), `太長：${long}`);
   assert.strictEqual(Fit.read(cfg2, [{ date: '2026-10-20', text: '甲行那筆(他想借900萬，沒過)' }], '2026-10-30').ask, undefined, '比對照舊一小句一小句：括號裡同一小句有 not 的還是不算');
 });
+
+test('版本 692：範圍取中間、月營收照設定的 mul 換成一年', () => {
+  const v = (t) => Fit.amounts(t).map((a) => a.v);
+  assert.deepStrictEqual(v('營業額2000-3000萬'), [25000]);
+  assert.deepStrictEqual(v('營收0.2~0.3E'), [25000]);
+  assert.deepStrictEqual(v('營收2000萬到3000萬'), [25000]);
+  assert.deepStrictEqual(v('營收2,000-3,000萬'), [25000]);
+  assert.deepStrictEqual(v('額度1000萬、24-36期'), [10000], '期數的範圍不是金額');
+  assert.deepStrictEqual(v('10/2-3000萬'), [30000], '日期後面的不是範圍');
+  assert.deepStrictEqual(v('3000-2000萬'), [20000], '前面比後面大的不當範圍');
+  assert.deepStrictEqual(v('營收1E3'), [130000]);
+  const c = Fit.parse({ rules: [], heads: { ok: 'a', cond: 'b', no: 'c' }, read: { slots: [
+    { key: 'rev', cap: '營業額', kind: 'amount', re: '月營收', mul: 12 },
+    { key: 'rev', cap: '營業額', kind: 'amount', re: '營收', not: '月營收' }] } });
+  let n = Fit.read(c, [{ date: '2026-10-20', text: '月營收大概500萬' }], '2026-10-30');
+  assert.strictEqual(n.rev.value, 60000); assert.strictEqual(n.rev.mul, 12);
+  n = Fit.read(c, [{ date: '2026-10-20', text: '營收2000-3000萬' }], '2026-10-30');
+  assert.strictEqual(n.rev.value, 25000); assert.strictEqual(n.rev.mul, undefined);
+});

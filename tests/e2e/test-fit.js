@@ -82,6 +82,29 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  chk(!(await pg.locator('#drawerBody .fit-card .fit-read').count()), '讀不到的：沒有那一行');
  chk((await pg.locator('#drawerBody .fit-card').count())===1 && !(await pg.locator('#drawerBody input[name^="fit"], #drawerBody .fit-input').count()), '只併在原本的小卡，記錄欄沒有多格子');
 
+ // 2d) 營業額那一格自動帶紀錄寫的（版本 692）：沒自己填 → 帶紀錄的、旁邊寫哪來的；自己改 → 以改的為準；清掉自己的 → 改回紀錄的；清掉紀錄的 → 那個數字不再帶
+ const revBox=()=>pg.evaluate(()=>{ const i=document.querySelector('#drawerBody .revenue-wan'); return {v:i.value,auto:i.classList.contains('is-auto'),hint:document.querySelector('#drawerBody .revenue-hint').textContent}; });
+ const setRev=async(v)=>{ await pg.evaluate(()=>{ document.querySelector('#drawerBody details.dealing-fold').open=true; }); await pg.fill('#drawerBody .revenue-wan',v); await pg.locator('#drawerBody .revenue-wan').dispatchEvent('change'); await pg.waitForTimeout(400); };
+ const stRev=(id)=>pg.evaluate(async(i)=>{ const x=await window.Store.getState(i); return {w:x&&x.revenueWan||0,s:x&&x.revenueSkip||0}; },id);
+ await open('有往來的'); let rb=await revBox();
+ chk(rb.v==='10,000' && rb.auto && /10\/5 紀錄寫的，不對可以直接改/.test(rb.hint) && /可給額度約 1,000 仟/.test(rb.hint), `沒自己填：帶紀錄寫的營業額，旁邊寫哪一天的紀錄：${JSON.stringify(rb)}`);
+ chk(JSON.stringify(await stRev('3'))==='{"w":0,"s":0}', `自動帶的不存成自己填的：${JSON.stringify(await stRev('3'))}`);
+ await setRev('30,000'); rb=await revBox();
+ chk(rb.v==='30,000' && !rb.auto && !/紀錄寫的/.test(rb.hint) && (await stRev('3')).w===3000, `自己改：以改的為準：${JSON.stringify(rb)} ${JSON.stringify(await stRev('3'))}`);
+ await pg.evaluate(async()=>{ await window.Store.addLog({recordId:'3',date:'2026-10-07',text:'今年營業額2000-3000萬',outcome:'contacted'}); });
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800); await toAll(); await open('有往來的'); rb=await revBox();
+ chk(rb.v==='30,000' && !rb.auto, `之後紀錄寫了別的數字：自己改過的不被蓋掉：${JSON.stringify(rb)}`);
+ await setRev(''); rb=await revBox();
+ chk(rb.v==='25,000' && rb.auto && /10\/7 紀錄寫的/.test(rb.hint) && (await stRev('3')).w===0, `清掉自己填的：改回紀錄寫的（最新那一則，範圍取中間）：${JSON.stringify(rb)}`);
+ await setRev(''); rb=await revBox();
+ chk(rb.v==='' && !rb.auto && (await stRev('3')).s===25000, `清掉紀錄帶的：記下不再帶：${JSON.stringify(rb)} ${JSON.stringify(await stRev('3'))}`);
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800); await toAll(); await open('有往來的'); rb=await revBox();
+ chk(rb.v==='' && /電話上問到就記/.test(rb.hint), `重開還是空的：${JSON.stringify(rb)}`);
+ await pg.click('#drawerBody .fit-card summary'); c=await card();
+ chk(c && /額度：要問/.test(c.text) && !/營業額 25,000/.test(c.text), `清掉的數字「能不能做」也不拿來算：${c&&c.text}`);
+ await open('沒事的'); rb=await revBox();
+ chk(rb.v==='1,000' && !rb.auto && !/紀錄寫的/.test(rb.hint), `本來就自己填的：照舊：${JSON.stringify(rb)}`);
+
  // 3) 設定格式壞掉：當作沒有
  await pg.evaluate(async()=>{ await window.Store.setSetting('fit-rules','{壞掉'); });
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800); await toAll();

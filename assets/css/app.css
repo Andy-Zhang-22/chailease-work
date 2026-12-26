@@ -1001,6 +1001,8 @@ body.has-registry-bar .update-bar { bottom: 60px; }
 .leads-row input[type="number"], .leads-row input.money-input { width: 100px; }
 /* 金額框（版本 540）：打的時候加千分位；等寬數字，位數一眼看得出來 */
 input.money-input { font-variant-numeric: tabular-nums; }
+/* 版本 692：營業額是紀錄／送件表自動帶的（還不是自己填的）＝虛線框，改了就變回實線 */
+input.revenue-wan.is-auto { border-style: dashed; }
 .leads-more { justify-content: center; margin-top: 4px; }
 .leads-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .leads-count { font-size: 15px; color: var(--muted); }
