@@ -60,7 +60,7 @@ a.news-title:hover { color: var(--lx-rose, #d6197f); text-decoration: underline;
   border: 1px solid color-mix(in srgb, var(--lx-gold, #b7791f) 40%, transparent);
 }
 
-/* 相關公司（版本 681）：主題那句底下一行，兩顆按鈕直接到主力名單／名單池、只列那幾家 */
+/* 相關公司（版本 683）：主題那句底下一行，兩顆按鈕直接到主力名單／名單池、只列那幾家 */
 .news-rel { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 9px 16px 0; font-size: 13px; color: var(--lx-ink-2, #6b5a80); }
 .news-rel-h { font-weight: 700; }
 .news-rel-wait { opacity: .7; }

@@ -2370,3 +2370,22 @@ html.is-still .feel-top { display: none; }
 .drawer-panel::before { content: ""; position: absolute; z-index: -1; top: 6px; right: 18px; width: 330px; max-width: calc(100% - 36px); height: 44px; background: var(--art-strip) right top / auto 44px no-repeat; pointer-events: none; }
 .drawer-panel::after { content: ""; display: block; position: sticky; z-index: -1; bottom: 0; width: 170px; height: 155px; margin: -155px -26px 0 auto; transform: translateY(60px); background: var(--art-drawer) right bottom / 170px auto no-repeat; pointer-events: none; }
 @media print { .drawer-panel::before, .drawer-panel::after { display: none; } }
+
+/* 送件資料包（版本 682）：詳細頁按鈕開的視窗——一大格整理好的文字＋整包複製。寬螢幕放寬一點，文字不用一直捲 */
+.pack-box { max-width: min(760px, calc(100vw - 32px)); }
+.pack-box .pack-note { margin: 0 0 6px; font-size: 13px; line-height: 1.6; }
+.pack-box .pack-text { min-height: min(52vh, 520px); font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
+.pack-box .pack-link-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line, #d8cfc0); flex-wrap: wrap; }
+.pack-box .pack-link-row .pack-link { flex: 1 1 200px; width: auto; min-width: 0; padding: 6px 10px; font-size: 13px; }
+.pack-box .pack-link-row .btn { flex: 0 0 auto; }
+.pack-box .pack-link-note { font-size: 12px; }
+a.credit-link { text-decoration: none; display: inline-flex; align-items: center; }
+/* 送件表帶回來的小卡（版本 682）：能不能做下面——要確認的事、還缺的文件直接看得到，整理的重點收著 */
+.sheet-card { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--lx-line, var(--border)); border-radius: var(--lx-r, var(--radius)); background: var(--surface); line-height: 1.6; box-shadow: inset 4px 0 0 #3a6ea5, var(--lx-s1, 0 0 0 transparent); }
+.sheet-card p { margin: 2px 0; overflow-wrap: anywhere; }
+.sheet-card .sheet-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.sheet-card .sheet-v { font-weight: 700; padding: 0 8px; border-radius: 999px; background: #dbe7f5; color: #1f3d63; }
+.sheet-card .sheet-cap { font-weight: 700; }
+.sheet-card .sheet-list { margin: 2px 0 4px; padding-left: 1.6em; }
+.sheet-card .sheet-list li { margin: 1px 0; overflow-wrap: anywhere; }
+.sheet-card .sheet-facts summary { cursor: pointer; color: var(--muted, #6b6258); font-size: 13px; min-height: 28px; display: flex; align-items: center; }

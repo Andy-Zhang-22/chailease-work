@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-681';
+  const APP_VERSION = '20261226-683';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -116,7 +116,7 @@
     sort: 'regchanged',
     limit: PAGE_SIZE,
     hideBlocked: true,
-    news: null,   // 版本 681：從新聞分頁點「主力名單 N 家」進來時＝{ key, name, what, ids: Set }；只列這幾家，按 ✕ 或換分頁就清掉
+    news: null,   // 版本 683：從新聞分頁點「主力名單 N 家」進來時＝{ key, name, what, ids: Set }；只列這幾家，按 ✕ 或換分頁就清掉
     // 隱藏「中租往來」（使用者：「請幫我像隱藏禁止推廣一樣，隱藏中租往來的客戶」）：預設勾、每台記自己的（hide-dealing＝'0' 是取消）
     hideDealing: (() => { try { return localStorage.getItem('hide-dealing') !== '0'; } catch (e) { return true; } })(),
     filters: { due: '', dueFrom: '', dueTo: '', dueNone: false, source: new Set(), outcome: new Set(), city: new Set(), scale: new Set(), territory: new Set(), relation: new Set(), visit: new Set(), chance: new Set(), taxKind: new Set(), phoneKind: new Set(), regChange: new Set(), chattel: new Set(), branch: new Set(), added: new Set(), cold: new Set(), opp: new Set(), industry: '' },
@@ -3312,12 +3312,26 @@
     if (!fitNotes.done.has(id)) fitNotes.done.set(id, fitNotes.by.has(id) ? window.Fit.readOf(fitNotes.by.get(id), todayISO()) : null);
     return fitNotes.done.get(id);
   };
+  /*
+   * 送件表帶回來的結果（版本 682，assets/js/pack.js）：設定 credit-files 裡這家的那一筆——連結、文件算的營業額、要確認的事、還缺的文件、整理的重點。
+   * 卡片一次畫幾百張都會問營業額，設定字串沒變就不重解。只讀，不改名單上任何東西。
+   */
+  let sheetCache = { raw: null, by: new Map() };
+  const creditSheetOf = (r) => {
+    if (!window.Pack || !r) return null;
+    let raw = ''; try { raw = localStorage.getItem(window.Pack.LINKS_KEY) || ''; } catch (e) { raw = ''; }
+    if (!raw) return null;
+    if (sheetCache.raw !== raw) sheetCache = { raw, by: new Map() };
+    if (!sheetCache.by.has(r.id)) sheetCache.by.set(r.id, window.Pack.sheetOf(raw, r));
+    return sheetCache.by.get(r.id);
+  };
+  const creditLinkOf = (r) => { const x = creditSheetOf(r); return x && x.url ? x : null; };
   const fitOf = (r) => {
     if (!window.Fit || !window.Fit.ready() || !r) return null;
     return window.Fit.of({
       notes: fitNotesOf(r.id),
       capital: Number(String(r.capital || '').replace(/[^\d.]/g, '')) || 0,
-      revenue: Math.round((Number(r.revenueWan) || 0) * 10),
+      revenue: Math.round((Number(r.revenueWan) || 0) * 10) || ((creditSheetOf(r) || {}).rev || 0),   // 自己填的優先；沒填就用送件表帶回來的（文件算的，版本 682）；都沒有 Fit 才用紀錄寫的
       dealing: r.dealingKind === 'active',
       mine: !!r.dealWon,   // 自己成交過的（詳細頁成交日）
       text: (r.dealing && r.dealing.snippet) || '',
@@ -5452,7 +5466,7 @@
   };
   window.targetIndOf = targetIndOf;   // 測試用
   /*
-   * 新聞主題 ↔ 相關公司（版本 681；使用者 2026/12/26 問新聞怎麼跟主力名單、名單池結合，三個做法裡「我只想做2」：
+   * 新聞主題 ↔ 相關公司（版本 683；使用者 2026/12/26 問新聞怎麼跟主力名單、名單池結合，三個做法裡「我只想做2」：
    * 新聞旁邊寫「主力 N 家、名單池 M 家相關」，點了直接篩出來）。
    * 小公司幾乎不會出現在新聞標題，所以不比公司名，照主題對「查得到的事實」：稅籍主行業（財政部稅籍檔）與公開名單上的訊號。
    * 12/02 時事名單停用的教訓（用公司名、營業項目的關鍵字對主題，四分之三對錯：「明明是賣服飾的你歸類到AI去」）——
@@ -6887,7 +6901,7 @@
     // 「隱藏中租往來」對往來情形那組不算（家數照樣看得到）；自己在篩選點了「中租往來」就不藏，不然點了會是空的
     // 但下次聯絡日到了（今天或逾期、今天還沒在提醒列按完成）的照樣列（使用者：藏起來的到期了不能漏打）
     // 成交回訪（版本 475）也照樣列：成交的客戶多半就是中租往來，藏起來就看不到要回訪的
-    // 版本 681：從新聞點進來時只列跟那個主題相關的那幾家；其他篩選先不算（跟搜尋一樣），隱藏禁止推廣／中租往來照舊
+    // 版本 683：從新聞點進來時只列跟那個主題相關的那幾家；其他篩選先不算（跟搜尋一樣），隱藏禁止推廣／中租往來照舊
     if (state.news) return state.news.ids.has(r.id) && !(state.hideDealing && r.dealingKind === 'active');
     if (state.hideDealing && r.dealingKind === 'active' && skip !== 'relation' && !state.filters.relation.has('active') && !dealingDue(r) && !(r.opp || []).some((k) => k === 'referral')) return false;
     for (const key of Object.keys(FACET_VALUE)) {
@@ -7452,7 +7466,7 @@
   }
 
   /*
-   * 新聞相關公司（版本 681）。主力名單這邊：每一家用統編對稅籍行業、出進口名冊、公開名單上的動靜（pubEventsOf）、可談外幣、縣市補助、
+   * 新聞相關公司（版本 683）。主力名單這邊：每一家用統編對稅籍行業、出進口名冊、公開名單上的動靜（pubEventsOf）、可談外幣、縣市補助、
    * 工程款訴訟（用公司名對，跟卡片上的籤同一套），算出對得上哪些新聞主題。各份資料要先載好（newsRelReady）。
    */
   const newsRelReady = () => Promise.all([exclusionReady(), window.ensureSourcesLoaded ? window.ensureSourcesLoaded().catch(() => null) : null]);
@@ -9343,6 +9357,8 @@
         chanceBtn('yes'),
         chanceBtn('no'),
         watchBtn,
+        creditLinkOf(r) ? el('a', { className: 'btn btn-tiny credit-link', href: creditLinkOf(r).url, target: '_blank', rel: 'noopener noreferrer', textContent: '📊 送件表', title: `開你雲端硬碟裡這家的送件表${creditLinkOf(r).name ? `（${creditLinkOf(r).name}）` : ''}` }) : '',   // 版本 682
+        window.Pack ? el('button', { className: 'btn btn-tiny pack-btn', type: 'button', textContent: '📄 送件資料包', title: '把這家的公司資料和你寫的拜訪、通話紀錄整理成一包，一按複製，貼給 Claude 做徵授信文件', onclick: () => openPack(r) }) : '',   // 版本 682
         window.Mail && !r.blocked ? el('button', { className: 'btn btn-tiny mail-btn', type: 'button', textContent: '✉️ 寄應備資料', title: '用你的 Gmail 寄應備資料清單給這家，寄過的記在紀錄裡', onclick: () => openMailDocs(r) }) : '',   // 版本 607
         editBtn,
         notTargetBtn(r),
@@ -9532,6 +9548,29 @@
         fit.lines.forEach(([cap, text]) => box.append(el('p', {}, [el('span', { className: 'fit-cap', textContent: cap }), document.createTextNode(text)])));
         if (fit.ask.length) box.append(el('p', { className: 'fit-ask' }, [el('span', { className: 'fit-cap', textContent: '拜訪要問：' }), document.createTextNode(fit.ask.join('、'))]));
         if (fit.foot) box.append(el('p', { className: 'muted fit-foot', textContent: fit.foot }));
+        body.append(box);
+      }
+    }
+    // 送件表帶回來的（版本 682）：要跟客戶確認的事、還缺的文件直接看得到（拜訪前打開就看到）；整理的重點收著，點了才展開
+    {
+      const sh = creditSheetOf(r);
+      if (sh && (sh.ask || sh.docs || sh.facts || sh.rev)) {
+        const box = el('div', { className: 'sheet-card' });
+        const d = new Date(sh.at);
+        box.append(el('p', { className: 'sheet-head' }, [
+          el('span', { className: 'sheet-v', textContent: '📊 送件表' }),
+          el('span', { className: 'muted', textContent: `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} 整理${sh.ask ? `・要確認 ${sh.ask.length} 件` : ''}${sh.docs ? `・還缺 ${sh.docs.length} 份文件` : ''}` }),
+        ]));
+        const listOf = (cap, items) => { if (!items) return; box.append(el('p', { className: 'sheet-cap', textContent: cap }), el('ol', { className: 'sheet-list' }, items.map((t) => el('li', { textContent: t })))); };
+        listOf('要跟客戶確認：', sh.ask);
+        if (sh.docs) box.append(el('p', {}, [el('span', { className: 'sheet-cap', textContent: '還缺的文件：' }), document.createTextNode(sh.docs.join('、'))]));
+        if (sh.facts || sh.rev) {
+          const det = el('details', { className: 'sheet-facts', open: foldOpen('sheet-facts-open') }, [el('summary', { textContent: '送件表整理的重點' })]);
+          det.addEventListener('toggle', () => foldSave('sheet-facts-open', det.open));
+          if (sh.rev) det.append(el('p', {}, [el('span', { className: 'sheet-cap', textContent: '年營業額：' }), document.createTextNode(`${sh.rev.toLocaleString('en-US')} 仟${sh.revNote ? `（${sh.revNote}）` : ''}${r.revenueWan ? '；你自己填的營業額優先' : '，「能不能做」的額度用這個數字算'}`)]));
+          (sh.facts || []).forEach(([cap, text]) => det.append(el('p', {}, [el('span', { className: 'sheet-cap', textContent: cap ? `${cap}：` : '' }), document.createTextNode(text)])));
+          box.append(det);
+        }
         body.append(box);
       }
     }
@@ -13016,6 +13055,107 @@ export default {
   }
 
   /*
+   * 送件資料包（版本 682，assets/js/pack.js；使用者 2026/12/26「2、3做就好」「我現在會用claude做徵授信文件」）：
+   * 詳細頁「📄 送件資料包」→ 把這家的公司資料、公開資料看到的、能不能做的條件、他自己寫的每一則拜訪與通話紀錄整理成一包文字，
+   * 按一下複製，貼給他做徵授信文件的 Claude。全部在這台裝置上組（不連網、不用 AI），不存、不同步、不記進紀錄；只讀不改任何狀態。
+   */
+  function packFacts(r) {
+    const tax = taxOnly(r.taxId);
+    const ym = (x) => { const m = String(x || '').match(/^(\d{4})\D(\d{1,2})/); return m ? `${m[1]}/${m[2].padStart(2, '0')}` : ''; };
+    const pub = [];
+    if (r.newAward) {
+      const a = r.newAward;
+      [a, ...(a.recent || [])].slice(0, 4).forEach((x, i) => { const t = `政府標案得標 ${awardDateLabel(x)}：${[x.agency, x.tender ? `「${x.tender}」` : ''].filter(Boolean).join('')}${x.amount ? `，決標 ${wanLabel(x.amount)}` : ''}${!i && a.awards > 1 ? `（近期共 ${a.awards} 件）` : ''}`; if (!pub.includes(t)) pub.push(t); });
+    }
+    try { const y = tax.length === 8 && window.Pcc && window.Pcc.yearlyOf && window.PccYearly ? window.PccYearly.lines(window.Pcc.yearlyOf(tax)) : null; if (y && y.main) pub.push(`${y.main.replace(/^📊\s*/, '')}${y.note ? `（${y.note}）` : ''}`); } catch (e) { /* 得標金額還沒載好 */ }
+    (r.chattel || []).slice(0, 8).forEach((c) => pub.push(`動產擔保：${window.Chattel.lenderShort(c.lender.name)}，${ym(c.startUse || c.start || c.approved) || '日期不明'} 起，金額 ${chattelMoney(c.amount)}${c.end ? `，${ym(c.end) || c.end} 到期` : ''}`));
+    if ((r.chattel || []).length > 8) pub.push(`動產擔保另有 ${(r.chattel || []).length - 8} 件`);
+    (r.regChanges || []).slice(0, 4).forEach((c) => {
+      const what = Object.entries(c.changes || {}).map(([key, ch]) => `${(REGISTRY_FIELDS.find(([k]) => k === key) || [, key])[1]} ${ch.from || '（空）'} → ${ch.to}`).join('；');
+      pub.push(`商工登記變更 ${c.date || ''}：${(c.kinds || []).map((k) => REG_KIND_LABEL[k]).join('、')}${what ? `（${what}）` : ''}`);
+    });
+    if (window.Lawsuit) window.Lawsuit.linesOf(r.company, 4).forEach((t) => pub.push(String(t).replace(/^⚖\s*/, '訴訟：')));
+    pubEventsOf(tax).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 8).forEach((e) => pub.push(`${String(e.date).replace(/-/g, '/')} ${e.label}`));
+    if (regClosed(r)) pub.push(`商工登記的登記現況：${r.regStatus}`);
+    const fit = fitOf(r);
+    const notes = window.Fit && window.Fit.ready() ? fitNotesOf(r.id) : null;
+    const have = new Set(((fit && fit.read) || []).map((x) => x[0]));
+    const missing = window.Fit && window.Fit.slotCaps ? window.Fit.slotCaps().filter((c) => !have.has(c)) : [];
+    const revOwn = Math.round((Number(r.revenueWan) || 0) * 10);
+    const revNote = notes && notes.rev && notes.rev.value > 0 ? notes.rev.value : 0;
+    const sheet = creditSheetOf(r) || {}; const revSheet = sheet.rev || 0;
+    const reg = window.Normalize.parseAddress(r.addressRegistered);
+    const b = window.Rules && window.Rules.branchOf ? window.Rules.branchOf(reg.city, reg.district) : null;
+    const bundle = notesBundle(r);
+    const logs = bundle.logs.filter((l) => String(l.text || '').trim()).map((l) => ({
+      date: l.date, kind: isErrandLog(l) ? 'errand' : isVisitLog(l) || l.kind === 'visit' ? 'visit' : isNoteLog(l) ? 'note' : 'call',
+      who: isNoteLog(l) ? '' : whoLine(l).replace(/^📞\s*/, ''), text: l.text, company: l.company || '',
+    })).concat((r.timeline || []).filter((e) => e.date && String(e.text || '').trim()).map((e) => ({ date: e.date, kind: e.kind === 'visit' ? 'visit' : 'old', who: '', text: e.text, company: '' })));
+    const rel = ['internal', 'peer', 'bank'].filter((k) => r.relations && r.relations[k] && r.relations[k].length)
+      .map((k) => [window.Normalize.RELATION_LABEL[k], r.relations[k].map((x) => x.name).join('、'), [...new Set(r.relations[k].map((x) => x.snippet))].slice(0, 2).join('／')]);
+    const ch = channelOf(r);
+    return {
+      today: todayISO(), company: r.company, taxId: r.taxId, owner: r.owner, keyman: r.keyman, founded: r.founded,
+      capital: r.capital ? kComma(r.capital) : '', capitalPaid: r.capitalPaid ? kComma(r.capitalPaid) : '', scale: capitalScale(r), industry: r.industry,
+      what: r.web && r.web.what ? webCheckClean(r.web).what : '',
+      addressRegistered: r.addressRegistered, addressActual: r.addressActual, branch: b && b.label ? b.label : '',
+      group: groupMembers(r).map((m) => m.company),
+      flags: [r.builder ? '營造牌：登記有綜合營造業' : '', r.foreignCorps && r.foreignCorps.length ? `境外法人股東：${r.foreignCorps.join('、')}` : '',
+        r.parentHint ? `母公司：${parentHintLabel(r.parentHint)}${r.parentHint.name ? `（${r.parentHint.name}）` : ''}` : ''].filter(Boolean),
+      revenue: revOwn || revSheet || revNote, revenueFrom: revOwn ? '口述，我填的' : revSheet ? `文件，送件表${sheet.revNote ? `：${sheet.revNote}` : ''}` : revNote ? '口述，紀錄裡寫的' : '',
+      pub, risks: r.risk || [], fit, missing,
+      dealing: { label: window.Normalize.DEALING_LABEL[r.dealingKind], snippet: r.dealing && r.dealing.snippet },
+      relations: rel, channel: ch ? CHANNEL_LABEL[ch] : '', dealWon: r.dealWon || '',
+      logs, background: (r.timeline || []).filter((e) => !e.date && String(e.text || '').trim()).map((e) => e.text),
+    };
+  }
+  function openPack(r) {
+    if (!window.Pack) return;
+    const f = packFacts(r);
+    const n = f.logs.length; const v = f.logs.filter((l) => l.kind === 'visit').length;
+    const box = el('div', { className: 'ask-box mail-box pack-box' });
+    const text = el('textarea', { className: 'pack-text', rows: 18, spellcheck: false });
+    text.value = window.Pack.build(f);
+    const status = el('p', { className: 'muted mail-status' });
+    const cancel = el('button', { className: 'btn', type: 'button', textContent: '關掉' });
+    const copy = el('button', { className: 'btn btn-primary', type: 'button', textContent: '📋 整包複製' });
+    box.append(
+      el('h3', { textContent: `📄「${shortCo(r.company)}」的送件資料包` }),
+      el('p', { className: 'muted pack-note', textContent: `公司資料、公開資料、能不能做的條件，加上你寫的 ${n} 則紀錄${v ? `（拜訪 ${v} 則）` : ''}，整理成一包，每段標了是公開資料、口述還是系統推算。按「整包複製」，到 Claude 說「做徵授信」時一起貼上；要補一句可以直接在下面改。只在這台裝置上組，不會存、不會傳出去。` }),
+      text, status,
+      el('div', { className: 'ask-actions' }, [cancel, copy]),
+    );
+    // 送件表連結（版本 682）：做好的送件表在你的雲端硬碟，連結貼在這裡，詳細頁就多一顆「📊 送件表」；清空再存＝拿掉
+    {
+      const cur = creditLinkOf(r);
+      const linkIn = el('input', { type: 'url', className: 'pack-link', placeholder: '貼上雲端硬碟裡送件表的連結', value: cur ? cur.url : '', autocomplete: 'off' });
+      const linkSave = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '存連結' });
+      const linkNote = el('span', { className: 'muted pack-link-note', textContent: cur ? '已掛上，詳細頁有「📊 送件表」' : '' });
+      linkSave.onclick = async () => {
+        let raw = ''; try { raw = localStorage.getItem(window.Pack.LINKS_KEY) || ''; } catch (e) { raw = ''; }
+        const next = window.Pack.linkSet(raw, r, linkIn.value, '', Date.now());
+        if (next == null) { linkNote.textContent = '⚠ 只收 Google 雲端硬碟的連結（https://drive.google.com/… 或 https://docs.google.com/…）'; linkIn.focus(); return; }
+        try { await window.Store.setSetting(window.Pack.LINKS_KEY, next); } catch (err) { console.error('送件表連結存不進去', err); linkNote.textContent = `⚠ 存不進去：${err && err.message ? err.message : err}`; return; }
+        scheduleSync(); close(); openDetail(r.id);
+        toast(linkIn.value.trim() ? '送件表連結掛好了：詳細頁多一顆「📊 送件表」' : '送件表連結拿掉了');
+      };
+      box.append(el('div', { className: 'pack-link-row' }, [el('span', { className: 'muted', textContent: '📊 送件表連結' }), linkIn, linkSave]), linkNote);
+    }
+    const overlay = el('div', { className: 'ask-overlay', 'aria-modal': 'true' }, [box]);
+    overlay.setAttribute('role', 'dialog');
+    const close = () => overlay.remove();
+    cancel.onclick = close;
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    copy.onclick = async () => {
+      const ok = await copyText(text.value);
+      status.textContent = ok ? `✓ 複製好了（${text.value.length.toLocaleString('en-US')} 個字），到 Claude 貼上就可以` : '⚠ 這個瀏覽器不讓網頁複製：點一下上面的文字、全選後自己複製';
+      if (ok) toast('送件資料包複製好了'); else { text.focus(); text.select(); }
+    };
+    document.body.append(overlay);
+    copy.focus();
+  }
+
+  /*
    * 用 Gmail 寄應備資料清單（版本 607；使用者 2026/12/22「其他做」）：詳細頁「✉️ 寄應備資料」→ 填收件信箱、看一下信（範本帶好公司名）→ 用自己的 Gmail 寄出，
    * 寄完在這家記一筆備註（不算通數、不改狀態）。範本可以改、存成自己的（會同步）；每家寄過的信箱記著，下次自動帶。
    */
@@ -14131,7 +14271,7 @@ export default {
   function switchTab(tab, opts) {
     if (tab === 'sources') { let last = ''; try { last = localStorage.getItem('sources-last') || ''; } catch (e) { last = ''; } tab = SHOWN_SOURCE_TABS.includes(last) ? last : 'mix'; }
     if (!(tab === 'all' || tab === 'cal' || tab === 'news' || tab === 'rules' || SOURCE_TABS.includes(tab))) return;
-    // 版本 681：從新聞點進來的「只看相關公司」換分頁就清掉（不留一個看不到的篩選），只有從新聞點過來那一下留著
+    // 版本 683：從新聞點進來的「只看相關公司」換分頁就清掉（不留一個看不到的篩選），只有從新聞點過來那一下留著
     if (!(opts && opts.keepNews)) { state.news = null; if (window.Mix && window.Mix.clearNews) window.Mix.clearNews(); }
     state.tab = tab;
     state.limit = PAGE_SIZE;
