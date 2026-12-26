@@ -33,7 +33,7 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
  // 環境光、冷天圍巾
  const env=await pg.evaluate(()=>{ const a=document.querySelector('.cine-amb'); const m=document.querySelector('#mascot'); return { amb:!!a, pe:a?getComputedStyle(a).pointerEvents:'', bg:a?getComputedStyle(a).backgroundImage:'', anim:a?getComputedStyle(a).animationName:'', temp:document.documentElement.dataset.temp||'', scarf:m&&m.querySelector('.mascot-fig')?getComputedStyle(m.querySelector('.mascot-fig'),'::after').backgroundImage:'' }; });
  chk(env.amb && env.pe==='none' && /radial-gradient/.test(env.bg) && env.anim==='none', `環境光是一層不擋點擊、不會動的光：${JSON.stringify({...env,bg:env.bg.slice(0,60),scarf:env.scarf.slice(0,30)})}`);
- chk(env.temp==='cold' && !/url|svg/.test(env.scarf), `版本 679：12 度吉祥物也不圍圍巾（不跟著天氣變）：${env.temp} ${env.scarf.slice(0,20)}`);
+ chk(env.temp==='cold' && !/url|svg/.test(env.scarf), `版本 680：12 度吉祥物也不圍圍巾（不跟著天氣變）：${env.temp} ${env.scarf.slice(0,20)}`);
  // 去背的站姿玩偶：圍巾要落在脖子（頭最寬那排下面最窄的地方），不是腳下
  const wear=await pg.evaluate(async()=>{ const c=document.createElement('canvas'); c.width=40; c.height=100; const g=c.getContext('2d'); g.fillStyle='#e08a3c';
    g.beginPath(); g.arc(20,18,16,0,Math.PI*2); g.fill(); g.fillRect(15,30,10,10); g.fillRect(6,40,28,50);

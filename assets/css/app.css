@@ -1910,7 +1910,7 @@ html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cub
 .wx-flash { inset: 0; background: #fffbe6; opacity: 0; animation: wx-flash 9s linear infinite; }
 @keyframes wx-flash { 0%, 91%, 93.5%, 100% { opacity: 0; } 92%, 94% { opacity: .55; } }
 /* 吉祥物撐傘 */
-/* 版本 679：吉祥物不跟著天氣變（傘、圍巾、草帽都拿掉），就是他放的照片 */
+/* 版本 680：吉祥物不跟著天氣變（傘、圍巾、草帽都拿掉），就是他放的照片 */
 .no-motion .wx i { animation: none !important; }
 .no-motion .wx-drop { opacity: .7; transform: translate3d(-8px, 30px, 0) rotate(14deg); }
 @media (prefers-reduced-motion: reduce) { .wx i { animation: none !important; } .wx-drop { transform: translate3d(-8px, 30px, 0) rotate(14deg); } .wx-flash { display: none; } }
@@ -2084,7 +2084,7 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 :root[data-sky="night"] { --amb: rgba(70, 50, 170, .2); }
 :root[data-weather="rain"], :root[data-weather="storm"] { --amb: rgba(70, 100, 160, .18); }
 :root[data-golden] { --amb: rgba(255, 210, 60, .2); }
-/* 吉祥物：老闆接的戴墨鏡（版本 679：冷天圍巾、熱天草帽、下雨的傘都拿掉了） */
+/* 吉祥物：老闆接的戴墨鏡（版本 680：冷天圍巾、熱天草帽、下雨的傘都拿掉了） */
 .mascot .cine-shades { position: absolute; z-index: 2; left: var(--eye-x, 50%); top: var(--eye-y, 40%); width: var(--eye-w, 70%); height: auto; margin: 0; aspect-ratio: 64 / 22; translate: -50% -50%; background: var(--cine-shades) center / contain no-repeat; pointer-events: none; animation: cine-shades .5s cubic-bezier(.3, 1.4, .4, 1) both; }
 /* 行事曆：庶務是文件夾、留名片是名片（字留著給複製、讀螢幕用，畫面換成小圖） */
 .cal-ico.is-folder, .cal-ico.is-card { display: inline-block; width: 16px; height: 13px; vertical-align: -1px; font-size: 0; color: transparent; overflow: hidden; background: var(--cine-folder) center / contain no-repeat; animation: cine-pop .45s cubic-bezier(.2, 1.6, .3, 1) both; }

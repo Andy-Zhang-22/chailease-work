@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-679';
+  const APP_VERSION = '20261226-680';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -927,7 +927,7 @@
     // 白邊：從外面連進來的白色
     for (let k = 0; k < q.length; k++) nb(q[k], (j) => { if (!tag[j] && white(j)) { tag[j] = RING; q.push(j); } });
     /*
-     * 版本 679（使用者 2026/12/26 換了新的吉祥物：「再幫我修正一下吉祥物的去背」「我沒有修的很完美」）：
+     * 版本 680（使用者 2026/12/26 換了新的吉祥物：「再幫我修正一下吉祥物的去背」「我沒有修的很完美」）：
      * 他那張圈進一圈舞台的深藍背景，以前完全沒清——以前拿「緊貼白邊的那一排」當背景色，但那一排是白邊跟背景混出來的過渡色，
      * 對不出一個主要的顏色就整張放棄；背景偏藍（不是灰的）也會被跳過。現在：
      *   1. 背景色看白邊往內第 2～4 排（不含混色的那一排）；深色就清，不管偏不偏藍。
@@ -994,7 +994,7 @@
     const fr = [];
     for (let i = 0; i < N; i++) if (!tag[i] && off(i) < T * 1.5) { let edge = false; nb(i, (j) => { if (tag[j] === BG) edge = true; }); if (edge) fr.push(i); }
     for (const i of fr) tag[i] = BG;
-    // 版本 679：玩偶跟背景交界那一排是兩邊混出來的暗色（手、腿外面一圈黑點）。比較像背景（混了一半以上）的那一排也削掉
+    // 版本 680：玩偶跟背景交界那一排是兩邊混出來的暗色（手、腿外面一圈黑點）。比較像背景（混了一半以上）的那一排也削掉
     const rim = [];
     for (let i = 0; i < N; i++) {
       if (tag[i] || p[i * 4 + 3] < 24) continue;
@@ -1113,7 +1113,7 @@
   }
   window.renderMascot = renderMascot;   // 測試用
   // 接到老闆時那副墨鏡的位置：從去背照片的輪廓找頭頂與脖子，眼睛在中間，算一次記著。
-  // 版本 679（使用者 2026/12/26「以後吉祥物不需要跟著天氣有任何變化」）：冷天圍巾、熱天草帽、下雨的傘都拿掉，這裡只剩墨鏡在用
+  // 版本 680（使用者 2026/12/26「以後吉祥物不需要跟著天氣有任何變化」）：冷天圍巾、熱天草帽、下雨的傘都拿掉，這裡只剩墨鏡在用
   const wearCache = new Map();
   function mascotWear(img, mode) {
     if (mode !== 'cut') return { neckY: 80, neckX: 50, neckW: 72, headY: 2, headX: 50, headW: 96, eyeY: 42, eyeX: 50, eyeW: 62, umbW: 95 };
@@ -1574,7 +1574,7 @@
     const done = (data, msg) => {
       registryPref('mascot-photo', data);
       renderMascot(); scheduleSync(); closeOverlays();
-      // 版本 679（使用者 2026/12/26「我吉祥物有換」「跳島那個沒跟著改」）：換了照片，本月跳島上那一隻也當下重畫（以前要等下一次整頁重畫才換）
+      // 版本 680（使用者 2026/12/26「我吉祥物有換」「跳島那個沒跟著改」）：換了照片，本月跳島上那一隻也當下重畫（以前要等下一次整頁重畫才換）
       try { renderVisitGoal(); } catch (e) { console.error('跳島地圖', e); }
       toast(msg);
     };
