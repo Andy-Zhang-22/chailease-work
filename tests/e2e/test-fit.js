@@ -76,7 +76,7 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  chk(JSON.stringify(await badges('沒事的'))==='[]', '沒寫紀錄的：不標');
  await open('有往來的'); await pg.click('#drawerBody .fit-card summary'); c=await card();
  const rd=await pg.evaluate(()=>{ const p=document.querySelector('#drawerBody .fit-card .fit-read'); return p?p.textContent:''; });
- chk(rd==='紀錄寫的：要 8,000 仟・營業額 10,000 仟・用在 拿來買料（10/5 的紀錄）' , `小卡多一行紀錄寫的：${rd}`);
+ chk(rd==='紀錄寫的：要 8,000 仟・營業額 10,000 仟・用在「拿來買料」（10/5 的紀錄）' , `小卡多一行紀錄寫的：${rd}`);
  chk(c && /fit-cond/.test(c.cls) && /擔保：要 8,000，只有 5,000（紀錄寫的）/.test(c.text) && /額度：10,000 → 5,000/.test(c.text), `照紀錄寫的營業額算額度、給結論：${c&&c.text}`);
  await open('沒事的'); await pg.click('#drawerBody .fit-card summary');
  chk(!(await pg.locator('#drawerBody .fit-card .fit-read').count()), '讀不到的：沒有那一行');

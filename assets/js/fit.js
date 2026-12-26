@@ -19,7 +19,7 @@
  *     slots: [ { key, cap, kind: 'amount'｜'text'｜'flag', re: 找這句的正規式, not: 同一句有這個就不算, side: 'after'（預設，金額在關鍵字後面）｜'any', gap: 金額離關鍵字最多幾個字, max: 顯示幾個字 } ],
  *     rules: [ 跟上面 rules 同一個樣子 ] }
  * 怎麼讀：紀錄從新到舊、一句一句看（逗號、句號、換行切開），同一個 key 取最新那一則第一句對得上的；對不上就沒有，不猜。
- *   amount＝那一句裡關鍵字旁邊的金額（萬、千萬、億、E 都換成仟元；外幣不算）；text＝把那一句照抄（截短）；flag＝只記有這回事。
+ *   amount＝那一句裡關鍵字旁邊的金額（萬、千萬、億、E 都換成仟元；外幣不算）；text＝把那一整句照原文引用（版本 686：括號裡的逗號不切、太長在頓號邊收尾加「…」、括號補成對，顯示時加「」）；flag＝只記有這回事。
  *   key 叫 rev 的是紀錄寫的營業額：自己沒填營業額時拿它來算額度。key 叫 ask 的是客戶開口要的金額。
  * 條件多三種：note／noteNot（紀錄有／沒有讀到這個 key，可以給陣列）、askOver（true＝開口的金額超過營業額 × ratio；false＝沒超過；兩個數字缺一個就都不成立）。
  * 字裡多 {ask}（開口的金額）、{revsrc}（營業額是紀錄寫的就是「（紀錄寫的）」）、{note:key}（那一句）。結果多 read: [[cap, 字, 紀錄日期]]。
@@ -55,12 +55,45 @@
     }
     return out;
   }
-  const clauses = (text) => String(text || '').split(/[，,。；;！!？?\n\r]+|\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
-  function slotHit(slot, clause) {
+  const SPLIT_RE = /[，,。；;！!？?\n\r]+|\s+\/\s+/;
+  const OPEN = { '(': ')', '（': '）', '「': '」', '『': '』', '【': '】' };
+  const CLOSE = new Set(Object.values(OPEN));
+  /**
+   * 切成一句一句：[{ c: 用來比對的那一小句, say: 顯示用的整句 }]。
+   * 比對照舊用逗號、句號切開的小句；顯示用「括號裡的逗號不切」的整句（版本 686：原本拿小句去顯示，括號只剩一半、話也斷在半句）。
+   * 括號一直沒收（寫的人漏打）時，到換行就當它收了。
+   */
+  function clauses(text) {
+    const t = String(text || ''); const segs = []; let depth = 0; let from = 0;
+    for (let i = 0; i < t.length; i += 1) {
+      const ch = t[i];
+      if (OPEN[ch]) depth += 1;
+      else if (CLOSE.has(ch)) depth = Math.max(0, depth - 1);
+      const nl = ch === '\n' || ch === '\r';
+      if (nl || (depth === 0 && /[，,。；;！!？?]/.test(ch)) || (depth === 0 && ch === '/' && /\s/.test(t[i - 1] || '') && /\s/.test(t[i + 1] || ''))) { segs.push(t.slice(from, i)); from = i + 1; if (nl) depth = 0; }
+    }
+    segs.push(t.slice(from));
+    const out = [];
+    segs.forEach((seg) => { const say = seg.trim(); if (!say) return; seg.split(SPLIT_RE).map((x) => x.trim()).filter(Boolean).forEach((c) => out.push({ c, say })); });
+    return out;
+  }
+  /** 顯示用：拿掉開頭的條列編號與轉折詞；太長就在頓號、括號邊收尾加「…」；括號補成對 */
+  function tidy(say, max) {
+    let t = String(say || '').replace(/\s+/g, ' ').trim().replace(/^\d{1,2}[.、]\s*(?=\D|\d{3})/, '').replace(/^(但是|可是|不過|而且|然後|另外|但|且)\s*/, '');
+    if (t.length > max) {
+      let k = max;
+      for (let i = max; i > max * 0.6; i -= 1) { if (/[、，,(（]/.test(t[i])) { k = i; break; } }
+      t = `${t.slice(0, k).replace(/[、，,(（\s]+$/, '')}…`;
+    }
+    const stack = [];
+    for (const ch of t) { if (OPEN[ch]) stack.push(OPEN[ch]); else if (CLOSE.has(ch)) { if (stack[stack.length - 1] === ch) stack.pop(); } }
+    return t + stack.reverse().join('');
+  }
+  function slotHit(slot, clause, say) {
     if (slot.not && slot.not.test(clause)) return null;
     const m = slot.re.exec(clause);
     if (!m) return null;
-    if (slot.kind !== 'amount') return { text: cut(clause, slot.max) };
+    if (slot.kind !== 'amount') return { text: tidy(say || clause, slot.max) };
     const from = m.index; const to = m.index + m[0].length;
     let best = null;
     amounts(clause).forEach((a) => {
@@ -68,7 +101,7 @@
       if (d < 0 || d > slot.gap) return;
       if (!best || d < best.d) best = { d, v: a.v };
     });
-    return best ? { value: best.v, text: cut(clause, slot.max) } : null;
+    return best ? { value: best.v, text: tidy(say || clause, slot.max) } : null;
   }
   /**
    * @param cfg parse() 的結果
@@ -89,7 +122,7 @@
       const cs = clauses(l.text);
       cfg.read.slots.forEach((slot) => {
         if (out[slot.key]) return;
-        for (const c of cs) { const h = slotHit(slot, c); if (h) { out[slot.key] = { ...h, date: l.date, cap: slot.cap, kind: slot.kind }; break; } }
+        for (const { c, say } of cs) { const h = slotHit(slot, c, say); if (h) { out[slot.key] = { ...h, date: l.date, cap: slot.cap, kind: slot.kind }; break; } }
       });
     }
     return out;
@@ -134,7 +167,7 @@
       const re = reOf(x.re); const key = cut(x.key, 20);
       if (!re || !key) return null;
       if (x.not && !reOf(x.not)) return null;
-      return { key, cap: cut(x.cap, 12), kind: x.kind === 'amount' || x.kind === 'flag' ? x.kind : 'text', re, not: x.not ? reOf(x.not) : null, side: x.side === 'any' ? 'any' : 'after', gap: Math.min(num(x.gap) || 12, 40), max: Math.min(num(x.max) || 28, 80) };
+      return { key, cap: cut(x.cap, 12), kind: x.kind === 'amount' || x.kind === 'flag' ? x.kind : 'text', re, not: x.not ? reOf(x.not) : null, side: x.side === 'any' ? 'any' : 'after', gap: Math.min(num(x.gap) || 12, 40), max: Math.min(num(x.max) || 44, 80) };
     }).filter(Boolean);
     return {
       ratio: num(j.ratio), creditCap: num(j.creditCap), heads, foot: cut(j.foot, 80),
@@ -190,7 +223,8 @@
         const n = notes[s.key];
         if (!n || s.kind === 'flag' || !s.cap || seen.has(s.key)) return;
         seen.add(s.key);
-        const text = s.kind === 'amount' ? `${fmtK(n.value)} 仟` : n.text;
+        // 整句的照原文引用（版本 686；使用者看到「用在 但用途還沒明確(推敲是…」：「看不懂」）——標題是名詞、後面是他自己寫的那句，不硬接成一句話
+        const text = s.kind === 'amount' ? `${fmtK(n.value)} 仟` : `「${n.text}」`;
         if (s.kind !== 'amount' && out.read.some((x) => x[1] === text)) return;
         out.read.push([s.cap, text, n.date || '']);
       });
