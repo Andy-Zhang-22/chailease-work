@@ -2390,4 +2390,10 @@ a.credit-link { text-decoration: none; display: inline-flex; align-items: center
 .sheet-card .sheet-cap { font-weight: 700; }
 .sheet-card .sheet-list { margin: 2px 0 4px; padding-left: 1.6em; }
 .sheet-card .sheet-list li { margin: 1px 0; overflow-wrap: anywhere; }
-.sheet-card .sheet-facts summary { cursor: pointer; color: var(--muted, #6b6258); font-size: 13px; min-height: 28px; display: flex; align-items: center; }
+.sheet-card .sheet-facts-cap { color: var(--muted, #6b6258); font-size: 13px; margin-top: 6px; }
+.sheet-card > summary { cursor: pointer; list-style: none; min-height: 32px; }
+.sheet-card > summary > .muted { flex: 1 1 10em; min-width: 0; }
+.sheet-card > summary::-webkit-details-marker { display: none; }
+.sheet-card > summary::after { content: '▾'; margin-left: auto; color: var(--muted, #6b6258); }
+.sheet-card[open] > summary::after { content: '▴'; }
+.sheet-card[open] > summary { margin-bottom: 4px; }

@@ -9455,9 +9455,10 @@
     {
       const sh = creditSheetOf(r);
       if (sh && (sh.ask || sh.docs || sh.facts || sh.rev)) {
-        const box = el('div', { className: 'sheet-card' });
+        // 版本 684（使用者：「送件表那個有幫我預設整個收起來」「不要只收一半」）：整張預設收成一行，點了才全部展開；每次打開詳細頁都是收著的
+        const box = el('details', { className: 'sheet-card' });
         const d = new Date(sh.at);
-        box.append(el('p', { className: 'sheet-head' }, [
+        box.append(el('summary', { className: 'sheet-head' }, [
           // 版本 684：使用者在 Mac 點這顆藍色的「送件表」（「送件表沒辦法點連結」）——它長得像按鈕卻不是連結。有掛連結就讓它直接開
           creditLinkOf(r)
             ? el('a', { className: 'sheet-v sheet-open', href: creditLinkOf(r).url, target: '_blank', rel: 'noopener', textContent: '📊 送件表 ↗', title: '開你雲端硬碟裡這家的送件表' })
@@ -9468,8 +9469,7 @@
         listOf('要跟客戶確認：', sh.ask);
         if (sh.docs) box.append(el('p', {}, [el('span', { className: 'sheet-cap', textContent: '還缺的文件：' }), document.createTextNode(sh.docs.join('、'))]));
         if (sh.facts || sh.rev) {
-          const det = el('details', { className: 'sheet-facts', open: foldOpen('sheet-facts-open') }, [el('summary', { textContent: '送件表整理的重點' })]);
-          det.addEventListener('toggle', () => foldSave('sheet-facts-open', det.open));
+          const det = el('div', { className: 'sheet-facts' }, [el('p', { className: 'sheet-facts-cap', textContent: '送件表整理的重點' })]);
           if (sh.rev) det.append(el('p', {}, [el('span', { className: 'sheet-cap', textContent: '年營業額：' }), document.createTextNode(`${sh.rev.toLocaleString('en-US')} 仟${sh.revNote ? `（${sh.revNote}）` : ''}${r.revenueWan ? '；你自己填的營業額優先' : '，「能不能做」的額度用這個數字算'}`)]));
           (sh.facts || []).forEach(([cap, text]) => det.append(el('p', {}, [el('span', { className: 'sheet-cap', textContent: cap ? `${cap}：` : '' }), document.createTextNode(text)])));
           box.append(det);

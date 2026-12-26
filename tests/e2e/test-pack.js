@@ -70,11 +70,12 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  // 送件表帶回來的結果（版本 682）：後台寫進設定 → 詳細頁小卡（要確認的事、還缺的文件直接看得到，重點收著）；文件算的營業額給能不能做算額度
  await pg.evaluate(async(u)=>{ const P=window.Pack; await window.Store.setSetting(P.LINKS_KEY,P.sheetSet('',{id:'2',taxId:'30000002'},{url:u,rev:3000,revNote:'2025 年 401',ask:['銀行額度用到幾成','<b>保證人</b>是誰'],docs:['聯徵','期中報表'],facts:[['合夥人','甲 60%、乙 40%']]},Date.now())); },U);
  await open('沒紀錄的');
- const sc=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody .sheet-card'); if(!b) return null; const kids=[...document.querySelector('#drawerBody').children]; return {head:b.querySelector('.sheet-head').textContent,li:[...b.querySelectorAll('.sheet-list li')].map(x=>x.textContent),text:b.textContent,tags:b.querySelectorAll('b').length,factsOpen:b.querySelector('.sheet-facts').open,afterFit:kids.indexOf(b)===kids.indexOf(document.querySelector('#drawerBody .fit-card'))+1}; });
+ const sc=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody .sheet-card'); if(!b) return null; const kids=[...document.querySelector('#drawerBody').children]; return {head:b.querySelector('.sheet-head').textContent,li:[...b.querySelectorAll('.sheet-list li')].map(x=>x.textContent),text:b.textContent,tags:b.querySelectorAll('b').length,factsOpen:b.open,liShown:b.querySelector('.sheet-list li').checkVisibility({contentVisibilityAuto:true}),afterFit:kids.indexOf(b)===kids.indexOf(document.querySelector('#drawerBody .fit-card'))+1}; });
  chk(sc && /📊 送件表/.test(sc.head) && /要確認 2 件・還缺 2 份文件/.test(sc.head) && sc.afterFit, `小卡在能不能做下面，標題寫幾件：${sc&&sc.head}`);
  chk(sc && sc.li.join('|')==='銀行額度用到幾成|<b>保證人</b>是誰' && sc.tags===0 && /還缺的文件：聯徵、期中報表/.test(sc.text), `要確認的事一條一條列、字只當文字；還缺的文件一行：${sc&&sc.li}`);
- chk(sc && !sc.factsOpen, '整理的重點預設收著');
- await pg.click('#drawerBody .sheet-facts summary');
+ chk(sc && !sc.factsOpen && !sc.liShown, '整張小卡預設收成一行（要確認的事也收著）');
+ await pg.click('#drawerBody .sheet-card > summary .muted');
+ chk(await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody .sheet-card'); return b.open && b.querySelector('.sheet-list li').checkVisibility({contentVisibilityAuto:true}); }), '點標題那一行：整張展開');
  const ft=await pg.textContent('#drawerBody .sheet-facts');
  chk(/年營業額：3,000 仟（2025 年 401）/.test(ft) && /合夥人：甲 60%、乙 40%/.test(ft), `點開：營業額與重點：${ft}`);
  chk(/可以大概 1,500/.test(await pg.textContent('#drawerBody .fit-card summary')), '能不能做的額度用送件表的營業額算');
