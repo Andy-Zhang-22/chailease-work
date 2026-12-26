@@ -41,6 +41,8 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await pg.reload(); await pg.waitForSelector('.topbar .brand-mark img.bm-photo'); await pg.waitForTimeout(800);
   const again = await pg.evaluate(() => document.querySelector('.topbar .brand-mark').title);
   chk(/7 張/.test(again), `重新整理後照片還在：${again}`);
+  // 版本 671：手機沒有看板，說明文字不能再寫「掛在看板上」
+  chk(/7 張隨機播放，顯示在左上角這一格/.test(again) && !/看板/.test(again), `手機寬度的說明不提看板：${again}`);
   const gl = await pg.evaluate(() => !!document.createElement('canvas').getContext('webgl'));
   if (gl) {
     await pg.waitForTimeout(1500);

@@ -64,8 +64,8 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
 
  // 行事曆旅遊手帳：今天兩場，一張去過蓋章
  await pg.click('button:has-text("行事曆")'); await pg.waitForSelector('.jr-strip');
- const j=await pg.evaluate(()=>{ const c=[...document.querySelectorAll('.jr-strip .jr-card')]; return { n:c.length, done:c.filter(x=>x.classList.contains('is-done')).map(x=>x.textContent.replace(/\s+/g,'')), stamp:document.querySelectorAll('.jr-strip .jr-stamp').length, img:c.every(x=>/^data:image\/svg/.test(x.querySelector('img').src)) }; });
- chk(j.n===2 && j.stamp===1 && /甲一/.test(j.done[0]||'') && /到此一遊10\/05/.test(j.done[0]||'') && j.img, `旅遊手帳：每場一張照片框、去過的蓋「到此一遊」：${JSON.stringify(j)}`);
+ const j=await pg.evaluate(()=>{ const c=[...document.querySelectorAll('.jr-strip .jr-card')]; return { n:c.length, done:c.filter(x=>x.classList.contains('is-done')).map(x=>x.textContent.replace(/\s+/g,'')), stamp:document.querySelectorAll('.jr-strip .jr-stamp').length, img:c.every(x=>/card\/(balloon|boat|isle|car|palm|city)-(day|dusk|night)\.webp/.test(x.querySelector('.jr-photo').style.backgroundImage)), pics:new Set(c.map(x=>x.querySelector('.jr-photo').style.backgroundImage)).size, kind:c.map(x=>x.querySelector('.jr-kind').textContent).join('|') }; });
+ chk(j.n===2 && j.stamp===1 && /甲一/.test(j.done[0]||'') && /到此一遊10\/05/.test(j.done[0]||'') && j.img && j.pics===2 && /拜訪/.test(j.kind), `行程小卡（版本 671 換成清楚的照片）：每場一張不一樣的照片、標這趟是什麼、去過的蓋「到此一遊」：${JSON.stringify(j)}`);
  await pg.click('.jr-strip .jr-card:not(.is-done)'); await pg.waitForSelector('.drawer-panel .detail-head');
  chk(/乙二/.test(await pg.textContent('.drawer-panel .detail-head')), '點照片框打開那一家');
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);

@@ -282,8 +282,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .clear-art { border-right: 1px solid var(--lx-line); }
 @media (max-width: 600px) { .clear-art { border-bottom: 1px solid var(--lx-line); } }
 .clear-title { font-weight: 800; letter-spacing: .04em; }
-.jr-card, .desk-card { border-radius: var(--lx-r); border: 1px solid var(--lx-line) !important; box-shadow: var(--lx-s2) !important; }
-.jr-card .jr-photo { border-radius: 10px; border: 1px solid var(--lx-line-2); }
+.desk-card { border-radius: var(--lx-r); border: 1px solid var(--lx-line) !important; box-shadow: var(--lx-s2) !important; }
 a.btn { text-decoration: none; }
 /* 詳細頁右上的彩條：圓角收邊 */
 .drawer-panel::before { border-radius: 12px; }
