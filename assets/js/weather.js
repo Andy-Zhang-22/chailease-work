@@ -264,15 +264,13 @@
   function apply(kind) {
     const root = document.documentElement;
     if (!kind || kind === 'clear') delete root.dataset.weather; else root.dataset.weather = kind;
-    // 版本 600：吉祥物跟著氣溫穿（15 度以下圍巾、30 度以上草帽；下雨照舊撐傘，傘優先）。測試：window.__temp
+    // 冷熱（15 度以下、30 度以上）只給左下角字卡用。版本 676：吉祥物不再跟著天氣穿戴（圍巾、草帽、傘都拿掉）。測試：window.__temp
     const tc = window.__temp !== undefined ? window.__temp : temp;
     const feel = tempFeel(tc);
     if (feel) root.dataset.temp = feel; else delete root.dataset.temp;
     layer(kind || 'clear');
-    const m = document.querySelector('#mascot');
     tell(kind || 'clear', feel, tc);
     chip(kind || 'clear', tc);
-    if (m) m.title = (m.title || '').replace(/（.*?）$/, '') + (kind && kind !== 'clear' ? `（${where()}現在${LABEL[kind]}${Number.isFinite(tc) ? ` ${tc} 度` : ''}）` : Number.isFinite(tc) && feel ? `（${where()}現在 ${tc} 度）` : '');
   }
 
   /*
@@ -389,9 +387,9 @@
       return;
     }
     const wet = kind === 'rain' || kind === 'storm';
-    const say = band === 'cold' ? (wet ? '又冷又下雨，傘撐好、圍巾圍上' : '有點涼，吉祥物圍上圍巾了')
-      : band === 'hot' ? (wet ? '又熱又下雨，出門帶傘' : '好熱，吉祥物戴上草帽了')
-        : kind === 'rain' ? '下雨了，吉祥物撐傘陪你打' : kind === 'storm' ? '打雷了，外出拜訪小心' : '陰陰的，適合坐著多打幾通';
+    const say = band === 'cold' ? (wet ? '又冷又下雨，出門帶傘、多穿一件' : '有點涼，出門多穿一件')
+      : band === 'hot' ? (wet ? '又熱又下雨，出門帶傘' : '好熱，記得多喝水')
+        : kind === 'rain' ? '下雨了，出門記得帶傘' : kind === 'storm' ? '打雷了，外出拜訪小心' : '陰陰的，適合坐著多打幾通';
     setTimeout(() => window.Cinema.lowerThird(`${where()}・${LABEL[kind]}${Number.isFinite(t) ? `・${t}°C` : ''}`, say, first ? cheer() : ''), first ? 2600 : 0);
   }
 
@@ -445,9 +443,6 @@
   }
 
   const inkF = (x) => (typeof window !== 'undefined' && window.Film ? window.Film.ink(x) : x);   // 版本 635：劇場版畫法（film-art.js）
-  // 吉祥物撐的傘（自己畫的）：粉紅與藍綠相間的傘面、彎把手
-  const UMB = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g stroke="#2a1750" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M32,24 V54 q0,6 -6,6 q-5,0 -5,-5" fill="none"/><path d="M4,26 Q8,6 32,4 Q56,6 60,26 Q53,21 46,26 Q39,21 32,26 Q25,21 18,26 Q11,21 4,26Z" fill="#ff5c98"/><path d="M18,26 Q22,8 32,4 Q42,8 46,26 Q39,21 32,26 Q25,21 18,26Z" fill="#22bdb6"/><path d="M32,4 V1"/></g><path d="M12,14 Q16,9 21,8" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/></svg>`;
-  try { document.documentElement.style.setProperty('--wx-umb', `url("data:image/svg+xml,${encodeURIComponent(inkF(UMB))}")`); } catch (e) { /* 單元測試 */ }
 
   /*
    * 街景跟著時間走（版本 588；使用者 2026/12/20「GTA6的沈浸感很強，你有辦法做嗎」→ 選了「街景隨時間變」）：

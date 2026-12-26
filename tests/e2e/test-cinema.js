@@ -33,7 +33,7 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
  // 環境光、冷天圍巾
  const env=await pg.evaluate(()=>{ const a=document.querySelector('.cine-amb'); const m=document.querySelector('#mascot'); return { amb:!!a, pe:a?getComputedStyle(a).pointerEvents:'', bg:a?getComputedStyle(a).backgroundImage:'', anim:a?getComputedStyle(a).animationName:'', temp:document.documentElement.dataset.temp||'', scarf:m&&m.querySelector('.mascot-fig')?getComputedStyle(m.querySelector('.mascot-fig'),'::after').backgroundImage:'' }; });
  chk(env.amb && env.pe==='none' && /radial-gradient/.test(env.bg) && env.anim==='none', `環境光是一層不擋點擊、不會動的光：${JSON.stringify({...env,bg:env.bg.slice(0,60),scarf:env.scarf.slice(0,30)})}`);
- chk(env.temp==='cold' && /svg/.test(env.scarf), `12 度 → 吉祥物圍圍巾：${env.temp}`);
+ chk(env.temp==='cold' && !/url|svg/.test(env.scarf), `版本 676：12 度吉祥物也不圍圍巾（不跟著天氣變）：${env.temp} ${env.scarf.slice(0,20)}`);
  // 去背的站姿玩偶：圍巾要落在脖子（頭最寬那排下面最窄的地方），不是腳下
  const wear=await pg.evaluate(async()=>{ const c=document.createElement('canvas'); c.width=40; c.height=100; const g=c.getContext('2d'); g.fillStyle='#e08a3c';
    g.beginPath(); g.arc(20,18,16,0,Math.PI*2); g.fill(); g.fillRect(15,30,10,10); g.fillRect(6,40,28,50);
@@ -41,7 +41,7 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
    const cold=document.querySelector('#mascot .mascot-fig'); const r=cold.getBoundingClientRect(); const ps=getComputedStyle(cold,'::after');
    return { w, round:window.mascotWear(img,'photo'), figH:r.height, top:ps.top, width:ps.width }; });
  chk(wear.w.neckY>=30 && wear.w.neckY<=41 && wear.w.neckW>=30 && wear.w.neckW<=45 && wear.w.headY<3, `站姿玩偶：圍巾在脖子（約 30～40%）、跟脖子差不多寬（版本 672：不比玩偶寬）、草帽在頭頂：${JSON.stringify(wear.w)}`);
- chk(wear.round.neckY===80 && parseFloat(wear.top)>wear.figH*0.7 && parseFloat(wear.width)>20, `圓形照片：圍巾在照片下緣、寬度跟著照片：${JSON.stringify(wear)}`);
+ chk(wear.round.neckY===80 && wear.round.eyeY===42, `圓形照片：固定的位置：${JSON.stringify(wear)}`);
  // 版本 672：頭大、手垂在身體兩邊、腿細的玩偶——圍巾要在頭跟身體中間，不是腰或腿上，也不比頭寬
  const big=await pg.evaluate(async()=>{ const c=document.createElement('canvas'); c.width=110; c.height=144; const g=c.getContext('2d'); g.fillStyle='#d9912e';
    g.beginPath(); g.ellipse(55,34,34,31,0,0,7); g.fill(); g.beginPath(); g.ellipse(55,74,24,26,0,0,7); g.fill();
