@@ -221,7 +221,10 @@
   const readOf = (logs, today) => read(config(), logs, today);
   const reads = () => { const c = config(); return !!(c && c.read && c.read.slots.length); };
 
-  const api = { KEY, parse, evaluate, of, read, readOf, reads, amounts, ready: () => !!config() };
+  // 設定裡要從紀錄找的每一格的標題（版本 682：送件資料包用來列「紀錄裡還沒寫到的」）；只記有無的那種不算
+  const slotCaps = () => { const c = config(); const seen = new Set(); return c && c.read ? c.read.slots.filter((x) => x.kind !== 'flag' && x.cap && !seen.has(x.key) && seen.add(x.key)).map((x) => x.cap) : []; };
+
+  const api = { KEY, parse, evaluate, of, read, readOf, reads, slotCaps, amounts, ready: () => !!config() };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Fit = api;
 })(typeof window !== 'undefined' ? window : globalThis);
