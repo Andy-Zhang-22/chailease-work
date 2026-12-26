@@ -54,7 +54,7 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  const st=await pg.evaluate(async()=>(await window.Store.allStates()).map(s=>s.outcome+s.nextDate).join());
  chk(st==='contacted2026-10-07,contacted2026-10-07,contacted2026-10-07,contacted2026-10-07', `洽談狀態與下次聯絡日沒被改：${st}`);
 
- // 2b) 詳細頁重排（版本 666）：公司資料、往來情形預設收著，點開過就記著；版本 668：收著的四列在電話下面、能不能做與記錄這通電話上面，順序照舊
+ // 2b) 詳細頁重排（版本 666）：公司資料、往來情形預設收著，點開過就記著；版本 669：收著的四列在電話下面、能不能做與記錄這通電話上面，順序照舊
  await open('沒事的');
  let lay=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody'); const kids=[...b.children]; const log=kids.findIndex(e=>/^記錄這通電話/.test(e.textContent)); const more=b.querySelector(':scope > details.detail-more'); const deal=b.querySelector(':scope > details.dealing-fold');
    const ix=(q)=>kids.indexOf(b.querySelector(':scope > '+q)); const four=[ix('details.detail-more'),ix('details.nearby'),ix('details.remind-section'),ix('details.dealing-fold')];
@@ -64,6 +64,23 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  await open('太大的');
  lay=await pg.evaluate(()=>({more:document.querySelector('#drawerBody details.detail-more').open,deal:document.querySelector('#drawerBody details.dealing-fold').open}));
  chk(lay.more && !lay.deal, `點開過公司資料，下一家也是開的；往來情形沒點就還收著：${JSON.stringify(lay)}`);
+
+ // 2c) 讀訪談紀錄（版本 668）：設定多了 read → 紀錄寫的金額、營業額自動讀出來，照假規則給結論；讀不到的不顯示；記錄欄沒有多格子
+ const READ={cap:'紀錄寫的：',slots:[{key:'ask',cap:'要',kind:'amount',re:'想借'},{key:'rev',cap:'營業額',kind:'amount',re:'營業額'},{key:'why',cap:'用在',kind:'text',re:'拿來'},{key:'bad',kind:'flag',re:'假退票'}],
+  rules:[{if:{askOver:true},level:'cond',badge:'要 {ask}，超過 {credit}',lines:[{cap:'擔保：',text:'要 {ask}，只有 {credit}{revsrc}'}]},{if:{note:'bad'},level:'cond',badge:'提到假退票'}]};
+ await pg.evaluate(async(c)=>{ await window.Store.setSetting('fit-rules',JSON.stringify(c));
+   await window.Store.addLog({recordId:'3',date:'2026-10-05',text:'老闆想借800萬，拿來買料\n去年營業額1000萬',outcome:'contacted'});
+   await window.Store.addLog({recordId:'3',date:'2026-10-06',text:'沒人接',outcome:'noanswer'}); },{...RULES,rules:[RULES.rules[0]],read:READ});
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800); await toAll();
+ chk(JSON.stringify(await badges('有往來的'))==='["要 8,000，超過 5,000|cond"]', `紀錄寫想借的超過額度：卡片標出來：${JSON.stringify(await badges('有往來的'))}`);
+ chk(JSON.stringify(await badges('沒事的'))==='[]', '沒寫紀錄的：不標');
+ await open('有往來的'); await pg.click('#drawerBody .fit-card summary'); c=await card();
+ const rd=await pg.evaluate(()=>{ const p=document.querySelector('#drawerBody .fit-card .fit-read'); return p?p.textContent:''; });
+ chk(rd==='紀錄寫的：要 8,000 仟・營業額 10,000 仟・用在 拿來買料（10/5 的紀錄）' , `小卡多一行紀錄寫的：${rd}`);
+ chk(c && /fit-cond/.test(c.cls) && /擔保：要 8,000，只有 5,000（紀錄寫的）/.test(c.text) && /額度：10,000 → 5,000/.test(c.text), `照紀錄寫的營業額算額度、給結論：${c&&c.text}`);
+ await open('沒事的'); await pg.click('#drawerBody .fit-card summary');
+ chk(!(await pg.locator('#drawerBody .fit-card .fit-read').count()), '讀不到的：沒有那一行');
+ chk((await pg.locator('#drawerBody .fit-card').count())===1 && !(await pg.locator('#drawerBody input[name^="fit"], #drawerBody .fit-input').count()), '只併在原本的小卡，記錄欄沒有多格子');
 
  // 3) 設定格式壞掉：當作沒有
  await pg.evaluate(async()=>{ await window.Store.setSetting('fit-rules','{壞掉'); });

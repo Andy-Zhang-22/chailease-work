@@ -295,6 +295,10 @@
       byDate = rows.some((x) => x[1]);
       if (byDate) current = rows.sort((a, b) => (a[1] === b[1] ? a[2] - b[2] : a[1] < b[1] ? 1 : -1)).map((x) => x[0]);
     }
+    // 版本 668（使用者 2026/12/26「2可以做」）：一般組不能做的（有營造牌、資本額 5 億以上）排到最後；照列、不藏（各頁是排序不是門檻）
+    { const large = (global.Rules && global.Rules.LARGE_CAPITAL_LIMIT ? global.Rules.LARGE_CAPITAL_LIMIT : 500000) * 1000;
+      const cant = (it) => !!it.builder || (Number(it.d && it.d.capital) || 0) >= large;
+      if (current.some(cant)) current = [...current.filter((it) => !cant(it)), ...current.filter(cant)]; }
     saveF();
     const host = $('#mix-cards');
     host.textContent = '';
