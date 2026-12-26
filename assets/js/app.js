@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-668';
+  const APP_VERSION = '20261226-669';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3174,9 +3174,27 @@
   // 詳細頁收著的區塊（版本 666）：點開過就記在這台裝置，下一家也是開的；再收起來就都收著
   const foldOpen = (key) => { try { return localStorage.getItem(key) === '1'; } catch (e) { return false; } };
   const foldSave = (key, open) => { try { localStorage.setItem(key, open ? '1' : '0'); } catch (e) { /* 無痕模式 */ } };
+  /*
+   * 讀訪談紀錄（版本 668；使用者 12/26：「我的紀錄內容裡通常都會寫這些完整的資訊在裡面，因此我希望系統能自動判讀內容」）：
+   * 這家的訪談紀錄（含備註）交給 Fit 照設定讀——客戶要多少、營業額、多急、什麼時候用、備案、用在哪、有沒有提到退票／欠稅／民間借款。
+   * 讀不出來就沒有。紀錄或設定有變才重讀（卡片一次畫幾百張，不能每張都掃全部紀錄）。
+   */
+  let fitNotes = { logs: null, raw: null, by: null, done: new Map() };
+  const fitNotesOf = (id) => {
+    if (!window.Fit.reads || !window.Fit.reads()) return null;
+    let raw = ''; try { raw = localStorage.getItem(window.Fit.KEY) || ''; } catch (e) { raw = ''; }
+    if (fitNotes.logs !== state.logs || fitNotes.raw !== raw) {
+      const by = new Map();
+      (state.logs || []).forEach((l) => { if (l && l.text && l.recordId) { const a = by.get(l.recordId); if (a) a.push(l); else by.set(l.recordId, [l]); } });
+      fitNotes = { logs: state.logs, raw, by, done: new Map() };
+    }
+    if (!fitNotes.done.has(id)) fitNotes.done.set(id, fitNotes.by.has(id) ? window.Fit.readOf(fitNotes.by.get(id), todayISO()) : null);
+    return fitNotes.done.get(id);
+  };
   const fitOf = (r) => {
     if (!window.Fit || !window.Fit.ready() || !r) return null;
     return window.Fit.of({
+      notes: fitNotesOf(r.id),
       capital: Number(String(r.capital || '').replace(/[^\d.]/g, '')) || 0,
       revenue: Math.round((Number(r.revenueWan) || 0) * 10),
       dealing: r.dealingKind === 'active',
@@ -6043,7 +6061,7 @@
        * 剔除幾家記在 summary.excluded，後台印出來。
        */
       const poolReady = !!(window.Hire104 && window.Hire104.poolInfo && window.Hire104.poolInfo().n > 0);
-      const excluded = { old: 0, capital: 0, phone: 0, industry: 0, signal: 0, hiring: 0, cash: 0, risk: 0, area: 0, web: 0, paused: 0 };
+      const excluded = { old: 0, capital: 0, phone: 0, industry: 0, signal: 0, hiring: 0, cash: 0, risk: 0, area: 0, web: 0, paused: 0, builder: 0 };
       const feedAddrOf = (c) => { for (const x of SRC) { const rec = c.recs[x.key]; if (rec && x.mod.cardFacts) { const f = x.mod.cardFacts(rec); if (f && f.address) return f.address; } } return ''; };
       // 後台 research=yes 時上網查訊號會順便看到官網、徵才頁的電話（版本 322）：那時沒電話的先留著，查完再決定
       const researchOn = typeof window.backendResearch === 'function' && window.researchDaily !== false;
@@ -6052,6 +6070,8 @@
         if (c.topic) c.signals.add(`時事（${c.topic}）`);
         if (c.ageRank === 4) { excluded.old += 1; return false; }
         if (!feedSizeOk(c)) { excluded.capital += 1; return false; }
+        // 版本 668（使用者 12/26 對「資本額五億以上、有營造牌的直接不挑」：「2可以做」）：有營造牌的從排最後改成不挑（五億以上上面那條本來就不挑）
+        if (c.builder || builderTax(c.key)) { excluded.builder += 1; return false; }
         if (feedNeedPhone() && !c.phone && !researchOn) { excluded.phone += 1; return false; }
         if (c.indRank === 2 && !c.target) { excluded.industry += 1; return false; }   // 版本 491：目標行業不受這條影響
         if ([...c.signals].some((x) => EXCLUDE_SIGNAL_RE.test(x))) { excluded.signal += 1; return false; }
@@ -6250,9 +6270,10 @@
           for (const p of picks) {
             if (p.c.later) continue;
             const h = await hitOf(p.c);
-            if (h) { p.c.later = h; if (h === BUILDER_LATER) later.builderReg += 1; else if (h === '母公司是老公司') later.groupOld += 1; else later.groupReg += 1; changed = true; }
+            if (h) { p.c.later = h; if (h === BUILDER_LATER) { later.builderReg += 1; p.c.noPick = true; } else if (h === '母公司是老公司') later.groupOld += 1; else later.groupReg += 1; changed = true; }
           }
           if (!changed) break;
+          merged = merged.filter((c) => !c.noPick);   // 版本 668：挑之前查商工登記才看到有營造牌的也不挑（原本是排最後）
           merged = merged.map((c, i) => [c, i]).sort((a, b) => parentLater(a[0].later) - parentLater(b[0].later) || webUnfound(a[0].key) - webUnfound(b[0].key) || Number(!!a[0].later) - Number(!!b[0].later) || a[1] - b[1]).map(([c]) => c);
           picks = pickMerged(merged, mixTake, []);
         }
@@ -9262,6 +9283,15 @@
           el('span', { className: 'fit-v', textContent: fit.head }),
           fit.sum ? el('span', { className: 'fit-sum', textContent: fit.sum }) : '',
         ].filter(Boolean)));
+        // 版本 668：從訪談紀錄讀到的（要多少、營業額、多急、何時用、備案、用在哪），一行；讀不到的不列
+        if (fit.read && fit.read.length) {
+          const days = [...new Set(fit.read.map((x) => x[2]).filter(Boolean))].sort().reverse().map((d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`);
+          box.append(el('p', { className: 'fit-read' }, [
+            el('span', { className: 'fit-cap', textContent: fit.readCap }),
+            document.createTextNode(fit.read.map(([cap, text]) => `${cap} ${text}`).join('・')),
+            days.length ? el('span', { className: 'muted', textContent: `（${days.slice(0, 3).join('、')} 的紀錄）` }) : '',
+          ].filter(Boolean)));
+        }
         fit.lines.forEach(([cap, text]) => box.append(el('p', {}, [el('span', { className: 'fit-cap', textContent: cap }), document.createTextNode(text)])));
         if (fit.ask.length) box.append(el('p', { className: 'fit-ask' }, [el('span', { className: 'fit-cap', textContent: '拜訪要問：' }), document.createTextNode(fit.ask.join('、'))]));
         if (fit.foot) box.append(el('p', { className: 'muted fit-foot', textContent: fit.foot }));
@@ -13874,7 +13904,7 @@ export default {
     render();
     syncSearchBox();
     fxFire('page');   // 版本 581：換頁過場、卡片依序進場，只是畫面
-    try { if (window.StreetFilm && window.StreetFilm.foot) window.StreetFilm.foot(); } catch (e) { /* 只是最底下那張圖 */ }   // 版本 668：每換一個分頁，最底下換一個場景
+    try { if (window.StreetFilm && window.StreetFilm.foot) window.StreetFilm.foot(); } catch (e) { /* 只是最底下那張圖 */ }   // 版本 669：每換一個分頁，最底下換一個場景
   }
   window.switchTab = switchTab;   // 測試用：直接切到某個來源
 

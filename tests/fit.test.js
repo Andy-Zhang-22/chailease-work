@@ -68,3 +68,76 @@ test('設定裡的字只當文字：太長的截掉、不認得的條件不理',
   assert.strictEqual(r.level, 'cond', '等級不是 no 的都當有條件');
   assert.strictEqual(r.badges[0].text.length, 30);
 });
+
+// ── 讀訪談紀錄（版本 668）：設定與規則都是假的 ──
+const RAW2 = {
+  ...RAW,
+  read: {
+    cap: '紀錄寫的：', days: 30,
+    slots: [
+      { key: 'ask', cap: '要', kind: 'amount', re: '想借|開口', not: '甲行' },
+      { key: 'ask', cap: '要', kind: 'amount', re: '\\d+\\s*期', side: 'any', gap: 8 },
+      { key: 'rev', cap: '營業額', kind: 'amount', re: '營業額', not: '每月' },
+      { key: 'why', cap: '用在', kind: 'text', re: '拿來', max: 10 },
+      { key: 'when', cap: '何時', kind: 'text', re: '拿來|年前' },
+      { key: 'bad', kind: 'flag', re: '假退票', not: '沒有假退票' },
+      { key: 'x', cap: '壞', kind: 'text', re: '(' },
+    ],
+    rules: [
+      { if: { askOver: true, noteNot: 'bad' }, level: 'cond', badge: '要 {ask}，超過 {credit}' },
+      { if: { note: 'bad' }, level: 'no', badge: '假退票', lines: [{ cap: '那句：', text: '{note:why}／{revsrc}' }] },
+    ],
+  },
+};
+const cfg2 = Fit.parse(JSON.stringify(RAW2));
+const ev2 = (logs, f) => Fit.evaluate(cfg2, { capital: 0, revenue: 0, dealing: false, mine: false, text: '', risks: [], flags: [], group: 0, notes: Fit.read(cfg2, logs, '2026-10-30'), ...f });
+
+test('金額換成仟元：萬、千萬、億、E、國字；外幣不算；條列編號不黏進去', () => {
+  const v = (t) => Fit.amounts(t).map((x) => x.v);
+  assert.deepStrictEqual(v('要300萬'), [3000]);
+  assert.deepStrictEqual(v('1,500萬、0.2E、三千萬、1億'), [15000, 20000, 30000, 100000]);
+  assert.deepStrictEqual(v('營收1E3'), [130000]);
+  assert.deepStrictEqual(v('準備200萬美金'), []);
+  assert.deepStrictEqual(v('1.1000萬、20%保證金、48期'), [10000]);
+  assert.deepStrictEqual(v('利率7%、3年期'), []);
+});
+
+test('讀紀錄：一句一句看、取最新一則；對不上的沒有；not 同一句有就不算；太舊的不看', () => {
+  const logs = [
+    { date: '2026-10-01', text: '老闆開口500萬，拿來買料' },
+    { date: '2026-10-20', text: '甲行想借900萬沒過，他想借 300 萬，年前到位\n去年營業額2000萬，每月營業額150萬' },
+    { date: '2026-08-01', text: '有假退票' },
+  ];
+  const n = Fit.read(cfg2, logs, '2026-10-30');
+  assert.strictEqual(n.ask.value, 3000); assert.strictEqual(n.ask.date, '2026-10-20', '新的那一則先；同一句有甲行的不算');
+  assert.strictEqual(n.rev.value, 20000);
+  assert.strictEqual(n.why.text, '拿來買料', '新的沒寫就往舊的找');
+  assert.strictEqual(n.bad, undefined, '超過 days 的紀錄不看');
+  assert.strictEqual(n.x, undefined, '正規式壞掉的那一格不用');
+  assert.deepStrictEqual(Fit.read(cfg2, [{ date: '2026-10-20', text: '沒人接' }], '2026-10-30'), {});
+  assert.deepStrictEqual(Fit.read(cfg, logs, '2026-10-30'), {}, '設定沒有 read：什麼都不讀');
+  assert.strictEqual(Fit.read(cfg2, [{ date: '2026-10-20', text: '1.800萬、36期' }], '2026-10-30').ask.value, 8000, 'side any：金額在關鍵字前面也算');
+  assert.strictEqual(Fit.read(cfg2, [{ date: '2026-10-20', text: '想借錢但是公司資本額要先確認清楚才行 300萬' }], '2026-10-30').ask, undefined, '金額離關鍵字太遠不算');
+});
+
+test('讀到的進結論：沒填營業額用紀錄寫的；開口超過額度才提醒；兩個數字缺一個就不判斷', () => {
+  let r = ev2([{ date: '2026-10-20', text: '想借300萬，去年營業額2000萬' }]);
+  assert.strictEqual(r.level, 'cond'); assert.strictEqual(r.sum, '要 3,000，超過 900');   // 20,000 × 0.5 → 上限 900
+  assert.deepStrictEqual(r.read, [['要', '3,000 仟', '2026-10-20'], ['營業額', '20,000 仟', '2026-10-20']]);
+  assert.deepStrictEqual(r.lines, [['額度：', '20,000 → 900']]);
+  r = ev2([{ date: '2026-10-20', text: '想借300萬' }]);
+  assert.strictEqual(r.level, 'ok', '不知道營業額：不判斷超不超過'); assert.deepStrictEqual(r.lines, [['額度：', '要問']]);
+  r = ev2([{ date: '2026-10-20', text: '想借50萬，去年營業額10萬' }], { revenue: 100000 });
+  assert.strictEqual(r.level, 'ok', '自己填的營業額優先，沒超過');
+  r = ev2([{ date: '2026-10-20', text: '去年營業額2000萬' }]);
+  assert.strictEqual(r.level, 'ok'); assert.strictEqual(r.sum, '大概 900');
+  r = ev2([]);
+  assert.deepStrictEqual(r.read, []); assert.strictEqual(r.level, 'ok');
+});
+
+test('flag 只給規則用、不列出來；同一句話不重複列；{note:key}、{revsrc} 會帶進字裡', () => {
+  const r = ev2([{ date: '2026-10-20', text: '有假退票，錢要拿來買料，去年營業額2000萬' }, { date: '2026-10-21', text: '沒有假退票' }]);
+  assert.strictEqual(r.level, 'no');
+  assert.deepStrictEqual(r.lines, [['那句：', '錢要拿來買料／（紀錄寫的）']]);
+  assert.deepStrictEqual(r.read.map((x) => x[0]), ['營業額', '用在'], '「何時」跟「用在」是同一句，不重複');
+});

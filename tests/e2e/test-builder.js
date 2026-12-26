@@ -1,6 +1,7 @@
 // 版本 663（使用者 12/25 講中租企金的組別分工：一般組不能做有甲、乙、丙營造牌的公司，除非客戶另有一家沒有營造牌的公司 →「好啊」）：
 //   商工登記的所營事業有 E101011 綜合營造業的＝有營造牌。每日新名單排到所有人後面；名單池、主力名單的卡片與詳細頁標「🚧 有營造牌」。
-//   不看公司名稱（名稱有營造、但沒登記綜合營造業的不標）；不剔除、不改狀態、不動下次聯絡日。全部假資料。
+//   不看公司名稱（名稱有營造、但沒登記綜合營造業的不標）；不改狀態、不動下次聯絡日。全部假資料。
+// 版本 668（使用者 12/26「2可以做」）：每日新名單從排最後改成不挑；名單池照列但排到最後。
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
@@ -41,7 +42,7 @@ const one=(name,tax)=>csv('公司名稱,統編,電話,地址(至少填到行政�
  // 1. 名單池：五家照列（不剔除、順序不因營造牌而變），只有甲標「🚧 有營造牌」
  await pg.click('.tab[data-tab="sources"]'); await pg.waitForSelector('#paneMix .mix-card',{timeout:20000}); await pg.waitForTimeout(800);
  const cards=await pg.$$eval('#mix-cards .mix-card',a=>a.map(x=>({n:(x.querySelector('.card-name')||x).textContent.trim().slice(0,2),b:(x.querySelector('.badge-builder')||{}).textContent||''})));
- chk(cards.length===5, `名單池照列 5 家：${cards.length}`);
+ chk(cards.length===5 && cards[4].n==='甲牌', `名單池照列 5 家，有營造牌的甲排最後：${cards.map(c=>c.n).join()}`);
  chk(cards.filter(c=>c.b).map(c=>c.n).join()==='甲牌' && /🚧 有營造牌・一般組不能做/.test(cards.find(c=>c.n==='甲牌').b), `只有甲牌標「🚧 有營造牌・一般組不能做」（名稱有營造的丙不標）：${JSON.stringify(cards)}`);
 
  // 2. 每日新名單：一天 3 家＝丙、丁、戊；甲（每月那份）排最後，乙（挑之前查商工登記）換掉
@@ -49,13 +50,13 @@ const one=(name,tax)=>csv('公司名稱,統編,電話,地址(至少填到行政�
  const d=await pg.evaluate(()=>window.dailyFeed({more:true,awaitPhones:true})); await pg.waitForTimeout(800);
  const recs=await pg.evaluate(async()=>(await window.Store.allRecords()).filter(x=>/^每日新名單/.test(x.source)).map(x=>x.company.slice(0,2)).sort().join('|'));
  chk(recs==='丁專|丙營|戊一', `挑到丙、丁、戊；有營造牌的甲、乙沒挑：${recs}`);
- chk(d && d.later && d.later.builder===1 && d.later.builderReg===1, `回報：有營造牌排最後 1、查商工登記換掉 1：${JSON.stringify(d&&d.later)}`);
+ chk(d && d.excluded && d.excluded.builder===1 && d.later.builderReg===1, `回報：有營造牌不挑 1、查商工登記換掉 1：${JSON.stringify(d&&[d.excluded.builder,d.later])}`);
  chk(asked.includes('89000022'), `挑之前有查商工登記：${asked.join(',')}`);
- // 再補 2 家：只剩有營造牌的，照樣挑得到（不剔除），訪談內容寫非必要與原因
+ // 再補 2 家：只剩有營造牌的，不挑（版本 668；原本是其他挑完才輪到）
  await pg.evaluate(()=>{ localStorage.setItem('new-quota','2'); });
  await pg.evaluate(()=>window.dailyFeed({more:true,awaitPhones:true})); await pg.waitForTimeout(800);
  const two=await pg.evaluate(async()=>(await window.Store.allRecords()).filter(x=>/^每日新名單/.test(x.source)&&/^(甲牌|乙牌)/.test(x.company)).map(x=>x.company.slice(0,2)+(/（非必要：有營造牌，一般組不能做，除非老闆另有一家沒有營造牌的公司）/.test(x.notesRaw||'')?'*':'')).sort().join('|'));
- chk(two==='乙牌*|甲牌*', `其他挑完了才輪到有營造牌的，訪談內容寫「非必要：有營造牌…」：${two}`);
+ chk(two==='', `版本 668：其他挑完了也不挑有營造牌的：${two}`);
 
  // 3. 主力名單：自己匯入的公司——每月那份有記的馬上標；沒記的查商工登記後標；下次聯絡日、狀態不動
  await pg.evaluate(()=>{ window.__parentHint=true; });
