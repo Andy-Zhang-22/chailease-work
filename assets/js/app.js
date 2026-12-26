@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-667';
+  const APP_VERSION = '20261226-668';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -13874,6 +13874,7 @@ export default {
     render();
     syncSearchBox();
     fxFire('page');   // 版本 581：換頁過場、卡片依序進場，只是畫面
+    try { if (window.StreetFilm && window.StreetFilm.foot) window.StreetFilm.foot(); } catch (e) { /* 只是最底下那張圖 */ }   // 版本 668：每換一個分頁，最底下換一個場景
   }
   window.switchTab = switchTab;   // 測試用：直接切到某個來源
 

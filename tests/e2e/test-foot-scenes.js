@@ -1,0 +1,44 @@
+// 版本 668：每個分頁最下面那張圖換場景（使用者 2026/12/26「不要都同一個場景」「每個分頁都隨機換一下」）
+// 七個場景、白天／黃昏／夜晚各一張圖都在；換分頁就抽下一張，一輪七張不重複；是一張不會動的圖（不疊海面閃光）；時段跟著換
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const ROOT = path.join(__dirname, '..', '..'); const PORT = 9873;
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
+const srv = http.createServer((rq, rs) => { const f = path.join(ROOT, rq.url === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0])); fs.readFile(f, (e, b) => { if (e) { rs.writeHead(404); return rs.end(); } rs.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); rs.end(b); }); }).listen(PORT);
+let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) fail += 1; };
+(async () => {
+  const br = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
+  const SCENES = ['sea', 'city', 'hills', 'isles', 'palms', 'drive'];
+  const files = SCENES.flatMap((k) => ['day', 'dusk', 'night'].map((t) => path.join(ROOT, 'assets/img/real/foot', `${k}-${t}.webp`)));
+  chk(files.every((f) => fs.existsSync(f)), '六個新場景、三個時段的圖都在');
+  chk(files.reduce((n, f) => n + (fs.existsSync(f) ? fs.statSync(f).size : 0), 0) < 700 * 1024, '十八張圖合計不到 700KB');
+  const ctx = await br.newContext({ viewport: { width: 390, height: 760 } });
+  await ctx.addInitScript(() => { window.__forceFilm = 1; window.__tod = 0.5; });
+  await ctx.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' }));
+  const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+  const missing = []; pg.on('response', (r) => { if (/\/foot\//.test(r.url()) && r.status() !== 200) missing.push(r.url()); });
+  await pg.goto(`http://localhost:${PORT}/index.html`); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close'); await pg.waitForTimeout(1200);
+  const foot = () => pg.evaluate(() => { const v = document.querySelector('.s3d-footer .sf-still'); return v ? { scene: v.dataset.scene, tod: v.dataset.tod, bg: v.style.backgroundImage, glint: [...v.querySelectorAll('.sf-sg')].filter((g) => getComputedStyle(g).display !== 'none').length, isScene: v.classList.contains('is-scene') } : null; });
+  const first = await foot();
+  chk(first && (await pg.evaluate(() => window.StreetFilm.FOOTS)).includes(first.scene), `最下面有場景：${JSON.stringify(first && first.scene)}`);
+  // 換七次分頁：七張都不一樣，而且跟前一張不同
+  const seq = [];
+  for (const t of ['cal', 'mix', 'news', 'all', 'cal', 'mix', 'news']) { await pg.evaluate((x) => window.switchTab(x), t); seq.push((await foot()).scene); }
+  chk(new Set(seq).size === 7, `換七次分頁，七個場景各出現一次：${seq.join(',')}`);
+  const more = []; let prev = seq[6];
+  for (const t of ['all', 'cal', 'mix', 'news', 'all', 'cal', 'mix', 'news']) { await pg.evaluate((x) => window.switchTab(x), t); const s = (await foot()).scene; more.push(s !== prev); prev = s; }
+  chk(more.every(Boolean), '下一輪也不會連著兩個分頁同一張');
+  // 新場景：一整張圖鋪滿、不疊大道那張的海面閃光；原本的大道照舊三層
+  await pg.evaluate(() => window.StreetFilm.foot('city')); let f = await foot();
+  chk(f.isScene && /foot\/city-dusk\.webp/.test(f.bg) && f.glint === 0, `城市與熱氣球：一張圖、沒有會動的東西：${f.bg}`);
+  await pg.evaluate(() => window.StreetFilm.foot('road')); f = await foot();
+  chk(!f.isScene && /pano\/dusk-near/.test(f.bg) && /pano\/dusk-back/.test(f.bg) && f.glint === 2, '海濱大道照舊（三層＋海面閃光）');
+  // 時段跟著換
+  await pg.evaluate(() => { window.__tod = 1; window.StreetFilm.foot('isles'); window.StreetFilm.refresh(); }); f = await foot();
+  chk(/foot\/isles-night\.webp/.test(f.bg), `夜晚換成夜晚那張：${f.bg}`);
+  await pg.waitForTimeout(500);
+  chk(!missing.length, `圖都載得到：${missing.join('|')}`);
+  chk(!errs.length, `沒有錯誤：${errs.join('|')}`);
+  await br.close(); srv.close();
+  console.log(fail ? `${fail} 項沒過` : '全部通過'); process.exit(fail ? 1 : 0);
+})();
