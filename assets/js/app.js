@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-670';
+  const APP_VERSION = '20261226-671';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1134,7 +1134,7 @@
    *   我的照片放在左上角系統名稱旁那一格（原本的電話圖示），跟名單頁下面的相框同一張、一起隨機換；
    *   點一下（電腦按一下）放大看整張，再點一下縮回去。沒放照片時照舊是電話圖示。
    */
-  // 版本 670（使用者 2026/12/26 貼手機相框：「文字敘述不正確」「請更正」）：手機的三格不立看板（版本 658 起窄螢幕藏起來），
+  // 版本 671（使用者 2026/12/26 貼手機相框：「文字敘述不正確」「請更正」）：手機的三格不立看板（版本 658 起窄螢幕藏起來），
   // 那句「也掛在三格裡大道旁的看板上」在手機上是錯的。改成看現在畫面上真的有沒有看板：有才講看板，沒有就講照片在左上角。
   const photoBoardShown = () => { try { const b = document.querySelector('.sfilm .sf-bill'); return !!b && getComputedStyle(b).display !== 'none'; } catch (e) { return false; } };
   const photoCap = (n) => {
@@ -8451,7 +8451,7 @@
   } });
 
   /*
-   * 行事曆那天的行程小卡（版本 588 的旅遊手帳；版本 670 換圖）。
+   * 行事曆那天的行程小卡（版本 588 的旅遊手帳；版本 671 換圖）。
    * 使用者 2026/12/26：「行事曆這邊的拜訪圖我看不出是什麼東西」→「我想要向你做的熱氣球等這樣的物件在拜訪圖裡」，看了樣張選「照片小卡」。
    * 每場一張小卡：上面一張清楚的照片（熱氣球、帆船、棕櫚沙洲、跑車、樹下看海、遠方的城市，同一家固定同一張，
    * 白天／黃昏／夜晚跟著時間換；圖由 tools/real-art/build-cards.py 產生，不會動），照片上標這趟是拜訪、庶務還是留名片，
@@ -9218,6 +9218,12 @@
         body.append(box);
       }
     }
+    /*
+     * 版本 670（使用者 2026/12/26 貼了最下面收著的四列：「我想要這些排在詳細頁的上方位置」「這我常在看」）：
+     * 公司資料、附近可以順訪的、回撥提醒、往來情形這四列從最底下搬到電話下面，照舊各收成一行、點了才展開、開過會記著。只動位置。
+     */
+    const foldSlot = el('div', { hidden: true });   // 四列做好後放回這個位置
+    body.append(foldSlot);
     // 電話是從 Google 地圖找來的：講明是哪個店家、哪個地址，打過去講錯公司名才有得對
     // 登記現況不是營業中（版本 323）：講白，禁不禁止推廣使用者決定
     if (regClosed(r)) body.append(el('p', { className: 'warn-line closed-line', textContent: `⚠ 商工登記的登記現況：${r.regStatus}。要不要標禁止推廣由你決定。${r.closedAck === r.regStatus ? '（名單上方的提醒已按「知道了」）' : ''}` }));
@@ -10372,6 +10378,8 @@
       }
       body.append(sec);
     }
+    // 版本 670：四列搬到電話下面（順序照舊：公司資料、附近順訪、回撥提醒、往來情形）
+    foldSlot.replaceWith(...['detail-more', 'nearby', 'remind-section', 'dealing-fold'].map((c) => body.querySelector(`:scope > details.${c}`)).filter(Boolean));
 
     // 時間軸：本機紀錄 + PDF 原始訪談內容
     const bundle = notesBundle(r);

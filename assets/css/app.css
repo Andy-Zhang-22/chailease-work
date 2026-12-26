@@ -291,6 +291,8 @@ details.detail-more > summary { cursor: pointer; list-style: none; }
 /* 版本 666：往來情形也收成一行，樣子跟公司資料一樣 */
 details.dealing-fold > summary { cursor: pointer; list-style: none; }
 details.dealing-fold > summary::-webkit-details-marker { display: none; }
+/* 版本 670：四列搬到電話下面，最後一列跟下面的小卡留一點距離 */
+#drawerBody > details.dealing-fold { margin-bottom: 12px; }
 details.dealing-fold > summary h3 { display: inline; }
 details.dealing-fold > summary::before { content: '▸ '; color: var(--muted); }
 details.dealing-fold[open] > summary::before { content: '▾ '; }
@@ -1918,7 +1920,7 @@ html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cub
 
 /* 行事曆旅遊手帳（版本 588）：選到那天每場拜訪一張拍立得，去過的蓋「到此一遊」章 */
 .jr-strip { display: flex; gap: 12px; overflow-x: auto; padding: 8px 4px 14px; margin: 6px -4px 8px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
-/* 版本 670：行程小卡換成清楚的照片（熱氣球、帆船…），照片上標拜訪／庶務／留名片；不歪、不會動 */
+/* 版本 671：行程小卡換成清楚的照片（熱氣球、帆船…），照片上標拜訪／庶務／留名片；不歪、不會動 */
 .jr-card { --c: #b3206f; position: relative; flex: 0 0 150px; scroll-snap-align: start; display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; font: inherit; color: inherit; background: #fff; border: 1px solid rgba(80, 50, 90, .12); border-radius: 14px; box-shadow: 0 6px 16px rgba(80, 50, 90, .16), 0 1px 2px rgba(80, 50, 90, .18); cursor: pointer; transition: transform .15s; }
 .jr-card.is-errand { --c: #4a6078; }
 .jr-card.is-card { --c: #9a6a14; }

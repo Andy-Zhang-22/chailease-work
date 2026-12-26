@@ -28,7 +28,7 @@ const mk=(id,company,o)=>Object.assign({id,source:'A.csv',company,aliases:[],tax
 
  const view=(name)=>pg.evaluate((n)=>{ const x=window.customerViews().find(v=>v.company===n); return {next:x.nextDate||'',opp:(x.opp||[]).join(',')}; },name);
  const openLog=async(name,text,outcome)=>{ await pg.locator(`#cards .card:has-text("${name}") .card-name`).click(); await pg.waitForSelector('#drawerBody h2');
-   await pg.selectOption('#drawerBody select', outcome||'contacted'); await pg.fill('#drawerBody textarea',text); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(400); };
+   await pg.selectOption('#drawerBody .logform select', outcome||'contacted'); await pg.fill('#drawerBody textarea',text); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(400); };
  const closeDrawer=async()=>{ await pg.evaluate(()=>{ const b=document.querySelector('#drawer .drawer-close'); if(b) b.click(); }); await pg.waitForTimeout(200); };
 
  // A 級、談過沒排日期 → 問要不要排一個月後（11/5 週四）；按「排」就存

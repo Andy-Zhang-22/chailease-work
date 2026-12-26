@@ -21,7 +21,7 @@ const mk=(id,name)=>({id,source:'A.csv',company:name,aliases:[],taxId:'',grade:'
  await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(300);
  chk(/請至少填寫內容或下次聯絡日/.test(await pg.textContent('#toast')), '已聯絡等結果沒填內容仍會擋');
  // 禁止推廣不用填
- await pg.selectOption('#drawerBody select','blocked'); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(900);
+ await pg.selectOption('#drawerBody .logform select','blocked'); await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(900);
  chk(/已標記禁止推廣/.test(await pg.textContent('#toast')), `禁止推廣可直接儲存：${await pg.textContent('#toast')}`);
  // 存完會自動關閉詳細頁（版本 315），再點開看
  chk(await pg.isHidden('#drawer'), '存完自動關閉詳細頁');
