@@ -1134,7 +1134,15 @@
    *   我的照片放在左上角系統名稱旁那一格（原本的電話圖示），跟名單頁下面的相框同一張、一起隨機換；
    *   點一下（電腦按一下）放大看整張，再點一下縮回去。沒放照片時照舊是電話圖示。
    */
-  const photoCap = (n) => (n ? (n > 1 ? `${n} 張隨機播放，也掛在三格裡大道旁的看板上` : '也掛在三格裡大道旁的看板上') : '可以放很多張，會隨機播放，也會掛上三格裡大道旁的看板');
+  // 版本 670（使用者 2026/12/26 貼手機相框：「文字敘述不正確」「請更正」）：手機的三格不立看板（版本 658 起窄螢幕藏起來），
+  // 那句「也掛在三格裡大道旁的看板上」在手機上是錯的。改成看現在畫面上真的有沒有看板：有才講看板，沒有就講照片在左上角。
+  const photoBoardShown = () => { try { const b = document.querySelector('.sfilm .sf-bill'); return !!b && getComputedStyle(b).display !== 'none'; } catch (e) { return false; } };
+  const photoCap = (n) => {
+    const board = photoBoardShown();
+    if (!n) return board ? '可以放很多張，會隨機播放，也會掛上三格裡大道旁的看板' : '可以放很多張，會隨機播放，顯示在左上角這一格';
+    const where = board ? '也掛在三格裡大道旁的看板上' : '顯示在左上角這一格';
+    return n > 1 ? `${n} 張隨機播放，${where}` : (board ? where : '這張顯示在左上角這一格');
+  };
   function closePhotoBig() { const b = $('#photoBig'); if (b) b.remove(); }
   function openPhotoBig() {
     closePhotoBig();
