@@ -2375,3 +2375,8 @@ html.is-still .feel-top { display: none; }
 .drawer-panel::before { content: ""; position: absolute; z-index: -1; top: 6px; right: 18px; width: 330px; max-width: calc(100% - 36px); height: 44px; background: var(--art-strip) right top / auto 44px no-repeat; pointer-events: none; }
 .drawer-panel::after { content: ""; display: block; position: sticky; z-index: -1; bottom: 0; width: 170px; height: 155px; margin: -155px -26px 0 auto; transform: translateY(60px); background: var(--art-drawer) right bottom / 170px auto no-repeat; pointer-events: none; }
 @media print { .drawer-panel::before, .drawer-panel::after { display: none; } }
+
+/* 送件資料包（版本 679）：詳細頁按鈕開的視窗——一大格整理好的文字＋整包複製。寬螢幕放寬一點，文字不用一直捲 */
+.pack-box { max-width: min(760px, calc(100vw - 32px)); }
+.pack-box .pack-note { margin: 0 0 6px; font-size: 13px; line-height: 1.6; }
+.pack-box .pack-text { min-height: min(52vh, 520px); font-size: 14px; line-height: 1.7; white-space: pre-wrap; }

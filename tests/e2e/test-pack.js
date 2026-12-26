@@ -1,0 +1,61 @@
+// 送件資料包（版本 679）：詳細頁「📄 送件資料包」→ 公司資料＋能不能做的條件＋自己寫的每一則紀錄整理成一包文字，按一下複製。
+// 公司、紀錄、規則都是假的。只讀不改：洽談狀態、下次聯絡日、紀錄則數都不動。
+const { chromium } = require('playwright');
+const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=path.resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
+const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index.html':decodeURIComponent(rq.url.split('?')[0]));
+ fs.readFile(f,(e,b)=>{if(e){rs.writeHead(404);return rs.end();}rs.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});rs.end(b);});}).listen(9993);
+const TODAY='2026-10-07';
+const mk=(id,company,capital,notesRaw='')=>({id,source:'A.csv',company,aliases:[],taxId:'3000000'+id,grade:'',founded:'2018',capital,phoneRaw:'02-2222-333'+id,phones:[{digits:'022222333'+id,ext:'',note:''}],owner:'王大明',keyman:'',industry:'機械設備',address:'新北市新莊區中正路'+id+'號',city:'新北市',district:'新莊區',notesRaw,timeline:[],outcome:'new',nextDate:'',lastDate:'',addedDate:'2026-09-01'});
+const SEED=[mk('1','有紀錄的有限公司','1,500'),mk('2','沒紀錄的有限公司','2,000')];
+const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot:'只是提醒',rules:[],
+ base:{sum:[{if:{revenue:true},text:'大概 {credit}'}],lines:[{if:{revenue:true},cap:'額度：',text:'{revenue} → {credit}{revsrc}'},{if:{revenue:false},cap:'額度：',text:'要問'}],ask:['問丙']},
+ read:{slots:[{key:'ask',cap:'要多少',kind:'amount',re:'想借|要借'},{key:'rev',cap:'營業額',kind:'amount',re:'營業額|營收'},{key:'use',cap:'用在哪',kind:'text',re:'拿來|用途'},{key:'when',cap:'何時用',kind:'text',re:'月底前要|下個月要'}]}};
+(async()=>{
+ let bad=0; const chk=(ok,m)=>{ if(!ok)bad++; console.log(`${ok?'PASS':'FAIL'} ${m}`); };
+ const br=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
+ const ctx=await br.newContext({permissions:['clipboard-read','clipboard-write']});
+ await ctx.addInitScript(`{ const real=Date; window.__now=new real('${TODAY}T10:00:00').getTime();
+   class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; }`);
+ await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));
+ const pg=await ctx.newPage({viewport:{width:1300,height:1000}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
+ await pg.goto('http://localhost:9993/index.html'); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
+ await pg.evaluate(async({r,c})=>{ await window.Store.saveRecords(r); ['registry-auto','daily-feed-auto','auto-rebalance','leads-hunt','hide-dealing'].forEach(k=>localStorage.setItem(k,'0'));
+   const now=Date.now();
+   for (const x of r) await window.Store.setState({recordId:x.id,nextDate:'2026-10-07',outcome:'contacted',updatedAt:now});
+   await window.Store.setSetting('fit-rules',JSON.stringify(c));
+   await window.Store.addLog({recordId:'1',date:'2026-09-20',text:'老闆接，約 10/5 拜訪',outcome:'contacted',who:'boss',createdAt:now-3e6});
+   await window.Store.addLog({recordId:'1',date:'2026-10-05',text:'拜訪老闆，想借800萬，拿來買料\n去年營業額1000萬',outcome:'contacted',meeting:true,meetingDate:'2026-10-05',createdAt:now-2e6});
+   await window.Store.addLog({recordId:'1',date:'2026-10-06',text:'財報下週給',kind:'note',createdAt:now-1e6}); },{r:SEED,c:RULES});
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
+ const open=async(name)=>{ await pg.evaluate(()=>{ document.querySelectorAll('.ask-overlay').forEach(x=>x.remove()); const d=document.getElementById('drawer'); if(d) d.hidden=true; window.switchTab('all'); }); await pg.waitForTimeout(200); await pg.locator(`#cards .card:has-text("${name}") .card-name`).click(); await pg.waitForSelector('#drawerBody h2'); };
+ const before=await pg.evaluate(async()=>JSON.stringify([(await window.Store.allStates()).map(s=>s.outcome+s.nextDate),(await window.Store.allLogs()).length]));
+
+ await open('有紀錄的');
+ chk((await pg.locator('#drawerBody .pack-btn').count())===1, '詳細頁有「📄 送件資料包」');
+ await pg.click('#drawerBody .pack-btn'); await pg.waitForSelector('.pack-box .pack-text');
+ const t=await pg.inputValue('.pack-box .pack-text');
+ chk(/^【送件資料包】有紀錄的有限公司（統編 30000001）/.test(t), `標題有公司名與統編：${t.slice(0,40)}`);
+ chk(/負責人：王大明/.test(t) && /設立：2018 年（約 8 年）/.test(t) && /資本總額：1,500 仟元/.test(t) && /營業項目／產業別：機械設備/.test(t), '公司基本資料：負責人、成立、資本額、產業');
+ chk(/要多少：8,000 仟（口述，2026\/10\/05 的紀錄）/.test(t) && /用在哪：拿來買料/.test(t) && /紀錄裡還沒寫到：何時用/.test(t), `資金需求：讀到的與還沒寫到的：${(t.match(/三、[\s\S]*?\n\n/)||[''])[0]}`);
+ chk(/年營業額：10,000 仟元（口述，紀錄裡寫的）/.test(t) && /初步判斷：可以（大概 5,000）/.test(t) && /還要跟客戶確認：問丙/.test(t), `營業額、額度照能不能做：${(t.match(/四、[\s\S]*?\n\n/)||[''])[0]}`);
+ chk(/共 3 則，其中拜訪 1 則/.test(t), '紀錄則數與拜訪則數');
+ const a=t.indexOf('【2026-09-20｜電話｜老闆／決策者】老闆接，約 10/5 拜訪'), b=t.indexOf('【2026-10-05｜拜訪】拜訪老闆，想借800萬，拿來買料\n　去年營業額1000萬'), c=t.indexOf('【2026-10-06｜備註】財報下週給');
+ chk(a>0&&b>a&&c>b, `紀錄舊到新、原文照抄：${a} ${b} ${c}`);
+ chk(!/02-?2222/.test(t), '不放電話');
+ await pg.click('.pack-box .btn-primary'); await pg.waitForTimeout(200);
+ const clip=await pg.evaluate(()=>navigator.clipboard.readText());
+ chk(clip===t && /複製好了/.test(await pg.textContent('.pack-box .mail-status')), '整包複製：剪貼簿裡就是那一包');
+ await pg.fill('.pack-box .pack-text', t+'\n補一句'); await pg.click('.pack-box .btn-primary'); await pg.waitForTimeout(200);
+ chk((await pg.evaluate(()=>navigator.clipboard.readText())).endsWith('補一句'), '自己改過再複製：複製的是改過的');
+ await pg.click('.pack-box .ask-actions .btn:not(.btn-primary)'); chk((await pg.locator('.pack-box').count())===0, '關掉');
+
+ await open('沒紀錄的'); await pg.click('#drawerBody .pack-btn'); await pg.waitForSelector('.pack-box .pack-text');
+ const t2=await pg.inputValue('.pack-box .pack-text');
+ chk(/年營業額：還沒問到/.test(t2) && /（這家還沒有紀錄）/.test(t2) && !/有紀錄的有限公司/.test(t2), '沒紀錄的公司：寫還沒問到、沒有紀錄，不會帶到別家');
+ const after=await pg.evaluate(async()=>JSON.stringify([(await window.Store.allStates()).map(s=>s.outcome+s.nextDate),(await window.Store.allLogs()).length]));
+ chk(before===after, `只讀不改：狀態、日期、紀錄則數都沒動：${after}`);
+ chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
+ console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
+ await br.close(); srv.close(); process.exit(bad?1:0);
+})();

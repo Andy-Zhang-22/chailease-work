@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261226-675';
+  const APP_VERSION = '20261226-679';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -9168,6 +9168,7 @@
         chanceBtn('yes'),
         chanceBtn('no'),
         watchBtn,
+        window.Pack ? el('button', { className: 'btn btn-tiny pack-btn', type: 'button', textContent: '📄 送件資料包', title: '把這家的公司資料和你寫的拜訪、通話紀錄整理成一包，一按複製，貼給 Claude 做徵授信文件', onclick: () => openPack(r) }) : '',   // 版本 679
         window.Mail && !r.blocked ? el('button', { className: 'btn btn-tiny mail-btn', type: 'button', textContent: '✉️ 寄應備資料', title: '用你的 Gmail 寄應備資料清單給這家，寄過的記在紀錄裡', onclick: () => openMailDocs(r) }) : '',   // 版本 607
         editBtn,
         notTargetBtn(r),
@@ -12838,6 +12839,90 @@ export default {
       console.error('月報', err);
       toast(`月報做不出來：${err.message || err}`);
     }
+  }
+
+  /*
+   * 送件資料包（版本 679，assets/js/pack.js；使用者 2026/12/26「2、3做就好」「我現在會用claude做徵授信文件」）：
+   * 詳細頁「📄 送件資料包」→ 把這家的公司資料、公開資料看到的、能不能做的條件、他自己寫的每一則拜訪與通話紀錄整理成一包文字，
+   * 按一下複製，貼給他做徵授信文件的 Claude。全部在這台裝置上組（不連網、不用 AI），不存、不同步、不記進紀錄；只讀不改任何狀態。
+   */
+  function packFacts(r) {
+    const tax = taxOnly(r.taxId);
+    const ym = (x) => { const m = String(x || '').match(/^(\d{4})\D(\d{1,2})/); return m ? `${m[1]}/${m[2].padStart(2, '0')}` : ''; };
+    const pub = [];
+    if (r.newAward) {
+      const a = r.newAward;
+      [a, ...(a.recent || [])].slice(0, 4).forEach((x, i) => { const t = `政府標案得標 ${awardDateLabel(x)}：${[x.agency, x.tender ? `「${x.tender}」` : ''].filter(Boolean).join('')}${x.amount ? `，決標 ${wanLabel(x.amount)}` : ''}${!i && a.awards > 1 ? `（近期共 ${a.awards} 件）` : ''}`; if (!pub.includes(t)) pub.push(t); });
+    }
+    try { const y = tax.length === 8 && window.Pcc && window.Pcc.yearlyOf && window.PccYearly ? window.PccYearly.lines(window.Pcc.yearlyOf(tax)) : null; if (y && y.main) pub.push(`${y.main.replace(/^📊\s*/, '')}${y.note ? `（${y.note}）` : ''}`); } catch (e) { /* 得標金額還沒載好 */ }
+    (r.chattel || []).slice(0, 8).forEach((c) => pub.push(`動產擔保：${window.Chattel.lenderShort(c.lender.name)}，${ym(c.startUse || c.start || c.approved) || '日期不明'} 起，金額 ${chattelMoney(c.amount)}${c.end ? `，${ym(c.end) || c.end} 到期` : ''}`));
+    if ((r.chattel || []).length > 8) pub.push(`動產擔保另有 ${(r.chattel || []).length - 8} 件`);
+    (r.regChanges || []).slice(0, 4).forEach((c) => {
+      const what = Object.entries(c.changes || {}).map(([key, ch]) => `${(REGISTRY_FIELDS.find(([k]) => k === key) || [, key])[1]} ${ch.from || '（空）'} → ${ch.to}`).join('；');
+      pub.push(`商工登記變更 ${c.date || ''}：${(c.kinds || []).map((k) => REG_KIND_LABEL[k]).join('、')}${what ? `（${what}）` : ''}`);
+    });
+    if (window.Lawsuit) window.Lawsuit.linesOf(r.company, 4).forEach((t) => pub.push(String(t).replace(/^⚖\s*/, '訴訟：')));
+    pubEventsOf(tax).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 8).forEach((e) => pub.push(`${String(e.date).replace(/-/g, '/')} ${e.label}`));
+    if (regClosed(r)) pub.push(`商工登記的登記現況：${r.regStatus}`);
+    const fit = fitOf(r);
+    const notes = window.Fit && window.Fit.ready() ? fitNotesOf(r.id) : null;
+    const have = new Set(((fit && fit.read) || []).map((x) => x[0]));
+    const missing = window.Fit && window.Fit.slotCaps ? window.Fit.slotCaps().filter((c) => !have.has(c)) : [];
+    const revOwn = Math.round((Number(r.revenueWan) || 0) * 10);
+    const revNote = notes && notes.rev && notes.rev.value > 0 ? notes.rev.value : 0;
+    const reg = window.Normalize.parseAddress(r.addressRegistered);
+    const b = window.Rules && window.Rules.branchOf ? window.Rules.branchOf(reg.city, reg.district) : null;
+    const bundle = notesBundle(r);
+    const logs = bundle.logs.filter((l) => String(l.text || '').trim()).map((l) => ({
+      date: l.date, kind: isErrandLog(l) ? 'errand' : isVisitLog(l) || l.kind === 'visit' ? 'visit' : isNoteLog(l) ? 'note' : 'call',
+      who: isNoteLog(l) ? '' : whoLine(l).replace(/^📞\s*/, ''), text: l.text, company: l.company || '',
+    })).concat((r.timeline || []).filter((e) => e.date && String(e.text || '').trim()).map((e) => ({ date: e.date, kind: e.kind === 'visit' ? 'visit' : 'old', who: '', text: e.text, company: '' })));
+    const rel = ['internal', 'peer', 'bank'].filter((k) => r.relations && r.relations[k] && r.relations[k].length)
+      .map((k) => [window.Normalize.RELATION_LABEL[k], r.relations[k].map((x) => x.name).join('、'), [...new Set(r.relations[k].map((x) => x.snippet))].slice(0, 2).join('／')]);
+    const ch = channelOf(r);
+    return {
+      today: todayISO(), company: r.company, taxId: r.taxId, owner: r.owner, keyman: r.keyman, founded: r.founded,
+      capital: r.capital ? kComma(r.capital) : '', capitalPaid: r.capitalPaid ? kComma(r.capitalPaid) : '', scale: capitalScale(r), industry: r.industry,
+      what: r.web && r.web.what ? webCheckClean(r.web).what : '',
+      addressRegistered: r.addressRegistered, addressActual: r.addressActual, branch: b && b.label ? b.label : '',
+      group: groupMembers(r).map((m) => m.company),
+      flags: [r.builder ? '營造牌：登記有綜合營造業' : '', r.foreignCorps && r.foreignCorps.length ? `境外法人股東：${r.foreignCorps.join('、')}` : '',
+        r.parentHint ? `母公司：${parentHintLabel(r.parentHint)}${r.parentHint.name ? `（${r.parentHint.name}）` : ''}` : ''].filter(Boolean),
+      revenue: revOwn || revNote, revenueFrom: revOwn ? '我填的' : revNote ? '紀錄裡寫的' : '',
+      pub, risks: r.risk || [], fit, missing,
+      dealing: { label: window.Normalize.DEALING_LABEL[r.dealingKind], snippet: r.dealing && r.dealing.snippet },
+      relations: rel, channel: ch ? CHANNEL_LABEL[ch] : '', dealWon: r.dealWon || '',
+      logs, background: (r.timeline || []).filter((e) => !e.date && String(e.text || '').trim()).map((e) => e.text),
+    };
+  }
+  function openPack(r) {
+    if (!window.Pack) return;
+    const f = packFacts(r);
+    const n = f.logs.length; const v = f.logs.filter((l) => l.kind === 'visit').length;
+    const box = el('div', { className: 'ask-box mail-box pack-box' });
+    const text = el('textarea', { className: 'pack-text', rows: 18, spellcheck: false });
+    text.value = window.Pack.build(f);
+    const status = el('p', { className: 'muted mail-status' });
+    const cancel = el('button', { className: 'btn', type: 'button', textContent: '關掉' });
+    const copy = el('button', { className: 'btn btn-primary', type: 'button', textContent: '📋 整包複製' });
+    box.append(
+      el('h3', { textContent: `📄「${shortCo(r.company)}」的送件資料包` }),
+      el('p', { className: 'muted pack-note', textContent: `公司資料、公開資料、能不能做的條件，加上你寫的 ${n} 則紀錄${v ? `（拜訪 ${v} 則）` : ''}，整理成一包，每段標了是公開資料、口述還是系統推算。按「整包複製」，到 Claude 說「做徵授信」時一起貼上；要補一句可以直接在下面改。只在這台裝置上組，不會存、不會傳出去。` }),
+      text, status,
+      el('div', { className: 'ask-actions' }, [cancel, copy]),
+    );
+    const overlay = el('div', { className: 'ask-overlay', 'aria-modal': 'true' }, [box]);
+    overlay.setAttribute('role', 'dialog');
+    const close = () => overlay.remove();
+    cancel.onclick = close;
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    copy.onclick = async () => {
+      const ok = await copyText(text.value);
+      status.textContent = ok ? `✓ 複製好了（${text.value.length.toLocaleString('en-US')} 個字），到 Claude 貼上就可以` : '⚠ 這個瀏覽器不讓網頁複製：點一下上面的文字、全選後自己複製';
+      if (ok) toast('送件資料包複製好了'); else { text.focus(); text.select(); }
+    };
+    document.body.append(overlay);
+    copy.focus();
   }
 
   /*
