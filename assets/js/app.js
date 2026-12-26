@@ -1249,6 +1249,37 @@
    *   照片有增減才重做；每次開站洗一次順序。
    */
   const CARD_PH = { key: '', urls: [], busy: false, order: [] };
+  // 版本 689：從照片的膚色找臉大概在哪（最上面那一塊夠寬的膚色＝臉），回傳要取的正方形 { sx, sy, side }（0～1，對照片寬高）。
+  // 找不到、或整片都是膚色（木頭牆、特寫）就取整個寬度；只會在照片裡面移動與放大（最多放大到寬的 64%），猜錯也只是偏一點。
+  function photoFocus(d, w, h) {
+    const skin = (i) => { const r = d[i], g = d[i + 1], b = d[i + 2]; return r > 95 && g > 40 && b > 20 && r > g && r > b && r - g > 15 && Math.max(r, g, b) - Math.min(r, g, b) > 15; };
+    const runs = [];
+    for (let y = 0; y < h; y++) {
+      let best = 0, bx = 0, cur = 0, lo = -1, hi = -1;
+      for (let x = 0; x <= w; x++) {
+        if (x < w && skin((y * w + x) * 4)) cur += 1;
+        else { if (cur > best) { best = cur; bx = x - cur; } if (cur >= 3) { if (lo < 0) lo = x - cur; hi = x; } cur = 0; }
+      }
+      runs.push({ n: best, x: bx, lo, hi });
+    }
+    const min = Math.max(3, Math.round(w * 0.08));
+    let y0 = -1;
+    for (let y = 0; y < h - 3 && y0 < 0; y++) if (runs[y].n >= min && runs[y + 1].n >= min && runs[y + 2].n >= min) y0 = y;
+    const whole = { sx: 0, sy: 0, side: 1 };
+    if (y0 < 0) return whole;
+    let fw = 0, fx = 0;
+    for (let y = y0; y < Math.min(h, y0 + Math.round(h * 0.22)); y++) if (runs[y].n > fw) { fw = runs[y].n; fx = runs[y].x; }
+    // 臉那幾排裡膚色從哪到哪：兩個人、手在臉旁邊時範圍會比一張臉寬，就少放大一點、對準整個範圍的中間
+    let lo = fx, hi = fx + fw;
+    for (let y = y0; y < Math.min(h, y0 + Math.round(fw * 1.2)); y++) if (runs[y].lo >= 0) { lo = Math.min(lo, runs[y].lo); hi = Math.max(hi, runs[y].hi); }
+    const ratio = w / h, wide = (hi - lo) > fw * 1.6;            // side 以寬為 1；高度方向的單位是 ratio
+    const side = Math.min(1, Math.max(0.7, (fw / w) * 2.7, wide ? ((hi - lo) / w) * 1.5 : 0));
+    const cx = (wide ? (lo + hi) / 2 : fx + fw / 2) / w, cy = (y0 + fw * 0.66) / h;   // 臉的中心（臉高約寬的 1.2～1.3 倍）
+    const sx = Math.min(1 - side, Math.max(0, cx - side / 2));
+    const syMax = 1 - side * ratio;
+    const sy = Math.min(syMax, Math.max(0, cy - side * ratio * 0.5));
+    return { sx, sy, side };
+  }
   function cardThumb(url) {
     return new Promise((resolve) => {
       const im = new Image();
@@ -1256,8 +1287,17 @@
         try {
           const S = 132, c = document.createElement('canvas'); c.width = S; c.height = S;
           const g = c.getContext('2d');
-          const side = Math.min(im.naturalWidth, im.naturalHeight);
-          const sx = (im.naturalWidth - side) / 2, sy = 0;   // 直幅照片從最上面取（版本 689：原本往下 30% 起，頭頂、頭飾會被切掉）
+          // 版本 689：照臉的位置取（原本固定從往下 30% 的地方取，頭頂、頭飾會被切掉；臉偏一邊的也不在中間）
+          const W = im.naturalWidth, H = im.naturalHeight;
+          let fo = { sx: Math.max(0, (W - H) / 2 / W), sy: 0, side: Math.min(W, H) / W };
+          if (H >= W) {
+            try {
+              const pw = 60, ph = Math.max(1, Math.round(pw * H / W)), pc = document.createElement('canvas'); pc.width = pw; pc.height = ph;
+              const pg = pc.getContext('2d', { willReadFrequently: true }); pg.drawImage(im, 0, 0, pw, ph);
+              fo = photoFocus(pg.getImageData(0, 0, pw, ph).data, pw, ph);
+            } catch (e) { /* 讀不到像素就從最上面取 */ }
+          }
+          const side = fo.side * W, sx = fo.sx * W, sy = fo.sy * H;
           g.save(); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 6, 0, Math.PI * 2); g.clip();
           g.imageSmoothingQuality = 'high';
           g.drawImage(im, sx, sy, side, side, 0, 0, S, S); g.restore();
