@@ -4,6 +4,7 @@
  *  6. 手機「返回」關詳細頁：詳細頁／新增客戶／設定這些從右邊滑出來的視窗打開時，在瀏覽紀錄墊一格，
  *     所以手機的返回手勢、返回鍵、瀏覽器的上一頁都是「關掉這個視窗」，不是離開系統。
  *     另外自己接一個「從螢幕左緣往右滑」：視窗跟著手指走，滑過三分之一就關（加到主畫面的版本沒有瀏覽器手勢也能用）。
+ *     版本 691：詳細頁是從別家「附近可以順訪的」點進來的，返回與左緣往右滑是回上一層那家（等於按「← 回到…」），一層一層回去，回到最底那家才是關掉。
  *  9. 手機往下滑頁首收起來、往上滑再出現：只切一個 class，動的是 transform；量頁首高度給分頁那排貼齊。
  *
  * 不碰資料、不改任何紀錄。
@@ -13,8 +14,18 @@
   const root = document.documentElement;
   const drawers = () => [...document.querySelectorAll('.drawer')];
   const openOnes = () => drawers().filter((d) => !d.hidden);
+  // 版本 691：詳細頁是從別家「附近可以順訪的」點進來的（最上面有「← 回到…」那顆）——返回、左緣往右滑都是回上一層那家，不是整個關掉
+  const backOf = (d) => (d && d.id === 'drawer' ? d.querySelector('#drawerBody > .detail-back') : null);
+  let lastBack = -1e9;
   const closeTop = () => {
     const d = openOnes().pop(); if (!d) return false;
+    const b = backOf(d);
+    if (b) {
+      // 手機的返回手勢跟我們自己接的左緣滑動可能同一下都觸發：半秒內只算一次，不然會一口氣跳兩層
+      const now = (window.performance && performance.now) ? performance.now() : 0;
+      if (now && now - lastBack < 450) return true;
+      lastBack = now; b.click(); return true;
+    }
     const x = d.querySelector('.drawer-close[data-close], [data-close]'); if (x) x.click(); else d.hidden = true;
     return true;
   };
@@ -50,7 +61,7 @@
     if (e.touches.length !== 1) return;
     const t = e.touches[0]; if (t.clientX > 26) return;
     const d = openOnes().pop(); const p = panelOf(d); if (!p) return;
-    sw = { x: t.clientX, y: t.clientY, p, on: false, dx: 0, w: p.offsetWidth || window.innerWidth };
+    sw = { x: t.clientX, y: t.clientY, p, d, on: false, dx: 0, w: p.offsetWidth || window.innerWidth };
   }, { passive: true });
   document.addEventListener('touchmove', (e) => {
     if (!sw) return;
@@ -70,7 +81,17 @@
     const go = s.dx > Math.min(140, s.w / 3);
     s.p.classList.remove('is-swiping'); s.p.classList.add('is-snapping');
     s.p.style.transform = go ? `translateX(${s.w}px)` : 'translateX(0)';
-    setTimeout(() => { if (go) closeTop(); s.p.classList.remove('is-snapping'); s.p.style.transform = ''; }, 200);
+    setTimeout(() => {
+      const back = go && !!backOf(s.d);
+      if (go) closeTop();
+      s.p.classList.remove('is-snapping');
+      if (!back) { s.p.style.transform = ''; return; }
+      // 回上一層：這一頁往右滑出去之後，上一層那家從左邊滑進來（只動 transform）
+      s.p.classList.add('is-swiping'); s.p.style.transform = 'translateX(-30%)';
+      void s.p.offsetWidth;
+      s.p.classList.remove('is-swiping'); s.p.classList.add('is-snapping'); s.p.style.transform = 'translateX(0)';
+      setTimeout(() => { s.p.classList.remove('is-snapping'); s.p.style.transform = ''; }, 220);
+    }, 200);
   };
   document.addEventListener('touchend', endSwipe, { passive: true });
   document.addEventListener('touchcancel', endSwipe, { passive: true });

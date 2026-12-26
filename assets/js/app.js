@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261227-690';
+  const APP_VERSION = '20261227-691';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -8892,12 +8892,20 @@
    * 現在：點出去的那一家最上面多一顆「← 回到「原本那家」附近可以順訪的名單」；按了回到原本那家，這一段自動展開、捲回剛看的那一列；
    * 這次看過的幾家在名單上標「看過」。關掉詳細頁就全部忘掉（下次打開是乾淨的）。
    */
-  let nearbyBack = null;                           // { id, name, last }：從哪一家的名單點出來、最後點的是哪一家
-  let nearbySeen = { id: '', ids: new Set() };     // 這一家的名單裡，這次看過哪幾家
+  /*
+   * 版本 691（使用者 2026/12/27「我把附近可順訪的名單往右滑掉，沒辦法回到上一層公司」）：改成一疊，一層一層回得去——
+   * 甲的名單點進乙、乙的名單再點進丙：丙上面是「← 回到乙」，回到乙後上面是「← 回到甲」。
+   * 手機的返回手勢／返回鍵、從左緣往右滑（polish.js）遇到有這顆按鈕的詳細頁，就是按這顆，不是整個關掉。
+   */
+  let nearbyStack = [];                            // [{ id, name, last }]：一路從哪幾家的名單點出來、各自最後點的是哪一家
+  let nearbySeen = new Map();                      // 每一家的名單裡，這次看過哪幾家（id → Set）
+  const nearbyTop = () => nearbyStack[nearbyStack.length - 1] || null;
   function openFromNearby(r, v, opts) {
-    if (nearbySeen.id !== r.id) nearbySeen = { id: r.id, ids: new Set() };
-    nearbySeen.ids.add(v.id);
-    nearbyBack = { id: r.id, name: r.company, last: v.id };
+    if (!nearbySeen.has(r.id)) nearbySeen.set(r.id, new Set());
+    nearbySeen.get(r.id).add(v.id);
+    const top = nearbyTop();
+    if (top && top.id === r.id) top.last = v.id;
+    else nearbyStack.push({ id: r.id, name: r.company, last: v.id });
     openDetail(v.id, opts);
   }
   function nearbySection(r) {
@@ -8912,7 +8920,7 @@
     let drawn = false;
     const drawRows = () => { if (drawn) return; drawn = true; list.forEach(({ v, tier, sameRoad }) => {
       const visit = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '記錄', title: '打開這家，直接記這通電話／這次拜訪（上面有一顆可以回到這份名單）', onclick: () => openFromNearby(r, v, { log: true }) });
-      const seen = nearbySeen.id === r.id && nearbySeen.ids.has(v.id);
+      const seen = !!(nearbySeen.get(r.id) && nearbySeen.get(r.id).has(v.id));
       const row = el('div', { className: `nearby-row${seen ? ' is-seen' : ''}` }, [
         el('button', { className: 'link-btn nearby-name', type: 'button', textContent: v.company, onclick: () => openFromNearby(r, v) }),
         seen ? el('span', { className: 'badge badge-seen', textContent: '看過' }) : '',
@@ -9335,8 +9343,12 @@
     // 存完自動接下一家打開的（版本 585）：最上面一行講清楚是接著打、還剩幾家
     if (opts && opts.queueLeft) body.append(el('p', { className: 'next-hint', textContent: `➡ 接著打：今天要打還有 ${opts.queueLeft} 家，存完會自動開下一家` }));
     // 從別家的「附近可以順訪的」點進來的：最上面放一顆回去的（版本 468）
-    if (nearbyBack && nearbyBack.id !== id && state.records.some((x) => x.id === nearbyBack.id)) {
-      const b = nearbyBack;
+    // 版本 691：是「回到」這一家（它在最上面那一層）就把那一層拿掉，底下還有上一層的話按鈕接著指向上一層
+    let nearbyReturn = null;
+    if (nearbyTop() && nearbyTop().id === id) nearbyReturn = nearbyStack.pop();
+    while (nearbyTop() && !state.records.some((x) => x.id === nearbyTop().id)) nearbyStack.pop();   // 上一層那家被刪了就跳過
+    if (nearbyTop()) {
+      const b = nearbyTop();
       body.append(el('button', { className: 'btn btn-tiny detail-back', type: 'button', textContent: `← 回到「${b.name}」附近可以順訪的名單`, onclick: () => openDetail(b.id) }));
     }
     // 沒電話、有統編：打開詳細頁就從公開資料補（版本 409；補到會重畫，publicPhones 自己 reload＋render）
@@ -9948,9 +9960,8 @@
       const near = nearbySection(r);
       body.append(near);
       // 從名單點出去又回來：這一段展開、捲回剛看的那一列（版本 468）
-      if (nearbyBack && nearbyBack.id === id) {
-        const last = nearbyBack.last;
-        nearbyBack = null;
+      if (nearbyReturn) {
+        const last = nearbyReturn.last;
         near.drawRows();
         near.open = true;
         requestAnimationFrame(() => {
@@ -10900,7 +10911,7 @@
 
   function closeOverlays() {
     $('#drawer').hidden = true;
-    nearbyBack = null; nearbySeen = { id: '', ids: new Set() };   // 關掉詳細頁，「回到附近順訪名單」與「看過」都忘掉（版本 468）
+    nearbyStack = []; nearbySeen = new Map();   // 關掉詳細頁，「回到附近順訪名單」與「看過」都忘掉（版本 468）
     $('#importer').hidden = true;
     $('#syncSetup').hidden = true;
     $('#editor').hidden = true;
