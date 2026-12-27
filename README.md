@@ -9546,4 +9546,4 @@ Chrome 開到一個看不見的視窗，訊息送不到，連按三次都「接�
 
 測試：`npm test`、瀏覽器測試整套。`test-street-film`、`test-foot-scenes`、`test-detail-703`、`test-page-scenes-705`、`test-hd-699`、`test-depth`、`test-trip-687`、`test-real`、
 `test-sw-fast`、`test-effects`、`test-street3d` 改成檢查新的圖（原本要驗的事不變：三個時段不同、只載正在看的、城市分階段、窗與船的數量、慢的裝置停得下來；`test-street-film` 多驗海鷗、熱氣球有經過、詳細頁打開時停下來）。
-`test-cinema` 的墨鏡位置等動畫跑完再量（原本偶爾量到掉下來的途中）。
+`test-cinema` 的墨鏡位置等動畫跑完再量（原本偶爾量到掉下來的途中）。`test-fx3d` 改成一開就量畫布（慢機器會照設計退回 SVG，原本偶爾等太久量不到）。

@@ -37,12 +37,12 @@ const open = async (ctx) => {
         const s = await pg.evaluate(async ([tone, minor]) => {
           document.querySelectorAll('.cine').forEach((x) => x.remove());
           const d = minor ? window.Cinema.frame({ tone, ms: 1600, bars: false, dust: false, minor: true }) : window.Cinema.card({ tone, kicker: '測試', title: '任務完成', ms: 1600 });
-          await new Promise((r) => setTimeout(r, 400));
-          const cv = d.querySelector('.fx3d'); const r = cv && cv.getBoundingClientRect();
+          // 一開就量：軟體畫圖的慢機器過幾格就會照設計退回 SVG（下面另外驗）
+          const cv = d.querySelector('.fx3d'); const cls = d.classList.contains('has-fx3d'); const r = cv && cv.getBoundingClientRect();
           const first = cv && d.firstElementChild === cv; const svg = !!d.querySelector('.cine-film'); const card = !!d.querySelector('.cine-card');
-          const scale = cv ? cv.width / r.width : 0; const pe = cv ? getComputedStyle(cv).pointerEvents : '';
-          await new Promise((r2) => setTimeout(r2, 1700));
-          return { live: !!cv, cls: d.classList.contains('has-fx3d'), first, svg, card: card || minor, full: !!r && r.width >= 360 && r.height >= 750, scale: +scale.toFixed(2), pe, gone: !cv.isConnected };
+          const pe = cv ? getComputedStyle(cv).pointerEvents : '';
+          await new Promise((r2) => setTimeout(r2, 2100)); const scale = cv ? cv.width / r.width : 0;
+          return { live: !!cv, cls, first, svg, card: card || minor, full: !!r && r.width >= 360 && r.height >= 750, scale: +scale.toFixed(2), pe, gone: !!cv && !cv.isConnected };
         }, [tone, minor]);
         chk(s.live && s.cls && s.first && !s.svg && s.card && s.full && s.scale <= 0.61 && s.pe === 'none' && s.gone, `${tone}${minor ? '（次要）' : ''}：即時光影蓋在那一層最底下、字卡在上面、不擋點擊、0.6 倍解析度、播完拿掉：${JSON.stringify(s)}`);
       }
