@@ -60,6 +60,52 @@
   /* ── 6 從左緣往右滑：跟著手指走 ── */
   let sw = null;
   const panelOf = (d) => d && d.querySelector('.drawer-panel');
+  /*
+   * 版本 702（使用者 2026/12/27「滑回上一層之後，想再滑一下回到剛剛那一家」）：往前一層＝從螢幕右緣往左滑。
+   * 往右滑已經是回上一層，所以反方向用右緣往左（跟 iOS 的上一頁／下一頁同一個習慣）。有得往前（window.NavFwd.can()）才接；
+   * 詳細頁開著時視窗跟著手指往左走，滑過三分之一就換成剛剛那一家、從右邊滑進來；詳細頁關著（補滿這趟回到行事曆）就直接打開。
+   * 我們每次回上一層都會重新墊一格瀏覽紀錄，系統沒有「下一頁」可走，所以這個方向不會跟系統手勢重複觸發。
+   */
+  let fw = null;
+  const canFwd = () => { try { return !!(window.NavFwd && window.NavFwd.can()); } catch (e) { return false; } };
+  document.addEventListener('touchstart', (e) => {
+    fw = null;
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0]; if (t.clientX < window.innerWidth - 26 || !canFwd()) return;
+    const ones = openOnes(); const d = ones.pop(); if (d && d.id !== 'drawer') return;   // 上面蓋著別的視窗（編輯、設定）就不接
+    fw = { x: t.clientX, y: t.clientY, p: panelOf(d), on: false, dx: 0, w: (panelOf(d) && panelOf(d).offsetWidth) || window.innerWidth };
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!fw) return;
+    const t = e.touches[0]; const dx = fw.x - t.clientX; const dy = t.clientY - fw.y;
+    if (!fw.on) {
+      if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { fw = null; return; }
+      if (dx < 10) return;
+      fw.on = true; if (fw.p) fw.p.classList.add('is-swiping');
+    }
+    fw.dx = Math.max(0, dx);
+    if (fw.p) fw.p.style.transform = `translateX(${-fw.dx}px)`;
+  }, { passive: true });
+  const endFwd = () => {
+    if (!fw) return;
+    const s = fw; fw = null;
+    if (!s.on) return;
+    const go = s.dx > Math.min(140, s.w / 3) && canFwd();
+    if (!s.p) { if (go) window.NavFwd.go(); return; }
+    s.p.classList.remove('is-swiping'); s.p.classList.add('is-snapping');
+    s.p.style.transform = go ? `translateX(${-s.w}px)` : 'translateX(0)';
+    setTimeout(() => {
+      s.p.classList.remove('is-snapping');
+      if (!go || !window.NavFwd.go()) { s.p.style.transform = ''; return; }
+      s.p.classList.add('is-swiping'); s.p.style.transform = 'translateX(30%)';
+      void s.p.offsetWidth;
+      s.p.classList.remove('is-swiping'); s.p.classList.add('is-snapping'); s.p.style.transform = 'translateX(0)';
+      setTimeout(() => { s.p.classList.remove('is-snapping'); s.p.style.transform = ''; }, 220);
+    }, 200);
+  };
+  document.addEventListener('touchend', endFwd, { passive: true });
+  document.addEventListener('touchcancel', endFwd, { passive: true });
+
   document.addEventListener('touchstart', (e) => {
     sw = null;
     if (e.touches.length !== 1) return;
