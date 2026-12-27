@@ -282,3 +282,58 @@ test('匯入：全形統編照讀；統編欄剛好 7 碼補回開頭的 0；別
   assert.equal(by['乙測試有限公司'].taxId, '01234567');
   assert.equal(by['丙測試有限公司'].taxId, '', '電話欄的 7 碼不是統編');
 });
+
+test('版本 693 detectIndustry：照紀錄寫的讀出這家做什麼，讀不出來回空的', () => {
+  const ind = (text, date = '2026-12-01') => Normalize.detectIndustry([{ date, text }]).industry;
+  // 幾種講法
+  assert.equal(ind('打公司電話是王小姐接的，說公司是做安全圍籬的'), '安全圍籬');
+  assert.equal(ind('老闆說公司現況是做軟體開發，目前沒有資金需求'), '軟體開發');
+  assert.equal(ind('主要是做室內裝修跟輕隔間的工程'), '室內裝修跟輕隔間的工程');
+  assert.equal(ind('業務主要都是做金屬加工'), '金屬加工');
+  assert.equal(ind('做拖吊場的'), '拖吊場');
+  assert.equal(ind('公司是賣蛋白飲的'), '蛋白飲');
+  assert.equal(ind('公司為航運業'), '航運業');
+  assert.equal(ind('看GOOGLE應該是投顧業'), '投顧業');
+  assert.equal(ind('主要從事電子零件等買賣'), '電子零件等買賣');
+  assert.equal(ind('公司主要是媒合印刷包材的'), '媒合印刷包材', '媒合、代理、提供這幾個動詞留著');
+  // 收尾：括號後面的補充、「也有在…」「應用在…」「的業務」不算進去
+  assert.equal(ind('主要是做自來水工程（搶修）'), '自來水工程');
+  assert.equal(ind('主要是做運動器材的買賣也有在教水上活動的課程'), '運動器材的買賣');
+  assert.equal(ind('主要是做碳纖維複合材料應用在自行車、機車等'), '碳纖維複合材料');
+  assert.equal(ind('公司主要是做腸胃道檢測的業務'), '腸胃道檢測');
+  assert.equal(ind('公司主要是做成衣貿易'), '成衣貿易', '「成」開頭的行業不能被當成「做成」');
+  // 不是在講行業的「做」
+  ['找銀行做就好', '做了50多年', '之前跟微企做過', '但沒做成的樣子', '做五百萬', '老闆說11月下旬再約時間過去做拜訪', '他說現在還在趕做薪水的帳',
+    '主要是怕價格漲價', '主力行庫是合庫1500萬', '現在都是做台灣的', '主要是賣設備', '下班後作業', '做到年底'].forEach((t) => assert.equal(ind(t), '', t));
+  // 以前、以後、別人的事不算
+  ['疫情時是做電商', '之前是做貿易的', '明年要開始做自有品牌的買賣', '客戶主要是做半導體的', '台中家族是經營土開、旅館的', '另一家公司是做建設的'].forEach((t) => assert.equal(ind(t), '', t));
+  assert.equal(ind(''), '');
+  assert.equal(Normalize.detectIndustry(null).industry, '');
+});
+
+test('版本 693 detectIndustry：明講「公司是做…」的優先，同一種講法取最新那一則，並回原句與日期', () => {
+  const a = Normalize.detectIndustry([
+    { date: '2026-10-01', text: '公司是做舞台燈光設計的' },
+    { date: '2026-12-01', text: '做團膳的' },
+  ]);
+  assert.equal(a.industry, '舞台燈光設計', '「公司是做」比只寫「做…的」明確');
+  assert.equal(a.date, '2026-10-01');
+  assert.equal(a.snippet, '公司是做舞台燈光設計的');
+  const b = Normalize.detectIndustry([
+    { date: '2026-10-01', text: '公司是做補習班的' },
+    { date: '2026-12-01', text: '公司是做土木工程' },
+    { date: '', text: '公司是做伺服器外殼' },
+  ]);
+  assert.equal(b.industry, '土木工程', '同一種講法取最新；沒日期的當最舊');
+});
+
+test('版本 693 sameIndustry：名單原本寫的跟紀錄讀到的是同一行就留原本的', () => {
+  assert.equal(Normalize.sameIndustry('食品業月子餐', '月子餐'), true);
+  assert.equal(Normalize.sameIndustry('鋼鐵經銷商(大盤)', '鋼鐵貿易'), true);
+  assert.equal(Normalize.sameIndustry('碳纖維複合材料自行車、汽機車等', '碳纖維複合材料'), true);
+  assert.equal(Normalize.sameIndustry('遊戲業軟體', '遊戲業'), true);
+  assert.equal(Normalize.sameIndustry('科技資訊', '軟體開發'), false);
+  assert.equal(Normalize.sameIndustry('貿易實業', '西洋劍教育'), false);
+  assert.equal(Normalize.sameIndustry('海上運輸業', '海上探測'), false);
+  assert.equal(Normalize.sameIndustry('', '軟體開發'), false);
+});

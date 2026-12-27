@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261227-692';
+  const APP_VERSION = '20261227-693';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -2263,7 +2263,7 @@
       if (kind === 'timed') time.dataset.at = String(r.remindAt);   // 版本 600：約的時間前 10 分鐘亮倒數時鐘、到了「就是現在」（effects.js clockTick）
       const openBtn = el('button', { className: 'remind-open', type: 'button', title: mates.length ? `同一組關係企業：${mates.map((m) => m.r.company).join('、')}` : '' }, [
         el('span', { className: 'remind-name' }, [document.createTextNode(r.company), mates.length ? el('span', { className: 'remind-mates', textContent: `＋${mates.length} 家關係企業` }) : '']),
-        el('span', { className: 'remind-meta', textContent: [r.watchHits && r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? `（還有 ${r.watchHits.length - 1} 件）` : ''}` : '', r.remindNote, r.keyman].filter(Boolean).join('　') }),
+        el('span', { className: `remind-meta${r.timeHint ? ' is-say' : ''}`, textContent: [r.timeHint ? `🗓 ${dShort(r.timeHint.from)} 你寫的「${r.timeHint.say}」` : '', r.watchHits && r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? `（還有 ${r.watchHits.length - 1} 件）` : ''}` : '', r.remindNote, r.keyman].filter(Boolean).join('　') }),
       ]);
       openBtn.onclick = () => openDetail(r.id);
       const main = el('div', { className: 'remind-main' }, [openBtn]);
@@ -2646,6 +2646,26 @@
       else { out.keyman = ''; out.keymanFrom = ''; }
       out.keymanInfo = found;
     }
+    /*
+     * 行業別照紀錄判讀（版本 693；使用者 2026/12/27：「有些主力名單的行業別填錯，請跟據我的紀錄裡有提到的行業為判斷基準，
+     * 判斷不出來的就先暫以現有的，之後我紀錄有填寫系統都要自動判斷出來」）。跟 KEYMAN 同一套、不另外存：
+     * 自己在「編輯」改過的永遠優先 → 這家自己的紀錄寫到做什麼（Normalize.detectIndustry，照他的原話）→ 名單原本的值。
+     * 紀錄讀到的跟原本的是同一行（「食品業月子餐」對「月子餐」）就留原本的。關係企業的紀錄不拿來讀（那是別家公司）。
+     * 只換主力名單上這一格（卡片、詳細頁、搜尋、產業別篩選、匯出）；每日新名單與名單池的行業看的是稅籍行業代號，沒動。
+     */
+    {
+      const edited = edits && edits.industry !== undefined ? String(edits.industry || '').trim() : '';
+      const fileValue = String(record.industry || '').trim();
+      const own = [...bundle.logs.filter((l) => !l.company && l.text && l.kind !== 'visit').map((l) => ({ date: l.date || '', text: l.text })),
+        ...window.Normalize.parseNotes(out.notesRaw || '').map((e) => ({ date: e.date || '', text: e.text || '' }))];
+      const found = edited ? { industry: '', snippet: '', date: '' } : window.Normalize.detectIndustry(own);
+      out.industryFile = fileValue;
+      out.industryInfo = found;
+      if (edited) { out.industry = edited; out.industryFrom = 'edit'; }
+      else if (found.industry && !(fileValue && window.Normalize.sameIndustry(fileValue, found.industry))) { out.industry = found.industry; out.industryFrom = 'notes'; }
+      else if (edits && edits.industry !== undefined) { out.industry = ''; out.industryFrom = ''; }   // 自己清掉的、紀錄也沒寫：照舊空著
+      else { out.industry = fileValue; out.industryFrom = fileValue ? 'file' : ''; }
+    }
     // 有沒有統編：欄位裡有數字就算有（編輯過的以編輯後為準）
     out.taxKind = /\d/.test(String(out.taxId || '')) ? 'yes' : 'no';
     out.phoneKind = (out.phones && out.phones.length) ? 'yes' : 'no';
@@ -2722,6 +2742,10 @@
     out.revenueWan = Number(mine && mine.revenueWan) || 0;
     // 紀錄讀到的營業額不對、被他清掉的那個數字（仟元，版本 692）：同一個數字不再自動帶；紀錄之後寫了別的數字才會再帶
     out.revenueSkip = Number(mine && mine.revenueSkip) || 0;
+    // 紀錄講到的時間點自動排的回撥日（版本 693）：{ due 排到哪天, say 原話, from 哪天的紀錄, kind, prev: { next, pin } }。下次聯絡日還是它排的那天才算數——自己改了日期就照自己的
+    out.timeHint = (mine && mine.timeHint && mine.timeHint.say && mine.timeHint.due && mine.timeHint.due === out.nextDate) ? mine.timeHint : null;
+    // 自動讀錯、被他按「不對」的（版本 693）：{ 哪一格: '紀錄日期|讀到的' }，同一則同一個結果不再帶
+    out.readSkip = (mine && mine.readSkip && typeof mine.readSkip === 'object') ? mine.readSkip : null;
     /*
      * 怎麼來的、誰介紹的、長期追蹤（版本 496；使用者 12/06 看了今年成交多半是轉介紹、追很久等到時機的：「做看看」）。
      * channel：詳細頁自己選的來源；沒選的話，有介紹人算轉介紹、系統挑的名單算系統名單，其他留空（見 channelOf）。
@@ -3388,11 +3412,93 @@
    * 所以以前的紀錄馬上都帶得出來、之後紀錄寫了新數字會跟著換，而他自己打過的數字不會被蓋掉。
    * 紀錄讀錯的：在那一格清掉＝記下那個數字（revenueSkip），同一個數字不再帶，「能不能做」也不拿它算。
    */
+  const readSig = (n) => `${(n && n.date) || ''}|${(n && (n.value || n.text)) || ''}`;
   const fitNotesFor = (r) => {
     const n = fitNotesOf(r.id);
-    if (n && n.rev && r.revenueSkip && n.rev.value === r.revenueSkip) { const o = { ...n }; delete o.rev; return o; }
-    return n;
+    if (!n) return n;
+    // 版本 693：在「這則我讀到」「最近自動讀到的」按了「不對」的那一格（readSkip）也不帶
+    const drop = Object.keys(n).filter((k) => (k === 'rev' && r.revenueSkip && n.rev.value === r.revenueSkip) || (r.readSkip && r.readSkip[k] === readSig(n[k])));
+    if (!drop.length) return n;
+    const o = { ...n }; drop.forEach((k) => delete o[k]);
+    return o;
   };
+  /*
+   * 紀錄裡講到的時間點自動變成回撥日（版本 693；使用者 2026/12/27 看了顧問會議「把紀錄裡講到的時間點自動變成回撥日」「存的當下顯示這則我讀到」「一頁最近自動讀到的」：「好」）。
+   * 讀法在 assets/js/when.js（照字找：1月要買設備、年後再說、過半年再連絡…）。這裡管「排不排」：
+   *   - 自己在日期欄選的、內容裡寫明哪一天的（10/20、下週三）、約了拜訪、約好回撥時間、📌 固定的 → 照自己的，時間點不動它。
+   *   - 中租往來的客戶（下次聯絡日＝合約結束）、禁止推廣、放在盯時機沒排日期的 → 不動，只在「最近自動讀到的」列出來，要排自己按。
+   *   - 排了就固定在那天（不會被每天照上限重排推走），並記下原話（timeHint）：到那天排在「今天要打」前面、列上與詳細頁照引用那句話。
+   *   - 之後自己改了日期＝照自己的；按「不對」＝還原成原本的日期，同一句不再讀。
+   */
+  const whenOfLog = (text, date, id) => {
+    if (!window.When || !text || !date) return null;
+    const p = window.When.pick(text, date, id);
+    if (!p) return null;
+    return { ...p, iso: window.Holidays ? window.Holidays.nextWorkday(p.iso).iso : p.iso };
+  };
+  const whenSig = (date, h) => `${date}|${h.say}`;
+  /** 這家的下次聯絡日能不能讓時間點自動改：回不動的原因，可以動回 '' */
+  const hintBlock = (r) => (offLimits(r) ? '禁止推廣的不排'
+    : r.dealingKind === 'active' ? '中租往來的客戶，日期沒動'
+      : (r.remindAt && r.remindAt > Date.now()) ? '已經約好回撥時間，沒動'
+        : visitBooked(r) ? '已經約了拜訪，沒動'
+          : (r.pinDate && r.nextDate > todayISO() && !r.timeHint) ? '你固定了日期，沒動'
+            : (r.watch && !r.nextDate) ? '放在盯時機，沒排日期' : '');
+  /**
+   * 這家「最近一次講到話的那則紀錄」講到的時間點（之後又講到話＝情況變了，舊的不算）。
+   * @returns null｜{ h, log, iso 該打的那天（提前的那天已經過了就是下個上班日）, late, sig }
+   */
+  function timeReadOf(r, today) {
+    if (!window.When || !r) return null;
+    let last = null;
+    state.logs.forEach((l) => { if (l.recordId === r.id && isTalkLog(l) && l.text && (!last || String(l.date) > String(last.date) || (l.date === last.date && (l.createdAt || 0) > (last.createdAt || 0)))) last = l; });
+    if (!last) return null;
+    const h = whenOfLog(last.text, String(last.date).slice(0, 10), r.id);
+    if (!h || h.end < today) return null;   // 那段時間已經過了
+    const sig = whenSig(String(last.date).slice(0, 10), h);
+    if (r.readSkip && r.readSkip.when === sig) return null;
+    const late = h.iso <= today;
+    const iso = late ? (window.Holidays ? window.Holidays.nextWorkday(addDays(today, 1)).iso : addDays(today, 1)) : h.iso;
+    return { h, log: last, iso, late, sig };
+  }
+  const hintOf = (t, r) => ({ due: t.iso, say: t.h.say, from: String(t.log.date).slice(0, 10), kind: t.h.kind, prev: { next: r.nextDate || '', pin: !!r.pinDate } });
+  /** 照讀到的時間點排（「最近自動讀到的」按「排這天」、第一次整批帶） */
+  async function applyTimeRead(r, t, opts) {
+    await saveState(r.id, { nextDate: t.iso, pinDate: true, timeHint: hintOf(t, r) }, opts);
+  }
+  /** 「不對」：還原成原本的下次聯絡日，這一句不再讀 */
+  async function undoTimeHint(r) {
+    const th = r.timeHint; if (!th) return;
+    const prev = th.prev || {};
+    await saveState(r.id, { nextDate: prev.next || null, pinDate: !!(prev.next && prev.pin), timeHint: null, readSkip: { ...(r.readSkip || {}), when: `${th.from}|${th.say}` } });
+    scheduleSync();
+  }
+  /**
+   * 以前的紀錄整批帶一次（版本 693）：同步完（名單是雲端最新的）才跑，記號 time-hint-rev 跟著同步，別台不會再跑。
+   * 只帶「最近一次講到話的紀錄」讀到、那段時間還沒過的；不能動的（hintBlock）不帶。提前的那天已經過了的排下個上班日起、一天最多 LATE_PER_DAY 家，不要一次全擠在同一天。
+   */
+  const LATE_PER_DAY = 3;
+  async function timeHintRev693() {
+    if (!window.When || registryPref('time-hint-rev') === '693') return 0;
+    if (!state.logs.length) return 0;   // 這台資料還沒下來：先不記號
+    const today = todayISO();
+    let n = 0; let lateDay = ''; let lateN = 0;
+    const list = allViews().map((v) => ({ v, t: timeReadOf(v, today) })).filter((x) => x.t && !x.v.timeHint && !hintBlock(x.v))
+      .sort((a, b) => (a.t.h.end < b.t.h.end ? -1 : a.t.h.end > b.t.h.end ? 1 : 0));
+    for (const { v, t } of list) {
+      if (t.late) {
+        if (!lateDay) lateDay = t.iso;
+        if (lateN >= LATE_PER_DAY) { lateDay = window.Holidays ? window.Holidays.nextWorkday(addDays(lateDay, 1)).iso : addDays(lateDay, 1); lateN = 0; }
+        t.iso = lateDay; lateN += 1;
+      }
+      if (t.iso === v.nextDate && v.pinDate) continue;
+      try { await applyTimeRead(v, t, { soft: true }); n += 1; } catch (err) { console.error('時間點排回撥日', err); }
+    }
+    registryPref('time-hint-rev', '693');
+    if (n) { await reload(); render(); scheduleSync(); toast(`照你紀錄裡講到的時間點，${n} 家排好回撥日了；「⋯ → 最近自動讀到的」看得到原話，不對可以改`); }
+    return n;
+  }
+  window.timeHintRev693 = timeHintRev693;   // 測試用
   /** @returns { k 仟元, src: 'own'｜'sheet'｜'note'｜'', date 紀錄日期, mul 月換年乘了幾 } */
   const revenueOf = (r) => {
     if (!r) return { k: 0, src: '' };
@@ -5290,6 +5396,7 @@
   function todayTier(x) {
     const v = x.r;
     if (v.referredBy && v.outcome === 'new') return [0, 0];
+    if (v.timeHint) return [0, 1];   // 版本 693：客戶自己講的時間點到了，排在轉介紹後面、14 天內談過的前面
     const talk = lastTalkDate(v);
     const ago = talk ? -dayDiff(talk) : -1;
     if (ago >= 0 && ago <= WARM_DAYS) return [1, -ago];
@@ -5374,8 +5481,11 @@
     const plan = planDailyCap(mainCap(), newQuota());
     if (!plan.moves.length) return 0;
     const undo = [];
+    // 版本 693：時間點排的回撥日是固定的，落在假日或過了沒打會被換到上班日（pinShift）——原話跟著過去，不然到那天就看不到為什麼排這天
+    const hints = new Map(allViews().filter((v) => v.timeHint).map((v) => [v.id, v.timeHint]));
+    const carry = (m) => (hints.has(m.id) && hints.get(m.id).due === m.from ? { timeHint: { ...hints.get(m.id), due: m.to } } : {});
     for (const m of plan.moves) {
-      try { await saveState(m.id, { nextDate: m.to }, { soft: true }); undo.push({ id: m.id, nextDate: m.from }); } catch (err) { console.error('自動重排失敗', err); break; }
+      try { await saveState(m.id, { nextDate: m.to, ...carry(m) }, { soft: true }); undo.push({ id: m.id, nextDate: m.from }); } catch (err) { console.error('自動重排失敗', err); break; }
     }
     lastSpread = undo.length ? { items: undo, at: Date.now() } : null;
     const undoBtn = $('#menu') && $('#menu').querySelector('[data-act="spread-undo"]');
@@ -5442,7 +5552,8 @@
     let done = 0;
     for (const m of plan.moves) {
       try {
-        await saveState(m.id, { nextDate: m.to });
+        const th = allViews().find((v) => v.id === m.id); const keep = th && th.timeHint && th.timeHint.due === m.from ? { timeHint: { ...th.timeHint, due: m.to } } : {};   // 版本 693：同上，原話跟著日期走
+        await saveState(m.id, { nextDate: m.to, ...keep });
         undo.push({ id: m.id, nextDate: m.from });
         done += 1;
       } catch (err) {
@@ -6686,6 +6797,165 @@
   }
   window.openBackups = openBackups;
 
+  /*
+   * 這則我讀到／最近自動讀到的（版本 693；使用者 2026/12/27 對「照字讀錯了你不會發現」：「唱反調的提醒不錯，有沒有能避免的」→「好」）。
+   * 存完紀錄，畫面下方馬上列出「這一則」照字讀到的東西（要多少、營業額、時間點…）與它排的回撥日，旁邊就是原話；
+   * 讀錯當場按「不對」（那一格不再帶、日期還原），或直接改日期（改了就照自己的）。十幾秒沒碰自己收起來；碰過就留到按 ✕。
+   * 「⋯ → 最近自動讀到的」是同一份東西的總表：照時間點排的回撥日、讀到但沒動日期的、最近 READS_DAYS 天紀錄讀到的金額與句子。
+   * 都只是顯示與「還原／不再讀」，不替他改狀態、分級。
+   */
+  const READS_DAYS = 30;
+  /** 短的日期：12/25；不是今年的才帶年份（2027/1/4） */
+  const dShort = (iso) => { const t = String(iso || ''); if (!/^\d{4}-\d{2}-\d{2}/.test(t)) return t; const md = `${Number(t.slice(5, 7))}/${Number(t.slice(8, 10))}`; return t.slice(0, 4) === todayISO().slice(0, 4) ? md : `${t.slice(0, 4)}/${md}`; };
+  let readCardTimer = null;
+  function hideReadCard() { clearTimeout(readCardTimer); const c = $('#readCard'); if (c) { c.hidden = true; c.textContent = ''; } }
+  const viewById = (id) => allViews().find((v) => v.id === id);
+  const readValueText = (n) => (n.kind === 'amount' ? `${Math.round(n.value).toLocaleString('en-US')} 仟` : `「${n.text}」`);
+  /** 「不對」：這一格這個結果不再帶（營業額沿用版本 692 的 revenueSkip，那一格也跟著清） */
+  async function skipRead(id, key, n) {
+    const v = viewById(id); if (!v) return;
+    await saveState(id, { readSkip: { ...(v.readSkip || {}), [key]: readSig(n) }, ...(key === 'rev' && n.value ? { revenueSkip: n.value } : {}) });
+    scheduleSync();
+  }
+  /** 改日期用的小欄位：選了就照他的（固定那天、原話收掉） */
+  function hintDateInput(id, onDone) {
+    const inp = el('input', { type: 'date', className: 'read-date', title: '改回撥日：選了就照你的' });
+    inp.min = addDays(todayISO(), 1);
+    inp.onchange = async () => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(inp.value)) return;
+      try { await saveState(id, { nextDate: inp.value, pinDate: true, timeHint: null }); scheduleSync(); render(); onDone(inp.value); } catch (e) { console.error('改回撥日', e); toast('日期沒改成，再試一次'); }
+    };
+    return inp;
+  }
+  function showReadCard(id, o) {
+    const card = $('#readCard');
+    const r = viewById(id);
+    if (!card || !r) return;
+    hideReadCard();
+    const notes = window.Fit && window.Fit.reads && window.Fit.reads() ? window.Fit.readOf([{ date: o.date, text: o.text }], o.date) : {};
+    const rows = [];
+    Object.keys(notes).forEach((k) => {
+      const n = notes[k];
+      if (!n || n.kind === 'flag' || !n.cap) return;
+      if ((r.readSkip && r.readSkip[k] === readSig(n)) || (k === 'rev' && r.revenueSkip && r.revenueSkip === n.value)) return;
+      const txt = el('span', { className: 'read-what' }, [el('b', { textContent: `${n.cap} ` }), document.createTextNode(readValueText(n)), n.kind === 'amount' ? el('span', { className: 'muted', textContent: `　「${n.text}」` }) : '']);
+      const no = el('button', { className: 'btn btn-tiny read-no', type: 'button', textContent: '不對' });
+      const row = el('div', { className: 'read-row' }, [txt, no]);
+      no.onclick = async () => { no.disabled = true; try { await skipRead(id, k, n); render(); row.classList.add('is-off'); no.textContent = '已拿掉'; } catch (e) { console.error('不對', e); no.disabled = false; } };
+      rows.push(row);
+    });
+    if (o.hint) {
+      const h = o.hint;
+      const txt = el('span', { className: 'read-what' });
+      const row = el('div', { className: 'read-row read-when' }, [txt]);
+      if (o.hinted) {
+        txt.append(el('b', { textContent: '🗓 時間點 ' }), document.createTextNode(`「${h.say}」`), el('span', { className: 'read-to', textContent: `→ ${dShort(o.due)}（${window.Holidays ? window.Holidays.weekLabel(o.due) : ''}）回撥` }),
+          el('span', { className: 'muted', textContent: `　${h.kind === 'money' ? '用錢的事，提前打' : '客戶說那時候再聯絡'}` }));
+        const no = el('button', { className: 'btn btn-tiny read-no', type: 'button', textContent: '不對' });
+        const inp = hintDateInput(id, (iso) => { row.querySelector('.read-to').textContent = `→ 改成 ${dShort(iso)}（照你的）`; no.hidden = true; });
+        no.onclick = async () => {
+          no.disabled = true;
+          try { const v = viewById(id); if (v && v.timeHint) { await undoTimeHint(v); render(); } row.classList.add('is-off'); no.textContent = '已還原'; inp.hidden = true; } catch (e) { console.error('不對', e); no.disabled = false; }
+        };
+        row.append(el('label', { className: 'read-date-wrap' }, [document.createTextNode('改日期'), inp]), no);
+      } else {
+        txt.append(el('b', { textContent: '🗓 時間點 ' }), document.createTextNode(`「${h.say}」`), el('span', { className: 'muted read-to', textContent: `　讀到 ${dShort(h.iso)}；${o.hintWhy}` }));
+        if (!offLimits(r)) {
+          const go = el('button', { className: 'btn btn-tiny read-go', type: 'button', textContent: `排 ${dShort(h.iso)}` });
+          go.onclick = async () => {
+            go.disabled = true;
+            try { const v = viewById(id); await saveState(id, { nextDate: h.iso, pinDate: true, timeHint: { due: h.iso, say: h.say, from: o.date, kind: h.kind, prev: { next: (v && v.nextDate) || '', pin: !!(v && v.pinDate) } } }); scheduleSync(); render(); row.querySelector('.read-to').textContent = `　→ ${dShort(h.iso)} 回撥`; go.textContent = '排好了'; } catch (e) { console.error('排這天', e); go.disabled = false; }
+          };
+          row.append(go);
+        }
+      }
+      rows.push(row);
+    }
+    if (!rows.length) return;
+    const close = el('button', { className: 'read-close', type: 'button', textContent: '✕', title: '關掉' });
+    close.onclick = hideReadCard;
+    const all = el('button', { className: 'read-all', type: 'button', textContent: '看最近自動讀到的 ›' });
+    all.onclick = () => { hideReadCard(); openReads(); };
+    card.append(el('div', { className: 'read-head' }, [el('strong', { textContent: `📖 這則我讀到` }), el('span', { className: 'read-co', textContent: shortCo(r.company) }), close]), ...rows,
+      el('div', { className: 'read-foot' }, [el('span', { className: 'muted', textContent: '照字讀的，讀錯按「不對」' }), all]));
+    card.hidden = false;
+    const stay = () => { clearTimeout(readCardTimer); card.removeEventListener('pointerdown', stay); };
+    card.addEventListener('pointerdown', stay);
+    readCardTimer = setTimeout(hideReadCard, 15000);
+  }
+  window.showReadCard = showReadCard;   // 測試用
+  function openReads() {
+    const host = $('#editorBody');
+    const co = (v) => { const b = el('button', { className: 'reads-co', type: 'button', textContent: shortCo(v.company), title: '打開這一家' }); b.onclick = () => { $('#editor').hidden = true; openDetail(v.id); }; return b; };
+    const draw = () => {
+      const today = todayISO(); const since = addDays(today, -READS_DAYS);
+      const views = allViews().filter((v) => !offLimits(v));
+      host.textContent = '';
+      host.append(el('h2', { textContent: '最近自動讀到的' }),
+        el('p', { className: 'muted', textContent: '系統照字從你的紀錄讀到的東西，旁邊都是你的原話。讀錯按「不對」，那一句就不再讀；日期不對直接改，改了就照你的。' }));
+      // 一、照時間點排好的回撥日
+      const set = views.filter((v) => v.timeHint).sort((a, b) => (a.timeHint.due < b.timeHint.due ? -1 : a.timeHint.due > b.timeHint.due ? 1 : 0));
+      host.append(el('h3', { className: 'reads-cap', textContent: `🗓 照時間點排的回撥日（${set.length}）` }));
+      if (!set.length) host.append(el('p', { className: 'muted', textContent: '目前沒有。紀錄裡寫到「1月要買設備」「年後再說」「過半年再連絡」這種時間點，存的時候就會自動排。' }));
+      const listA = el('div', { className: 'reads-list' });
+      set.forEach((v) => {
+        const th = v.timeHint;
+        const no = el('button', { className: 'btn btn-tiny read-no', type: 'button', textContent: '不對，還原' });
+        no.onclick = async () => { no.disabled = true; try { await undoTimeHint(v); render(); draw(); } catch (e) { console.error('還原', e); no.disabled = false; } };
+        listA.append(el('div', { className: 'reads-row' }, [
+          el('div', { className: 'reads-main' }, [co(v), el('span', { className: 'reads-to', textContent: `${dShort(th.due)} 回撥` }), el('span', { className: 'muted', textContent: th.prev && th.prev.next ? `原本 ${dShort(th.prev.next)}` : '原本沒排' })]),
+          el('div', { className: 'reads-say', textContent: `${dShort(th.from)} 你寫的「${th.say}」` }),
+          el('div', { className: 'reads-act' }, [el('span', { className: 'muted', textContent: th.kind === 'money' ? '用錢的事，提前打' : '客戶說那時候再聯絡' }), el('label', { className: 'read-date-wrap' }, [document.createTextNode('改日期'), hintDateInput(v.id, () => draw())]), no]),
+        ]));
+      });
+      host.append(listA);
+      // 二、讀到時間點、但沒動日期的
+      const held = views.filter((v) => !v.timeHint).map((v) => ({ v, t: timeReadOf(v, today) })).filter((x) => x.t && !(x.v.pinDate && x.v.nextDate === x.t.iso))
+        .sort((a, b) => (a.t.iso < b.t.iso ? -1 : a.t.iso > b.t.iso ? 1 : 0));
+      if (held.length) {
+        host.append(el('h3', { className: 'reads-cap', textContent: `讀到時間點、日期沒動的（${held.length}）` }),
+          el('p', { className: 'muted', textContent: '中租往來的客戶、你自己固定或改過日期的、約好回撥或拜訪的，系統不會動；要照讀到的排就按「排這天」。' }));
+        const listB = el('div', { className: 'reads-list' });
+        held.forEach(({ v, t }) => {
+          const go = el('button', { className: 'btn btn-tiny read-go', type: 'button', textContent: `排 ${dShort(t.iso)}` });
+          go.onclick = async () => { go.disabled = true; try { await applyTimeRead(v, t); scheduleSync(); render(); draw(); } catch (e) { console.error('排這天', e); go.disabled = false; } };
+          const no = el('button', { className: 'btn btn-tiny read-no', type: 'button', textContent: '不對' });
+          no.onclick = async () => { no.disabled = true; try { await saveState(v.id, { readSkip: { ...(v.readSkip || {}), when: t.sig } }); scheduleSync(); draw(); } catch (e) { console.error('不對', e); no.disabled = false; } };
+          listB.append(el('div', { className: 'reads-row' }, [
+            el('div', { className: 'reads-main' }, [co(v), el('span', { className: 'muted', textContent: `${hintBlock(v) || '你改過日期，沒動'}（現在${v.nextDate ? `排 ${dShort(v.nextDate)}` : '沒排'}）` })]),
+            el('div', { className: 'reads-say', textContent: `${dShort(String(t.log.date).slice(0, 10))} 你寫的「${t.h.say}」` }),
+            el('div', { className: 'reads-act' }, [go, no]),
+          ]));
+        });
+        host.append(listB);
+      }
+      // 三、最近的紀錄讀到的金額與句子（能不能做、營業額用的那些）
+      const items = [];
+      if (window.Fit && window.Fit.ready() && window.Fit.reads()) {
+        views.forEach((v) => {
+          const n = fitNotesFor(v) || {};
+          Object.keys(n).forEach((k) => { const x = n[k]; if (x && x.kind !== 'flag' && x.cap && x.date >= since) items.push({ v, k, x }); });
+        });
+      }
+      items.sort((a, b) => (a.x.date < b.x.date ? 1 : a.x.date > b.x.date ? -1 : a.v.company.localeCompare(b.v.company, 'zh-Hant')));
+      host.append(el('h3', { className: 'reads-cap', textContent: `📖 最近 ${READS_DAYS} 天的紀錄讀到的（${items.length}）` }));
+      if (!items.length) host.append(el('p', { className: 'muted', textContent: '最近的紀錄沒有讀到金額或用途這類內容。' }));
+      const listC = el('div', { className: 'reads-list' });
+      items.forEach(({ v, k, x }) => {
+        const no = el('button', { className: 'btn btn-tiny read-no', type: 'button', textContent: '不對' });
+        no.onclick = async () => { no.disabled = true; try { await skipRead(v.id, k, x); render(); draw(); } catch (e) { console.error('不對', e); no.disabled = false; } };
+        listC.append(el('div', { className: 'reads-row' }, [
+          el('div', { className: 'reads-main' }, [co(v), el('span', { className: 'reads-to', textContent: x.kind === 'amount' ? `${x.cap} ${readValueText(x)}` : x.cap })]),
+          el('div', { className: 'reads-say', textContent: `${dShort(x.date)} 你寫的「${x.text}」` }),
+          el('div', { className: 'reads-act' }, [no]),
+        ]));
+      });
+      host.append(listC);
+    };
+    draw();
+    $('#editor').hidden = false;
+  }
+  window.openReads = openReads;   // 測試用
   function openDayLoad() {
     const HORIZON = 20;
     const host = $('#editorBody');
@@ -9667,6 +9937,16 @@
         body.append(box);
       }
     }
+    // 版本 693：這天打是因為他紀錄裡講到的時間點——把那句原話照引用放在最上面當開場；不對可以還原
+    if (r.timeHint) {
+      const th = r.timeHint;
+      const undo = el('button', { className: 'btn btn-tiny time-hint-undo', type: 'button', textContent: '不對，還原', title: '下次聯絡日改回原本的，這一句不再讀' });
+      undo.onclick = async () => { undo.disabled = true; try { await undoTimeHint(r); await reload(); render(); openDetail(r.id); toast(`已還原${th.prev && th.prev.next ? `：下次聯絡日改回 ${dShort(th.prev.next)}` : '：下次聯絡日清掉了'}`); } catch (e) { console.error('還原時間點', e); undo.disabled = false; } };
+      body.append(el('div', { className: 'time-hint' }, [
+        el('p', {}, [el('span', { className: 'call-brief-cap', textContent: `🗓 ${dShort(th.from)} 你寫的：` }), document.createTextNode(`「${th.say}」`)]),
+        el('p', { className: 'muted time-hint-foot' }, [document.createTextNode(`照這句排在 ${dShort(th.due)} 回撥（${th.kind === 'money' ? '用錢的事提前打' : '客戶說那時候再聯絡'}）。日期不對直接改下次聯絡日就好　`), undo]),
+      ]));
+    }
     // 通話重點（版本 616）：打之前 5 秒看完——建議、上次卡在哪、開場白、老闆會不會自己接
     {
       const cb = callBriefOf(r.id);
@@ -9766,7 +10046,7 @@
       ['母公司', r.parentHint ? `${parentHintLabel(r.parentHint)}${r.parentHint.name ? `：${r.parentHint.name}` : ''}` : ''],
       ['營造牌', r.builder ? '🚧 有營造牌（登記有綜合營造業）：一般組不能做，除非老闆另有一家沒有營造牌的公司' : ''],
       ['KEYMAN', r.keyman ? `${r.keyman}${r.keymanFrom === 'notes' ? `　（${r.keymanInfo.reason}：「${r.keymanInfo.snippet}」）` : r.keymanFrom === 'owner' ? '　（訪談看不出 KEYMAN，先填負責人）' : ''}` : ''],
-      ['產業別', r.industry], ['成立年', r.founded],
+      ['產業別', r.industry ? `${r.industry}${r.industryFrom === 'notes' ? `　（${r.industryInfo.date ? `${Number(r.industryInfo.date.slice(5, 7))}/${Number(r.industryInfo.date.slice(8, 10))} ` : ''}紀錄寫的：「${r.industryInfo.snippet}」${r.industryFile ? `；名單原本寫「${r.industryFile}」` : ''}；不對按「編輯資料」改）` : ''}` : ''], ['成立年', r.founded],
       ['資本總額', r.capital ? `${kComma(r.capital)} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : ''],
       ['實收資本額', r.capitalPaid ? `${kComma(r.capitalPaid)} 仟元` : ''],
       /*
@@ -10416,10 +10696,21 @@
        * 只改下次聯絡日，不改狀態、分級。這幾種不動：自己填了日期（日期欄或內容裡寫的）、勾了約到拜訪、
        * 禁止推廣、連續未接的降溫（照原本規則）、約過拜訪、中租往來、標了有機會、有案子、成交過、固定日期、約好回撥時間的。
        */
+      /*
+       * 內容裡講到的時間點（版本 693）：「1月要買設備」「年後再說」「過半年再連絡」這種沒寫成日期的。
+       * 自己選了日期、內容寫明哪一天、約拜訪／庶務的照自己的；這家不能動的（中租往來、自己固定的日期、約好回撥）也不動，只在存完的「這則我讀到」提一句。
+       * 排了就固定（跟內容裡寫的日期一樣是客戶講的，不讓每天重排推走），蓋過下面「打 4 通排三個月」「照分級」「未接降溫」這些系統排的。
+       */
+      let hint = null; let hinted = false; let hintWhy = '';
+      if (!noteOnly && !blocking && text && !userPicked && !auto && !booking() && !errandAny()) {
+        hint = whenOfLog(text, today, r.id);
+        if (hint && r.readSkip && r.readSkip.when === whenSig(today, hint)) hint = null;
+        if (hint) { hintWhy = hintBlock(r); if (!hintWhy) { picked = hint.iso; hinted = true; } }
+      }
       let parked = '';
       const parkTries = state.logs.filter((l) => l.recordId === r.id && l.outcome !== 'blocked' && l.kind !== 'note' && !PARK_NOTE_RE.test(String(l.text || ''))).length + 1;
       const parkStreak = outcomeSel.value === 'noanswer' && streak >= COOL_AFTER;
-      if (!noteOnly && !userPicked && !auto && !booking() && !blocking && !parkStreak && parkTries >= PARK_AFTER && !everMet(r.id)
+      if (!noteOnly && !userPicked && !auto && !hinted && !booking() && !blocking && !parkStreak && parkTries >= PARK_AFTER && !everMet(r.id)
         && !r.pinDate && !(r.remindAt && r.remindAt > Date.now()) && r.dealingKind !== 'active' && r.chance !== 'yes' && !(r.opp && r.opp.length) && !r.dealWon) {
         const want = addMonths(today, PARK_MONTHS);
         picked = window.Holidays ? window.Holidays.nextWorkday(want).iso : want;
@@ -10434,15 +10725,15 @@
         }
       }
       let cooled = '';
-      if (streak >= COLD_AFTER && !userPicked) { picked = ''; auto = null; cooled = 'cold'; }
-      else if (streak >= COOL_AFTER && !userPicked) {
+      if (streak >= COLD_AFTER && !userPicked && !hinted) { picked = ''; auto = null; cooled = 'cold'; }
+      else if (streak >= COOL_AFTER && !userPicked && !hinted) {
         const want = addDays(today, COOL_DAYS);
         picked = window.Holidays ? window.Holidays.nextWorkday(want).iso : want;
         auto = null; cooled = 'cool';
       }
       // 老闆幾點會在（版本 599）：有填就照那天回撥，蓋過自動排的日期（自己改過日期欄的照自己的）
       const boss = !noteOnly && !blocking && !bossRow.hidden ? bossWhen() : null;
-      if (boss && !userPicked && !booking()) { picked = boss.iso; auto = null; parked = ''; cooled = ''; }
+      if (boss && !userPicked && !booking()) { picked = boss.iso; auto = null; parked = ''; cooled = ''; if (hinted) { hinted = false; hintWhy = '照老闆會在的時間排，沒動'; } }
       if (stale && !picked && cooled !== 'cold') picked = nextInput.value;   // 沒有任何自動帶入：照舊留著原本的日期
       /*
        * 寫進去之後要讀回來確認。
@@ -10524,7 +10815,10 @@
           ...(noteOnly ? { dueDoneOn: today } : { outcome: outcomeSel.value, lastDate: today }),
           nextDate: picked || null,
           // 版本 620：自己選的日期自動固定；內容裡寫的日期（「約10/20再拜訪」）也是自己定的，一樣固定。照分級、降溫、打 4 通排三個月這些系統排的不固定
-          pinDate: !!(picked && (pin.checked || (auto && !auto.grade && picked === auto.iso))),
+          pinDate: !!(picked && (pin.checked || hinted || (auto && !auto.grade && picked === auto.iso))),
+          // 版本 693：照時間點排的記下原話；這通之後日期換了、或已經到那天才打的，舊的原話收掉
+          ...(hinted ? { timeHint: { due: picked, say: hint.say, from: today, kind: hint.kind, prev: { next: r.nextDate || '', pin: !!r.pinDate } } }
+            : (!noteOnly && r.timeHint && (picked !== r.timeHint.due || r.timeHint.due <= today)) ? { timeHint: null } : {}),
           ...(noteOnly ? {} : cooled === 'cold' ? { cold: today } : outcomeSel.value !== 'noanswer' ? { cold: '' } : {}),
           ...(longSel.value === 'off' ? { longTrack: null }
             : LONG_REASONS[longSel.value] && (!r.longTrack || r.longTrack.reason !== longSel.value) ? { longTrack: { reason: longSel.value, since: today } } : {}),
@@ -10545,7 +10839,8 @@
           + (auto.movedFrom ? `（${dateLabel(auto.movedFrom)} 是${auto.reason}，順延了）` : '')
         : '';
       const coolNote = cooled === 'cold' ? `；連續未接 ${streak} 次，移到冷名單、不再排日期（打通一次就解除）` : cooled === 'cool' ? `；連續未接 ${streak} 次，自動排到兩週後 ${dateLabel(picked)}`
-        : parked ? `；這家打了 ${parkTries} 次還沒約到，下次排到三個月後 ${dateLabel(parked)}（要早點打就改日期）` : '';
+        : parked ? `；這家打了 ${parkTries} 次還沒約到，下次排到三個月後 ${dateLabel(parked)}（要早點打就改日期）`
+          : hinted ? `；照你寫的「${hint.say}」排 ${dateLabel(picked)} 回撥` : '';
       const bossNote = boss ? `；老闆 ${whenLabel(boss.ts)} 會在，到時間跳到今天要打最上面` : '';
       toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : noteOnly ? `已記下備註（不算一通）${extra}` : `已儲存通話紀錄${extra}`) + coolNote + bossNote + (booking() ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的${errandAny() ? '行程' : '拜訪'}：` : errandAny() ? '排了 ' : '約到 '}${dateLabel(picked)} ${cardChk.checked ? '留名片／收件 🪪' : errandChk.checked ? '庶務處理 📋' : '拜訪 🚗'}${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
       fxFire('call', { meeting: meet.checked, note: noteOnly, refused: !noteOnly && !meet.checked && result === 'no', who, ontime: onTime, cbLabel, company: shortCo(r.company),   // 版本 600：直通老闆、準時回撥
@@ -10558,6 +10853,8 @@
       if (askRef === 'gave') openNewCustomer({ referrer: { id: r.id, company: r.company } });
       else openNextDue(spot, r.id);
       scheduleSync();
+      // 版本 693：這則我讀到——存完馬上列出照字讀到的東西，讀錯當場按「不對」或改日期
+      try { if (!noteOnly && text) showReadCard(r.id, { text, date: today, hint, hinted, hintWhy, due: hinted ? picked : '' }); } catch (e) { console.error('這則我讀到', e); }
     };
     /*
      * 用講的記（版本 608；使用者 12/22「拜訪後講話就記好」→「其他做」）：🎤 按了開始聽、再按停，講的話接在訪談內容後面；
@@ -11080,9 +11377,12 @@
         + '也會透過雲端同步帶到其他裝置。' }));
 
     // KEYMAN 若是判讀出來的就不預填，免得存別的欄位時把判讀值當成使用者填的
-    const form = editForm({ ...r, keyman: r.keymanFrom === 'edit' || r.keymanFrom === 'file' ? r.keyman : '',
+    // 產業別也一樣（版本 693）：紀錄判讀出來的不預填（格子裡的提示寫現在顯示什麼）；他在這裡打了字就以他的為準
+    const form = editForm({ ...r, industry: r.industryFrom === 'notes' ? '' : r.industry, keyman: r.keymanFrom === 'edit' || r.keymanFrom === 'file' ? r.keyman : '',
       addressActual: r.addressActual === r.addressRegistered ? '' : r.addressActual });
     host.append(form.node);
+    const formIndustry0 = form.inputs.industry ? form.inputs.industry.value.trim() : '';
+    if (r.industryFrom === 'notes' && form.inputs.industry) form.inputs.industry.placeholder = `照紀錄：${r.industry}（要改直接打）`;
 
     // 存不進去的原因要留在畫面上，不能只靠兩秒就消失的 toast
     const saveErr = el('p', { className: 'save-err', hidden: true });
@@ -11115,7 +11415,10 @@
       // 只記下跟原始資料不同的欄位，之後 PDF 更新了還看得出哪些是自己改的
       const edits = {};
       Object.entries(values).forEach(([key, value]) => {
+        if (key === 'industry' && !value && r.industryFrom === 'notes') return;   // 紀錄判讀的那一格沒動（空著）：不記成「自己清掉的」
         if (value !== (raw[key] || '')) edits[key] = value;
+        // 產業別（版本 693）：自己改過、而且改的不是表單一開始帶的值，就算跟名單原本的字一樣也要記成「自己改的」，才不會被紀錄判讀蓋回去
+        else if (key === 'industry' && value && (r.industryFrom === 'edit' || value !== formIndustry0)) edits[key] = value;
       });
       const existing = state.userStates.get(recordId) || {};
       const had = Object.keys((existing && existing.edits) || {}).length;
@@ -11449,7 +11752,7 @@ export default {
     // 一天打得完幾家：在電腦上設好，手機打開要是同一個數字
     'registry-fields-rev', 'registry-drive-report', 'my-branch', 'my-unit', 'daily-cap', 'main-cap',
     // 新名單的額度、今天挑過了沒、要不要自動挑：手機電腦要一致，不然各挑一次
-    'new-quota', 'new-quota-rev', 'main-cap-rev', 'chance-watch-rev', 'visit-fix-rev', 'daily-feed-on', 'daily-feed-auto',
+    'new-quota', 'new-quota-rev', 'main-cap-rev', 'chance-watch-rev', 'visit-fix-rev', 'time-hint-rev', 'daily-feed-on', 'daily-feed-auto',
     // 後台每月用 Google 地圖幫「找不到電話」的再查一次的結果：各台裝置都要看得到
     'phone-back-google',
     // Google 地圖本月查了幾次（版本 349）：各台加總
@@ -13500,6 +13803,7 @@ export default {
       render();
       await chanceWatchRev583().catch((e) => console.error('有機會放進盯時機', e));   // 版本 583：一次性，同步完名單是最新的才跑
       await visitFixRev585().catch((e) => console.error('拿掉不算拜訪的約到拜訪', e));   // 版本 585：一次性，同上
+      await timeHintRev693().catch((e) => console.error('時間點排回撥日', e));   // 版本 693：一次性，同上
       // 同步途中本機又有變動（例如剛刪掉一家）：那些還沒上雲端，接著再推一次
       if (result && result.changedDuring) scheduleSync();
       await showSyncTime();
@@ -14335,6 +14639,7 @@ export default {
       if (act === 'registry') { openRegistryUpdate(); return; }
       if (act === 'backups') { await openBackups(); return; }
       if (act === 'day-load') { openDayLoad(); return; }
+      if (act === 'reads') { openReads(); return; }
       if (act === 'rules') { switchTab(act); return; }
       if (act === 'spread-undo') { await undoSpread(); return; }
       /*
