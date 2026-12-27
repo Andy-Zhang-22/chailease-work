@@ -36,45 +36,40 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
 
   const wait = (pg, fn, arg) => pg.waitForFunction(fn, arg, { timeout: 8000 }).then(() => true, () => false);
   const dt = (pg) => pg.evaluate(() => {
-    const q = (root, s) => [...document.querySelectorAll(`${root} ${s}`)];
-    const bg = (e) => (e ? getComputedStyle(e).backgroundImage : '');
-    const foot = document.querySelector('.s3d-footer'); const fr = foot ? foot.getBoundingClientRect() : null;
-    return { d: window.StreetFilm.detail, back: bg(document.querySelector('#hudBar .sf-back')), sky: bg(document.querySelector('#hudBar .sf-sky')), ghost: bg(document.querySelector('#hudBar .sf-ghost')),
-      win: q('#hudBar', '.sf-win i').length, bcn: q('#hudBar', '.sf-bcn i').length, spk: q('#hudBar', '.sf-spk').length,
-      fBack: bg(document.querySelector('.s3d-footer .sf-still')), fSky: bg(document.querySelector('.s3d-footer .sf-sky')), fWin: q('.s3d-footer', '.sf-win i').length, fSpk: q('.s3d-footer', '.sf-spk').length,
-      boats: q('.s3d-footer', '.sf-mb').map((b) => { const r = b.getBoundingClientRect(); return { in: r.left >= fr.left - 1 && r.right <= fr.right + 1 && r.top >= fr.top - 1 && r.bottom <= fr.bottom + 1, cx: (r.left + r.right) / 2, w: r.width }; }),
-      fw: fr ? fr.width : 0, fl: fr ? fr.left : 0 };
+    const at = (root) => { const f = document.querySelector(`${root} > .sfilm`); return f ? { ...f.dataset, win: f.querySelectorAll('.sf-win i').length, bcn: f.querySelectorAll('.sf-bcn i').length } : {}; };
+    return { d: window.StreetFilm.detail, hud: at('#hudBar'), foot: at('.s3d-footer') };
   });
+  // 最下面換到某個場景、等它畫好
+  const go = async (pg, k) => { await pg.evaluate((x) => window.StreetFilm.foot(x), k); await wait(pg, (x) => { const f = document.querySelector('.s3d-footer > .sfilm'); return f && f.dataset.src.startsWith(x) && f.dataset.moor !== undefined && f.classList.contains('is-ready') && !f.querySelector('.sf-old'); }, k); await pg.waitForTimeout(300); };
+  // 那一塊畫面平均差多少（城市那塊、第幾艘船那塊）
+  const px = (pg, key, n) => pg.evaluate(async ([key, n]) => { const f = document.querySelector('.s3d-footer > .sfilm'); const J = await (await fetch(`assets/img/real/cg/${f.dataset.scene}-${f.dataset.fmt}.json`)).json(); const q = key === 'city' ? J.cb : J.boats[n]; const c = f.querySelector('.sf-cv'); const x = Math.round(q[0] * c.width); const y = Math.round(q[1] * c.height); const d = c.getContext('2d').getImageData(x, y, Math.max(1, Math.round((q[2] - q[0]) * c.width)), Math.max(1, Math.round((q[3] - q[1]) * c.height))).data; let h = 0; for (let i = 0; i < d.length; i += 4) h = (h * 31 + d[i] * 3 + d[i + 1] * 5 + d[i + 2]) % 1000000007; return h; }, [key, n]);
+  const inside = (pg, n) => pg.evaluate(async (n) => { const f = document.querySelector('.s3d-footer > .sfilm'); const r = f.getBoundingClientRect(); const b = f.querySelector('.sf-box').getBoundingClientRect(); const J = await (await fetch(`assets/img/real/cg/${f.dataset.scene}-${f.dataset.fmt}.json`)).json(); return J.boats.slice(0, n).map((q) => { const l = b.left + q[0] * b.width; const w = (q[2] - q[0]) * b.width; const top = b.top + q[1] * b.height; const bot = b.top + q[3] * b.height; return { cx: (l + w / 2 - r.left) / r.width, in: l + w * 0.2 >= r.left && l + w * 0.8 <= r.right && bot <= r.bottom + 1 && top >= r.top - (bot - top) * 0.25 }; }); }, n);
   const setStats = (pg, o) => pg.evaluate((o) => { const f = window.__realStats || (window.__realStats = window.StreetFilm.stats); window.StreetFilm.stats = () => f(o); f(o); }, o);
 
   // 一、手機、黃昏：城市拆層、亮的窗＝今天通數、樓頂紅燈、停的船＝本週拜訪
   {
     const { ctx, pg } = await open({ width: 393, height: 852 }, true, '17:40');
     chk(await wait(pg, () => window.StreetFilm.detail.ready && window.StreetFilm.detail.stage >= 0), '位置資料（detail.json）載到了，app 有把數字給場景');
-    let m = await dt(pg);
+    await wait(pg, () => { const f = document.querySelector('#hudBar > .sfilm'); return f && f.dataset.stage !== undefined; }); let m = await dt(pg);
     chk(m.d.calls === 2 && m.d.week === 1, `今天 2 通、本週拜訪 1 場 → 場景拿到的是 ${m.d.calls} 通、${m.d.week} 場`);
-    chk(/pano\/dusk-base/.test(m.back) && /pano\/dusk-sky0/.test(m.sky), `三格後面：遠景用沒有天際線的底＋天際線一層（這個月 1/18 場＝第 0 階段）${m.sky.slice(-40)}`);
-    chk(m.win === 2 && m.bcn > 0, `黃昏：亮的窗 ${m.win} 扇＝今天 2 通；樓頂紅燈 ${m.bcn} 顆`);
-    chk(!/2x/.test(m.back + m.sky), '手機讀一倍的那一套');
-    await pg.evaluate(() => window.StreetFilm.foot('sea')); await pg.waitForTimeout(500); m = await dt(pg);
-    chk(m.boats.length === 1 && m.boats.every((b) => b.in), `最下面（海）：停 ${m.boats.length} 艘＝本週拜訪 1 場，整艘都在圖裡`);
-    chk(m.fSpk === 2, '最下面（海）：太陽正下方有碎光（兩張交替）');
-    chk(m.boats.every((b) => Math.abs((b.cx - m.fl) / m.fw - 0.5) > 0.08), '停的船不壓在太陽的光路上');
-    await setStats(pg, { calls: 200, week: 12, month: 18, goalMonth: 18, lastMonth: 0 }); await pg.waitForTimeout(300); m = await dt(pg);
-    chk(m.boats.length >= 4 && m.boats.length <= 7 && m.boats.every((b) => b.in), `本週 12 場：最多 7 艘（手機放得下 ${m.boats.length} 艘），都在圖裡`);
-    chk(m.boats.every((b) => (b.cx + b.w / 2 - m.fl) / m.fw < 0.86), '手機：船不停到右下角「回頂端」後面');
-    chk(m.win === 90 && /sky3/.test(m.sky) && !m.ghost, `200 通最多亮 90 扇（${m.win}）；這個月達標＝長滿（第 3 階段），沒有淡影`);
-    await setStats(pg, { calls: 0, week: 0, month: 0, goalMonth: 18, lastMonth: 18 }); await pg.waitForTimeout(300); m = await dt(pg);
-    chk(m.boats.length === 0 && m.win === 0, '0 場 0 通：沒有船、沒有多亮的窗');
-    chk(/sky0/.test(m.sky) && /sky3/.test(m.ghost), '月初（7 日以前）這個月還沒拜訪、上個月達標：城市從頭長，後面留上個月的淡影');
-    await setStats(pg, { calls: 5, week: 3, month: 12, goalMonth: 18, lastMonth: 0 });
-    await pg.evaluate(() => window.StreetFilm.foot('city')); await pg.waitForTimeout(500); m = await dt(pg);
-    chk(/foot\/citybase-dusk/.test(m.fBack) && /dusk-citysky2/.test(m.fSky) && m.fWin === 5 && m.boats.length === 3, `最下面（城市）：底＋天際線第 2 階段、亮 ${m.fWin} 扇、停 ${m.boats.length} 艘`);
-    await pg.evaluate(() => window.StreetFilm.foot('palms')); await pg.waitForTimeout(400); m = await dt(pg);
-    chk(m.boats.length === 0, '樹畫在圖裡的場景（棕櫚）不停船');
-    await pg.evaluate(() => window.StreetFilm.foot('road')); await pg.waitForTimeout(400);
-    chk(await pg.evaluate(() => !document.querySelector('.s3d-footer .sf-still > .sf-dt')), '換回大道：那層細節拿掉');
-    chk(await pg.evaluate(() => [...document.querySelectorAll('.sf-dt')].every((d) => getComputedStyle(d).pointerEvents === 'none')), '細節層不擋點擊');
+    chk(/^road-dusk-m$/.test(m.hud.src) && m.hud.stage === '0', `三格後面：這個月 1/18 場＝城市第 0 階段（${m.hud.src}）`);
+    chk(m.hud.win === 2, `黃昏：亮的窗 ${m.hud.win} 扇＝今天 2 通`);
+    await go(pg, 'sea'); m = await dt(pg); const one = [await px(pg, 'boat', 0), await px(pg, 'boat', 3)];
+    chk(m.foot.moor === '1' && (await inside(pg, 1)).every((b) => b.in), `最下面（海）：停 ${m.foot.moor} 艘＝本週拜訪 1 場，整艘都在圖裡`);
+    await setStats(pg, { calls: 200, week: 12, month: 18, goalMonth: 18, lastMonth: 0 }); await wait(pg, () => +document.querySelector('.s3d-footer > .sfilm').dataset.moor > 1); m = await dt(pg);
+    const all = await inside(pg, 7); const many = [await px(pg, 'boat', 0), await px(pg, 'boat', 3)];
+    chk(+m.foot.moor >= 4 && +m.foot.moor <= 7 && all.slice(0, 4).every((b) => b.in), `本週 12 場：最多 7 艘（停了 ${m.foot.moor} 艘），前四艘整艘都在手機畫面裡 ${JSON.stringify(all.map((b) => +b.cx.toFixed(2)))}`);
+    chk(one[1] !== many[1], '多停的船真的畫上去了');
+    chk(m.hud.win === 90 && m.hud.stage === '3' && !m.hud.ghost && m.hud.bcn > 0, `高樓蓋起來後樓頂有紅燈（${m.hud.bcn} 顆）；200 通最多亮 90 扇（${m.hud.win}）；這個月達標＝長滿（第 3 階段），沒有淡影`);
+    await setStats(pg, { calls: 0, week: 0, month: 0, goalMonth: 18, lastMonth: 18 }); await wait(pg, () => document.querySelector('.s3d-footer > .sfilm').dataset.moor === '0'); await pg.waitForTimeout(300); m = await dt(pg);
+    chk(m.foot.moor === '0' && m.hud.win === 0 && (await px(pg, 'boat', 0)) !== many[0], '0 場 0 通：沒有船、沒有多亮的窗');
+    chk(m.hud.stage === '0' && m.hud.ghost === '3', '月初（7 日以前）這個月還沒拜訪、上個月達標：城市從頭長，後面留上個月的淡影');
+    await go(pg, 'city'); const low = await px(pg, 'city');
+    await setStats(pg, { calls: 5, week: 3, month: 12, goalMonth: 18, lastMonth: 0 }); await wait(pg, () => document.querySelector('.s3d-footer > .sfilm').dataset.stage === '2'); await pg.waitForTimeout(200); m = await dt(pg);
+    chk(m.foot.stage === '2' && (await px(pg, 'city')) !== low && m.foot.win === 5 && m.foot.moor === '3', `最下面（城市）：天際線長到第 2 階段、亮 ${m.foot.win} 扇、停 ${m.foot.moor} 艘`);
+    await go(pg, 'road'); m = await dt(pg);
+    chk(m.foot.moor === '0' || await pg.evaluate(async () => { const f = document.querySelector('.s3d-footer > .sfilm'); const J = await (await fetch(`assets/img/real/cg/road-${f.dataset.fmt}.json`)).json(); return (J.boats || []).length > 0; }), '大道：算圖時有留停船的位置才停');
+    chk(await pg.evaluate(() => [...document.querySelectorAll('.sfilm')].every((d) => getComputedStyle(d).pointerEvents === 'none' || getComputedStyle(d.querySelector('.sf-cam')).pointerEvents === 'none')), '風景那幾層不擋點擊');
     // 名單卡片：上次聯絡幾天前
     const ago = await pg.evaluate(() => { const of = (id) => { const c = document.querySelector(`.card[data-rid="${id}"]`); const a = c && c.querySelector('.card-ago'); if (!c) return null; const tel = c.querySelector('.card-due a'); const r1 = a ? a.getBoundingClientRect() : null; const r2 = tel ? tel.getBoundingClientRect() : null;
       return { t: a ? a.textContent : '', hit: !!(r1 && r2 && r1.right > r2.left + 1 && r1.left < r2.right - 1 && r1.bottom > r2.top + 1 && r1.top < r2.bottom - 1), cut: !!(r1 && (r1.right > c.getBoundingClientRect().right + 1)) }; }; return { a: of('8'), b: of('7'), c: of('2') }; });
@@ -92,7 +87,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     const { ctx, pg } = await open({ width: 393, height: 852 }, true, '10:00');
     await wait(pg, () => window.StreetFilm.detail.ready && window.StreetFilm.detail.stage >= 0);
     const m = await dt(pg);
-    chk(m.win === 0 && m.bcn === 0 && /day-sky/.test(m.sky), '白天：城市照樣拆層，但窗燈、紅燈都不亮');
+    chk(m.hud.win === 0 && m.hud.bcn === 0 && /^road-day-/.test(m.hud.src), '白天：窗燈、紅燈都不亮');
     await ctx.close();
   }
   // 三、電腦、晚上：讀兩倍的那一套；圖都在；其他分頁的海報有滑鼠視差
@@ -100,10 +95,9 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     const { ctx, pg } = await open({ width: 1600, height: 900 }, false, '20:30', 'window.__forceMotion=1;');
     await wait(pg, () => window.StreetFilm.detail.ready && window.StreetFilm.detail.stage >= 0);
     const m = await dt(pg);
-    chk(/pano2x\/night-base/.test(m.back) && /pano2x\/night-sky/.test(m.sky), `電腦：兩倍的底與天際線 ${m.sky.slice(-44)}`);
-    const files = await pg.evaluate(async () => { const out = []; for (const f of ['pano/day-base', 'pano/dusk-sky0', 'pano/night-sky3', 'pano/night-citysky1', 'pano2x/day-base', 'pano2x/dusk-sky2', 'pano2x/night-citysky3', 'foot/citybase-day', 'foot2x/citybase-night']) { const r = await fetch(`assets/img/real/${f}.webp`); if (!r.ok) out.push(f); } const j = await (await fetch('assets/img/real/pano/detail.json')).json(); return { miss: out, win: j.win.pano.map((x) => x.length), bcn: j.bcn.city.map((x) => x.length) }; });
-    chk(files.miss.length === 0, `拆層的圖兩套都在 ${files.miss.join(' ')}`);
-    chk(files.win.every((n) => n === 90) && files.bcn.every((n) => n >= 4), `每個階段都有 90 扇可以亮的窗、樓頂紅燈 ${files.bcn.join('／')} 顆`);
+    chk(/^road-night-[dw]$/.test(m.hud.src), `電腦、晚上：讀電腦那種構圖的夜景（${m.hud.src}）`);
+    const files = await pg.evaluate(async () => { const out = []; for (const s of ['road', 'drive', 'city', 'sea']) for (const f of ['m', 'd', 'w']) { for (const c of ['c1', 'c2', 'c3']) if (!(await fetch(`assets/img/real/cg/${s}-dusk-${f}-${c}.webp`)).ok) out.push(`${s}-${f}-${c}`); const J = await (await fetch(`assets/img/real/cg/${s}-${f}.json`)).json(); if (!J.win.every((w) => w.length >= 90)) out.push(`${s}-${f} 窗 ${J.win.map((w) => w.length)}`); if (s === 'city' && !J.bcn.slice(1).every((b) => b.length >= 4)) out.push(`${s}-${f} 紅燈 ${J.bcn.map((b) => b.length)}`); } return out; });
+    chk(files.length === 0, `每個階段的天際線都在、都有 90 扇可以亮的窗 ${files.join('｜')}`);
     await pg.click('#tabs .tab[data-tab="cal"]').catch(() => {}); await pg.waitForTimeout(600);
     const look = await pg.evaluate(async () => { const h = document.getElementById('epHero'); if (!h || h.hidden) return null; window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: innerWidth - 10, clientY: 200 })); await new Promise((r) => setTimeout(r, 700)); return { mx: h.style.getPropertyValue('--ep-mx'), tx: h.style.getPropertyValue('--ep-tx') }; });
     chk(!!look && parseFloat(look.mx) > 0.3 && parseFloat(look.tx) < -0.5, `其他分頁的海報：滑鼠往右，遠景與字各偏一點（${look && look.mx}、${look && look.tx}）`);

@@ -722,6 +722,7 @@ void main(){
   }
   // 約到拜訪：三格看得到就馬上演，看不到就等下次回到畫面（90 秒內）
   function shot() {
+    if (filmBar && !RM && window.StreetFilm.shot(filmBar)) return true;   // 版本 706：放光線追蹤算好的那段運鏡；影片播不了才用下面的即時 3D
     if (filmBar && !RM) {
       // 平常是分層圖：一鏡到底那幾秒才開即時 3D，蓋在上面、播完淡出拿掉
       if (!main && !tried) { tried = true; main = start(filmBar, 'street'); if (main) { main.cv.classList.add('is-shot'); if (lastPhoto) { main.photoSrc = ''; photo(lastPhoto); } } }

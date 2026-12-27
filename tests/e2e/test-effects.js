@@ -30,16 +30,15 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  const s=await pg.evaluate(()=>{ const r=document.documentElement; const b=document.querySelector('#hudBar .hud-a .fx-streak'); const F=window.Effects; const at=(h,m)=>F.skyOf(new Date(2026,9,7,h,m||0));
    return { sky:r.dataset.sky, sun:r.style.getPropertyValue('--sun'), streak:r.dataset.streak, badge:b?b.textContent:'', flame:b?b.querySelectorAll('svg').length:0,
      skies:[at(6),at(10,59),at(11),at(14,59),at(15),at(17,29),at(17,30),at(23),at(3)].join(','), bg:getComputedStyle(document.querySelector('.topbar')).backgroundImage,
-     sway:document.querySelectorAll('#hudBar .hud-art .fx-sway').length, wave:document.querySelectorAll('#hudBar .hud-art .fx-wave').length }; });
+     film:[...document.querySelectorAll('#hudBar .hud-art image')].filter(i=>/cg\/back-/.test(i.getAttribute('href')||'')).length }; });
  chk(s.sky==='morning' && s.skies==='morning,morning,noon,noon,sunset,sunset,dusk,night,night', `早上 9 點是早晨的天色；各時段（版本 588：晚上 7 點後是夜色）：${s.sky}／${s.skies}`);
  chk(/rgb\(18, 116, 184\)/.test(s.bg) && !/rgb\(0, 0, 0\)/.test(s.bg), `頁首換成早晨的漸層、沒有黑：${s.bg.slice(-150)}`);
  chk(s.streak==='2' && s.badge==='2天' && s.flame===1, `連續 2 個上班日打到 10 通（9 通＋備註那天不算）→ 第一格有火焰「2天」：${JSON.stringify([s.streak,s.badge,s.flame])}`);
- chk(s.sun==='0' && s.sway===3 && s.wave===1, `今天還沒打，太陽在最低；三格裡的樹與海浪有掛動態：${JSON.stringify([s.sun,s.sway,s.wave])}`);
- // 版本 577：更多會動的小物件——三格裡的飛鳥、星星、流星、雲、螃蟹；當背景圖的插畫自己帶動態，減少動態效果時不動
- const mv=await pg.evaluate(()=>{ const q=(c)=>document.querySelectorAll('#hudBar .hud-art '+c).length; const cs=getComputedStyle(document.documentElement); const dec=(k)=>decodeURIComponent(cs.getPropertyValue('--art-'+k));
-   return { bird:q('.fx-bird'), stars:q('.fx-stars circle'), shoot:q('.fx-shoot'), cloud:q('.fx-cloud'), crab:q('.fx-crab'), run:getComputedStyle(document.querySelector('#hudBar .hud-art .fx-crab')).animationName,
-     arts:['day','rest','sun','island','drink','top','tabs','strip','footer'].filter(k=>/@keyframes/.test(dec(k)) && /prefers-reduced-motion:reduce/.test(dec(k))).length, sail:/class="a-sail"/.test(dec('footer')), fly:/class="a-fly"/.test(dec('top')) }; });
- chk(mv.bird===1 && mv.stars===9 && mv.shoot===1 && mv.cloud===1 && mv.crab===1 && mv.run==='fx-crab' && mv.arts===9 && mv.sail && mv.fly, `三格多了飛鳥、9 顆星星、流星、雲、螃蟹；九張背景插畫都自己帶動態（含減少動態效果的開關）：${JSON.stringify(mv)}`);
+ chk(s.sun==='0' && s.film>=1, `今天還沒打，太陽在最低；三格的備用圖是算好的（版本 706 起樹與海浪由 street-film.js 動，在 test-street-film 驗）：${JSON.stringify([s.sun,s.film])}`);
+ // 版本 577：更多會動的小物件——當背景圖的插畫自己帶動態，減少動態效果時不動（三格的海鷗、流星、雲版本 706 起在 street-film.js，test-street-film 驗）
+ const mv=await pg.evaluate(()=>{ const cs=getComputedStyle(document.documentElement); const dec=(k)=>decodeURIComponent(cs.getPropertyValue('--art-'+k));
+   return { arts:['day','rest','sun','island','drink','top','tabs','strip','footer'].filter(k=>/@keyframes/.test(dec(k)) && /prefers-reduced-motion:reduce/.test(dec(k))).length, sail:/class="a-sail"/.test(dec('footer')), fly:/class="a-fly"/.test(dec('top')) }; });
+ chk(mv.arts===9 && mv.sail && mv.fly, `九張背景插畫都自己帶動態（含減少動態效果的開關）：${JSON.stringify(mv)}`);
  // 打完一通：蓋「第 1 通」，不擋點擊；太陽升一點；今天已打跳一下
  const open=async(name)=>{ await pg.locator(`#cards .card:has-text("${name}") .card-name`).click(); await pg.waitForSelector('#drawerBody h2'); };
  await open('甲一'); await pg.fill('#drawerBody .logform textarea','會計接的，老闆不在');
@@ -145,15 +144,15 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  const kf=(k)=>pg.evaluate((k)=>/@keyframes/.test(decodeURIComponent(document.documentElement.style.getPropertyValue(k))),k);
  const st0={ top:await kf('--art-top'), strip:await kf('--art-strip'), still:await pg.evaluate(()=>document.documentElement.classList.contains('is-still')) };
  await open('丙三'); await pg.waitForTimeout(200);
- const st1=await pg.evaluate(()=>{ const r=document.documentElement; const d=(k)=>/@keyframes/.test(decodeURIComponent(r.style.getPropertyValue(k))); const a=document.querySelector('#hudBar .hud-art .fx-crab');
-   return { still:r.classList.contains('is-still'), top:d('--art-top'), strip:d('--art-strip'), drawer:d('--art-drawer'), mini:d('--art-mini'), panelBg:getComputedStyle(document.querySelector('#drawer .drawer-panel')).backgroundImage, art:(()=>{ const p=document.querySelector('#drawer .drawer-panel'); const cs=getComputedStyle(p,'::after'); return cs.position+'/'+getComputedStyle(p,'::before').position; })(), crab:a?getComputedStyle(a).animationPlayState:'', gutter:getComputedStyle(r).scrollbarGutter, over:getComputedStyle(document.querySelector('#drawer .drawer-panel')).overscrollBehaviorY }; });
+ const st1=await pg.evaluate(()=>{ const r=document.documentElement; const d=(k)=>/@keyframes/.test(decodeURIComponent(r.style.getPropertyValue(k)));
+   return { still:r.classList.contains('is-still'), top:d('--art-top'), strip:d('--art-strip'), drawer:d('--art-drawer'), mini:d('--art-mini'), panelBg:getComputedStyle(document.querySelector('#drawer .drawer-panel')).backgroundImage, art:(()=>{ const p=document.querySelector('#drawer .drawer-panel'); const cs=getComputedStyle(p,'::after'); return cs.position+'/'+getComputedStyle(p,'::before').position; })(), gutter:getComputedStyle(r).scrollbarGutter, over:getComputedStyle(document.querySelector('#drawer .drawer-panel')).overscrollBehaviorY }; });
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
  // 版本 611：三格海報捲出畫面時動畫先停（省電、捲動不頓），捲回來才繼續——所以先確認捲走時是停的，再捲回最上面看恢復
  const offNow=await pg.evaluate(async()=>{ window.scrollTo(0, document.body.scrollHeight); await new Promise((r)=>setTimeout(r,400)); const h=document.querySelector('#hudBar'); const gone=h.getBoundingClientRect().bottom<0;
-   const o={ gone, off:h.classList.contains('fx-off'), crab:getComputedStyle(h.querySelector('.hud-art .fx-crab')).animationPlayState }; window.scrollTo(0,0); await new Promise((r)=>setTimeout(r,400)); return { ...o, back:!h.classList.contains('fx-off') }; });
- chk(!offNow.gone || (offNow.off && offNow.crab==='paused' && offNow.back), `三格海報捲出畫面就先停、捲回來繼續：${JSON.stringify(offNow)}`);
- const st2={ mini:await kf('--art-mini'), top:await kf('--art-top'), strip:await kf('--art-strip'), still:await pg.evaluate(()=>document.documentElement.classList.contains('is-still')), crab:await pg.evaluate(()=>getComputedStyle(document.querySelector('#hudBar .hud-art .fx-crab')).animationPlayState) };
- chk(st0.top && st0.strip && !st0.still && st1.still && !st1.top && !st1.strip && !st1.drawer && !st1.mini && st2.mini && st1.panelBg==='none' && st1.art==='sticky/absolute' && st1.crab==='paused' && st2.top && st2.strip && !st2.still && st2.crab==='running' && st1.gutter==='stable' && st1.over==='contain',
+   const o={ gone, off:h.classList.contains('fx-off') }; window.scrollTo(0,0); await new Promise((r)=>setTimeout(r,400)); return { ...o, back:!h.classList.contains('fx-off') }; });
+ chk(!offNow.gone || (offNow.off && offNow.back), `三格海報捲出畫面就先停、捲回來繼續：${JSON.stringify(offNow)}`);
+ const st2={ mini:await kf('--art-mini'), top:await kf('--art-top'), strip:await kf('--art-strip'), still:await pg.evaluate(()=>document.documentElement.classList.contains('is-still')) };
+ chk(st0.top && st0.strip && !st0.still && st1.still && !st1.top && !st1.strip && !st1.drawer && !st1.mini && st2.mini && st1.panelBg==='none' && st1.art==='sticky/absolute' && st2.top && st2.strip && !st2.still && st1.gutter==='stable' && st1.over==='contain',
    `詳細頁打開時後面不動（小車的圖也停，版本 629）、詳細頁的圖不動且不掛在會捲的面板背景上，關掉恢復；留捲軸位置、滑到底不帶後面：${JSON.stringify({st0,st1,st2})}`);
  // 跳島地圖：在本週拜訪那張卡裡；本月幾場就站在第幾島；接下來要去的列出來，附出門前小卡
  await pg.waitForSelector('#visitGoalBar .isle-map');   /* 版本 593 起預設展開 */

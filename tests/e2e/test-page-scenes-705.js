@@ -43,8 +43,8 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     const set = await pg.evaluate(() => window.StreetFilm.page(document.getElementById('epHero'), 'city'));
     s = await look(pg); chk(set === 'city' && s.data === 'city', '可以指定場景（遠方的城市）');
     await pg.waitForFunction(() => document.querySelector('#epHero > .sfilm.is-ready'), null, { timeout: 8000 }).then(() => chk(true, '圖載好了才顯示')).catch(() => chk(false, '場景的圖沒載好'));
-    const bg = await pg.evaluate(() => { const h = document.getElementById('epHero'); return { hero: getComputedStyle(h).backgroundImage, back: getComputedStyle(h.querySelector('.sf-back')).backgroundImage, shade: getComputedStyle(h.querySelector('.sfilm'), '::after').backgroundImage }; });
-    chk(bg.hero === 'none' && /city/.test(bg.back), '場景載好後，原本那張不會動的不再另外載；遠景是城市那張');
+    const bg = await pg.evaluate(() => { const h = document.getElementById('epHero'); return { hero: getComputedStyle(h).backgroundImage, back: h.querySelector('.sfilm').dataset.src, shade: getComputedStyle(h.querySelector('.sfilm'), '::after').backgroundImage }; });
+    chk(bg.hero === 'none' && /^city-/.test(bg.back), '場景載好後，原本那張不會動的不再另外載；畫的是城市那張');
     chk(/gradient/.test(bg.shade), '場景上面有一層柔的壓暗，白字在亮的場景也讀得到');
     await tab(pg, 'all'); s = await look(pg);
     const off = await pg.evaluate(() => document.querySelector('#epHero > .sfilm').classList.contains('is-off'));
@@ -67,17 +67,18 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     // 同一個分頁重畫（不是換分頁）不換場景
     const a = (await look(pg)).scene; await pg.evaluate(() => window.dispatchEvent(new Event('resize'))); await pg.waitForTimeout(300); await pg.evaluate(() => { const t = document.getElementById('tabs'); t.setAttribute('data-x', '1'); }); await pg.waitForTimeout(300);
     chk((await look(pg)).scene === a, '同一個分頁重畫不會亂換');
-    // 會動：不是大道的場景遠景慢慢橫移；大道的場景有車道
-    await pg.evaluate(() => window.StreetFilm.page(document.getElementById('epHero'), 'hills')); await pg.waitForTimeout(400);
-    const mv = await pg.evaluate(() => { const b = document.querySelector('#epHero .sf-back'); const cs = getComputedStyle(b); return { name: cs.animationName, state: cs.animationPlayState }; });
-    chk(mv.name !== 'none' && mv.state === 'running', `遠山場景的遠景在動（${mv.name}）`);
+    // 會動：海面、雲交給顯示卡一格一格畫；大道的場景有車道
+    await pg.evaluate(() => window.StreetFilm.page(document.getElementById('epHero'), 'sea')); await pg.waitForFunction(() => /^sea-/.test(document.querySelector('#epHero .sfilm').dataset.src) && document.querySelector('#epHero .sf-gl.is-on'), null, { timeout: 10000 }).catch(() => {}); await pg.waitForTimeout(500);
+    const snap = async () => (await pg.locator('#epHero .sf-gl').screenshot({ timeout: 20000 })).toString('base64');
+    const one = await snap(); await pg.waitForTimeout(700); const two = await snap();
+    chk(one !== two, '海的場景真的在動（隔 0.7 秒兩張不一樣）');
     await pg.evaluate(() => window.StreetFilm.page(document.getElementById('epHero'), 'road')); await pg.waitForTimeout(400);
-    const rd = await pg.evaluate(() => { const h = document.getElementById('epHero'); return { lanes: h.querySelectorAll('.sf-lane').length, mid: getComputedStyle(h.querySelector('.sf-mid')).display, ev: h.querySelectorAll('.sf-ev').length }; });
-    chk(rd.lanes === 2 && rd.mid !== 'none' && rd.ev >= 4, '大道場景：兩線道會來車、天上海上有會經過的東西');
+    const rd = await pg.evaluate(() => { const h = document.getElementById('epHero'); return { lanes: h.querySelectorAll('.sf-lane').length, road: getComputedStyle(h.querySelector('.sf-road')).display, ev: h.querySelectorAll('.sf-ev').length }; });
+    chk(rd.lanes === 2 && rd.road !== 'none' && rd.ev >= 4, '大道場景：兩線道會來車、天上海上有會經過的東西');
     // 詳細頁打開（整頁停住）時跟著停
-    await pg.evaluate(() => document.documentElement.classList.add('is-still'));
-    const st = await pg.evaluate(() => getComputedStyle(document.querySelector('#epHero .sf-dust i')).animationPlayState);
-    chk(st === 'paused', '詳細頁打開時海報的場景跟著停');
+    await pg.evaluate(() => window.StreetFilm.page(document.getElementById('epHero'), 'sea')); await pg.waitForTimeout(900); await pg.evaluate(() => document.documentElement.classList.add('is-still')); await pg.waitForTimeout(400);
+    const s1 = await snap(); await pg.waitForTimeout(500); const s2 = await snap();
+    chk(s1 === s2, '詳細頁打開時海報的場景跟著停');
     await pg.evaluate(() => document.documentElement.classList.remove('is-still'));
     chk(pg.errs.length === 0, `沒有程式錯誤 ${pg.errs.join('；')}`);
     await ctx.close();

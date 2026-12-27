@@ -15,18 +15,11 @@
 @supports (height: 1svh) { #hudBar { --ep-h: clamp(250px, 44svh, 372px); } }
 #hudBar .hud-cell { z-index: 1; }
 #hudBar .hud-cell .st-tint { opacity: 0; }
-/* 調光：太陽那一側的暖光＋底下壓暗（字才站得住），跟著天色換 */
+/* 底下壓暗（字才站得住）。太陽、天光都在圖裡了，不再疊假的光（版本 706） */
 #hudBar::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
-  background: var(--ep-streak),
-    radial-gradient(70% 55% at 88% 30%, rgba(255, 206, 130, .62), rgba(255, 140, 80, .2) 45%, transparent 72%),
-    linear-gradient(180deg, rgba(60, 20, 70, .1) 0%, transparent 35%, rgba(30, 10, 45, .78) 100%); }
-#hudBar:has(> .sfilm[data-tod="day"])::after { background: var(--ep-streak),
-    radial-gradient(60% 50% at 90% 8%, rgba(255, 250, 220, .8), rgba(255, 240, 190, .24) 45%, transparent 70%),
-    linear-gradient(180deg, rgba(10, 60, 110, .16) 0%, transparent 40%, rgba(8, 36, 64, .74) 100%); }
-#hudBar:has(> .sfilm[data-tod="night"])::after { background: var(--ep-streak),
-    radial-gradient(60% 45% at 80% 22%, rgba(255, 120, 200, .38), transparent 70%),
-    radial-gradient(50% 40% at 12% 30%, rgba(90, 200, 255, .28), transparent 70%),
-    linear-gradient(180deg, rgba(40, 20, 90, .1) 0%, transparent 40%, rgba(24, 12, 60, .8) 100%); }
+  background: linear-gradient(180deg, transparent 34%, rgba(34, 14, 44, .30) 62%, rgba(30, 12, 42, .66) 100%); }
+#hudBar:has(> .sfilm[data-tod="day"])::after { background: linear-gradient(180deg, transparent 34%, rgba(10, 34, 66, .32) 62%, rgba(8, 28, 58, .68) 100%); }
+#hudBar:has(> .sfilm[data-tod="night"])::after { background: linear-gradient(180deg, transparent 38%, rgba(20, 14, 56, .26) 64%, rgba(18, 12, 50, .62) 100%); }
 /* 字：壓在左下，數字放大 */
 #hudBar .hud-txt { top: auto; bottom: 20px; align-content: flex-end; text-shadow: 0 1px 2px rgba(20, 8, 40, .6), 0 6px 22px rgba(20, 8, 40, .55); }
 #hudBar .hud-txt small { font-family: "Noto Sans TC", "PingFang TC", sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .34em; color: #ffd58a; text-transform: none; white-space: nowrap; text-shadow: 0 1px 6px rgba(14, 8, 34, .7); }
@@ -49,9 +42,9 @@
 .ep-title { position: fixed; inset: 0; z-index: 5000; overflow: hidden; background: #f1d8c8; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity .5s ease; }
 .ep-title.is-out { opacity: 0; pointer-events: none; }
 .ep-title .ep-bg { position: absolute; inset: -4%; background: 38% 50% / auto 100% no-repeat; transform: scale(1.05); }
-.ep-title.ep-day .ep-bg { background-image: url("../img/real/pano/day-back.webp"); }
-.ep-title.ep-dusk .ep-bg { background-image: url("../img/real/pano/dusk-back.webp"); }
-.ep-title.ep-night .ep-bg { background-image: url("../img/real/pano/night-back.webp"); }
+.ep-title.ep-day .ep-bg { background-image: url("../img/real/cg/sea-day-d.webp"); }
+.ep-title.ep-dusk .ep-bg { background-image: url("../img/real/cg/sea-dusk-d.webp"); }
+.ep-title.ep-night .ep-bg { background-image: url("../img/real/cg/sea-night-d.webp"); }
 .ep-title .ep-gr { position: absolute; inset: 0; background:
     radial-gradient(60% 34% at 50% 47%, rgba(255, 226, 170, .72), rgba(255, 170, 110, .18) 55%, transparent 75%),
     linear-gradient(180deg, rgba(60, 20, 80, .5) 0%, rgba(60, 20, 80, .05) 30%, rgba(40, 14, 60, .1) 60%, rgba(30, 10, 50, .72) 100%); }
@@ -103,9 +96,9 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 109; pointer-even
 /* ---------- 5. 行事曆、名單池、新聞：每一頁開頭一張同規格的電影海報（epic.js 放、換分頁時換字） ---------- */
 .ep-hero { position: relative; isolation: isolate; overflow: hidden; height: 200px; margin: 0 0 18px; border-radius: 22px; color: #fff; background: #cdb7d6 var(--ep-x, 40%) 60% / cover no-repeat; box-shadow: 0 30px 50px -28px rgba(40, 10, 60, .75), 0 0 0 1px rgba(36, 18, 63, .06); }
 .ep-hero[hidden] { display: none; }
-.ep-hero.ep-day { background-image: url("../img/real/pano/day-back.webp"); }
-.ep-hero.ep-dusk { background-image: url("../img/real/pano/dusk-back.webp"); }
-.ep-hero.ep-night { background-image: url("../img/real/pano/night-back.webp"); }
+.ep-hero.ep-day { background-image: url("../img/real/cg/sea-day-w.webp"); }
+.ep-hero.ep-dusk { background-image: url("../img/real/cg/sea-dusk-w.webp"); }
+.ep-hero.ep-night { background-image: url("../img/real/cg/sea-night-w.webp"); }
 .ep-hero::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
   background: radial-gradient(70% 70% at 88% 26%, rgba(255, 206, 130, .6), rgba(255, 140, 80, .18) 45%, transparent 72%),
     linear-gradient(180deg, rgba(60, 20, 70, .1) 0%, transparent 30%, rgba(30, 10, 45, .78) 100%); }
@@ -173,9 +166,12 @@ html:not(.no-motion) .ep-hero.is-in > div { animation: ep-rise .5s ease-out both
 .rt-head b, .rt-head b.rt-mission { display: block; margin-top: 8px; padding: 0; background: none; transform: none; color: #fff; -webkit-text-fill-color: #fff; font: 800 34px/1.15 "Noto Serif TC", "Songti TC", serif; letter-spacing: .14em; }
 .rt-body { padding-top: 6px; }
 /* 第一通日出：小畫面換成真的海面晨光，太陽是一團光，不是色塊 */
-.rt-rise { width: 280px; height: 150px; border: 0; border-radius: 16px; background: #d9c2dc url("../img/real/pano/day-back.webp") 34% 52% / cover no-repeat; box-shadow: 0 30px 60px -24px rgba(30, 10, 50, .8), 0 0 0 1px rgba(255, 220, 160, .6); }
+.rt-rise { width: 280px; height: 150px; border: 0; border-radius: 16px; background: #d9c2dc url("../img/real/cg/sea-dusk-d.webp") 62% 46% / 128% auto no-repeat; box-shadow: 0 30px 60px -24px rgba(30, 10, 50, .8), 0 0 0 1px rgba(255, 220, 160, .6); }
 .rt-rise::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(40, 14, 60, .45)); }
-.rt-rise-sun { left: 36px; bottom: 40px; width: 70px; height: 70px; border: 0; background: radial-gradient(circle, #fffdf2 0 30%, #ffe2a0 46%, rgba(255, 190, 120, .5) 62%, rgba(255, 170, 110, 0) 72%); box-shadow: 0 0 50px 22px rgba(255, 200, 130, .5); }
+/* 日出：太陽低低貼著海的那張，從天色未亮慢慢亮起來 */
+.rt-rise::before { content: ""; position: absolute; inset: 0; background: url("../img/real/cg/sea-dusk-d.webp") 62% 46% / 128% auto no-repeat; animation: rt-dawn 1.7s cubic-bezier(.2, .7, .3, 1) .1s both; }
+@keyframes rt-dawn { from { filter: brightness(.34) saturate(.6); transform: translateY(16px) scale(1.14); } to { filter: none; transform: none; } }
+.rt-rise-sun { display: none; }
 .rt-rise-sea { display: none; }
 .rt-daystamp { z-index: 1; }
 /* 這幾句話（第一通、票根收好、被拒絕時的打氣）跟字幕條同一種 */
@@ -188,20 +184,6 @@ html.has-card-photo .detail-poster { background-image: var(--dp-pic, var(--art-d
 @media (max-width: 700px) { html.has-card-photo .detail-poster .dp-owner { padding-right: 62px; } }
 
 .ep-title .ep-st { display: none; }
-
-/* ---------- 10. 電腦用兩倍解析度的場景圖（版本 699；street-film.js 在螢幕寬 1100 以上時加 html.is-hd） ---------- */
-html.is-hd .ep-title.ep-day .ep-bg, html.is-hd .ep-hero.ep-day, html.is-hd .rt-sky, html.is-hd .rt-rise { background-image: url("../img/real/pano2x/day-back.webp"); }
-html.is-hd .ep-title.ep-dusk .ep-bg, html.is-hd .ep-hero.ep-dusk, html.is-hd .rt-sky.is-dusk { background-image: url("../img/real/pano2x/dusk-back.webp"); }
-html.is-hd .ep-title.ep-night .ep-bg, html.is-hd .ep-hero.ep-night { background-image: url("../img/real/pano2x/night-back.webp"); }
-
-/* 11. 大棕櫚（版本 699）：擋得到照片看板時右邊那棵不出來；樹腳加一塊落在人行道上的影子，樹才站得住 */
-.sfilm.is-tight:has(.sf-bill:not(.is-empty)) .sf-hero.b { display: none; }
-.sf-hero::after { content: ""; position: absolute; left: 50%; top: 79.4%; width: 30%; height: 2.6%; transform: translateX(-42%); border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(40, 24, 60, .42), rgba(40, 24, 60, .18) 60%, rgba(40, 24, 60, 0)); }
-/* 車在馬路上、樹在人行道上：車開過去要在樹的前面（原本大棕櫚疊在車上） */
-.sfilm { isolation: isolate; }
-.sfilm > .sf-road { z-index: 1; }
-.sfilm > .sf-dust { z-index: 2; }
 
 /* ---------- 12. 詳細頁海報：字讓開右上角的圖（版本 700，使用者 2026/12/27「這個文字被照片吃掉了，請保留照片的前提下幫我處理好」） ----------
    右上角的小圓圖（照片 54px、沒放照片時的貼紙 40px）是背景圖，原本只有「為什麼打」那段留了空位，「上次講到」會排到圖底下。
@@ -222,43 +204,6 @@ html.has-card-photo .detail-poster { padding-right: 74px; }
   #hudBar .hud-cell::after { background: none; }
   #hudBar .hud-cell .hud-txt { text-shadow: 0 1px 10px rgba(24, 10, 44, .55), 0 0 2px rgba(24, 10, 44, .35); }
 }
-
-/* ═══════ 14. 版本 703：場景上再疊一層細節（street-film.js dtApply；使用者 2026/12/27「我想要多塞一些細節進去系統」→「全都做」）═══════
- * .sf-dt 蓋在那張圖上，.sf-dtbox 的大小位置＝那張圖實際畫出來的範圍（cover、置中，JS 算），裡面的東西都用「佔整張圖的比例」擺，
- * 所以跟圖一定對得上。全部在圖裡面：不加線、不加光束、不碰字。會動的只有紅燈與碎光的 opacity、停著的船 1px 的起伏。 */
-.sf-dt { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.sf-dtbox { position: absolute; }
-.sf-dtbox > i { position: absolute; display: block; }
-.sf-sky, .sf-ghost { inset: 0; background: center / 100% 100% no-repeat; }
-.sf-ghost { opacity: .26; }                                   /* 月初：上個月長到哪的淡影 */
-.sf-win, .sf-bcn { inset: 0; }
-.sf-win > i, .sf-bcn > i { position: absolute; display: block; translate: -50% -50%; }
-/* 窗燈：暖黃的小方塊帶一點暈（城市拉近的那張大一點） */
-.sf-win > i { width: 1.6px; height: 2px; background: #ffdfa0; box-shadow: 0 0 2px .4px rgba(255, 196, 110, .85); }
-.sf-dt[data-kind="scene"] .sf-win > i { width: max(2px, .21%); height: max(2.6px, 1.5%); box-shadow: 0 0 4px 1px rgba(255, 190, 100, .8); }
-.sf-dt[data-tod="dusk"] .sf-win > i { background: #fff0c4; }
-/* 樓頂紅燈：慢慢亮、慢慢暗，每顆錯開 */
-.sf-bcn > i { width: 2px; height: 2px; border-radius: 50%; background: #ff4a3d; box-shadow: 0 0 3px 1px rgba(255, 70, 50, .8); animation: sf-bcn 3.6s ease-in-out infinite; }
-.sf-dt[data-kind="scene"] .sf-bcn > i { width: max(3px, .26%); height: auto; aspect-ratio: 1; box-shadow: 0 0 6px 2px rgba(255, 70, 50, .75); }
-@keyframes sf-bcn { 0%, 100% { opacity: .12; } 45%, 60% { opacity: 1; } }
-/* 海面的碎光：兩張交替亮（跟大道那兩張同一個節奏） */
-.sf-spk { background: center / 100% 100% no-repeat; animation: sf-tw 3.2s ease-in-out infinite; }
-.sf-spk2 { animation-delay: -1.6s; }
-/* 停著的帆船：本週拜訪幾場就幾艘。圖的水線在 70% 高的地方 → 往上提 70%，水線就落在指定的位置 */
-.sf-mb { background: url("../img/real/pano/life-boat.webp") center / contain no-repeat; translate: -50% -70%; animation: sf-bob 6s ease-in-out var(--bob, 0s) infinite alternate; }
-.sf-mb.is-flip { scale: -1 1; }
-@keyframes sf-bob { from { transform: translate3d(0, -.6px, 0) rotate(-.7deg); } to { transform: translate3d(0, .8px, 0) rotate(.7deg); } }
-html[data-pano="dusk"] .sf-mb { filter: sepia(.25) saturate(1.2) brightness(.96); }
-html[data-pano="night"] .sf-mb { filter: brightness(.6) saturate(.8) hue-rotate(12deg); }
-/* 同一顆太陽：會經過的帆船、熱氣球亮面本來朝左，太陽在右邊的場景翻過來；很遠的東西淡一點、偏藍一點 */
-[data-sun="r"] .sf-ev.boat, [data-sun="r"] .sf-ev.balloon { scale: -1 1; }
-.sf-ev.boat.go, .sf-ev.balloon.go { opacity: .88; }
-html[data-pano="day"] .sf-ev.boat, html[data-pano="day"] .sf-ev.balloon { filter: saturate(.82) brightness(1.03); }
-html[data-pano="dusk"] .sf-ev.boat, html[data-pano="dusk"] .sf-ev.balloon { filter: sepia(.22) saturate(1.1) brightness(.97); }
-html[data-pano="night"] .sf-ev.balloon { filter: brightness(.62) saturate(.8); }
-/* 捲動中、詳細頁打開、看不到、減少動態效果：全部停 */
-html.is-still .sf-dt *, html.no-motion .sf-dt *, .s3d-footer.is-off .sf-dt *, .sfilm.is-off .sf-dt * { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) { .sf-bcn > i, .sf-mb { animation: none; } .sf-spk { animation: none; opacity: .5; } }
 
 /* ═══════ 15. 版本 703：名單卡片「上次聯絡幾天前」——接在「下次 …」後面的一行小字。電腦上卡片右欄是一行排到底，小字放到「下次」底下，欄寬不變 ═══════ */
 .card-ago { font-size: 11.5px; font-weight: 500; letter-spacing: .02em; color: var(--lx-ink-3, #746889); opacity: .92; white-space: nowrap; }

@@ -28,8 +28,8 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   chk(t.n === 18 && t.seen === 0 && t.q === `${'?'.repeat(17)}★` && t.now && t.now.start && t.now.me && /第一場/.test(t.now.sub), `還沒約到：18 站都蓋著、達標那一站是金星（版本 694，不寫「終」）、吉祥物在出發那一格 ${JSON.stringify(t.now)}`);
   t = await strip({ n: 7, done: 5, goal: 18, ym: '2026-12', labels: ['12/01', '12/02', '12/03', '12/04', '12/05', '12/29', '12/30'] });
   chk(t.n === 18 && t.seen === 7 && t.done === 5 && t.booked === 2 && t.q === `${'?'.repeat(10)}★`, `約到 7 場（去過 5）：7 站揭曉、11 站蓋著 ${JSON.stringify({ seen: t.seen, done: t.done, booked: t.booked, q: t.q })}`);
-  chk(t.now && t.now.i === '7' && /foot\/[a-z]+-(day|dusk|night)\.webp/.test(t.now.bg) && t.now.name && t.now.sub === '第 7 站・12/30' && t.now.me && t.now.w > t.small * 2.5 && !t.now.fw, `現在這一站是一大張風景、寫站名與日期、吉祥物站在裡面 ${JSON.stringify(t.now)}`);
-  chk(t.thumbs.length === 6 && t.thumbs.every((b) => /real\/(card|foot)\//.test(b)) && !t.leak, '走過的是小張風景；還沒到的不放圖（看不出下一站是哪裡）');
+  chk(t.now && t.now.i === '7' && /real\/(cg|card)\/[a-z]+-(day|dusk|night)(-d)?\.webp/.test(t.now.bg) && t.now.name && t.now.sub === '第 7 站・12/30' && t.now.me && t.now.w > t.small * 2.5 && !t.now.fw, `現在這一站是一大張風景、寫站名與日期、吉祥物站在裡面 ${JSON.stringify(t.now)}`);
+  chk(t.thumbs.length === 6 && t.thumbs.every((b) => /real\/card\//.test(b)) && !t.leak, '走過的是小張風景；還沒到的不放圖（看不出下一站是哪裡）');
   chk(!t.now.veil, '減少動態（自動化瀏覽器）時不放掀開的動畫，直接是揭曉後的樣子');
   {   // 會動的瀏覽器：比上一次多約到才有掀開問號那一下，放完就是揭曉的樣子
     const c2 = await br.newContext({ viewport: { width: 1280, height: 900 } });
@@ -60,18 +60,14 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await pg.setViewportSize({ width: 1280, height: 900 }); await pg.waitForTimeout(200);
 
   // ── 最下面那張圖：七個場景都活起來 ──
-  const foot = () => pg.evaluate(() => { const f = document.querySelector('.s3d-footer'); if (!f) return null; const film = f.querySelector(':scope > .sfilm'); const over = f.querySelector(':scope > .sf-over'); return { live: f.dataset.live, scene: f.dataset.scene, h: f.clientHeight, film: !!film, filmScene: film ? film.dataset.scene : '', lanes: film ? film.querySelectorAll('.sf-lane').length : 0, over: !!over && !over.hidden, ev: over ? over.querySelectorAll('.sf-ev').length : 0, still: !!f.querySelector(':scope > .sf-still'), pe: getComputedStyle(f).pointerEvents }; });
-  for (const sc of ['road', 'drive']) {
-    await pg.evaluate((k) => window.StreetFilm.foot(k), sc); await pg.waitForTimeout(150); const f = await foot();
-    chk(f && f.live === 'film' && f.film && f.filmScene === sc && f.lanes === 2 && !f.over && f.still && f.h >= 150 && f.pe === 'none', `${sc}：最下面掛一份分層大道（兩線道、不擋點擊），原本那張墊在底下 ${JSON.stringify(f)}`);
+  const foot = () => pg.evaluate(() => { const f = document.querySelector('.s3d-footer'); if (!f) return null; const film = f.querySelector(':scope > .sfilm'); const vis = (s) => { const e = film && film.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; }; return { live: f.dataset.live, scene: film ? film.dataset.scene : '', src: film ? film.dataset.src : '', h: f.clientHeight, road: vis('.sf-road'), ev: film ? film.querySelectorAll('.sf-ev').length : 0, still: !!f.querySelector(':scope > .sf-still'), pe: getComputedStyle(f).pointerEvents }; });
+  for (const sc of ['road', 'drive', 'sea', 'city', 'hills', 'isles', 'palms']) {
+    await pg.evaluate((k) => window.StreetFilm.foot(k), sc); await pg.waitForTimeout(120); const f = await foot(); const car = sc === 'road' || sc === 'drive';
+    chk(f && f.live === 'film' && f.scene === sc && f.src.startsWith(sc) && f.road === car && f.ev >= 4 && f.still && f.h >= 150 && f.pe === 'none', `${sc}：最下面掛一份會動的（${car ? '有車道' : '沒有車道'}、會經過的東西、不擋點擊），不會動的那張墊在底下 ${JSON.stringify(f)}`);
   }
-  for (const sc of ['sea', 'city', 'hills', 'isles', 'palms']) {
-    await pg.evaluate((k) => window.StreetFilm.foot(k), sc); await pg.waitForTimeout(100); const f = await foot();
-    chk(f && f.live === 'over' && !f.film && f.over && f.ev === 5 && f.still, `${sc}：原本那張當遠景，上面一層會經過的東西 ${JSON.stringify(f)}`);
-  }
-  chk((await pg.evaluate(() => document.querySelectorAll('.sfilm').length)) === 1 && (await pg.evaluate(() => !!document.querySelector('#hudBar > .sfilm'))), '三格後面那一份還在原位，沒有被搬到最下面');
+  chk((await pg.evaluate(() => document.querySelectorAll('#hudBar > .sfilm').length)) === 1 && (await pg.evaluate(() => !!document.querySelector('#hudBar > .sfilm'))), '三格後面那一份還在原位，沒有被搬到最下面');
   // 看不到、詳細頁打開：全部停住
-  const off = await pg.evaluate(async () => { window.StreetFilm.foot('sea'); const f = document.querySelector('.s3d-footer'); window.scrollTo(0, 0); await new Promise((r) => setTimeout(r, 400)); const a = f.classList.contains('is-off'); f.scrollIntoView(); await new Promise((r) => setTimeout(r, 400)); const b = f.classList.contains('is-off'); const p = document.createElement('i'); p.className = 'sf-pic is-boat'; f.querySelector('.sf-still').append(p); const run = getComputedStyle(p).animationName; document.documentElement.classList.add('is-still'); const st = getComputedStyle(p).animationPlayState; document.documentElement.classList.remove('is-still'); p.remove(); window.scrollTo(0, 0); return { a, b, run, st }; });
+  const off = await pg.evaluate(async () => { window.StreetFilm.foot('sea'); const f = document.querySelector('.s3d-footer > .sfilm'); window.scrollTo(0, 0); await new Promise((r) => setTimeout(r, 400)); const a = f.classList.contains('is-off'); f.scrollIntoView(); await new Promise((r) => setTimeout(r, 400)); const b = f.classList.contains('is-off'); const p = document.createElement('i'); p.className = 'sf-pic is-boat'; f.append(p); const run = getComputedStyle(p).animationName; document.documentElement.classList.add('is-still'); const st = getComputedStyle(p).animationPlayState; document.documentElement.classList.remove('is-still'); p.remove(); window.scrollTo(0, 0); return { a, b, run, st }; });
   chk(off.a && !off.b && off.run === 'sf-sail' && off.st === 'paused', `捲到看不到就停、捲回來才動；詳細頁打開時帆船不漂 ${JSON.stringify(off)}`);
   // 看板沒照片：不立空看板
   await pg.evaluate(() => { window.StreetFilm.scenePhoto(''); window.StreetFilm.foot('road'); }); await pg.waitForTimeout(150);
@@ -82,12 +78,12 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await pg.evaluate(() => window.StreetFilm.scenePhoto('')); await pg.setViewportSize({ width: 1280, height: 900 }); await pg.waitForTimeout(200);
 
   // ── 三格後面也換場景 ──
-  const hud = () => pg.evaluate(() => { const r = document.querySelector('#hudBar > .sfilm'); if (!r) return null; const vis = (s) => { const e = r.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; }; return { scene: r.dataset.scene, back: r.querySelector('.sf-back').style.backgroundImage, mid: vis('.sf-mid'), road: vis('.sf-road'), life: vis('.sf-life'), veil: getComputedStyle(r, '::after').backgroundImage.slice(0, 15), txt: !!document.querySelector('#hudBar .hud-txt') }; });
+  const hud = () => pg.evaluate(() => { const r = document.querySelector('#hudBar > .sfilm'); if (!r) return null; const vis = (s) => { const e = r.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; }; return { scene: r.dataset.scene, src: r.dataset.src, road: vis('.sf-road'), life: vis('.sf-life'), veil: /gradient/.test(getComputedStyle(document.querySelector('#hudBar'), '::after').backgroundImage), txt: !!document.querySelector('#hudBar .hud-txt') }; });
   let h = await hud();
-  chk(h && h.scene === 'road' && /pano(2x)?\/dusk-(back|base)/.test(h.back) && h.mid && h.road && (await pg.evaluate(() => window.StreetFilm.hudScene)) === 'road', `自動化瀏覽器裡三格固定是大道（舊測試不受影響） ${JSON.stringify(h)}`);
+  chk(h && h.scene === 'road' && /^road-dusk-/.test(h.src) && h.road && (await pg.evaluate(() => window.StreetFilm.hudScene)) === 'road', `自動化瀏覽器裡三格固定是大道（舊測試不受影響） ${JSON.stringify(h)}`);
   for (const sc of ['sea', 'city', 'hills', 'isles', 'palms']) {
     await pg.evaluate((k) => window.StreetFilm.hud(k), sc); await pg.waitForTimeout(80); h = await hud();
-    chk(h.scene === sc && new RegExp(`foot(2x)?/${sc}(base)?-dusk\\.webp`).test(h.back) && !h.mid && !h.road && h.life && /linear-gradient/.test(h.veil) && h.txt, `三格換成 ${sc}：遠景換圖、馬路收起來、會經過的東西還在、下緣壓暗讓字清楚 ${JSON.stringify(h).slice(0, 170)}`);
+    chk(h.scene === sc && h.src.startsWith(`${sc}-dusk-`) && !h.road && h.life && h.veil && h.txt, `三格換成 ${sc}：換圖、馬路收起來、會經過的東西還在、下緣壓暗讓字清楚 ${JSON.stringify(h).slice(0, 170)}`);
   }
   // 換場景時正在開的車要收掉，換回大道會再發車
   const lane = await pg.evaluate(async () => { window.StreetFilm.hud('road'); const l = document.querySelector('#hudBar .sf-lane.a'); l.classList.add('go'); window.StreetFilm.hud('sea'); const stuck = l.classList.contains('go'); window.StreetFilm.hud('drive'); const r = document.querySelector('#hudBar > .sfilm'); return { stuck, drive: r.classList.contains('is-drive') && getComputedStyle(r.querySelector('.sf-road')).display !== 'none' }; });
