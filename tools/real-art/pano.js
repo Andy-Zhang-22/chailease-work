@@ -207,19 +207,20 @@ vec3 gPB; float gPI;
 vec2 palmMap(vec3 p){
   float i=gPI; vec3 b=gPB;
   float tr=1e9; vec3 a=trunk(i,b,0.);
-  for(int k=1;k<=6;k++){ float s=float(k)/6.; vec3 c=trunk(i,b,s); float rr=.17-.065*s; tr=min(tr,sdCapT(p,a,c,rr+.03*(1.-s)*(1.-s),rr)); a=c; }
+  for(int k=1;k<=6;k++){ float s=float(k)/6.; vec3 c=trunk(i,b,s); float rr=.17-.065*s; float s0=float(k-1)/6.; float r0=.17-.065*s0+.10*pow(1.-s0,6.); tr=min(tr,sdCapT(p,a,c,r0,rr+.10*pow(1.-s,6.))); a=c; }
   // 樹幹的環節（凹凸）
-  tr+=.008*sin(p.y*30.+h1(i)*6.);
+  tr+=.0035*sin(p.y*44.+h1(i)*6.);
   vec2 r=vec2(tr,3.);
   vec3 top=trunk(i,b,1.);
   // 頂上的芽苞
   float bud=length((p-top-vec3(0.,.02,0.))*vec3(1.,.8,1.))-.17; if(bud<r.x) r=vec2(bud,3.5);
-  if(length(p-top)<3.6){
+  if(length(p-top)<4.3){
     float al,sd; float seed=h1(i+11.)*6.;
-    for(int k=0;k<14;k++){ float fk=float(k);
-      float ang=fk*.4488+seed+.18*sin(fk*3.1+seed);
-      float len=2.0+.55*sin(fk*2.3+seed)+.2*h1(fk+i);
-      float lift=.28*sin(fk*1.9+1.+seed)-.12+(fk>10.?.3:0.);
+    // 版本 697：葉子 14 → 22 片，分上下兩圈（上圈短而挺、下圈長而垂），樹冠才滿
+    for(int k=0;k<22;k++){ float fk=float(k); float up=mod(fk,2.);
+      float ang=fk*.2856+seed+.12*sin(fk*3.1+seed);
+      float len=(up>.5?2.05:2.75)+.35*sin(fk*2.3+seed)+.2*h1(fk+i);
+      float lift=(up>.5?.34:-.20)+.14*sin(fk*1.9+1.+seed);
       float d=frond(p,top,ang,len,lift,al,sd);
       if(d*.55<r.x) r=vec2(d*.55,4.+al*.9+floor(sd*4.)*0.); }
   }
@@ -228,11 +229,11 @@ vec2 palmMap(vec3 p){
 vec3 palmN(vec3 p){vec2 e=vec2(.003,0.);return normalize(vec3(palmMap(p+e.xyy).x-palmMap(p-e.xyy).x,palmMap(p+e.yxy).x-palmMap(p-e.yxy).x,palmMap(p+e.yyx).x-palmMap(p-e.yyx).x));}
 float palmTrace(vec3 ro,vec3 rd,float tMax,out float id){
   id=0.; vec3 b=gPB; float H=pH(gPI);
-  vec2 oc=ro.xz-b.xz; float A=dot(rd.xz,rd.xz), B=dot(oc,rd.xz), C=dot(oc,oc)-3.8*3.8;
+  vec2 oc=ro.xz-b.xz; float A=dot(rd.xz,rd.xz), B=dot(oc,rd.xz), C=dot(oc,oc)-4.4*4.4;
   float t=0., t1=tMax;
   if(A>1e-6){ float disc=B*B-A*C; if(disc<0.) return -1.; float sq=sqrt(disc); t=max((-B-sq)/A,0.); t1=min((-B+sq)/A,tMax); if(t1<t) return -1.; }
   else { if(C>0.) return -1.; }
-  for(int k=0;k<140;k++){ vec3 p=ro+rd*t; vec2 h=palmMap(p); if(h.x<.0015){ if(p.y>H+1.4) return -1.; id=h.y; return t; } t+=max(h.x,.006); if(t>t1) break; }
+  for(int k=0;k<140;k++){ vec3 p=ro+rd*t; vec2 h=palmMap(p); if(h.x<.0015){ if(p.y>H+3.2) return -1.; id=h.y; return t; } t+=max(h.x,.006); if(t>t1) break; }
   return -1.;
 }
 // 一排棕櫚落在地上的影子（g 是中景那一層的世界座標）：往太陽方向找樹幹與樹冠
@@ -261,9 +262,9 @@ vec3 shadePalm(vec3 p,vec3 n,vec3 rd,float id){
   vec3 lamp=vec3(0.); if(NIGHT>0.){ float lx=p.x-(floor((p.x-12.3)/24.+.5)*24.+12.3); lamp=vec3(1.,.62,.3)*.9*exp(-lx*lx*.12)*smoothstep(6.,2.,p.y)*(.5+.5*max(n.z,0.)); }
   if(id<3.9){
     float H=pH(gPI); float s=(p.y-.14)/H;
-    float ring=smoothstep(.10,.0,abs(fract(p.y*7.+h1(gPI)*3.+.3*fbm(p.xz*9.))-.5)-.36)*.5;
+    float ring=smoothstep(.10,.0,abs(fract(p.y*11.+h1(gPI)*3.+.3*fbm(p.xz*9.))-.5)-.38)*.6;
     float bark=fbm(vec2(atan(p.z-gPB.z,p.x-gPB.x)*4.,p.y*18.));
-    vec3 alb=mix(vec3(.42,.38,.33),vec3(.62,.57,.50),bark)*(1.-.18*ring);
+    vec3 alb=mix(vec3(.34,.27,.20),vec3(.60,.50,.39),bark)*(1.-.30*ring);
     alb=mix(alb,vec3(.42,.36,.20),smoothstep(.88,1.,s));
     if(id>3.4) alb=vec3(.30,.34,.14);
     float rim=pow(1.-max(dot(n,V),0.),3.)*max(dot(-V,SUN)*.5+.5,0.);

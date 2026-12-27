@@ -12,8 +12,10 @@ const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../..');
-const OUT = path.join(ROOT, 'assets/img/real/pano');
-const H = +(process.env.H || 400); const SPP = +(process.env.SPP || 16);
+// HD=1：電腦用的兩倍解析度那一套（800 高）→ assets/img/real/pano2x/（版本 697）
+const HD = process.env.HD === '1';
+const OUT = path.join(ROOT, HD ? 'assets/img/real/pano2x' : 'assets/img/real/pano');
+const H = +(process.env.H || (HD ? 800 : 400)); const SPP = +(process.env.SPP || 16);
 const MIDW = Math.round(48 / (0.78 * 11.7) * H);   // 中景一段＝48 公尺（8 棵棕櫚、2 支路燈）
 const BACKW = Math.round(H * 9.4);
 const TODS = { day: 0, dusk: 1, night: 2 };

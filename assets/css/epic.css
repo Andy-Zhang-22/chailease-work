@@ -188,3 +188,17 @@ html.has-card-photo .detail-poster { background-image: var(--dp-pic, var(--art-d
 @media (max-width: 700px) { html.has-card-photo .detail-poster .dp-owner { padding-right: 62px; } }
 
 .ep-title .ep-st { display: none; }
+
+/* ---------- 10. 電腦用兩倍解析度的場景圖（版本 697；street-film.js 在螢幕寬 1100 以上時加 html.is-hd） ---------- */
+html.is-hd .ep-title.ep-day .ep-bg, html.is-hd .ep-hero.ep-day, html.is-hd .rt-sky, html.is-hd .rt-rise { background-image: url("../img/real/pano2x/day-back.webp"); }
+html.is-hd .ep-title.ep-dusk .ep-bg, html.is-hd .ep-hero.ep-dusk, html.is-hd .rt-sky.is-dusk { background-image: url("../img/real/pano2x/dusk-back.webp"); }
+html.is-hd .ep-title.ep-night .ep-bg, html.is-hd .ep-hero.ep-night { background-image: url("../img/real/pano2x/night-back.webp"); }
+
+/* 11. 大棕櫚（版本 697）：擋得到照片看板時右邊那棵不出來；樹腳加一塊落在人行道上的影子，樹才站得住 */
+.sfilm.is-tight:has(.sf-bill:not(.is-empty)) .sf-hero.b { display: none; }
+.sf-hero::after { content: ""; position: absolute; left: 50%; top: 79.4%; width: 30%; height: 2.6%; transform: translateX(-42%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(40, 24, 60, .42), rgba(40, 24, 60, .18) 60%, rgba(40, 24, 60, 0)); }
+/* 車在馬路上、樹在人行道上：車開過去要在樹的前面（原本大棕櫚疊在車上） */
+.sfilm { isolation: isolate; }
+.sfilm > .sf-road { z-index: 1; }
+.sfilm > .sf-dust { z-index: 2; }
