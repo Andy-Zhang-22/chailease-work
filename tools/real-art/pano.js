@@ -82,17 +82,46 @@ vec3 skyCol(vec3 rd,bool disk){
 // ───── 背景：遠方天際線、島、海 ─────
 // 天際線：左邊海灣對岸，幾十棟玻璃大樓（方位角 → 樓高），有窗格、頂樓、霧
 float bldH(float i){ float r=h1(i*1.7+.3); return .016+.050*r*r+.016*h1(i+9.); }
-vec4 skyline(float az,float el){
-  // 回傳 (是否打到, 第幾棟, 樓內的 u, 樓內的 v)
+// 版本 697（使用者 2026/12/27「大樓的圖怎麼做的那麼差」）：原本一排一樣寬的方塊。改成前後兩排（後排矮、霧濃），
+// 每棟寬窄不同、上面有退縮的塔樓、少數有尖頂，整排泡在海面上的霧氣裡（越遠越淡、樓腳最淡）。row：0＝前排、1＝後排
+vec4 skyrow(float az,float el,float row){
   if(az<-1.55||az>-.12) return vec4(0.);
-  float w=.026; float i=floor(az/w); float u=fract(az/w);
+  float w=row>.5?.017:.026; float o=row*37.; float i=floor(az/w);
+  float env=smoothstep(-1.55,-1.2,az)*smoothstep(-.12,-.45,az);
   float best=0.; vec4 r=vec4(0.);
   for(int k=-1;k<=1;k++){
-    float j=i+float(k); float H=bldH(j)*smoothstep(-1.55,-1.2,az)*smoothstep(-.12,-.45,az)*(.6+.4*h1(j+4.));
-    float c=(j+.5)*w+(h1(j+2.)-.5)*w*.6; float hw=w*(.32+.3*h1(j+5.));
-    if(abs(az-c)<hw&&el<H&&H>best){ best=H; r=vec4(1.,j,(az-c)/hw*.5+.5,el/H); }
+    float j=i+float(k); float H=bldH(j+o)*env*(.6+.4*h1(j+o+4.))*(row>.5?.62:1.);
+    float c=(j+.5)*w+(h1(j+o+2.)-.5)*w*.6; float hw=w*(.22+.36*h1(j+o+5.));
+    float d=abs(az-c); float v=el/max(H,1e-5);
+    float setb=h1(j+o+11.);                        // 六成的樓上面三成縮一圈
+    float lim=hw*((setb>.4&&v>.72)?(.5+.2*h1(j+o+12.)):1.);
+    bool hit=d<lim&&v<1.;
+    if(h1(j+o+13.)>.78&&d<hw*.07&&v<1.22) hit=true;   // 尖頂
+    if(hit&&H>best){ best=H; r=vec4(1.,j+o,(az-c)/hw*.5+.5,min(v,1.)); }
   }
   return r;
+}
+vec3 skyshade(vec4 sk,vec3 haze,float row){
+    float j=sk.y, u=sk.z, v=sk.w;
+    float tone=h1(j+7.);
+    vec3 glass=mix(vec3(.16,.22,.32),vec3(.30,.36,.46),tone);
+    if(TOD>.5) glass=mix(glass,vec3(.62,.45,.52),.6);
+    if(NIGHT>0.) glass=mix(vec3(.09,.10,.22),vec3(.13,.14,.28),tone);
+    // 向陽那面亮、背光那面暗（一棟樓看得到兩個面），帷幕的直條與樓層線
+    float face=smoothstep(.56,.64,u+(h1(j+21.)-.5)*.3); glass*=mix(1.12,.72,face);
+    float H=bldH(j); float floors=floor(H*2600.);
+    float fl=fract(v*floors), col=fract(u*(6.+floor(h1(j+3.)*6.)));
+    float mull=smoothstep(.0,.08,fl)*smoothstep(1.,.9,fl)*smoothstep(0.,.06,col)*smoothstep(1.,.94,col);
+    glass*=.86+.14*mull;
+    glass+=SUNC*.09*pow(max(dot(normalize(vec3(.4,0.,1.)),SUN),0.),2.)*(1.-face);
+    float win=h2(vec2(floor(u*(6.+floor(h1(j+3.)*6.))),floor(v*floors))+j);
+    float winN=h2(vec2(floor(u*(3.+floor(h1(j+3.)*3.))),floor(v*floors/3.))+j);
+    float on=NIGHT>0.?step(.86,winN)*.55:TOD>.5?step(.86,win):0.;
+    glass=mix(glass,vec3(1.,.78,.45)*1.4,on*(NIGHT>0.?1.:mull)*.9);
+    if(v>.985&&abs(u-.5)<.08&&NIGHT>0.) glass=vec3(1.,.2,.15)*2.;
+    // 霧：樓腳最濃、往上淡；後排整排更淡
+    float fogk=(row>.5?.80:.52)-(row>.5?.14:.24)*v; if(NIGHT>0.) fogk-=.05;
+    return mix(glass,haze,clamp(fogk,0.,1.));
 }
 float gGlint=0.;
 vec3 backdrop(vec2 fc){
@@ -105,31 +134,10 @@ vec3 backdrop(vec2 fc){
   float h2v=.012*smoothstep(-.1,.2,az)*smoothstep(.75,.45,az)*(.8+.3*sin(az*29.+1.)+.3*fbm(vec2(az*40.,3.)));
   if(el>0.&&el<h1v){ vec3 m=mix(vec3(.36,.38,.52),vec3(.42,.34,.46),clamp(TOD,0.,1.)); if(NIGHT>0.) m=vec3(.08,.09,.2); c=mix(m,haze,.55-.25*el/h1v); }
   if(el>0.&&el<h2v){ vec3 m=mix(vec3(.46,.50,.62),vec3(.55,.44,.52),clamp(TOD,0.,1.)); if(NIGHT>0.) m=vec3(.1,.11,.24); c=mix(m,haze,.62); }
-  // 天際線
-  vec4 sk=skyline(az,el);
-  if(sk.x>.5&&el>0.){
-    float j=sk.y, u=sk.z, v=sk.w;
-    float tone=h1(j+7.);
-    vec3 glass=mix(vec3(.16,.22,.32),vec3(.30,.36,.46),tone);
-    if(TOD>.5) glass=mix(glass,vec3(.62,.45,.52),.6);
-    if(NIGHT>0.) glass=mix(vec3(.09,.10,.22),vec3(.13,.14,.28),tone);
-    // 向陽那面亮一點、帷幕的直條與樓層線
-    float side=smoothstep(.45,.55,u)*.25; glass*=1.-side;
-    float H=bldH(j); float floors=floor(H*2600.);
-    float fl=fract(v*floors), col=fract(u*(6.+floor(h1(j+3.)*6.)));
-    float mull=smoothstep(.0,.08,fl)*smoothstep(1.,.9,fl)*smoothstep(0.,.06,col)*smoothstep(1.,.94,col);
-    glass*=.86+.14*mull;
-    glass+=SUNC*.05*pow(max(dot(normalize(vec3(.4,0.,1.)),SUN),0.),2.)*(1.-side);
-    // 窗戶的燈（夜晚多、黃昏少）
-    // 版本 661：晚上原本每扇窗各自亮（四成五），縮到手機上整排大樓變成雜訊方塊 → 晚上改成三層樓、兩格窗一組，只亮一成多、亮度收一點
-    float win=h2(vec2(floor(u*(6.+floor(h1(j+3.)*6.))),floor(v*floors))+j);
-    float winN=h2(vec2(floor(u*(3.+floor(h1(j+3.)*3.))),floor(v*floors/3.))+j);
-    float on=NIGHT>0.?step(.86,winN)*.55:TOD>.5?step(.86,win):0.;
-    glass=mix(glass,vec3(1.,.78,.45)*1.4,on*(NIGHT>0.?1.:mull)*.9);
-    // 頂樓的紅燈
-    if(v>.985&&abs(u-.5)<.08&&NIGHT>0.) glass=vec3(1.,.2,.15)*2.;
-    float fogk=.34-.26*v;   // 越下面霧越濃
-    c=mix(glass,haze,fogk);
+  // 天際線：先後排、再前排
+  if(el>0.){
+    vec4 s1=skyrow(az,el,1.); if(s1.x>.5) c=skyshade(s1,haze,1.);
+    vec4 s0=skyrow(az,el,0.); if(s0.x>.5) c=skyshade(s0,haze,0.);
   }
   // 海
   if(el<0.){

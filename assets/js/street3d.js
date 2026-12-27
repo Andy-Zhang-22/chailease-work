@@ -723,7 +723,11 @@ void main(){
       if (main.cv.parentNode !== filmBar) filmBar.prepend(main.cv);
       main.fit(); main.cv.classList.add('is-shot');
       requestAnimationFrame(() => main.cv.classList.add('is-in'));
-      clearTimeout(main.shotOut); main.shotOut = setTimeout(() => { main.cv.classList.remove('is-in'); let n = 0; const rm = () => { if (!main.shot || (n += 1) > 30) main.cv.remove(); else setTimeout(rm, 500); }; setTimeout(rm, 700); }, 7400);   // 版本 694：第一格畫得慢（畫布變高、機器慢）時鏡頭還沒跑完，等它跑完再拿掉，不留一張看不見的畫布
+      clearTimeout(main.shotOut); main.shotOut = setTimeout(() => { main.cv.classList.remove('is-in'); const rm = () => {
+          // 版本 697：鏡頭照時鐘算有沒有跑完，不等下一格畫出來才知道（慢的機器一格要好幾秒，或畫不動停掉了，畫布就一直留著）；最晚按下去 10 秒一定收
+          const S = main.shot; const now = performance.now();
+          if (!S || main.dead || S.t0 == null || now - S.t0 > 6600 || now - S.asked > 10000) { main.shot = null; main.cv.remove(); } else setTimeout(rm, 300);
+        }; setTimeout(rm, 700); }, 7400);   // 版本 694：第一格畫得慢（畫布變高、機器慢）時鏡頭還沒跑完，等它跑完再拿掉，不留一張看不見的畫布
     }
     if (!main || main.dead || RM) return false;
     main.shot = { asked: performance.now(), t0: null }; main.kick();

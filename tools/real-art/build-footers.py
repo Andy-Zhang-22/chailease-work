@@ -53,8 +53,10 @@ def build(t):
     put(im, boat, W * .5 - 520, hy(.46) + 8, 30)
     o['sea'] = im
     # 2 遠方的城市：拉近的天際線＋熱氣球
-    im, k, x0, y0 = view(back, 1440, .62, 150)
-    put(im, balloon, W * .5 + 300, hy(.62) - 84, 104); put(im, balloon, W * .5 - 420, hy(.62) - 96, 56); put(im, gulls, W * .5 - 120, hy(.62) - 118, 34)
+    # 版本 697：天際線用另外算好的兩倍大那張（pano/<時段>-city.webp，build-pano.js），不再從 400 高的遠景放大；
+    # 寬螢幕上這張圖只露出中間三分之一高（上下被裁掉），熱氣球、海鷗都放在那一段裡，不會被上緣切到
+    im = L(f'{t}-city').resize((W, H), Image.LANCZOS)
+    put(im, balloon, W * .5 + 300, hy(.62) - 26, 58); put(im, balloon, W * .5 - 420, hy(.62) - 34, 40); put(im, gulls, W * .5 - 120, hy(.62) - 52, 26)
     o['city'] = im
     # 3 遠山：山影、歸帆
     im, k, x0, y0 = view(back, 2420, .58, 160)

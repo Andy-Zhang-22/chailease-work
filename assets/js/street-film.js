@@ -106,7 +106,8 @@
       const next = (ms) => setTimeout(life, ms);
       if (!running()) { next(4000); return; }
       const night = F.t === 'night';
-      const pool = ['boat', 'boat', 'gulls', 'gulls'].concat(night ? ['shoot', 'shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !F.root.querySelector(`.sf-ev.${k}.go`));
+      // 版本 697：棕櫚沙洲、逆光棕櫚這兩張的樹是畫在圖裡的，會經過的帆船只能疊在圖上面＝看起來開在樹上 → 這兩個場景不出帆船（使用者 2026/12/27「後面跑的船都跑在樹上」）
+      const pool = ['boat', 'boat', 'gulls', 'gulls'].concat(night ? ['shoot', 'shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !F.root.querySelector(`.sf-ev.${k}.go`) && !(k === 'boat' && ['isles', 'palms'].includes(F.scene)));
       const k = pool[Math.floor(Math.random() * pool.length)];
       if (k) {
         const e = F.root.querySelector(`.sf-ev.${k}`);
@@ -180,7 +181,7 @@
       pending = k;
       if (!F || F.dead) return;
       if (F.scene === k) return;
-      F.scene = k;
+      F.scene = k; if (['isles', 'palms'].includes(k)) { const b = F.root.querySelector('.sf-ev.boat.go'); if (b) b.classList.remove('go'); }
       F.root.querySelectorAll('.sf-lane.go').forEach((e) => { e.classList.remove('go'); e.onanimationend = null; const lane = e.classList.contains('a') ? 'a' : 'b'; setTimeout(() => drive(lane), 3000); });
       paint(); fit();
     };
@@ -221,7 +222,7 @@
       if (!footBag.length) { footBag = FOOTS.filter((x) => x !== footNow).sort(() => Math.random() - 0.5); if (footNow) footBag.splice(1 + Math.floor(Math.random() * footBag.length), 0, footNow); }
       k = footBag.shift();
     }
-    footNow = k;
+    footNow = k; if (['isles', 'palms'].includes(k) && footHost) { const b = footHost.querySelector('.sf-over .sf-ev.boat.go'); if (b) b.classList.remove('go'); }
     stills.forEach((v) => { if (v.dataset.name === 'shore') { v.dataset.tod = ''; paintStill(v); } });
     try { footSync(); } catch (e) { console.error('最下面的大道', e); }
     try { hudNext(); } catch (e) { console.error('三格的場景', e); }
@@ -298,7 +299,7 @@
     const box = footHost.querySelector(':scope > .sf-over');
     if (!box || footMode !== 'over' || !footRunning()) { next(4000); return; }
     const night = tod() === 'night';
-    const pool = ['gulls', 'gulls', 'boat'].concat(night ? ['shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !box.querySelector(`.sf-ev.${k}.go`));
+    const pool = ['gulls', 'gulls', 'boat'].concat(night ? ['shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !box.querySelector(`.sf-ev.${k}.go`) && !(k === 'boat' && ['isles', 'palms'].includes(footNow)));   // 版本 697：樹畫在圖裡的場景不出帆船
     const k = pool[Math.floor(Math.random() * pool.length)];
     if (k) {
       const e = box.querySelector(`.sf-ev.${k}`);

@@ -43,6 +43,16 @@ const exe = process.env.PW_CHROMIUM || '';
       execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', png, '-c:v', 'libwebp', '-quality', q, '-compression_level', '6', path.join(OUT, `${tn}-${ln}.webp`)]);
       console.log(`${tn}-${ln}`, w, '×', h, Math.round((Date.now() - t) / 1000), '秒', Math.round(fs.statSync(path.join(OUT, `${tn}-${ln}.webp`)).size / 1024), 'KB');
     }
+    // 版本 697：最下面「遠方的城市」那張是把天際線拉近看，從 400 高的遠景放大兩倍會糊成方塊 → 遠景另外算一張兩倍大的，只留天際線那一塊（1500×300，不用再放大）
+    if (!only.length || only.includes('city') || only.includes(tn)) {
+      const t = Date.now();
+      const url = await pg.evaluate(([td, ww, hh, sp]) => window.RealPano.render('back', td, ww, hh, { spp: sp }).toDataURL('image/png'), [tod, BACKW * 2, H * 2, SPP]);
+      const png = path.join(tmp, `${tn}-city.png`);
+      fs.writeFileSync(png, Buffer.from(url.split(',')[1], 'base64'));
+      const k = H / 400;
+      execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', png, '-vf', `crop=${Math.round(1500 * k)}:${Math.round(300 * k)}:${Math.round(2130 * k)}:${Math.round(230 * k)}`, '-c:v', 'libwebp', '-quality', '86', '-compression_level', '6', path.join(OUT, `${tn}-city.webp`)]);
+      console.log(`${tn}-city`, Math.round((Date.now() - t) / 1000), '秒', Math.round(fs.statSync(path.join(OUT, `${tn}-city.webp`)).size / 1024), 'KB');
+    }
   }
   await br.close();
   fs.writeFileSync(path.join(OUT, 'pano.json'), `${JSON.stringify({ h: H, backW: BACKW, midW: MIDW, heroW: H, horizon: 0.52 })}\n`);
