@@ -25,9 +25,9 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
       now: now ? { i: now.dataset.i || '', w: now.offsetWidth, bg: now.style.backgroundImage, name: (now.querySelector('.trip-plate b') || {}).textContent, sub: (now.querySelector('.trip-plate small') || {}).textContent, me: !!now.querySelector('.isle-me img'), fw: now.querySelectorAll('.trip-fw i').length, veil: !!now.querySelector('.trip-veil'), start: now.classList.contains('is-start') } : null,
       thumbs: fs2.filter((e) => e.classList.contains('is-seen') && !e.classList.contains('is-now')).map((e) => e.style.backgroundImage), small: fs2[fs2.length - 2] ? fs2[fs2.length - 2].offsetWidth : 0, leak: fs2.filter((e) => e.classList.contains('is-q')).some((e) => e.style.backgroundImage) }; }, o);
   let t = await strip({ n: 0, done: 0, goal: 18, ym: '2026-12' });
-  chk(t.n === 18 && t.seen === 0 && t.q === `${'?'.repeat(17)}終` && t.now && t.now.start && t.now.me && /第一場/.test(t.now.sub), `還沒約到：18 站都蓋著、終點寫「終」、吉祥物在出發那一格 ${JSON.stringify(t.now)}`);
+  chk(t.n === 18 && t.seen === 0 && t.q === `${'?'.repeat(17)}★` && t.now && t.now.start && t.now.me && /第一場/.test(t.now.sub), `還沒約到：18 站都蓋著、達標那一站是金星（版本 694，不寫「終」）、吉祥物在出發那一格 ${JSON.stringify(t.now)}`);
   t = await strip({ n: 7, done: 5, goal: 18, ym: '2026-12', labels: ['12/01', '12/02', '12/03', '12/04', '12/05', '12/29', '12/30'] });
-  chk(t.n === 18 && t.seen === 7 && t.done === 5 && t.booked === 2 && t.q === `${'?'.repeat(10)}終`, `約到 7 場（去過 5）：7 站揭曉、11 站蓋著 ${JSON.stringify({ seen: t.seen, done: t.done, booked: t.booked, q: t.q })}`);
+  chk(t.n === 18 && t.seen === 7 && t.done === 5 && t.booked === 2 && t.q === `${'?'.repeat(10)}★`, `約到 7 場（去過 5）：7 站揭曉、11 站蓋著 ${JSON.stringify({ seen: t.seen, done: t.done, booked: t.booked, q: t.q })}`);
   chk(t.now && t.now.i === '7' && /foot\/[a-z]+-(day|dusk|night)\.webp/.test(t.now.bg) && t.now.name && t.now.sub === '第 7 站・12/30' && t.now.me && t.now.w > t.small * 2.5 && !t.now.fw, `現在這一站是一大張風景、寫站名與日期、吉祥物站在裡面 ${JSON.stringify(t.now)}`);
   chk(t.thumbs.length === 6 && t.thumbs.every((b) => /real\/(card|foot)\//.test(b)) && !t.leak, '走過的是小張風景；還沒到的不放圖（看不出下一站是哪裡）');
   chk(!t.now.veil, '減少動態（自動化瀏覽器）時不放掀開的動畫，直接是揭曉後的樣子');
