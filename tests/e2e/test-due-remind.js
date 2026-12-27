@@ -11,6 +11,9 @@ const SEED=[mk('1','今天甲',today),mk('2','今天乙',today),mk('3','明天�
  let bad=0; const chk=(ok,m)=>{ if(!ok)bad++; console.log(`${ok?'PASS':'FAIL'} ${m}`); };
  const br=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
  const pg=await br.newPage({viewport:{width:1100,height:1300}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message)); pg.on('dialog',d=>d.accept());
+ // 時鐘固定在今天上午 10 點：下面把回撥設在「現在＋30 分／＋1 小時」，用真實時間的話晚上 11 點以後跑會跨到隔天、那幾列就不算今天（CI 是 UTC，2026/12/26 23:33 跑到紅過）
+ await pg.addInitScript(`{ const real=Date; window.__now=new real('${today}T10:00:00').getTime();
+   class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; }`);
  await installAsk(pg);   // 自己畫的確認框，不是原生 dialog
  await pg.goto('http://localhost:9093/index.html'); await pg.evaluate(()=>{try{localStorage.setItem('daily-feed-auto','0'); localStorage.setItem('auto-rebalance','0');localStorage.setItem('registry-auto','0');}catch(e){}}); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
  await pg.evaluate(async(r)=>{await window.Store.saveRecords(r);},SEED);
