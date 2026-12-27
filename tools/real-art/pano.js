@@ -16,7 +16,7 @@
   const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
   const FS = `
 precision highp float;
-uniform vec2 R; uniform float LAYER; uniform float TOD; uniform float PX; uniform float SEED; uniform float SPP;
+uniform vec2 R; uniform float LAYER; uniform float TOD; uniform float PX; uniform float SEED; uniform float SPP; uniform float GROW;
 const float PI=3.14159265, TAU=6.28318531;
 const float K=.78;          // 一張圖的高＝0.78 弧度（約 45 度）
 const float HOR=.52;        // 地平線在圖高 52% 的位置
@@ -39,7 +39,7 @@ void setTime(){
   float d=TOD;
   SUNAZ=mix(.36,.30,clamp(d,0.,1.)); SUNEL=mix(.20,.012,clamp(d,0.,1.));
   NIGHT=clamp(d-1.,0.,1.);
-  if(NIGHT>0.){ SUNAZ=-.62; SUNEL=.42; }   // 夜晚：月亮在左上
+  if(NIGHT>0.){ SUNAZ=-.62; SUNEL=.13; }   // 夜晚：月亮在左邊、剛升上海面（版本 702：原本高到畫面外，海上只有倒影看不到月亮）
   SUN=normalize(vec3(sin(SUNAZ)*cos(SUNEL),sin(SUNEL),-cos(SUNAZ)*cos(SUNEL)));
   SUNC=mix(vec3(1.,.78,.54)*3.3,vec3(1.,.55,.26)*2.6,clamp(d,0.,1.));
   AMB=mix(vec3(.46,.52,.72),vec3(.50,.36,.46),clamp(d,0.,1.));
@@ -81,6 +81,7 @@ vec3 skyCol(vec3 rd,bool disk){
 
 // ───── 背景：遠方天際線、島、海 ─────
 // 天際線：左邊海灣對岸，幾十棟玻璃大樓（方位角 → 樓高），有窗格、頂樓、霧
+float gEl=0.;
 float bldH(float i){ float r=h1(i*1.7+.3); return .016+.050*r*r+.016*h1(i+9.); }
 // 版本 699（使用者 2026/12/27「大樓的圖怎麼做的那麼差」）：原本一排一樣寬的方塊。改成前後兩排（後排矮、霧濃），
 // 每棟寬窄不同、上面有退縮的塔樓、少數有尖頂，整排泡在海面上的霧氣裡（越遠越淡、樓腳最淡）。row：0＝前排、1＝後排
@@ -90,7 +91,8 @@ vec4 skyrow(float az,float el,float row){
   float env=smoothstep(-1.55,-1.2,az)*smoothstep(-.12,-.45,az);
   float best=0.; vec4 r=vec4(0.);
   for(int k=-1;k<=1;k++){
-    float j=i+float(k); float H=bldH(j+o)*env*(.6+.4*h1(j+o+4.))*(row>.5?.62:1.);
+    float j=i+float(k); float gth=.3+.7*h1(j+o+31.);   // 版本 702：城市跟著業績長高——每棟各有自己開始長的時間點，GROW＝1 就是原本的樣子
+    float H=bldH(j+o)*env*(.6+.4*h1(j+o+4.))*(row>.5?.62:1.)*mix(.42,1.,smoothstep(gth-.3,gth,GROW));
     float c=(j+.5)*w+(h1(j+o+2.)-.5)*w*.6; float hw=w*(.22+.36*h1(j+o+5.));
     float d=abs(az-c); float v=el/max(H,1e-5);
     float setb=h1(j+o+11.);                        // 六成的樓上面三成縮一圈
@@ -110,15 +112,15 @@ vec3 skyshade(vec4 sk,vec3 haze,float row){
     // 向陽那面亮、背光那面暗（一棟樓看得到兩個面），帷幕的直條與樓層線
     float face=smoothstep(.56,.64,u+(h1(j+21.)-.5)*.3); glass*=mix(1.12,.72,face);
     float H=bldH(j); float floors=floor(H*2600.);
-    float fl=fract(v*floors), col=fract(u*(6.+floor(h1(j+3.)*6.)));
+    float vf=gEl*2600./floors;   // 版本 702：樓層照實際高度算（不跟著樓高拉長），樓長高時是往上多蓋幾層
+    float fl=fract(vf*floors), col=fract(u*(6.+floor(h1(j+3.)*6.)));
     float mull=smoothstep(.0,.08,fl)*smoothstep(1.,.9,fl)*smoothstep(0.,.06,col)*smoothstep(1.,.94,col);
     glass*=.86+.14*mull;
     glass+=SUNC*.09*pow(max(dot(normalize(vec3(.4,0.,1.)),SUN),0.),2.)*(1.-face);
-    float win=h2(vec2(floor(u*(6.+floor(h1(j+3.)*6.))),floor(v*floors))+j);
-    float winN=h2(vec2(floor(u*(3.+floor(h1(j+3.)*3.))),floor(v*floors/3.))+j);
-    float on=NIGHT>0.?step(.86,winN)*.55:TOD>.5?step(.86,win):0.;
+    float win=h2(vec2(floor(u*(6.+floor(h1(j+3.)*6.))),floor(vf*floors))+j);
+    float winN=h2(vec2(floor(u*(3.+floor(h1(j+3.)*3.))),floor(vf*floors/3.))+j);
+    float on=NIGHT>0.?step(.92,winN)*.5:TOD>.5?step(.93,win):0.;   // 版本 702：底圖只留零星幾扇，其他的燈是打一通亮一扇（street-film.js）
     glass=mix(glass,vec3(1.,.78,.45)*1.4,on*(NIGHT>0.?1.:mull)*.9);
-    if(v>.985&&abs(u-.5)<.08&&NIGHT>0.) glass=vec3(1.,.2,.15)*2.;
     // 霧：樓腳最濃、往上淡；後排整排更淡
     float fogk=(row>.5?.80:.52)-(row>.5?.14:.24)*v; if(NIGHT>0.) fogk-=.05;
     return mix(glass,haze,clamp(fogk,0.,1.));
@@ -134,8 +136,9 @@ vec3 backdrop(vec2 fc){
   float h2v=.012*smoothstep(-.1,.2,az)*smoothstep(.75,.45,az)*(.8+.3*sin(az*29.+1.)+.3*fbm(vec2(az*40.,3.)));
   if(el>0.&&el<h1v){ vec3 m=mix(vec3(.36,.38,.52),vec3(.42,.34,.46),clamp(TOD,0.,1.)); if(NIGHT>0.) m=vec3(.08,.09,.2); c=mix(m,haze,.55-.25*el/h1v); }
   if(el>0.&&el<h2v){ vec3 m=mix(vec3(.46,.50,.62),vec3(.55,.44,.52),clamp(TOD,0.,1.)); if(NIGHT>0.) m=vec3(.1,.11,.24); c=mix(m,haze,.62); }
-  // 天際線：先後排、再前排
-  if(el>0.){
+  // 天際線：先後排、再前排（LAYER 5＝不畫天際線的底圖，天際線另外一層疊上去）
+  gEl=el;
+  if(el>0.&&LAYER<4.5){
     vec4 s1=skyrow(az,el,1.); if(s1.x>.5) c=skyshade(s1,haze,1.);
     vec4 s0=skyrow(az,el,0.); if(s0.x>.5) c=skyshade(s0,haze,0.);
   }
@@ -402,6 +405,31 @@ vec4 nearLayer(vec2 fc){
   return vec4(c,1.);
 }
 
+// ───── 天際線獨立一層（透明底，版本 702）：樓本身＋海面上淡淡的倒影 ─────
+vec4 skyLayer(vec2 fc){
+  float az=(fc.x-.5*R.x)/R.y*K; float el=(fc.y/R.y-HOR)*K;
+  if(az<-1.6||az>-.08||el>.11||el<-.07) return vec4(0.);
+  vec3 rd=normalize(vec3(sin(az)*cos(el),sin(el),-cos(az)*cos(el)));
+  vec3 haze=skyCol(normalize(vec3(rd.x,.015,rd.z)),false);
+  if(el>0.){
+    gEl=el; vec4 r=vec4(0.);
+    vec4 s1=skyrow(az,el,1.); if(s1.x>.5) r=vec4(skyshade(s1,haze,1.),1.);
+    vec4 s0=skyrow(az,el,0.); if(s0.x>.5) r=vec4(skyshade(s0,haze,0.),1.);
+    return r;
+  }
+  // 倒影：上下顛倒、被波浪左右扯碎，越往下越淡
+  float t=CAMY/max(-rd.y,1e-4); vec2 xz=(vec3(0.,CAMY,CAMZ)+rd*t).xz;
+  float wob=(fbm(xz*vec2(.35,1.1))-.5)+(fbm(xz*vec2(1.4,3.6)+2.)-.5)*.5;
+  float e2=-el*1.15+wob*.004; float a2=az+wob*.012*smoothstep(0.,.02,-el);
+  gEl=e2; vec4 r=vec4(0.);
+  vec4 s1=skyrow(a2,e2,1.); if(s1.x>.5) r=vec4(skyshade(s1,haze,1.),.5);
+  vec4 s0=skyrow(a2,e2,0.); if(s0.x>.5) r=vec4(skyshade(s0,haze,0.),1.);
+  if(r.a<=0.) return r;
+  float brk=smoothstep(.25,.6,fbm(xz*vec2(.5,2.6)+13.));
+  r.a*=(NIGHT>0.?.34:.26)*smoothstep(.07,.0,-el)*(.45+.55*brk);
+  return r;
+}
+
 // ───── 一棵靠近鏡頭的大棕櫚（透明底）─────
 vec4 heroLayer(vec2 fc){
   // 畫面：寬 R.x、高 R.y；樹立在畫面底部中間，距離 9.5 公尺
@@ -429,8 +457,9 @@ void main(){
     vec2 jit=vec2(fract(fs*.618034+.31),fract(fs*.381966+.77))-.5;
     vec2 fc=gl_FragCoord.xy+jit;
     vec4 r;
-    if(LAYER<.5) r=vec4(backdrop(fc),1.);
-    else if(LAYER>3.5){ backdrop(fc); r=vec4(vec3(1.,.95,.82)*(NIGHT>0.?vec3(.85,.9,1.):vec3(1.)),gGlint); }
+    if(LAYER<.5||(LAYER>4.5&&LAYER<5.5)) r=vec4(backdrop(fc),1.);
+    else if(LAYER>5.5) r=skyLayer(fc);
+    else if(LAYER>3.5&&LAYER<4.5){ backdrop(fc); r=vec4(vec3(1.,.95,.82)*(NIGHT>0.?vec3(.85,.9,1.):vec3(1.)),gGlint); }
     else if(LAYER<1.5) r=midLayer(fc);
     else if(LAYER<2.5) r=nearLayer(fc);
     else r=heroLayer(fc);
@@ -451,9 +480,9 @@ void main(){
     gl.useProgram(pr);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const l = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
-    U = {}; ['R', 'LAYER', 'TOD', 'PX', 'SEED', 'SPP'].forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
+    U = {}; ['R', 'LAYER', 'TOD', 'PX', 'SEED', 'SPP', 'GROW'].forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
   }
-  const LAYERS = { back: 0, mid: 1, near: 2, hero: 3, glint: 4 };
+  const LAYERS = { back: 0, mid: 1, near: 2, hero: 3, glint: 4, base: 5, sky: 6 };   // base＝沒有天際線的遠景、sky＝只有天際線（版本 702）
   // 每一層在圖上的寬度（像素）換成世界裡的長度（公尺），重複的層要用來讓雜訊接起來
   // back／glint 不重複，用不到週期
   function periodM(layer, w, h) { const D = layer === 'mid' ? 7.5 + 4.2 : layer === 'near' ? 7.5 - 0.2 : 7.5 + 1.9; return w / h * 0.78 * D; }
@@ -461,7 +490,7 @@ void main(){
     if (!gl || cv.width !== w || cv.height !== h) init(w, h);
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(U.R, w, h); gl.uniform1f(U.LAYER, LAYERS[layer]); gl.uniform1f(U.TOD, tod);
-    gl.uniform1f(U.PX, opt.px || periodM(layer, w, h)); gl.uniform1f(U.SEED, opt.seed || 0); gl.uniform1f(U.SPP, opt.spp || 16);
+    gl.uniform1f(U.PX, opt.px || periodM(layer, w, h)); gl.uniform1f(U.SEED, opt.seed || 0); gl.uniform1f(U.SPP, opt.spp || 16); gl.uniform1f(U.GROW, opt.grow == null ? 1 : opt.grow);
     gl.enable(gl.SCISSOR_TEST);
     const band = opt.band || 8;
     for (let y = 0; y < h; y += band) { gl.scissor(0, y, w, band); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish(); }
