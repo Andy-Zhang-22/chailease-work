@@ -1697,6 +1697,83 @@
     return keys;
   }
 
+  /* ------------------------------------------------------------------
+   * 從訪談內容判讀行業（版本 693）
+   *
+   * 使用者 2026/12/27：「有些主力名單的行業別填錯，請跟據我的紀錄裡有提到的行業為判斷基準，
+   * 判斷不出來的就先暫以現有的，之後我紀錄有填寫系統都要自動判斷出來」。
+   * 名單上的產業別很多是匯入時看公司名字猜的（叫「○○科技」就當科技資訊），而他打電話問到的寫在紀錄裡：
+   * 「公司是做安全圍籬的」「主要是做室內裝修跟輕隔間的工程」「做拖吊場的」。
+   * 做法：照字找、照他的原話引用，不歸類、不猜——
+   *   - 一句一句看（逗號、句號、換行切開），只認講「這家公司做什麼」的句型：
+   *     A「公司／本業／主業…（是）做 X」最明確；B「主要是做 X」；C「（是）做 X 的」；D 整句只有「做 X」。
+   *   - 講以前、以後、別人（客戶、股東、集團、家族、另一家、副業）的不算；講借錢、額度、做帳、做拜訪的「做」不算。
+   *   - 同一種句型取最新那一則；A 比 B、C、D 優先。
+   * 判讀不出來回 industry ''，呼叫的人照舊用名單原本的值。
+   * @param {Array<{date:string,text:string}>} entries 這家自己的紀錄（順序不拘；沒日期的當最舊）
+   * @returns {{industry:string, snippet:string, date:string}}
+   */
+  const IND_VERB = '(?:做|從事|經營|販售|銷售|賣|生產|製造|代理|媒合|提供)';
+  const IND_SAY = '(?:(?:[\\u4e00-\\u9fa5A-Za-z]{0,4}?)(?:口述)?(?:有)?(?:說|表示|提到|介紹)(?:過)?(?:他們|她們|公司)?|看\\s*104\\s*(?:介紹|上寫|寫)?|上網查到?|網站上?寫|官網寫)?';
+  const IND_RES = [
+    [4, new RegExp(`^${IND_SAY}(?:這家|這間|該|本)?(?:公司|本業|主業|主要業務|業務)(?:的)?(?:現況|目前|現在|主要|主力|業務|本業|都|就|本身|其實)*(?:是|為|都是|就是)?(?:在|專門|專)?${IND_VERB}(.+)$`)],
+    [4, new RegExp(`^${IND_SAY}(?:這家|這間|該|本)?(?:公司|本業|主業|主要業務)(?:現況|目前|現在|主要|主力|都|就|本身|其實)*(?:是|為|就是)(.{2,14}?(?:業|買賣|製造|批發|零售|代理|工程|設計|開發|貿易|加工|租賃|工廠|代工|補習班|餐廳|電商))(?:的)?(?:公司)?$`)],
+    [3, new RegExp(`^${IND_SAY}(?:目前|現在)?(?:主要|主力)(?:業務)?(?:是|都是|都)?(?:在|專門)?${IND_VERB}(.+)$`)],
+    [2, new RegExp(`^${IND_SAY}(?:是|都是|就是)?(?:專門|專)?${IND_VERB}(.+?)的(?:公司|生意|行業)?$`)],
+    [1, /^做([\u4e00-\u9fa5A-Za-z0-9]{3,12})$/],
+    [1, /^(?:看\s*[A-Za-z0-9]{2,8}\s*)?(?:應該)?(?:是|為)?([\u4e00-\u9fa5A-Za-z]{2,7}業)$/],   // 整句只寫「印刷業」
+  ];
+  // 整句不看：以前／以後的事、別人的事、借錢與往來
+  const IND_SKIP_RE = /之前|以前|過去|原本|原先|當初|早期|曾經?|疫情|未來|明年|後年|預計|規劃|打算|準備|考慮|想要?|才開始|要開始|如果|假如|客戶|上游|下游|股東|親戚|集團|家族|母公司|子公司|關係企業|另一[家間]|另外[一有]|副業|老公|老婆|先生是|太太|爸|媽|兒子|女兒|哥|弟|姊|妹|朋友|同業|同行|別[家人]|銀行|行庫|中租|微企|合迪|城中|新鑫|和潤|裕融|租賃公司|代辦|金主|融資|貸款|借款|房貸|額度|利率|利息|本餘|保證金|定存|增資|送件|撥款|\d\s*(?:萬|億|E|%|％|期)|[一二兩三四五六七八九十百千]+\s*(?:萬|億)|[?？]/;
+  // 「做」後面接這些不是在講行業
+  const IND_BAD_HEAD_RE = /^(?:了|過|完$|完了|完成|到(?!府)|好$|好了|成$|成了|成功|得|不|看看|起來|出來|一?個|一?些|一?點|為了|為主|法$|帳|給|的|這|那|哪|甚麼|什麼|很|太|比較|蠻|滿|拜訪|測試|評估|報價|說明|介紹|確認|討論|決定|調整|規劃|準備|使用|生意$|事$|一筆|幾筆|\d)/;
+  const IND_BAD_ANY_RE = /(?:作業|營業|就業|創業|畢業|事業|同業|企業|產業|專業|失業|副業|本業|行業|結業|停業|歇業|開業|轉業|待業|各行各業)$|^(?:台灣|大陸|中國|國內|國外|海外|內銷|外銷|北部|中部|南部|全台|這個|那個|這種|那種|設備|產品|商品|東西|服務|買賣|生意|工程|貿易|案子|代工|加工|製造|批發|零售)$|拜訪|做帳|資料|文件|報表|財報|合約|簽約|對保|聯絡|電話|開會|會議|負責人|老闆|會計|窗口|小姐|先生|決定|不錯|很好|辛苦|起來|下去|就好|而已$/;
+  function tidyIndustry(x) {
+    let t = String(x || '').replace(/\s+/g, ' ').trim();
+    t = t.replace(/[(（[【].*$/, '');                                   // 括號後面是補充，不當行業名
+    t = t.replace(/(?:也有在?|也在|另外|但是?|不過|因為|所以|而且|並且|然後|可以|可用|應用[在於]|用[在於]|的?算是|的?、有|多?跟.*(?:像|一樣|類似)|給|目前|現在|今年|去年|已經).*$/, '');
+    t = t.replace(/^(?:一些|一點|有關|關於|跟|的|做)+/, '');
+    for (let i = 0; i < 3; i += 1) t = t.replace(/(?:的|的公司|的廠商|的生意|的行業|的業務|的案子|生意|為主|比較多|等等|等|之類|這塊|這一塊|方面|相關|起家|[及和與跟])$/, '');
+    return t.trim().replace(/[、/／:：\-~]+$/, '');
+  }
+  /**
+   * 名單原本寫的跟紀錄讀到的是不是在講同一行（是的話留原本的，通常原本的比較完整）：
+   * 拿掉「業、貿易、買賣、製造…」這些通用的字之後一個包含另一個，或有連續三個字一樣。
+   */
+  function sameIndustry(a, b) {
+    const core = (t) => String(t || '').replace(/[\s()（）、,，/／]+/g, '').replace(/其他|未分類|相關|產業|行業|貿易|買賣|製造|批發|零售|經銷商?|代理商?|公司|工廠|廠商|業|等|及|的/g, '');
+    const x = core(a); const y = core(b);
+    if (!x || !y) return String(a || '').trim() === String(b || '').trim();
+    if (x.includes(y) || y.includes(x)) return true;
+    for (let i = 0; i + 3 <= y.length; i += 1) if (x.includes(y.slice(i, i + 3))) return true;
+    return false;
+  }
+  function detectIndustry(entries) {
+    const list = (Array.isArray(entries) ? entries : []).filter((e) => e && e.text)
+      .map((e, i) => ({ date: String(e.date || '').slice(0, 10).replace(/\//g, '-'), text: toHalfWidth(String(e.text)).slice(0, 4000), i }))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.i - b.i);
+    let best = null;
+    for (const e of list.slice(0, 80)) {
+      for (const raw of e.text.split(/[,，。；;！!\n\r]+|\s+\/\s+/)) {
+        const clause = raw.trim().replace(/^\d{1,2}[.、)]\s*/, '').replace(/^(?:\[[^\]]{0,12}\]|［[^］]{0,12}］)\s*/, '');
+        if (clause.length < 3 || clause.length > 60 || IND_SKIP_RE.test(clause)) continue;
+        for (const [w, re] of IND_RES) {
+          if (best && best.w >= w) break;        // 同一種句型取最新（先看到的）；只有更明確的才換
+          const m = re.exec(clause);
+          if (!m) continue;
+          if (IND_BAD_HEAD_RE.test(m[1].trim())) continue;
+          const verb = /(媒合|代理|提供)$/.exec(clause.slice(0, clause.length - m[1].length));   // 這幾個動詞拿掉意思就變了，留著
+          const ind = (verb && !/^[做賣]/.test(m[1]) ? verb[1] : '') + tidyIndustry(m[1]);
+          if (ind.length < 2 || ind.length > 18 || IND_BAD_ANY_RE.test(ind) || IND_BAD_HEAD_RE.test(ind)) continue;
+          best = { w, industry: ind, snippet: clause.slice(0, 60), date: e.date };
+          break;
+        }
+      }
+      if (best && best.w === 4) break;
+    }
+    return best ? { industry: best.industry, snippet: best.snippet, date: best.date } : { industry: '', snippet: '', date: '' };
+  }
+
   /**
    * 商工登記公示資料（findbiz）的連結：公司名稱點下去直接開那家的登記頁。
    *
@@ -1718,7 +1795,7 @@
   global.Normalize = {
     findbizUrl,
     companyKeys,
-    detectVisit, VISIT_LABEL, detectKeyman,
+    detectVisit, VISIT_LABEL, detectKeyman, detectIndustry, sameIndustry,
     parseKeyValue,
     toRecords, detectHeader, parseDate, extractPhones, phoneRows, serializePhones, parseNotes, splitCompanyNames,
     parseCsv, parseDelimited, detectDelimiter, parsePasted, STANDARD_HEADER,

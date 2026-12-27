@@ -2646,6 +2646,26 @@
       else { out.keyman = ''; out.keymanFrom = ''; }
       out.keymanInfo = found;
     }
+    /*
+     * 行業別照紀錄判讀（版本 693；使用者 2026/12/27：「有些主力名單的行業別填錯，請跟據我的紀錄裡有提到的行業為判斷基準，
+     * 判斷不出來的就先暫以現有的，之後我紀錄有填寫系統都要自動判斷出來」）。跟 KEYMAN 同一套、不另外存：
+     * 自己在「編輯」改過的永遠優先 → 這家自己的紀錄寫到做什麼（Normalize.detectIndustry，照他的原話）→ 名單原本的值。
+     * 紀錄讀到的跟原本的是同一行（「食品業月子餐」對「月子餐」）就留原本的。關係企業的紀錄不拿來讀（那是別家公司）。
+     * 只換主力名單上這一格（卡片、詳細頁、搜尋、產業別篩選、匯出）；每日新名單與名單池的行業看的是稅籍行業代號，沒動。
+     */
+    {
+      const edited = edits && edits.industry !== undefined ? String(edits.industry || '').trim() : '';
+      const fileValue = String(record.industry || '').trim();
+      const own = [...bundle.logs.filter((l) => !l.company && l.text && l.kind !== 'visit').map((l) => ({ date: l.date || '', text: l.text })),
+        ...window.Normalize.parseNotes(out.notesRaw || '').map((e) => ({ date: e.date || '', text: e.text || '' }))];
+      const found = edited ? { industry: '', snippet: '', date: '' } : window.Normalize.detectIndustry(own);
+      out.industryFile = fileValue;
+      out.industryInfo = found;
+      if (edited) { out.industry = edited; out.industryFrom = 'edit'; }
+      else if (found.industry && !(fileValue && window.Normalize.sameIndustry(fileValue, found.industry))) { out.industry = found.industry; out.industryFrom = 'notes'; }
+      else if (edits && edits.industry !== undefined) { out.industry = ''; out.industryFrom = ''; }   // 自己清掉的、紀錄也沒寫：照舊空著
+      else { out.industry = fileValue; out.industryFrom = fileValue ? 'file' : ''; }
+    }
     // 有沒有統編：欄位裡有數字就算有（編輯過的以編輯後為準）
     out.taxKind = /\d/.test(String(out.taxId || '')) ? 'yes' : 'no';
     out.phoneKind = (out.phones && out.phones.length) ? 'yes' : 'no';
@@ -10026,7 +10046,7 @@
       ['母公司', r.parentHint ? `${parentHintLabel(r.parentHint)}${r.parentHint.name ? `：${r.parentHint.name}` : ''}` : ''],
       ['營造牌', r.builder ? '🚧 有營造牌（登記有綜合營造業）：一般組不能做，除非老闆另有一家沒有營造牌的公司' : ''],
       ['KEYMAN', r.keyman ? `${r.keyman}${r.keymanFrom === 'notes' ? `　（${r.keymanInfo.reason}：「${r.keymanInfo.snippet}」）` : r.keymanFrom === 'owner' ? '　（訪談看不出 KEYMAN，先填負責人）' : ''}` : ''],
-      ['產業別', r.industry], ['成立年', r.founded],
+      ['產業別', r.industry ? `${r.industry}${r.industryFrom === 'notes' ? `　（${r.industryInfo.date ? `${Number(r.industryInfo.date.slice(5, 7))}/${Number(r.industryInfo.date.slice(8, 10))} ` : ''}紀錄寫的：「${r.industryInfo.snippet}」${r.industryFile ? `；名單原本寫「${r.industryFile}」` : ''}；不對按「編輯資料」改）` : ''}` : ''], ['成立年', r.founded],
       ['資本總額', r.capital ? `${kComma(r.capital)} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : ''],
       ['實收資本額', r.capitalPaid ? `${kComma(r.capitalPaid)} 仟元` : ''],
       /*
@@ -11357,9 +11377,12 @@
         + '也會透過雲端同步帶到其他裝置。' }));
 
     // KEYMAN 若是判讀出來的就不預填，免得存別的欄位時把判讀值當成使用者填的
-    const form = editForm({ ...r, keyman: r.keymanFrom === 'edit' || r.keymanFrom === 'file' ? r.keyman : '',
+    // 產業別也一樣（版本 693）：紀錄判讀出來的不預填（格子裡的提示寫現在顯示什麼）；他在這裡打了字就以他的為準
+    const form = editForm({ ...r, industry: r.industryFrom === 'notes' ? '' : r.industry, keyman: r.keymanFrom === 'edit' || r.keymanFrom === 'file' ? r.keyman : '',
       addressActual: r.addressActual === r.addressRegistered ? '' : r.addressActual });
     host.append(form.node);
+    const formIndustry0 = form.inputs.industry ? form.inputs.industry.value.trim() : '';
+    if (r.industryFrom === 'notes' && form.inputs.industry) form.inputs.industry.placeholder = `照紀錄：${r.industry}（要改直接打）`;
 
     // 存不進去的原因要留在畫面上，不能只靠兩秒就消失的 toast
     const saveErr = el('p', { className: 'save-err', hidden: true });
@@ -11392,7 +11415,10 @@
       // 只記下跟原始資料不同的欄位，之後 PDF 更新了還看得出哪些是自己改的
       const edits = {};
       Object.entries(values).forEach(([key, value]) => {
+        if (key === 'industry' && !value && r.industryFrom === 'notes') return;   // 紀錄判讀的那一格沒動（空著）：不記成「自己清掉的」
         if (value !== (raw[key] || '')) edits[key] = value;
+        // 產業別（版本 693）：自己改過、而且改的不是表單一開始帶的值，就算跟名單原本的字一樣也要記成「自己改的」，才不會被紀錄判讀蓋回去
+        else if (key === 'industry' && value && (r.industryFrom === 'edit' || value !== formIndustry0)) edits[key] = value;
       });
       const existing = state.userStates.get(recordId) || {};
       const had = Object.keys((existing && existing.edits) || {}).length;
