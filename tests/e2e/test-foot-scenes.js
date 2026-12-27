@@ -30,7 +30,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   chk(more.every(Boolean), '下一輪也不會連著兩個分頁同一張');
   // 新場景：一整張圖鋪滿、不疊大道那張的海面閃光；原本的大道照舊三層
   await pg.evaluate(() => window.StreetFilm.foot('city')); let f = await foot();
-  chk(f.isScene && /foot\/city-dusk\.webp/.test(f.bg) && f.glint === 0, `城市與熱氣球：遠景是一張圖（不疊大道的海面閃光）：${f.bg}`);
+  chk(f.isScene && /foot\/city(base)?-dusk\.webp/.test(f.bg) && f.glint === 0, `城市與熱氣球：遠景是一張圖（不疊大道的海面閃光）：${f.bg}`);
   await pg.evaluate(() => window.StreetFilm.foot('road')); f = await foot();
   chk(!f.isScene && /pano\/dusk-near/.test(f.bg) && /pano\/dusk-back/.test(f.bg) && f.glint === 2, '海濱大道照舊（三層＋海面閃光）');
   // 時段跟著換

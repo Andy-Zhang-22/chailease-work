@@ -114,6 +114,22 @@
     new MutationObserver(() => { if (queued) return; queued = true; Promise.resolve().then(() => { queued = false; paintHero(); }); }).observe(tabs, { attributes: true, attributeFilter: ['class'], subtree: true });
     paintHero();
   }
+  /*
+   * 版本 703：這張海報的滑鼠視差（只有電腦、用滑鼠時）：遠景的圖跟著滑鼠偏最多 1.2%，字往反方向偏最多 3px。
+   * 一格動畫只改一次（requestAnimationFrame），海報沒顯示、詳細頁開著、減少動態效果時不動。手機不做。
+   */
+  (function heroLook() {
+    let tx = 0; let ty = 0; let x = 0; let y = 0; let raf = 0;
+    const ok = () => hero && !hero.hidden && !document.documentElement.classList.contains('is-still') && !document.documentElement.classList.contains('no-motion') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const step = () => {
+      raf = 0; if (!ok()) return;
+      x += (tx - x) * 0.1; y += (ty - y) * 0.1;
+      hero.style.setProperty('--ep-mx', `${(x * 1.2).toFixed(3)}%`); hero.style.setProperty('--ep-my', `${(y * 2).toFixed(3)}%`);
+      hero.style.setProperty('--ep-tx', `${(-x * 3).toFixed(2)}px`); hero.style.setProperty('--ep-ty', `${(-y * 1.5).toFixed(2)}px`);
+      if (Math.abs(tx - x) + Math.abs(ty - y) > 0.004) raf = requestAnimationFrame(step);
+    };
+    window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !ok()) return; tx = (e.clientX / innerWidth - 0.5) * 2; ty = (e.clientY / innerHeight - 0.5) * 2; if (!raf) raf = requestAnimationFrame(step); }, { passive: true });
+  }());
   window.Epic = { play, counts, paintHero, get showing() { return !!shown; } };
   const start = () => { watchTabs(); boot(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
