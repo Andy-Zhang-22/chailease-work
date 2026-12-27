@@ -26,6 +26,9 @@ export const JOBS = [
   { file: 'fetch-pcc.yml', name: '政府標案', every: 'day', due: 12, inputs: {} },
   { file: 'daily-listed.yml', name: '上市櫃動態', every: 'day', due: 8, inputs: {} },   // 版本 632：13 → 8（排在 06:17）
   { file: 'daily-news.yml', name: '生意新聞', every: 'day', due: 8, inputs: {} },   // 版本 649：排在 06:05、12:05
+  // 版本 696：中午那一次另外盯。早上那次成功後，中午那次被 GitHub 拖延（12/26 拖到 18:51、12/27 到 15:38 還沒跑）上面那條看不出來。
+  // from：只算今天幾點以後的執行；還沒到 due 就不看（不回頭看昨天）
+  { file: 'daily-news.yml', name: '生意新聞（中午）', every: 'day', from: 12, due: 13, inputs: {} },
   { file: 'weekly-registry-check.yml', name: '商工登記健檢', every: 'week', due: 0, inputs: {} },
   { file: 'weekly-lawsuit.yml', name: '工程款訴訟', every: 'week', windowDays: 5, due: 0, inputs: {} },   // 週一、週四各一次：五天內要有一次成功
   { file: 'monthly-biz.yml', name: '商行／企業社', every: 'month', day: 8, due: 13, inputs: {} },
@@ -69,6 +72,7 @@ export function windowStart(job, now) {
    * GitHub 把看門狗自己也延後到半夜才跑的那幾天（12/11～12/16 連六天都落在 00～05 點），每天的四支排程永遠是「還沒到」，
    * 昨天沒跑成也不會補、也沒人知道。
    */
+  if (job.every === 'day' && job.from != null) return t.h >= job.due ? twMidnight(t.y, t.m, t.d) + job.from * HOUR : null;   // 一天裡的第二次（版本 696）
   if (job.every === 'day') return t.h >= job.due ? twMidnight(t.y, t.m, t.d) : twMidnight(t.y, t.m, t.d) - 24 * HOUR;
   if (job.every === 'week') return now - (job.windowDays || 8) * 24 * HOUR;   // 週日跑；八天內要有一次成功（一週跑兩次的給 windowDays）
   if (job.every === 'month') {

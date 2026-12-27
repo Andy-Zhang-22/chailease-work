@@ -172,3 +172,18 @@ test('晚上那次挑名單被拖到過午夜：挑今天的，不是後天', as
   assert.equal(L.feedDayOf('2026-12-30', at('2026-12-24T03:33:00')), '2026-12-30');
   assert.equal(L.feedDayOf('亂打', at('2026-12-24T03:33:00')), '2026-12-24');
 });
+
+test('一天跑兩次的（生意新聞中午那次）：早上成功不算數，13 點後沒有中午以後的成功就補跑（版本 696）', async () => {
+  const W = await load();
+  const noon = W.JOBS.find((j) => j.file === 'daily-news.yml' && j.from === 12);
+  assert.ok(noon);
+  const at = (h, m = 0) => Date.UTC(2026, 11, 27, h - 8, m);   // 台灣 12/27 h 點
+  const run = (h, extra = {}) => ({ status: 'completed', conclusion: 'success', event: 'schedule', head_branch: 'main', created_at: new Date(at(h)).toISOString(), ...extra });
+  assert.equal(W.judge(noon, [run(9)], at(10, 23)).state, 'wait');        // 還沒到 13 點：不看
+  assert.equal(W.judge(noon, [run(9)], at(13, 23)).state, 'dispatch');    // 只有早上那次 → 補跑
+  assert.equal(W.judge(noon, [run(12, { created_at: new Date(at(12, 30)).toISOString() }), run(9)], at(13, 23)).state, 'ok');
+  assert.equal(W.judge(noon, [run(15, { event: 'workflow_dispatch' }), run(9)], at(19, 23)).state, 'ok');
+  // 早上那條不受影響
+  const morning = W.JOBS.find((j) => j.file === 'daily-news.yml' && j.from == null);
+  assert.equal(W.judge(morning, [run(9)], at(13, 23)).state, 'ok');
+});
