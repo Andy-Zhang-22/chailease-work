@@ -1,8 +1,8 @@
-// 版本 704（使用者 2026/12/27「除了主力名單那頁，其他分頁上方的風景也要隨機更換跟會移動啊」）：
+// 版本 705（使用者 2026/12/27「除了主力名單那頁，其他分頁上方的風景也要隨機更換跟會移動啊」）：
 //   行事曆、名單池、新聞開頭那張海報後面掛一份跟三格同一套的場景——換分頁就換一張、不跟最下面那張同一個、會動；字照舊、手機不撐寬
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
-const ROOT = path.resolve(__dirname, '../..'); const PORT = 9904;
+const ROOT = path.resolve(__dirname, '../..'); const PORT = 9905;
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const srv = http.createServer((rq, rs) => { const f = path.join(ROOT, rq.url === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0])); fs.readFile(f, (e, b) => { if (e) { rs.writeHead(404); return rs.end(); } rs.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); rs.end(b); }); }).listen(PORT);
 const mk = (i) => ({ id: String(i), source: 'A.csv', company: `假名第${i}有限公司`, aliases: [], taxId: '300000' + String(10 + i), grade: '', founded: '2018', capital: '1,500', phoneRaw: '02-2222-33' + String(10 + i), phones: [{ digits: '02222233' + String(10 + i), ext: '', note: '' }], owner: '王小明', keyman: '', industry: '', address: '新北市新莊區測試路 1 號', notes: '', district: '新莊區', branch: '新莊分公司', country: '' });

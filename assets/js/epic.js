@@ -106,7 +106,7 @@
     hero.querySelector('b').textContent = page.title;
     hero.querySelector('span').textContent = page.sub();
     hero.hidden = false;
-    // 版本 704：海報後面掛一份會動的場景，換分頁就換一張（street-film.js）
+    // 版本 705：海報後面掛一份會動的場景，換分頁就換一張（street-film.js）
     try { if (window.StreetFilm && window.StreetFilm.page) window.StreetFilm.page(hero, heroTab !== key); } catch (e) { console.error('海報的場景', e); }
     heroTab = key;
   }

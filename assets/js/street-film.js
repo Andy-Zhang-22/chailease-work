@@ -298,7 +298,7 @@
     return { mount, unmount, photo, lights, signs, scene, repaint: () => { if (F && !F.dead) { F.t = ''; paint(); } }, get sceneNow() { return (F && F.scene) || pending || 'road'; }, refresh: () => { if (F && !F.dead) { paint(); fit(); } }, get F() { return F; } };
   }
   const HUD = make(false);
-  const PAGE = make('page');   // 版本 704：行事曆、名單池、新聞開頭那張海報後面的那一份
+  const PAGE = make('page');   // 版本 705：行事曆、名單池、新聞開頭那張海報後面的那一份
   const FOOT = make(true);
   const { mount, photo, lights, signs } = HUD;
   /*
@@ -401,7 +401,7 @@
     HUD.scene(k);
   }
   /*
-   * 其他分頁開頭那張海報（#epHero）的場景（版本 704；使用者 2026/12/27「除了主力名單那頁，其他分頁上方的風景也要隨機更換跟會移動啊」）：
+   * 其他分頁開頭那張海報（#epHero）的場景（版本 705；使用者 2026/12/27「除了主力名單那頁，其他分頁上方的風景也要隨機更換跟會移動啊」）：
    * 跟三格後面同一套——七個場景、每換一個分頁抽下一張、一輪抽完才重洗、不跟同一頁最下面那張同一個；會動的東西也是同一份（make）。
    * 自動化瀏覽器固定是海（測試要指定場景就叫 StreetFilm.page(host, 'city')）；載不到圖時那一份自己拿掉，底下是原本那張不會動的。
    */
