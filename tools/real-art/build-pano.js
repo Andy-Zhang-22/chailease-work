@@ -50,7 +50,7 @@ const exe = process.env.PW_CHROMIUM || '';
       webp(['-i', png], path.join(OUT, `${tn}-${ln}.webp`), ln.startsWith('glint') ? '70' : '86');
       console.log(`${tn}-${ln}`, w, '×', h, Math.round((Date.now() - t) / 1000), '秒', kb(path.join(OUT, `${tn}-${ln}.webp`)), 'KB');
     }
-    // 版本 702：遠景拆成「沒有天際線的底」＋「天際線一層」。天際線算四個階段（城市跟著這個月的拜訪進度長高，3＝長滿），
+    // 版本 703：遠景拆成「沒有天際線的底」＋「天際線一層」。天際線算四個階段（城市跟著這個月的拜訪進度長高，3＝長滿），
     // 每張都是整幅大小、其他地方透明，疊在底圖上位置一定對。<時段>-back＝底＋長滿的天際線（其他地方照舊用這張）。
     // 最下面「遠方的城市」是把天際線拉近看 → 同一套再算一份兩倍大的，裁天際線那一塊（city＝合好的、citybase／citysky0～3＝分開的）。
     if (want(tn, 'back') || want(tn, 'city')) {

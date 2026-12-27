@@ -1,8 +1,8 @@
-// 版本 702（使用者 2026/12/27「我想要多塞一些細節進去系統」→「全都做」）：場景上的細節跟著戰績——
+// 版本 703（使用者 2026/12/27「我想要多塞一些細節進去系統」→「全都做」）：場景上的細節跟著戰績——
 //   城市拆層長高、亮的窗＝今天通數、樓頂紅燈、海面碎光、停的船＝本週拜訪場數；卡片「幾天前聯絡」；詳細頁海報的底色跟著熟悉度；其他分頁海報的滑鼠視差
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
-const ROOT = path.resolve(__dirname, '../..'); const PORT = 9902;
+const ROOT = path.resolve(__dirname, '../..'); const PORT = 9903;
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const srv = http.createServer((rq, rs) => { const f = path.join(ROOT, rq.url === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0])); fs.readFile(f, (e, b) => { if (e) { rs.writeHead(404); return rs.end(); } rs.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); rs.end(b); }); }).listen(PORT);
 const TODAY = '2026-10-07';

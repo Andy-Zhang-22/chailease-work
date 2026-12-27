@@ -47,7 +47,7 @@ def reflect(base, spr, cx, by, h, a=.28):
     r = np.asarray(s, np.float32).copy(); r[..., 3] *= a * np.linspace(1, 0, s.height)[:, None]
     base.alpha_composite(Image.fromarray(r.astype(np.uint8), 'RGBA'), (int(cx - w / 2), int(by)))
 def hazed(spr, base, cx, hy_, a):
-    """版本 702：越遠越淡越偏藍——把小圖的顏色往「它後面地平線那一帶的顏色」拉 a（0～1）"""
+    """版本 703：越遠越淡越偏藍——把小圖的顏色往「它後面地平線那一帶的顏色」拉 a（0～1）"""
     if a <= 0: return spr
     x = int(max(20, min(W - 20, cx)) * S); y = int(hy_ * S)
     col = np.asarray(base.convert('RGB'), np.float32)[max(0, y - 6 * S):y + 2 * S, x - 20 * S:x + 20 * S].reshape(-1, 3).mean(0)
@@ -68,13 +68,13 @@ def build(t):
     hy = lambda hor_at: H * hor_at
     # 1 海上的夕陽／月光：帆船、海鷗
     im, k, x0, y0 = view(back, sunx, .46, 250)
-    # 版本 702：畫在圖裡的帆船拿掉——海上停幾艘改由本週拜訪場數決定（street-film.js 的 moor），圖裡再畫兩艘數字就對不起來
+    # 版本 703：畫在圖裡的帆船拿掉——海上停幾艘改由本週拜訪場數決定（street-film.js 的 moor），圖裡再畫兩艘數字就對不起來
     put(im, hazed(gulls, im, W * .5 - 330, hy(.46), .18), W * .5 - 330, hy(.46) - 40, 46)
     o['sea'] = im; info('sea', x0, y0, 250, .46)
     # 2 遠方的城市：拉近的天際線＋熱氣球
     # 版本 699：天際線用另外算好的兩倍大那張（pano/<時段>-city.webp，build-pano.js），不再從 400 高的遠景放大；
     # 寬螢幕上這張圖只露出中間三分之一高（上下被裁掉），熱氣球、海鷗都放在那一段裡，不會被上緣切到
-    # 版本 702：天際線拆成獨立的圖層（citybase＋citysky0～3，城市會長高、亮窗燈），這裡的海鷗貼在「沒有天際線的底」上，網站再把天際線疊上去；
+    # 版本 703：天際線拆成獨立的圖層（citybase＋citysky0～3，城市會長高、亮窗燈），這裡的海鷗貼在「沒有天際線的底」上，網站再把天際線疊上去；
     # city-<時段>.webp 是合好的（長滿的樣子），給還沒拿到進度數字時用。原本畫在圖裡的兩顆熱氣球拿掉：天際線疊上去以後它們會被樓擋掉一半；會飄過去的熱氣球照舊（street-film.js）。
     cb = L(f'{t}-citybase').resize((W * S, H * S), Image.LANCZOS); sunv = (sunx - 1065) * 2
     put(cb, hazed(gulls, cb, W * .5 - 120, hy(.62), .25), W * .5 - 120, hy(.62) - 52, 26)
@@ -120,7 +120,7 @@ def build(t):
     return o
 
 def detail():
-    """版本 702：網站疊細節要用的位置（assets/img/real/pano/detail.json，數字都是佔整張圖的比例，兩套解析度共用）：
+    """版本 703：網站疊細節要用的位置（assets/img/real/pano/detail.json，數字都是佔整張圖的比例，兩套解析度共用）：
        scene＝各場景各時段的裁切位置與太陽位置；win＝城市每個長高階段可以亮的窗（順序固定，打一通亮下一扇）；bcn＝樓頂紅燈。
        窗與紅燈是從天際線那一層的形狀找的：樓身裡面隨機取點（離邊緣一點）、最高的幾棟樓頂。"""
     from scipy import ndimage as nd

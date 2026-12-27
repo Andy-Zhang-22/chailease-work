@@ -39,7 +39,7 @@ void setTime(){
   float d=TOD;
   SUNAZ=mix(.36,.30,clamp(d,0.,1.)); SUNEL=mix(.20,.012,clamp(d,0.,1.));
   NIGHT=clamp(d-1.,0.,1.);
-  if(NIGHT>0.){ SUNAZ=-.62; SUNEL=.13; }   // 夜晚：月亮在左邊、剛升上海面（版本 702：原本高到畫面外，海上只有倒影看不到月亮）
+  if(NIGHT>0.){ SUNAZ=-.62; SUNEL=.13; }   // 夜晚：月亮在左邊、剛升上海面（版本 703：原本高到畫面外，海上只有倒影看不到月亮）
   SUN=normalize(vec3(sin(SUNAZ)*cos(SUNEL),sin(SUNEL),-cos(SUNAZ)*cos(SUNEL)));
   SUNC=mix(vec3(1.,.78,.54)*3.3,vec3(1.,.55,.26)*2.6,clamp(d,0.,1.));
   AMB=mix(vec3(.46,.52,.72),vec3(.50,.36,.46),clamp(d,0.,1.));
@@ -91,7 +91,7 @@ vec4 skyrow(float az,float el,float row){
   float env=smoothstep(-1.55,-1.2,az)*smoothstep(-.12,-.45,az);
   float best=0.; vec4 r=vec4(0.);
   for(int k=-1;k<=1;k++){
-    float j=i+float(k); float gth=.3+.7*h1(j+o+31.);   // 版本 702：城市跟著業績長高——每棟各有自己開始長的時間點，GROW＝1 就是原本的樣子
+    float j=i+float(k); float gth=.3+.7*h1(j+o+31.);   // 版本 703：城市跟著業績長高——每棟各有自己開始長的時間點，GROW＝1 就是原本的樣子
     float H=bldH(j+o)*env*(.6+.4*h1(j+o+4.))*(row>.5?.62:1.)*mix(.42,1.,smoothstep(gth-.3,gth,GROW));
     float c=(j+.5)*w+(h1(j+o+2.)-.5)*w*.6; float hw=w*(.22+.36*h1(j+o+5.));
     float d=abs(az-c); float v=el/max(H,1e-5);
@@ -112,14 +112,14 @@ vec3 skyshade(vec4 sk,vec3 haze,float row){
     // 向陽那面亮、背光那面暗（一棟樓看得到兩個面），帷幕的直條與樓層線
     float face=smoothstep(.56,.64,u+(h1(j+21.)-.5)*.3); glass*=mix(1.12,.72,face);
     float H=bldH(j); float floors=floor(H*2600.);
-    float vf=gEl*2600./floors;   // 版本 702：樓層照實際高度算（不跟著樓高拉長），樓長高時是往上多蓋幾層
+    float vf=gEl*2600./floors;   // 版本 703：樓層照實際高度算（不跟著樓高拉長），樓長高時是往上多蓋幾層
     float fl=fract(vf*floors), col=fract(u*(6.+floor(h1(j+3.)*6.)));
     float mull=smoothstep(.0,.08,fl)*smoothstep(1.,.9,fl)*smoothstep(0.,.06,col)*smoothstep(1.,.94,col);
     glass*=.86+.14*mull;
     glass+=SUNC*.09*pow(max(dot(normalize(vec3(.4,0.,1.)),SUN),0.),2.)*(1.-face);
     float win=h2(vec2(floor(u*(6.+floor(h1(j+3.)*6.))),floor(vf*floors))+j);
     float winN=h2(vec2(floor(u*(3.+floor(h1(j+3.)*3.))),floor(vf*floors/3.))+j);
-    float on=NIGHT>0.?step(.92,winN)*.5:TOD>.5?step(.93,win):0.;   // 版本 702：底圖只留零星幾扇，其他的燈是打一通亮一扇（street-film.js）
+    float on=NIGHT>0.?step(.92,winN)*.5:TOD>.5?step(.93,win):0.;   // 版本 703：底圖只留零星幾扇，其他的燈是打一通亮一扇（street-film.js）
     glass=mix(glass,vec3(1.,.78,.45)*1.4,on*(NIGHT>0.?1.:mull)*.9);
     // 霧：樓腳最濃、往上淡；後排整排更淡
     float fogk=(row>.5?.80:.52)-(row>.5?.14:.24)*v; if(NIGHT>0.) fogk-=.05;
@@ -405,7 +405,7 @@ vec4 nearLayer(vec2 fc){
   return vec4(c,1.);
 }
 
-// ───── 天際線獨立一層（透明底，版本 702）：樓本身＋海面上淡淡的倒影 ─────
+// ───── 天際線獨立一層（透明底，版本 703）：樓本身＋海面上淡淡的倒影 ─────
 vec4 skyLayer(vec2 fc){
   float az=(fc.x-.5*R.x)/R.y*K; float el=(fc.y/R.y-HOR)*K;
   if(az<-1.6||az>-.08||el>.11||el<-.07) return vec4(0.);
@@ -482,7 +482,7 @@ void main(){
     const l = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
     U = {}; ['R', 'LAYER', 'TOD', 'PX', 'SEED', 'SPP', 'GROW'].forEach((k) => { U[k] = gl.getUniformLocation(pr, k); });
   }
-  const LAYERS = { back: 0, mid: 1, near: 2, hero: 3, glint: 4, base: 5, sky: 6 };   // base＝沒有天際線的遠景、sky＝只有天際線（版本 702）
+  const LAYERS = { back: 0, mid: 1, near: 2, hero: 3, glint: 4, base: 5, sky: 6 };   // base＝沒有天際線的遠景、sky＝只有天際線（版本 703）
   // 每一層在圖上的寬度（像素）換成世界裡的長度（公尺），重複的層要用來讓雜訊接起來
   // back／glint 不重複，用不到週期
   function periodM(layer, w, h) { const D = layer === 'mid' ? 7.5 + 4.2 : layer === 'near' ? 7.5 - 0.2 : 7.5 + 1.9; return w / h * 0.78 * D; }

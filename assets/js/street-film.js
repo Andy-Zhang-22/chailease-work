@@ -35,7 +35,7 @@
   };
   const want = () => !AUTO && !!document.body && typeof window.IntersectionObserver === 'function';
   /*
-   * 版本 702（使用者 2026/12/27「我想要多塞一些細節進去系統」→ 看了建議「全都做」）：場景上再疊一層細節，全部在圖裡面、不碰字——
+   * 版本 703（使用者 2026/12/27「我想要多塞一些細節進去系統」→ 看了建議「全都做」）：場景上再疊一層細節，全部在圖裡面、不碰字——
    *   - 城市：天際線拆成獨立一層，跟著這個月的拜訪進度長高（四個階段；月初前七天留一層上個月長到哪的淡影）；
    *     黃昏起亮窗燈，今天打幾通就亮幾扇（最多 90）；樓頂紅燈慢慢閃。
    *   - 海面：太陽／月亮正下方的碎光（大道那兩張閃光圖照場景的取景對上去，交替亮）。
@@ -167,7 +167,7 @@
       if (F.t === t && F.sc === sc) return;
       F.t = t; F.sc = sc; F.root.dataset.tod = t; F.root.dataset.scene = sc; F.root.classList.toggle('is-drive', sc === 'drive');
       ['back', 'mid', 'near', 'glint1', 'glint2'].forEach((k) => { F.L[k].style.backgroundImage = `url("${url(`${t}-${k}`)}")`; });
-      F.L.back.style.backgroundImage = `url("${dtBg(roadLike ? 'pano' : sc, t)}")`;   // 版本 687：別的場景＝遠景換成那個場景的圖；版本 702：城市拆層時用沒有天際線的底
+      F.L.back.style.backgroundImage = `url("${dtBg(roadLike ? 'pano' : sc, t)}")`;   // 版本 687：別的場景＝遠景換成那個場景的圖；版本 703：城市拆層時用沒有天際線的底
       dtApply(F.L.back, roadLike ? 'pano' : sc, t, false);
       F.root.querySelectorAll('.sf-hero').forEach((h) => { h.style.backgroundImage = `url("${url(`${t}-hero`)}")`; });
       // 確認圖載得到，載不到就退回即時 3D（或原本的插畫）
@@ -409,7 +409,7 @@
     const box = footHost.querySelector(':scope > .sf-over');
     if (!box || footMode !== 'over' || !footRunning()) { next(4000); return; }
     const night = tod() === 'night';
-    const pool = ['gulls', 'gulls', 'boat'].concat(night ? ['shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !box.querySelector(`.sf-ev.${k}.go`) && !(k === 'boat' && (['isles', 'palms'].includes(footNow) || footHost.querySelector('.sf-mb'))));   // 版本 699：樹畫在圖裡的場景不出帆船；版本 702：海上停著船時也不出（會從停著的船身上開過去）
+    const pool = ['gulls', 'gulls', 'boat'].concat(night ? ['shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !box.querySelector(`.sf-ev.${k}.go`) && !(k === 'boat' && (['isles', 'palms'].includes(footNow) || footHost.querySelector('.sf-mb'))));   // 版本 699：樹畫在圖裡的場景不出帆船；版本 703：海上停著船時也不出（會從停著的船身上開過去）
     const k = pool[Math.floor(Math.random() * pool.length)];
     if (k) {
       const e = box.querySelector(`.sf-ev.${k}`);

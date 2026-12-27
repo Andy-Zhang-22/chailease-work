@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261227-702';
+  const APP_VERSION = '20261227-703';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1988,7 +1988,7 @@
         try { golden = renderGolden(); } catch (e) { console.error('黃金時段', e); }   // 版本 582
         try { renderTicker({ p, items, calls: calls[today] || 0, nv, today, dayLabel, golden }); } catch (e) { console.error('跑馬燈', e); }   // 版本 610
         try { if (window.Street3D) window.Street3D.stats({ calls: calls[today] || 0 }); } catch (e) { console.error('3D 大道', e); }   // 版本 637：打一通亮一扇窗
-        // 版本 702：場景裡的細節跟著戰績——遠方城市亮的窗＝今天通數、海上停的帆船＝本週拜訪場數、城市跟這個月拜訪進度長高（月初留上個月的淡影）
+        // 版本 703：場景裡的細節跟著戰績——遠方城市亮的窗＝今天通數、海上停的帆船＝本週拜訪場數、城市跟這個月拜訪進度長高（月初留上個月的淡影）
         try {
           if (window.StreetFilm && window.StreetFilm.stats) {
             const d0 = new Date(`${today.slice(0, 8)}01T00:00:00`); d0.setDate(0);
@@ -7860,7 +7860,7 @@
     const row = el('div', { className: 'card-due' });
     if (r.nextDate) row.append(el('span', { className: `card-next${bucket === 'overdue' ? ' is-overdue' : ''}` }, [icon('cal'), document.createTextNode(`下次 ${dateLabel(r.nextDate)}${bucket === 'overdue' ? `（逾期 ${-dayDiff(r.nextDate)} 天）` : ''}`)]));
     else row.append(el('span', { className: 'card-next muted' }, [icon('cal'), document.createTextNode('未排定')]));
-    // 版本 702：下次聯絡日後面接一行小字「上次聯絡幾天前」（沒聯絡過的不寫；不加圖示、不佔新的一塊）
+    // 版本 703：下次聯絡日後面接一行小字「上次聯絡幾天前」（沒聯絡過的不寫；不加圖示、不佔新的一塊）
     if (r.lastDate) {
       const ago = -dayDiff(r.lastDate);
       if (ago >= 0) row.firstChild.append(el('small', { className: 'card-ago', textContent: ago === 0 ? '今天聯絡過' : ago === 1 ? '昨天聯絡' : `${ago} 天前聯絡`, title: `上次聯絡 ${dateLabel(r.lastDate)}` }));
@@ -9315,7 +9315,48 @@
   let nearbyStack = [];                            // [{ id, name, last }]：一路從哪幾家的名單點出來、各自最後點的是哪一家
   let nearbySeen = new Map();                      // 每一家的名單裡，這次看過哪幾家（id → Set）
   const nearbyTop = () => nearbyStack[nearbyStack.length - 1] || null;
+  /*
+   * 版本 702（使用者 2026/12/27「再做一個往右滑回下一層」→ 選「滑回上一層之後，想再滑一下回到剛剛那一家」）：往前一層，像瀏覽器的上一頁／下一頁。
+   * 回上一層（按「← 回到…」、返回、左緣往右滑）時把剛離開的那一家記進 navFwd；在上一層從右緣往左滑（polish.js）或按「剛剛看的「某公司」→」就回到它，
+   * 一層一層往前。在上一層點了別家、開了別的公司、按叉叉關掉，往前的紀錄就清掉。補滿這趟點進去的公司回到行事曆後也一樣可以滑回去。
+   */
+  let navFwd = [];        // [{ kind: 'nearby', id, parent } | { kind: 'fill', id, opts }]：最後一個是最近離開的
+  let navHold = false;    // 正在回上一層／往前一層：這一下開的詳細頁不清掉往前的紀錄
+  function navBack(entry, go) {
+    const keep = navFwd;
+    navHold = true; try { go(); } finally { navHold = false; }
+    navFwd = keep; navFwd.push(entry);
+    if (entry.kind === 'nearby' && !$('#drawer').hidden && $('#drawerBody').dataset.id === entry.parent) drawFwdBtn();
+  }
+  const navFwdTop = () => {
+    while (navFwd.length && !state.records.some((x) => x.id === navFwd[navFwd.length - 1].id)) navFwd.pop();   // 那一家被刪了就跳過
+    const f = navFwd[navFwd.length - 1]; if (!f) return null;
+    const open = !$('#drawer').hidden; const cur = open ? $('#drawerBody').dataset.id : '';
+    if (f.kind === 'nearby') return open && cur === f.parent ? f : null;
+    return !open ? f : null;
+  };
+  function navForward() {
+    const f = navFwdTop(); if (!f) return false;
+    navFwd.pop(); const keep = navFwd;
+    navHold = true;
+    try {
+      if (f.kind === 'nearby') { const r = allViews().find((x) => x.id === f.parent); const v = allViews().find((x) => x.id === f.id); if (r && v) openFromNearby(r, v); }
+      else openDetail(f.id, f.opts);
+    } finally { navHold = false; }
+    navFwd = keep;
+    return true;
+  }
+  function drawFwdBtn() {
+    const body = $('#drawerBody'); const old = body.querySelector(':scope > .detail-fwd'); if (old) old.remove();
+    const f = navFwdTop(); if (!f || f.kind !== 'nearby') return;
+    const v = state.records.find((x) => x.id === f.id);
+    const btn = el('button', { className: 'btn btn-tiny detail-fwd', type: 'button', textContent: `剛剛看的「${v.company}」→`, title: '回到剛剛離開的那一家（手機：從右邊邊緣往左滑）', onclick: () => navForward() });
+    const after = body.querySelector(':scope > .detail-back') || body.querySelector(':scope > .next-hint');
+    if (after) after.after(btn); else body.prepend(btn);
+  }
+  window.NavFwd = { can: () => !!navFwdTop(), go: () => navForward() };
   function openFromNearby(r, v, opts) {
+    if (!navHold) navFwd = [];   // 自己點了名單上的一家：往前的紀錄清掉
     if (!nearbySeen.has(r.id)) nearbySeen.set(r.id, new Set());
     nearbySeen.get(r.id).add(v.id);
     const top = nearbyTop();
@@ -9640,7 +9681,7 @@
     ].filter(Boolean));
     const pic = posterPhoto(r.id); if (pic) box.style.setProperty('--dp-pic', `url("${pic}")`);
     /*
-     * 版本 702：這張海報的底色跟著「跟這家多熟」變（使用者 2026/12/27「全都做」裡的最後一項）——講過話的紀錄越多，底色從清晨的冷色一路暖到金色；
+     * 版本 703：這張海報的底色跟著「跟這家多熟」變（使用者 2026/12/27「全都做」裡的最後一項）——講過話的紀錄越多，底色從清晨的冷色一路暖到金色；
      * 成交過的是亮著燈的暖金色。只換底色（epic.css 16），不加圖、不加線、不動字；詳細頁面板本身的底不能放圖（版本 629），所以做在這張海報上。
      * 熟悉度只看已經有的紀錄：同一組（同老闆）有寫內容、不是備註的通話幾則；不另外存欄位、不改任何狀態。
      */
@@ -9961,6 +10002,7 @@
       }
     }
     const body = $('#drawerBody');
+    if (!navHold && ($('#drawer').hidden || body.dataset.id !== id)) navFwd = [];   // 版本 702：開了別的公司（不是重畫同一家），往前的紀錄清掉
     body.textContent = '';
     body.dataset.id = id;
     // 存完自動接下一家打開的（版本 585）：最上面一行講清楚是接著打、還剩幾家
@@ -9972,18 +10014,19 @@
     while (nearbyTop() && !state.records.some((x) => x.id === nearbyTop().id)) nearbyStack.pop();   // 上一層那家被刪了就跳過
     if (nearbyTop()) {
       const b = nearbyTop();
-      body.append(el('button', { className: 'btn btn-tiny detail-back', type: 'button', textContent: `← 回到「${b.name}」附近可以順訪的名單`, onclick: () => openDetail(b.id) }));
+      body.append(el('button', { className: 'btn btn-tiny detail-back', type: 'button', textContent: `← 回到「${b.name}」附近可以順訪的名單`, onclick: () => navBack({ kind: 'nearby', id, parent: b.id }, () => openDetail(b.id)) }));
     }
     // 版本 698：從行事曆「補滿這趟」點進來的：最上面一顆回去的、那句可以照念的話；約到了一鍵帶入那一天（按鈕在記錄欄建好後接上）
     let fillBar = null;
     if (opts && opts.fill) {
       const f = opts.fill;
       fillBar = el('div', { className: 'fill-bar' }, [
-        el('button', { className: 'btn btn-tiny detail-back', type: 'button', textContent: `← 回到 ${fillDayWord(f.iso)}「${shortCo(f.company)}」那一趟的名單`, onclick: () => openFill(f.iso, f.id) }),
+        el('button', { className: 'btn btn-tiny detail-back', type: 'button', textContent: `← 回到 ${fillDayWord(f.iso)}「${shortCo(f.company)}」那一趟的名單`, onclick: () => navBack({ kind: 'fill', id, opts: { fill: f } }, () => openFill(f.iso, f.id)) }),
         f.line ? el('p', { className: 'fill-line', textContent: `💬「${f.line}」` }) : '',
       ]);
       body.append(fillBar);
     }
+    drawFwdBtn();   // 版本 702：剛從這一家的名單點進去又回來的那一家，放一顆「剛剛看的…→」（重畫時也要在）
     // 沒電話、有統編：打開詳細頁就從公開資料補（版本 409；補到會重畫，publicPhones 自己 reload＋render）
     // 版本 414：只對已載好的名單（標案一開網站就載；其他頁打開過才有），不在這裡下載幾十 MB 的清冊——
     // 手機上會卡，CI 的 test-registry-newrec 也因為主執行緒忙著解析清冊而晚套用商工登記。沒載到的隔天後台那一輪會補。
@@ -11641,7 +11684,7 @@
 
   function closeOverlays() {
     $('#drawer').hidden = true;
-    nearbyStack = []; nearbySeen = new Map();   // 關掉詳細頁，「回到附近順訪名單」與「看過」都忘掉（版本 468）
+    nearbyStack = []; nearbySeen = new Map(); if (!navHold) navFwd = [];   // 關掉詳細頁，「回到附近順訪名單」與「看過」都忘掉（版本 468）
     $('#importer').hidden = true;
     $('#syncSetup').hidden = true;
     $('#editor').hidden = true;

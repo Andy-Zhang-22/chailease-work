@@ -52,6 +52,13 @@ const SEED=[
  await pg.locator('.fill-panel .fill-row:has-text("同路談過") button:has-text("記錄")').click(); await pg.waitForSelector('#drawerBody .fill-bar');
  const bar=await pg.evaluate(()=>({ back:document.querySelector('#drawerBody .fill-bar .detail-back').textContent, line:document.querySelector('#drawerBody .fill-bar .fill-line').textContent, take:[...document.querySelectorAll('#drawerBody .fill-take button')].map(b=>b.textContent) }));
  chk(/回到 明天「錨點拜訪」那一趟的名單/.test(bar.back) && /十一點半/.test(bar.line) && JSON.stringify(bar.take)===JSON.stringify(['帶入 10/08 11:30','帶入 10/08 15:30']), `詳細頁上面：${JSON.stringify(bar)}`);
+ // 版本 702：按回去的回到行事曆之後，可以再往前回到剛剛那一家（手機是右緣往左滑），那句話與一鍵帶入都還在
+ { const name0=await pg.textContent('#drawerBody h2');
+   await pg.click('#drawerBody .fill-bar .detail-back'); await pg.waitForTimeout(400);
+   const mid=await pg.evaluate(()=>({ closed:document.querySelector('#drawer').hidden, can:window.NavFwd.can(), panel:!!document.querySelector('#paneCal .fill-panel') }));
+   await pg.evaluate(()=>window.NavFwd.go()); await pg.waitForSelector('#drawerBody .fill-bar'); await pg.waitForTimeout(300);
+   const again=await pg.evaluate(()=>({ open:!document.querySelector('#drawer').hidden, h:document.querySelector('#drawerBody h2').textContent, take:document.querySelectorAll('#drawerBody .fill-take button').length, can:window.NavFwd.can() }));
+   chk(mid.closed && mid.can && mid.panel && again.open && again.h===name0 && again.take===2 && !again.can, `回到那一趟的名單後可以再往前回到剛剛那一家：${JSON.stringify(mid)} ${JSON.stringify(again)}`); }
  await pg.locator('#drawerBody .fill-take button').nth(1).click(); await pg.waitForTimeout(200);
  const took=await pg.evaluate(()=>({ meet:document.querySelector('#drawerBody .meet-check').checked, d:document.querySelector('#drawerBody .logform input[type="date"]').value, a:document.querySelector('#drawerBody .meet-arrive').value, dep:document.querySelector('#drawerBody .meet-depart').value }));
  chk(took.meet && took.d==='2026-10-08' && took.a==='15:30' && !!took.dep, `一鍵帶入：勾約到拜訪、日期、抵達，出發照車程自動帶：${JSON.stringify(took)}`);
