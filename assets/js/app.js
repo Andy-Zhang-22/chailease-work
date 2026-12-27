@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261227-696';
+  const APP_VERSION = '20261227-698';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -830,7 +830,7 @@
         if (moved) return;
         done = true;
       }
-      if (!seen.has(k) || done) seen.set(k, { date: l.meetingDate, done });
+      if (!seen.has(k) || done) seen.set(k, { date: l.meetingDate, done, k });
     });
     visitTallyCache[kind] = { key, list: [...seen.values()] };
     return visitTallyCache[kind].list;
@@ -866,6 +866,7 @@
   }
   window.visitProgress = visitProgress;   // 測試用
   let visitGoalEditing = false;
+  let funnelOpen = false;   // 約訪漏斗那一行有沒有展開（重畫後照舊）
   /*
    * 三格海報（版本 569；使用者 2026/12/19 看了插畫的草圖：「我想要多一些對我工作有幫助的地方」→「照這版做完整」）。
    * 名單頁最上面一排三格，背景是 hud-art.js 自己畫的插畫，前面放每天要看的數字，都是系統本來就在算的：
@@ -1728,6 +1729,95 @@
     line.title = g.n >= g.need ? `全部 ${g.n} 通裡老闆自己接的佔 ${Math.round(g.rate * 100)}%；一個時段至少 ${GOLD_SLOT_MIN} 通才列` : '';
     return g;
   }
+  /*
+   * 約訪漏斗自動診斷（版本 698；使用者 2026/12/27：「1和3都先做其他等1/11」）。
+   * 用存紀錄時按的「誰接的」和勾的「約到拜訪」，算最近四週每一段過了幾成、掉了多少，指出掉最多的那一段：
+   *   撥出 → 有人接 → 老闆接 → 答應見面（老闆接的那通勾了約到拜訪）→ 真的見到（約的那天已過；照算拜訪場數的同一套 visitTally，
+   *   取消沒再約的算掉、改約別天的不算掉——只看他在系統上排的，不看紀錄文字）。
+   * 「誰接的」12/19（版本 570）才有，之前的紀錄沒有這一格、不補猜。每一段的樣本不到門檻（通話 20 通、拜訪 5 場）就寫資料不足，不給比例；
+   * 資料夠的不到兩段就不說哪一段掉最多。沒接的幾乎沒記（按「沒接」的 0 通）時，「撥出 → 有人接」這段也不算。
+   * 只是算給他看：不寫資料、不改狀態、不動排序。放在「本週拜訪」那張卡裡，收成一行，點了才展開。
+   */
+  const FUN_DAYS = 28; const FUN_MIN = 20; const FUN_MIN_MEET = 5;
+  const FUN_TIP = {
+    answer: '沒接的多：照上面「⏰ 黃金時段」那行的時段打，同一家換時段再撥。',
+    boss: '多半停在財務或總機：被擋時記「老闆幾點會在」，到時間系統會排到今天要打最上面。',
+    meet: '老闆有接但沒約成：存紀錄時按「🗣 他說」記下原因，下一通照拒絕小抄先講對方的事。',
+    went: '約了沒見到：前一天先打一通確認時間，改期就當場約下一個時間。',
+  };
+  function visitFunnel() {
+    const today = todayISO(); const since = addDays(today, -(FUN_DAYS - 1));
+    let miss = 0; let ans = 0; let boss = 0; let bossMeet = 0; let otherMeet = 0; let unknown = 0; let missTagged = 0;
+    statLogs().forEach((l) => {
+      if (!l || isNoteLog(l) || !(l.date >= since && l.date <= today)) return;
+      if (WHO[l.who]) {
+        if (l.who === 'none') { miss += 1; missTagged += 1; return; }
+        ans += 1;
+        if (l.who === 'boss') { boss += 1; if (isVisitLog(l)) bossMeet += 1; } else if (isVisitLog(l)) otherMeet += 1;
+      } else if (window.Normalize.normalizeOutcome(l.outcome) === 'noanswer') miss += 1;
+      else unknown += 1;
+    });
+    // 答應見面 → 真的見到：約的那天落在這四週、而且已經過了的每一場（同老闆同一天算一場）；後來改約別天的不算掉
+    const groupOf = new Map(); allViews().forEach((v) => groupOf.set(v.id, v.group || v.id));
+    const went = new Set(visitTally().filter((x) => x.done).map((x) => x.k));
+    const books = statLogs().filter((l) => isVisitLog(l) && l.meetingDate);
+    const seen = new Set(); let due = 0; let saw = 0; let moved = 0;
+    books.forEach((l) => {
+      if (!(l.meetingDate >= since && l.meetingDate < today)) return;
+      const g = groupOf.get(l.recordId) || l.recordId; const k = `${g}|${l.meetingDate}`;
+      if (seen.has(k)) return; seen.add(k);
+      if (went.has(k)) { due += 1; saw += 1; return; }
+      if (books.some((o) => (groupOf.get(o.recordId) || o.recordId) === g && o.meetingDate !== l.meetingDate && (o.createdAt || 0) > (l.createdAt || 0))) { moved += 1; return; }
+      due += 1;
+    });
+    const mk = (key, from, to, n, pass, min, unit) => ({ key, from, to, n, pass, lost: n - pass, min, unit, ok: n >= min, rate: n ? pass / n : 0 });
+    const stages = [
+      mk('answer', '撥出', '有人接', ans + miss, ans, FUN_MIN, '通'),
+      mk('boss', '有人接', '老闆接', ans, boss, FUN_MIN, '通'),
+      mk('meet', '老闆接', '答應見面', boss, bossMeet, FUN_MIN, '通'),
+      mk('went', '答應見面', '真的見到', due, saw, FUN_MIN_MEET, '場'),
+    ];
+    // 沒接的沒在記：這一段算出來會是假的 100%，不列入
+    if (stages[0].ok && !missTagged && miss / stages[0].n < 0.05) { stages[0].ok = false; stages[0].noMiss = true; }
+    const okays = stages.filter((s) => s.ok);
+    const worst = okays.length >= 2 ? [...okays].sort((a, b) => a.rate - b.rate)[0] : null;
+    return { since, today, stages, worst, unknown, otherMeet, moved, tagged: ans + missTagged };
+  }
+  window.visitFunnel = visitFunnel;   // 測試用
+  function funnelBox() {
+    const f = visitFunnel();
+    if (!f.tagged && !f.stages[3].n) return null;
+    const pct = (s) => `${Math.round(s.rate * 100)}%`;
+    const okN = f.stages.filter((s) => s.ok).length;
+    const head = f.worst
+      ? `🔎 約訪漏斗：掉最多在「${f.worst.from} → ${f.worst.to}」（${f.worst.n} ${f.worst.unit}裡只有 ${f.worst.pass} ${f.worst.unit}）`
+      : `🔎 約訪漏斗：資料不足，還比不出掉最多的一段（已記 ${f.tagged} 通）`;
+    const det = el('details', { className: 'vg-funnel' }, [el('summary', { textContent: head })]);
+    const list = el('div', { className: 'fn-list' });
+    f.stages.forEach((s) => {
+      const isWorst = f.worst && f.worst.key === s.key;
+      const right = s.noMiss ? '沒接的幾乎沒記，這段先不算'
+        : !s.ok ? `資料不足（${s.n} ${s.unit}，滿 ${s.min} ${s.unit}才算）`
+          : `${s.n} ${s.unit}裡 ${s.pass} ${s.unit}（${pct(s)}），掉 ${s.lost} ${s.unit}`;
+      list.append(el('div', { className: `fn-row${s.ok ? '' : ' is-thin'}${isWorst ? ' is-worst' : ''}` }, [
+        el('span', { className: 'fn-name', textContent: `${s.from} → ${s.to}` }),
+        el('span', { className: 'fn-bar', 'aria-hidden': 'true' }, [el('i', { style: `width:${s.ok ? Math.max(4, Math.round(s.rate * 100)) : 0}%` })]),
+        el('span', { className: 'fn-num', textContent: right }),
+      ]));
+    });
+    det.append(list);
+    if (f.worst) det.append(el('p', { className: 'fn-tip', textContent: FUN_TIP[f.worst.key] }));
+    else det.append(el('p', { className: 'fn-tip', textContent: okN ? '目前只有一段的資料夠，再累積一陣子才比得出哪一段掉最多。' : '每一段的資料都還不夠；存紀錄時照常按「誰接的」，滿了就會自己算出來。' }));
+    const notes = [
+      `算最近四週（${calMd(f.since)} 起）有按「誰接的」的通話`,
+      f.unknown ? `另有 ${f.unknown} 則沒按、沒算進來` : '',
+      f.otherMeet ? `另有 ${f.otherMeet} 場是財務或總機那通約到的` : '',
+      f.stages[3].n ? '約了又取消、沒再約的才算沒見到' : '',
+      f.moved ? `改期的 ${f.moved} 場不算掉` : '',
+    ].filter(Boolean).join('；');
+    det.append(el('p', { className: 'muted fn-note', textContent: `${notes}。` }));
+    return det;
+  }
   /** 接下來要去的拜訪（還沒去的），最多 n 場：[{ date, x }] */
   function upcomingVisits(n) {
     const today = todayISO(); const out = [];
@@ -2066,6 +2156,7 @@
     ]);
     bar.append(head, track, meta);
     if (hint) bar.append(el('div', { className: 'vg-hint', textContent: hint }));
+    try { const fb = funnelBox(); if (fb) { fb.open = funnelOpen; fb.ontoggle = () => { funnelOpen = fb.open; }; bar.append(fb); } } catch (e) { console.error('約訪漏斗', e); }   // 版本 698
     try { bar.append(islandMap(p)); } catch (e) { console.error('跳島地圖', e); }   // 版本 582
     if (visitGoalEditing) {
       const wk = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', maxLength: 3, value: String(p.goalWeek), className: 'cap-input num-input vg-in-week' });
@@ -6871,17 +6962,30 @@
       }
       rows.push(row);
     }
+    // 版本 698：剛約到拜訪 → 那天那一帶還沒約的有幾家，趁現在補滿同一趟（按了到行事曆那一列底下看名單與可以照念的話）
+    const readN = rows.length;
+    if (o.fill) {
+      try {
+        const fv = viewById(o.fill.id);
+        const n = fv ? fillTrip(o.fill.iso, fv).list.length : 0;
+        if (n) {
+          const go = el('button', { className: 'btn btn-tiny btn-primary read-fill-go', type: 'button', textContent: '看名單' });
+          go.onclick = () => openFill(o.fill.iso, o.fill.id);
+          rows.push(el('div', { className: 'read-row read-fill' }, [el('span', { className: 'read-what' }, [el('b', { textContent: '🧲 補滿這一趟 ' }), document.createTextNode(`${fillDayWord(o.fill.iso)}去${shortCo(fv.company)}，${fv.district || '那'}一帶還有 ${n} 家沒約，趁現在一起約`)]), go]));
+        }
+      } catch (e) { console.error('補滿這趟', e); }
+    }
     if (!rows.length) return;
     const close = el('button', { className: 'read-close', type: 'button', textContent: '✕', title: '關掉' });
     close.onclick = hideReadCard;
     const all = el('button', { className: 'read-all', type: 'button', textContent: '看最近自動讀到的 ›' });
     all.onclick = () => { hideReadCard(); openReads(); };
-    card.append(el('div', { className: 'read-head' }, [el('strong', { textContent: `📖 這則我讀到` }), el('span', { className: 'read-co', textContent: shortCo(r.company) }), close]), ...rows,
-      el('div', { className: 'read-foot' }, [el('span', { className: 'muted', textContent: '照字讀的，讀錯按「不對」' }), all]));
+    card.append(el('div', { className: 'read-head' }, [el('strong', { textContent: readN ? '📖 這則我讀到' : '🚗 約到了' }), el('span', { className: 'read-co', textContent: shortCo(r.company) }), close]), ...rows,
+      readN ? el('div', { className: 'read-foot' }, [el('span', { className: 'muted', textContent: '照字讀的，讀錯按「不對」' }), all]) : '');
     card.hidden = false;
     const stay = () => { clearTimeout(readCardTimer); card.removeEventListener('pointerdown', stay); };
     card.addEventListener('pointerdown', stay);
-    readCardTimer = setTimeout(hideReadCard, 15000);
+    readCardTimer = setTimeout(hideReadCard, rows.length > readN ? 30000 : 15000);
   }
   window.showReadCard = showReadCard;   // 測試用
   function openReads() {
@@ -9118,12 +9222,15 @@
         addrOf(x.v) ? navLink('', addrOf(x.v)) : '',
         logBtn(x.v),
         x.done ? '' : el('button', { className: 'btn btn-tiny', type: 'button', textContent: '🧳 小卡', title: '出門前十秒看完：誰接過、上次結果、講過什麼', onclick: () => openBrief(x.v, x) }),
+        iso >= todayISO() ? fillBtn(iso, x) : '',
         sameBldgBtn(x),
         errandBtn(x),
         el('button', { className: 'btn btn-tiny cal-move', type: 'button', textContent: '改期', title: '改哪天去、出發／抵達時間', onclick: () => scheduleVisit(iso, x) }),
         // 刪除：從行事曆拿掉這次拜訪（使用者：「幫我在行事曆上新增刪除的選項」）
         el('button', { className: 'btn btn-tiny cal-del', type: 'button', textContent: '刪除', title: '從行事曆拿掉這次拜訪（取消約到拜訪，紀錄留著）', onclick: () => cancelVisit(x) }),
       ]));
+      // 版本 698：這一列的「補滿這趟」開著（存完紀錄按「看名單」過來、或約到下一家重畫後）就照樣展開
+      if (fillOpen && fillOpen.iso === iso && fillOpen.id === x.v.id) { try { box.append(fillPanel(iso, x.v)); } catch (e) { console.error('補滿這趟', e); } }
     });
     // 順路上門（版本 513）：今天和之後有排拜訪的日子，列拜訪地點附近沒電話的剛買／剛租公司
     if (planned.length && iso >= todayISO()) box.append(walkInSection(planned));
@@ -9275,6 +9382,188 @@
     det.ontoggle = () => { if (det.open) drawRows(); if (det.open && box.checked && !leadsHost.childElementCount) drawLeads(); };
     return det;
   }
+
+  /*
+   * 補滿同一趟（版本 698；使用者 2026/12/27 看了顧問會議的建議：「1和3都先做其他等1/11」）。
+   * 約到一場拜訪的當下，就把那天那一帶還沒約的客戶列出來，每家附一句可以照念的話（「我那天下午剛好在附近，兩點或四點哪個方便」），
+   * 趁還在打電話把同一趟約成兩三場。以前的「附近可以順訪的」是出門後才看；這裡提前到約訪當下。
+   *   - 誰：名單上同一區（同一條路排最前）＋行政區中心 5 公里內的鄰區；有電話、不是禁止推廣／冷名單、沒有已經約好的拜訪、那天還沒排到的。
+   *         順序沿用附近順訪那一套（nearbyTier：有機會或談過 → 約過見面 → 打過 → 沒打過）。名單池同區有電話的按了才載（當補充）。
+   *   - 幾點：那天行事曆上已經排的行程各佔 1 小時（Travel.MEETING），前後加上兩地車程（Travel.estimate 照區估，跟行事曆同一套）與停車 10 分；
+   *         09:00～17:00 每半小時一格、避開 12:00～13:00、今天的話要一小時後；挑離這場最近的兩個空檔（至少隔一小時）。
+   *         這場沒填幾點就不報時間，只問上午或下午。
+   *   - 入口：存完紀錄（勾了約到拜訪）畫面下方那張卡多一列「看名單」；行事曆那天每一列的「🧲 補滿這趟」。
+   * 只是列出來給他打：不寫資料、不改狀態、不動下次聯絡日與每日新名單。
+   */
+  const FILL_FROM = 9 * 60; const FILL_TO = 17 * 60; const FILL_LUNCH = [12 * 60, 13 * 60];
+  const FILL_STEP = 30; const FILL_NEAR_KM = 5; const FILL_SHOW = 6;
+  let fillOpen = null;   // { iso, id }：行事曆上哪一列的「補滿這趟」開著（重畫後照樣開著）
+  const FILL_NUM = ['十二', '一', '兩', '三', '四', '五', '六', '七', '八', '九', '十', '十一'];
+  /** 分鐘數 → 念得出來的時間：「上午十點半」「下午兩點」；bare＝不帶上午／下午 */
+  function fillSay(min, bare) {
+    const h = Math.floor(min / 60); const half = min % 60 >= 30;
+    const part = h < 12 ? '上午' : h === 12 ? '中午' : '下午';
+    return `${bare ? '' : part}${FILL_NUM[h % 12]}點${half ? '半' : ''}`;
+  }
+  const fillDayWord = (iso) => (iso === todayISO() ? '今天' : iso === addDays(todayISO(), 1) ? '明天' : `${calMd(iso)}${window.Holidays ? `（${window.Holidays.weekLabel(iso)}）` : ''}`);
+  /** 那天已經排的行程（還沒去的、有時間的）：[{ id, start, end, xy }] */
+  function fillBusy(iso) {
+    const T = window.Travel;
+    return (calEvents().get(iso) || []).filter((x) => !x.done).map((x) => ({ id: x.v.id, start: T ? T.toMin(x.arrive || x.depart) : null, xy: districtXY(x.v) }))
+      .filter((b) => b.start != null).map((b) => ({ ...b, end: b.start + T.MEETING }));
+  }
+  /** 這家那天排得進去的時間（分鐘數，由早到晚） */
+  function fillSlots(iso, xy, busy) {
+    const T = window.Travel; if (!T) return [];
+    const out = [];
+    const d = new Date();
+    const floor = iso === todayISO() ? d.getHours() * 60 + d.getMinutes() + 60 : 0;
+    const drive = (a, b) => T.estimate(a, b) || 20;   // 看不出在哪一區的當 20 分
+    for (let s = FILL_FROM; s <= FILL_TO; s += FILL_STEP) {
+      if (s < floor || (s >= FILL_LUNCH[0] && s < FILL_LUNCH[1])) continue;
+      const ok = busy.every((b) => s + T.MEETING + drive(xy, b.xy) + T.BUFFER <= b.start || s >= b.end + drive(b.xy, xy) + T.BUFFER);
+      if (ok) out.push(s);
+    }
+    return out;
+  }
+  /** 挑兩個要報給對方的時間：離這場最近的先，兩個至少隔一小時；回 [早, 晚] */
+  function fillPick(slots, anchor) {
+    if (!slots.length) return [];
+    const mid = anchor != null ? anchor : 14 * 60;
+    const near = [...slots].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
+    const first = near[0];
+    const second = near.find((s) => Math.abs(s - first) >= 60);
+    return (second != null ? [first, second] : [first]).sort((a, b) => a - b);
+  }
+  /** 可以照念的那一句 */
+  function fillLine(iso, place, picks, anchor) {
+    const day = fillDayWord(iso);
+    if (anchor == null) return `我${day}剛好會到${place}附近，上午或下午哪個時間方便，我順道過去拜訪一下？`;
+    if (!picks.length) return '';
+    const part = (m) => (m < 12 * 60 ? '上午' : m < 13 * 60 ? '中午' : '下午');
+    const same = picks.length === 2 && part(picks[0]) === part(picks[1]);
+    const when = same ? `${part(picks[0])}` : '';
+    const say = picks.map((m) => fillSay(m, same)).join('或');
+    return `我${day}${when}剛好在${place}附近，${say}${picks.length === 2 ? '哪個方便' : '方便嗎'}，我順道過去拜訪一下？`;
+  }
+  /**
+   * 這一場（iso 那天去 v）可以一起約的：{ place, anchor, busy, list: [{ v, same, sameRoad, km, min, tier, picks, line }] }
+   */
+  function fillTrip(iso, v) {
+    const T = window.Travel;
+    const evs = (calEvents().get(iso) || []).filter((x) => !x.done);
+    const me = evs.find((x) => x.v.id === v.id) || null;
+    const anchor = me && T ? T.toMin(me.arrive || me.depart) : null;
+    const busy = fillBusy(iso);
+    const axy = districtXY(v);
+    const road = roadOf(visitAddr(v));
+    const today = todayISO();
+    const taken = new Set();   // 那天已經排到的（連同老闆的幾家）
+    evs.forEach((x) => { taken.add(x.v.id); groupMembers(x.v).forEach((m) => taken.add(m.id)); });
+    groupMembers(v).forEach((m) => taken.add(m.id)); taken.add(v.id);
+    const place = v.district || '那';
+    const list = allViews()
+      .filter((c) => !taken.has(c.id) && !offLimits(c) && !c.cold && c.phones.length && !(visitBooked(c) && c.nextDate >= today))
+      .map((c) => {
+        const same = !!v.district && c.district === v.district && (!v.city || !c.city || c.city === v.city);
+        const xy = same ? axy : districtXY(c);
+        const km = same ? 0 : (axy && xy ? kmBetween(axy, xy) : Infinity);
+        return { v: c, same, km, xy, tier: nearbyTier(c), sameRoad: same && !!road && roadOf(visitAddr(c)) === road };
+      })
+      .filter((x) => x.tier >= 0 && (x.same || x.km <= FILL_NEAR_KM))
+      .sort((a, b) => Number(b.sameRoad) - Number(a.sameRoad) || Number(b.same) - Number(a.same) || a.km - b.km || a.tier - b.tier
+        || (b.v.lastDate || '').localeCompare(a.v.lastDate || '') || a.v.company.localeCompare(b.v.company, 'zh-Hant'));
+    list.forEach((x) => {
+      x.min = T ? (T.estimate(axy, x.xy) || 0) : 0;
+      x.picks = anchor != null ? fillPick(fillSlots(iso, x.xy, busy), anchor) : [];
+      x.line = fillLine(iso, place, x.picks, anchor);
+    });
+    return { place, anchor, busy, list };
+  }
+  window.fillTripOf = (iso, id) => { const v = allViews().find((r) => r.id === id); if (!v) return null; const f = fillTrip(iso, v); return { place: f.place, anchor: f.anchor, list: f.list.map((x) => ({ company: x.v.company, same: x.same, sameRoad: x.sameRoad, picks: x.picks.map((m) => window.Travel.toHm(m)), line: x.line })) }; };   // 測試用
+  function openFill(iso, id) {
+    fillOpen = { iso, id };
+    hideReadCard();
+    openCalendar(iso);
+    requestAnimationFrame(() => { const p = $('.fill-panel'); if (p) p.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+  }
+  /** 行事曆那一列底下展開的「補滿這趟」 */
+  function fillPanel(iso, v) {
+    const T = window.Travel;
+    const f = fillTrip(iso, v);
+    const host = el('div', { className: 'bldg-panel fill-panel' });
+    const sameN = f.list.filter((x) => x.same).length;
+    host.append(el('div', { className: 'cal-cap', textContent: `🧲 補滿這一趟：${fillDayWord(iso)}${f.anchor != null ? ` ${T.toHm(f.anchor)}` : ''} 去${shortCo(v.company)}，${f.place}一帶還沒約的 ${f.list.length} 家${f.list.length - sameN ? `（同區 ${sameN}、鄰區 ${f.list.length - sameN}）` : ''}` }));
+    host.append(el('p', { className: 'muted walkin-tip', textContent: f.anchor != null
+      ? '趁現在一起約。每家底下那句可以照念；時間照那天行事曆的空檔算（一場抓 1 小時＋車程照區估＋停車 10 分），約到了記在那家，這裡的時間會跟著重排。'
+      : '趁現在一起約。這場還沒填幾點，所以只問上午或下午；按這一列的「改期」填了抵達時間，就會算出可以報的時間。' }));
+    const rowOf = (x) => {
+      const open = (log) => openDetail(x.v.id, { log, fill: { iso, id: v.id, company: v.company, line: x.line, picks: x.picks } });
+      const row = el('div', { className: 'nearby-row fill-row' }, [
+        el('button', { className: 'link-btn nearby-name', type: 'button', textContent: x.v.company, onclick: () => open(false) }),
+        x.sameRoad ? el('span', { className: 'badge badge-up', textContent: '同一條路' }) : '',
+        !x.same ? el('span', { className: 'badge badge-ind', textContent: `${x.v.district || '鄰區'}・車程約 ${x.min || 20} 分` }) : '',
+        NEARBY_TIER[x.tier] ? el('span', { className: 'badge badge-ind', textContent: NEARBY_TIER[x.tier] }) : '',
+        x.v.chance === 'yes' ? el('span', { className: 'badge badge-chance-yes', textContent: '有機會' }) : '',
+        ...telLinks(x.v, 1),
+        el('button', { className: 'btn btn-tiny', type: 'button', textContent: '記錄', title: '打開這家記這通電話；約到了可以一鍵帶入這一天', onclick: () => open(true) }),
+        el('p', { className: `fill-line${x.line ? '' : ' is-full'}`, textContent: x.line ? `💬「${x.line}」` : '這天的空檔排不進這家了（行程太滿或太晚）' }),
+      ]);
+      return row;
+    };
+    let shown = 0;
+    const more = el('button', { className: 'btn walkin-more', type: 'button' });
+    const draw = (n) => {
+      f.list.slice(shown, shown + n).forEach((x) => more.before(rowOf(x)));
+      shown = Math.min(f.list.length, shown + n);
+      more.hidden = shown >= f.list.length;
+      more.textContent = `看更多（還有 ${f.list.length - shown} 家）`;
+    };
+    more.onclick = () => draw(10);
+    host.append(more);
+    if (f.list.length) draw(FILL_SHOW); else { more.hidden = true; host.append(el('p', { className: 'muted', textContent: `名單上沒有其他在${f.place}一帶、有電話又還沒約的客戶。` })); }
+    // 名單池同區有電話的：按了才載（跟「附近可以順訪的」同一份來源）
+    if (v.district) {
+      const pool = el('div', { className: 'nearby-leads' });
+      const btn = el('button', { className: 'btn btn-tiny fill-pool', type: 'button', textContent: `＋ 名單池裡${v.district}有電話的也列` });
+      btn.onclick = async () => {
+        btn.disabled = true; btn.textContent = '載名單池中…';
+        const got = [];
+        for (const mod of [window.Trade, window.Biz]) { if (mod && mod.nearby) { try { got.push(...await mod.nearby(v.district, 20)); } catch (err) { console.error('補滿這趟：名單池載不到', err); } } }
+        const road = roadOf(visitAddr(v));
+        const list = got.filter((c) => c.tel).map((c) => ({ c, sameRoad: !!road && roadOf(c.address) === road })).sort((a, b) => Number(b.sameRoad) - Number(a.sameRoad) || a.c.name.localeCompare(b.c.name, 'zh-Hant'));
+        btn.remove();
+        if (!list.length) { pool.append(el('p', { className: 'muted', textContent: `名單池裡沒有在${v.district}、有電話又還不在名單上的。` })); return; }
+        const picks = f.anchor != null ? fillPick(fillSlots(iso, districtXY(v), f.busy), f.anchor) : [];
+        const line = fillLine(iso, f.place, picks, f.anchor);
+        pool.append(el('div', { className: 'cal-cap', textContent: `名單池（${v.district}，${list.length} 家，還沒打過的陌生公司）` }));
+        list.forEach(({ c, sameRoad }) => pool.append(el('div', { className: 'nearby-row fill-row' }, [
+          el('span', { className: 'badge badge-ind', textContent: c.kind }),
+          el('button', { className: 'link-btn walkin-name', type: 'button', textContent: `${c.name} ▸`, 'aria-expanded': 'false', title: '看這家的資料（負責人、資本額、成立幾年…）', onclick: (e) => toggleWalkInInfo(e.currentTarget, c) }),
+          sameRoad ? el('span', { className: 'badge badge-up', textContent: '同一條路' }) : '',
+          el('span', { className: 'tel-group' }, [el('a', { className: 'tel', href: `tel:${String(c.tel).replace(/[^\d+#]/g, '')}`, textContent: `📞 ${c.tel}` })]),
+          el('button', { className: 'btn btn-tiny', type: 'button', textContent: '加入名單', onclick: async (e) => { e.target.disabled = true; try { await c.add(); } finally { e.target.textContent = '已加入'; } } }),
+          el('div', { className: 'walkin-info', hidden: true }),
+          line ? el('p', { className: 'fill-line', textContent: `💬「${line}」` }) : '',
+        ])));
+      };
+      host.append(btn, pool);
+    }
+    return host;
+  }
+  /** 行事曆每一列的「🧲 補滿這趟」：點了在那一列底下展開，再點收起來 */
+  const fillBtn = (iso, x) => {
+    const on = !!fillOpen && fillOpen.iso === iso && fillOpen.id === x.v.id;
+    return el('button', { className: 'btn btn-tiny fill-btn', type: 'button', textContent: '🧲 補滿這趟', 'aria-expanded': String(on), title: '這天這一帶還沒約的客戶，每家附一句可以照念的話和排得進去的時間', onclick: (e) => {
+      const btn = e.currentTarget; const row = btn.closest('.cal-row');
+      const open = row.nextElementSibling && row.nextElementSibling.classList.contains('fill-panel') ? row.nextElementSibling : null;
+      if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); fillOpen = null; return; }
+      document.querySelectorAll('.fill-panel').forEach((p) => p.remove());
+      document.querySelectorAll('.fill-btn').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+      fillOpen = { iso, id: x.v.id };
+      row.after(fillPanel(iso, x.v)); btn.setAttribute('aria-expanded', 'true');
+    } });
+  };
 
   /*
    * 詳細頁第一眼（版本 447）：這家做什麼、多大、為什麼被挑進來。
@@ -9644,6 +9933,16 @@
     if (nearbyTop()) {
       const b = nearbyTop();
       body.append(el('button', { className: 'btn btn-tiny detail-back', type: 'button', textContent: `← 回到「${b.name}」附近可以順訪的名單`, onclick: () => openDetail(b.id) }));
+    }
+    // 版本 698：從行事曆「補滿這趟」點進來的：最上面一顆回去的、那句可以照念的話；約到了一鍵帶入那一天（按鈕在記錄欄建好後接上）
+    let fillBar = null;
+    if (opts && opts.fill) {
+      const f = opts.fill;
+      fillBar = el('div', { className: 'fill-bar' }, [
+        el('button', { className: 'btn btn-tiny detail-back', type: 'button', textContent: `← 回到 ${fillDayWord(f.iso)}「${shortCo(f.company)}」那一趟的名單`, onclick: () => openFill(f.iso, f.id) }),
+        f.line ? el('p', { className: 'fill-line', textContent: `💬「${f.line}」` }) : '',
+      ]);
+      body.append(fillBar);
     }
     // 沒電話、有統編：打開詳細頁就從公開資料補（版本 409；補到會重畫，publicPhones 自己 reload＋render）
     // 版本 414：只對已載好的名單（標案一開網站就載；其他頁打開過才有），不在這裡下載幾十 MB 的清冊——
@@ -10858,7 +11157,9 @@
       else openNextDue(spot, r.id);
       scheduleSync();
       // 版本 693：這則我讀到——存完馬上列出照字讀到的東西，讀錯當場按「不對」或改日期
-      try { if (!noteOnly && text) showReadCard(r.id, { text, date: today, hint, hinted, hintWhy, due: hinted ? picked : '' }); } catch (e) { console.error('這則我讀到', e); }
+      // 版本 698：這通約到拜訪（不是庶務、留名片）→ 同一張卡多一列「補滿這一趟」
+      const fillFor = meet.checked && picked && picked >= today ? { iso: picked, id: logTarget } : null;
+      try { if ((!noteOnly && text) || fillFor) showReadCard(r.id, { text: noteOnly ? '' : text, date: today, hint: noteOnly ? null : hint, hinted, hintWhy, due: hinted ? picked : '', fill: fillFor }); } catch (e) { console.error('這則我讀到', e); }
     };
     /*
      * 用講的記（版本 608；使用者 12/22「拜訪後講話就記好」→「其他做」）：🎤 按了開始聽、再按停，講的話接在訪談內容後面；
@@ -10975,6 +11276,22 @@
     section.append(form);
     logSlot.replaceWith(section);
     const logSec = section; const logMemo = memo;
+    if (fillBar) {
+      const f = opts.fill;
+      const T = window.Travel;
+      const take = (hm) => {
+        if (!meet.checked) meet.click();
+        nextInput.value = f.iso; nextInput.dispatchEvent(new Event('change'));
+        if (hm) { arriveInput.value = hm; arriveInput.dispatchEvent(new Event('input')); arriveInput.dispatchEvent(new Event('change')); }
+        logSec.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        toast(`帶好了：${fillDayWord(f.iso)}${hm ? ` ${hm}` : ''} 約到拜訪，寫一句再按儲存`);
+      };
+      const picks = (f.picks || []).map((m) => T.toHm(m));
+      fillBar.append(el('div', { className: 'card-actions fill-take' }, [
+        el('span', { className: 'muted', textContent: '約到了就按：' }),
+        ...(picks.length ? picks : ['']).map((hm) => el('button', { className: 'btn btn-tiny btn-primary', type: 'button', textContent: `帶入 ${calMd(f.iso)}${hm ? ` ${hm}` : ''}`, title: '勾好約到拜訪、填好日期與抵達時間（出發時間照車程自動帶），再按儲存', onclick: () => take(hm) })),
+      ]));
+    }
 
     // 回撥提醒放在記通話的下面、往來情形的上面：掛了電話先記錄、再設提醒
     body.append(reminderSection(r));
