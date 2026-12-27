@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261227-691';
+  const APP_VERSION = '20261227-692';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -2720,6 +2720,8 @@
     out.pickWhy = (mine && mine.pickWhy && mine.pickWhy.line) ? mine.pickWhy : null;
     // 營業額（萬，版本 479）：電話上問到的，詳細頁「往來情形」自己填；摘要檔拿來比對哪些公開線索最準
     out.revenueWan = Number(mine && mine.revenueWan) || 0;
+    // 紀錄讀到的營業額不對、被他清掉的那個數字（仟元，版本 692）：同一個數字不再自動帶；紀錄之後寫了別的數字才會再帶
+    out.revenueSkip = Number(mine && mine.revenueSkip) || 0;
     /*
      * 怎麼來的、誰介紹的、長期追蹤（版本 496；使用者 12/06 看了今年成交多半是轉介紹、追很久等到時機的：「做看看」）。
      * channel：詳細頁自己選的來源；沒選的話，有介紹人算轉介紹、系統挑的名單算系統名單，其他留空（見 channelOf）。
@@ -3380,10 +3382,32 @@
     return sheetCache.by.get(r.id);
   };
   const creditLinkOf = (r) => { const x = creditSheetOf(r); return x && x.url ? x : null; };
+  /*
+   * 營業額自動帶（版本 692；使用者 2026/12/27 貼空著的營業額那一格：「營業額請幫我跟據我的紀錄去自動填入」「並且保留修正權」）。
+   * 不另外存一份：自己填的（revenueWan）永遠優先 → 送件表文件算的 → 紀錄裡寫的（Fit 讀到的 rev，最新那一則）。
+   * 所以以前的紀錄馬上都帶得出來、之後紀錄寫了新數字會跟著換，而他自己打過的數字不會被蓋掉。
+   * 紀錄讀錯的：在那一格清掉＝記下那個數字（revenueSkip），同一個數字不再帶，「能不能做」也不拿它算。
+   */
+  const fitNotesFor = (r) => {
+    const n = fitNotesOf(r.id);
+    if (n && n.rev && r.revenueSkip && n.rev.value === r.revenueSkip) { const o = { ...n }; delete o.rev; return o; }
+    return n;
+  };
+  /** @returns { k 仟元, src: 'own'｜'sheet'｜'note'｜'', date 紀錄日期, mul 月換年乘了幾 } */
+  const revenueOf = (r) => {
+    if (!r) return { k: 0, src: '' };
+    const own = Math.round((Number(r.revenueWan) || 0) * 10);
+    if (own > 0) return { k: own, src: 'own' };
+    const sh = (creditSheetOf(r) || {}).rev || 0;
+    if (sh > 0) return { k: sh, src: 'sheet' };
+    const n = window.Fit && window.Fit.ready() ? fitNotesFor(r) : null;
+    if (n && n.rev && n.rev.value > 0) return { k: n.rev.value, src: 'note', date: n.rev.date || '', mul: n.rev.mul || 0 };
+    return { k: 0, src: '' };
+  };
   const fitOf = (r) => {
     if (!window.Fit || !window.Fit.ready() || !r) return null;
     return window.Fit.of({
-      notes: fitNotesOf(r.id),
+      notes: fitNotesFor(r),
       capital: Number(String(r.capital || '').replace(/[^\d.]/g, '')) || 0,
       revenue: Math.round((Number(r.revenueWan) || 0) * 10) || ((creditSheetOf(r) || {}).rev || 0),   // 自己填的優先；沒填就用送件表帶回來的（文件算的，版本 682）；都沒有 Fit 才用紀錄寫的
       dealing: r.dealingKind === 'active',
@@ -10654,17 +10678,34 @@
         // 版本 530（使用者 12/08「系統內的單位都換成仟元」）：畫面上打、看都是仟元，存的照舊是萬（revenueWan），舊資料不用轉、不會差一千倍。
         const fmtK = (k) => Number(k).toLocaleString('en-US', { maximumFractionDigits: 0 });
         // 版本 540（使用者 12/09「營業額在輸入時請給我仟位元的標註符號」）：打的時候就加千分位（50,000），讀值用 MoneyInput.num 拿掉逗號。
-        const rev = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input revenue-wan', placeholder: '仟元', value: r.revenueWan ? MoneyInput.fmt(Math.round(r.revenueWan * 10)) : '', style: 'width:8em' });
+        // 版本 692（使用者 12/27「營業額請幫我跟據我的紀錄去自動填入」「並且保留修正權」）：自己沒填時，這一格帶紀錄裡寫的（或送件表文件算的），旁邊寫是哪來的；直接改就以他改的為準，清掉＝這個數字不對、不要再帶。
+        let auto = revenueOf(r);   // 現在這一格顯示的是誰的數字
+        const rev = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input revenue-wan', placeholder: '仟元', value: auto.k ? MoneyInput.fmt(auto.k) : '', style: 'width:8em' });
         const revHint = el('span', { className: 'muted revenue-hint' });
-        const syncHint = () => { const k = MoneyInput.num(rev); revHint.textContent = k ? `仟元，可給額度約 ${fmtK(k / 10)} 仟${k < 80000 ? '（小於目標）' : k > 300000 ? '（大於目標）' : '（在目標內）'}` : '仟元（電話上問到就記）'; };
+        const fromOf = (a) => (a.src === 'note' ? `${a.date ? `${Number(a.date.slice(5, 7))}/${Number(a.date.slice(8, 10))} ` : ''}紀錄寫的${a.mul ? `月營收 × ${a.mul}` : ''}，不對可以直接改` : a.src === 'sheet' ? '送件表文件算的，不對可以直接改' : '');
+        const syncHint = () => {
+          const k = MoneyInput.num(rev);
+          const from = auto.src && auto.src !== 'own' && k === auto.k ? fromOf(auto) : '';
+          rev.classList.toggle('is-auto', !!from);
+          revHint.textContent = k ? `仟元，可給額度約 ${fmtK(k / 10)} 仟${k < 80000 ? '（小於目標）' : k > 300000 ? '（大於目標）' : '（在目標內）'}${from ? `｜${from}` : ''}` : '仟元（電話上問到就記）';
+        };
         syncHint();
         rev.oninput = syncHint;
         rev.onchange = async () => {
           const k = MoneyInput.num(rev);
           const w = k / 10;   // 存成萬
-          if (w === (r.revenueWan || 0)) return;
-          try { await saveState(r.id, { revenueWan: w || 0 }); } catch (err) { console.error('營業額存不進去', err); toast(`營業額存不進去：${err && err.message ? err.message : err}`); return; }
-          r.revenueWan = w; toast(k ? `已記營業額 ${fmtK(k)} 仟` : '已清掉營業額'); scheduleSync();
+          const own = auto.src === 'own' || !auto.src;
+          if (own ? w === (r.revenueWan || 0) : k === auto.k) return;   // 沒改：自動帶的數字不存成「自己填的」，紀錄之後寫了新數字才跟得上
+          // 自動帶的被清掉＝紀錄讀錯了，記下這個數字不再帶（送件表的清不掉，那是文件算的，改數字就好）
+          const patch = !own && !k ? (auto.src === 'note' ? { revenueSkip: auto.k } : null) : { revenueWan: w || 0 };
+          if (!patch) { rev.value = MoneyInput.fmt(auto.k); syncHint(); toast('這是送件表文件算的；不對的話直接打你要的數字'); return; }
+          try { await saveState(r.id, patch); } catch (err) { console.error('營業額存不進去', err); toast(`營業額存不進去：${err && err.message ? err.message : err}`); return; }
+          Object.assign(r, patch);
+          const was = auto; auto = revenueOf(r);
+          if (k) toast(`已記營業額 ${fmtK(k)} 仟${was.src === 'note' || was.src === 'sheet' ? '，以你改的為準' : ''}`);
+          else if (auto.k) { rev.value = MoneyInput.fmt(auto.k); toast(`已清掉你填的，改回${auto.src === 'note' ? '紀錄寫的' : '送件表的'} ${fmtK(auto.k)} 仟`); }
+          else toast(was.src === 'note' ? '已清掉，這個數字不會再自動帶' : '已清掉營業額');
+          syncHint(); scheduleSync();
         };
         sec.append(el('p', { className: 'row deal-won-row' }, [el('span', { className: 'muted', textContent: '成交日' }), won,
           el('span', { className: 'muted', textContent: '（填了，3 個月後提醒回訪、請他介紹）' })]),
@@ -13170,7 +13211,7 @@ export default {
     pubEventsOf(tax).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 8).forEach((e) => pub.push(`${String(e.date).replace(/-/g, '/')} ${e.label}`));
     if (regClosed(r)) pub.push(`商工登記的登記現況：${r.regStatus}`);
     const fit = fitOf(r);
-    const notes = window.Fit && window.Fit.ready() ? fitNotesOf(r.id) : null;
+    const notes = window.Fit && window.Fit.ready() ? fitNotesFor(r) : null;
     const have = new Set(((fit && fit.read) || []).map((x) => x[0]));
     const missing = window.Fit && window.Fit.slotCaps ? window.Fit.slotCaps().filter((c) => !have.has(c)) : [];
     const revOwn = Math.round((Number(r.revenueWan) || 0) * 10);
@@ -13765,7 +13806,7 @@ export default {
      */
     const deals = { n: 0, byOrigin: {}, byChannel: {}, bySignal: {}, byPublic: {}, noPublic: 0, byMonth: {}, revenue: { n: 0, inRange: 0, below: 0, above: 0, wonInRange: 0 } };
     views.forEach((v) => {
-      const wan = Number(v.revenueWan) || 0;
+      const wan = revenueOf(v).k / 10;   // 版本 692：沒自己填的用紀錄／送件表帶的
       if (wan > 0) {
         deals.revenue.n += 1;
         if (wan < 8000) deals.revenue.below += 1; else if (wan > 30000) deals.revenue.above += 1; else { deals.revenue.inRange += 1; if (v.dealWon) deals.revenue.wonInRange += 1; }

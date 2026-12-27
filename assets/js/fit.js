@@ -20,6 +20,7 @@
  *     rules: [ 跟上面 rules 同一個樣子 ] }
  * 怎麼讀：紀錄從新到舊、一句一句看（逗號、句號、換行切開），同一個 key 取最新那一則第一句對得上的；對不上就沒有，不猜。
  *   amount＝那一句裡關鍵字旁邊的金額（萬、千萬、億、E 都換成仟元；外幣不算）；text＝把那一整句照原文引用（版本 686：括號裡的逗號不切、太長在頓號邊收尾加「…」、括號補成對，顯示時加「」）；flag＝只記有這回事。
+ *   amount 的格子可以給 mul（版本 692）：讀到的金額乘上它，例如「月營收」那一格給 12 換成一年；「2000-3000萬」這種範圍取中間。
  *   key 叫 rev 的是紀錄寫的營業額：自己沒填營業額時拿它來算額度。key 叫 ask 的是客戶開口要的金額。
  * 條件多三種：note／noteNot（紀錄有／沒有讀到這個 key，可以給陣列）、askOver（true＝開口的金額超過營業額 × ratio；false＝沒超過；兩個數字缺一個就都不成立）。
  * 字裡多 {ask}（開口的金額）、{revsrc}（營業額是紀錄寫的就是「（紀錄寫的）」）、{note:key}（那一句）。結果多 read: [[cap, 字, 紀錄日期]]。
@@ -51,7 +52,19 @@
       const tail = /^(\d)(?![\d.,]|\s*[萬億仟千EeKk%％期年月日間家台個筆件])/.exec(t.slice(m.index + m[0].length));
       if (tail && CN[raw] == null && !/\./.test(raw)) { n += Number(tail[1]) / 10; AMOUNT_RE.lastIndex += 1; }
       const v = Math.round(n * UNIT[m[2]]);
-      if (Number.isFinite(v) && v > 0) out.push({ v, at, end: m.index + m[0].length });
+      if (!(Number.isFinite(v) && v > 0)) continue;
+      const end = AMOUNT_RE.lastIndex > m.index + m[0].length ? AMOUNT_RE.lastIndex : m.index + m[0].length;
+      /*
+       * 範圍取中間（版本 692；使用者 2026/12/27 問「2000-3000萬呢」）：「2000-3000萬」「0.2-0.3E」前面那個數字沒寫單位，跟後面同一個單位；
+       * 「2000萬~3000萬」兩個都有單位。前面要比後面小才算範圍（「10-3000萬」這種不是）。
+       */
+      const prev = out[out.length - 1];
+      const between = prev ? t.slice(prev.end, at) : '';
+      if (prev && !prev.range && /^\s*[-~～—–到至]\s*$/.test(between) && prev.v < v) { prev.v = Math.round((prev.v + v) / 2); prev.end = end; prev.range = true; continue; }
+      const lo = /(?:^|[^\d.,\/])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*[-~～—–到至]\s*$/.exec(t.slice(0, at));
+      const loN = lo ? Number(lo[1].replace(/,/g, '')) : 0;
+      if (lo && CN[raw] == null && !li && loN > 0 && loN < n) { out.push({ v: Math.round((loN * UNIT[m[2]] + v) / 2), at: at - lo[0].length + (/^\d/.test(lo[0]) ? 0 : 1), end, range: true }); continue; }
+      out.push({ v, at, end });
     }
     return out;
   }
@@ -101,7 +114,7 @@
       if (d < 0 || d > slot.gap) return;
       if (!best || d < best.d) best = { d, v: a.v };
     });
-    return best ? { value: best.v, text: tidy(say || clause, slot.max) } : null;
+    return best ? { value: Math.round(best.v * (slot.mul || 1)), text: tidy(say || clause, slot.max), ...(slot.mul ? { mul: slot.mul } : {}) } : null;
   }
   /**
    * @param cfg parse() 的結果
@@ -167,7 +180,7 @@
       const re = reOf(x.re); const key = cut(x.key, 20);
       if (!re || !key) return null;
       if (x.not && !reOf(x.not)) return null;
-      return { key, cap: cut(x.cap, 12), kind: x.kind === 'amount' || x.kind === 'flag' ? x.kind : 'text', re, not: x.not ? reOf(x.not) : null, side: x.side === 'any' ? 'any' : 'after', gap: Math.min(num(x.gap) || 12, 40), max: Math.min(num(x.max) || 44, 80) };
+      return { key, cap: cut(x.cap, 12), kind: x.kind === 'amount' || x.kind === 'flag' ? x.kind : 'text', re, not: x.not ? reOf(x.not) : null, side: x.side === 'any' ? 'any' : 'after', gap: Math.min(num(x.gap) || 12, 40), max: Math.min(num(x.max) || 44, 80), mul: Math.min(num(x.mul), 100) };
     }).filter(Boolean);
     return {
       ratio: num(j.ratio), creditCap: num(j.creditCap), heads, foot: cut(j.foot, 80),
