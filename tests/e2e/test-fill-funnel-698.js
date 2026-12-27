@@ -1,4 +1,4 @@
-// 版本 697：補滿同一趟（約到一場，列那天那一帶還沒約的＋可以照念的話與排得進去的時間）、約訪漏斗自動診斷（資料不足不給比例）
+// 版本 698：補滿同一趟（約到一場，列那天那一帶還沒約的＋可以照念的話與排得進去的時間）、約訪漏斗自動診斷（資料不足不給比例）
 const { chromium } = require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};

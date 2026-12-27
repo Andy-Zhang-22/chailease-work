@@ -2444,7 +2444,7 @@ a.credit-link { text-decoration: none; display: inline-flex; align-items: center
 .remind-meta.is-say { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--ink, inherit); }
 .read-when .read-what { flex-basis: 100%; }
 
-/* 補滿同一趟（版本 697）：行事曆那一列底下的名單，每家一句可以照念的話 */
+/* 補滿同一趟（版本 698）：行事曆那一列底下的名單，每家一句可以照念的話 */
 .fill-row { align-items: center; }
 .fill-line { flex: 1 1 100%; margin: 2px 0 0; padding: 6px 10px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 0 6px 6px 0; font-size: 14px; line-height: 1.55; color: var(--ink, inherit); overflow-wrap: anywhere; }
 .fill-line.is-full { border-left-color: var(--border); background: none; color: var(--muted); padding-left: 8px; }
@@ -2454,7 +2454,7 @@ a.credit-link { text-decoration: none; display: inline-flex; align-items: center
 .fill-bar .detail-back { justify-self: start; }
 .fill-take { align-items: center; gap: 6px 8px; }
 .read-fill .read-what { flex-basis: 12em; }
-/* 約訪漏斗（版本 697）：本週拜訪那張卡裡收成一行，點了才展開 */
+/* 約訪漏斗（版本 698）：本週拜訪那張卡裡收成一行，點了才展開 */
 .vg-funnel { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 13.5px; }
 .vg-funnel > summary { cursor: pointer; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
 .fn-list { display: grid; gap: 6px; margin: 8px 0 4px; }

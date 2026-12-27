@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261227-697';
+  const APP_VERSION = '20261227-698';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1730,7 +1730,7 @@
     return g;
   }
   /*
-   * 約訪漏斗自動診斷（版本 697；使用者 2026/12/27：「1和3都先做其他等1/11」）。
+   * 約訪漏斗自動診斷（版本 698；使用者 2026/12/27：「1和3都先做其他等1/11」）。
    * 用存紀錄時按的「誰接的」和勾的「約到拜訪」，算最近四週每一段過了幾成、掉了多少，指出掉最多的那一段：
    *   撥出 → 有人接 → 老闆接 → 答應見面（老闆接的那通勾了約到拜訪）→ 真的見到（約的那天已過；照算拜訪場數的同一套 visitTally，
    *   取消沒再約的算掉、改約別天的不算掉——只看他在系統上排的，不看紀錄文字）。
@@ -2156,7 +2156,7 @@
     ]);
     bar.append(head, track, meta);
     if (hint) bar.append(el('div', { className: 'vg-hint', textContent: hint }));
-    try { const fb = funnelBox(); if (fb) { fb.open = funnelOpen; fb.ontoggle = () => { funnelOpen = fb.open; }; bar.append(fb); } } catch (e) { console.error('約訪漏斗', e); }   // 版本 697
+    try { const fb = funnelBox(); if (fb) { fb.open = funnelOpen; fb.ontoggle = () => { funnelOpen = fb.open; }; bar.append(fb); } } catch (e) { console.error('約訪漏斗', e); }   // 版本 698
     try { bar.append(islandMap(p)); } catch (e) { console.error('跳島地圖', e); }   // 版本 582
     if (visitGoalEditing) {
       const wk = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', maxLength: 3, value: String(p.goalWeek), className: 'cap-input num-input vg-in-week' });
@@ -6962,7 +6962,7 @@
       }
       rows.push(row);
     }
-    // 版本 697：剛約到拜訪 → 那天那一帶還沒約的有幾家，趁現在補滿同一趟（按了到行事曆那一列底下看名單與可以照念的話）
+    // 版本 698：剛約到拜訪 → 那天那一帶還沒約的有幾家，趁現在補滿同一趟（按了到行事曆那一列底下看名單與可以照念的話）
     const readN = rows.length;
     if (o.fill) {
       try {
@@ -9229,7 +9229,7 @@
         // 刪除：從行事曆拿掉這次拜訪（使用者：「幫我在行事曆上新增刪除的選項」）
         el('button', { className: 'btn btn-tiny cal-del', type: 'button', textContent: '刪除', title: '從行事曆拿掉這次拜訪（取消約到拜訪，紀錄留著）', onclick: () => cancelVisit(x) }),
       ]));
-      // 版本 697：這一列的「補滿這趟」開著（存完紀錄按「看名單」過來、或約到下一家重畫後）就照樣展開
+      // 版本 698：這一列的「補滿這趟」開著（存完紀錄按「看名單」過來、或約到下一家重畫後）就照樣展開
       if (fillOpen && fillOpen.iso === iso && fillOpen.id === x.v.id) { try { box.append(fillPanel(iso, x.v)); } catch (e) { console.error('補滿這趟', e); } }
     });
     // 順路上門（版本 513）：今天和之後有排拜訪的日子，列拜訪地點附近沒電話的剛買／剛租公司
@@ -9384,7 +9384,7 @@
   }
 
   /*
-   * 補滿同一趟（版本 697；使用者 2026/12/27 看了顧問會議的建議：「1和3都先做其他等1/11」）。
+   * 補滿同一趟（版本 698；使用者 2026/12/27 看了顧問會議的建議：「1和3都先做其他等1/11」）。
    * 約到一場拜訪的當下，就把那天那一帶還沒約的客戶列出來，每家附一句可以照念的話（「我那天下午剛好在附近，兩點或四點哪個方便」），
    * 趁還在打電話把同一趟約成兩三場。以前的「附近可以順訪的」是出門後才看；這裡提前到約訪當下。
    *   - 誰：名單上同一區（同一條路排最前）＋行政區中心 5 公里內的鄰區；有電話、不是禁止推廣／冷名單、沒有已經約好的拜訪、那天還沒排到的。
@@ -9934,7 +9934,7 @@
       const b = nearbyTop();
       body.append(el('button', { className: 'btn btn-tiny detail-back', type: 'button', textContent: `← 回到「${b.name}」附近可以順訪的名單`, onclick: () => openDetail(b.id) }));
     }
-    // 版本 697：從行事曆「補滿這趟」點進來的：最上面一顆回去的、那句可以照念的話；約到了一鍵帶入那一天（按鈕在記錄欄建好後接上）
+    // 版本 698：從行事曆「補滿這趟」點進來的：最上面一顆回去的、那句可以照念的話；約到了一鍵帶入那一天（按鈕在記錄欄建好後接上）
     let fillBar = null;
     if (opts && opts.fill) {
       const f = opts.fill;
@@ -11153,7 +11153,7 @@
       else openNextDue(spot, r.id);
       scheduleSync();
       // 版本 693：這則我讀到——存完馬上列出照字讀到的東西，讀錯當場按「不對」或改日期
-      // 版本 697：這通約到拜訪（不是庶務、留名片）→ 同一張卡多一列「補滿這一趟」
+      // 版本 698：這通約到拜訪（不是庶務、留名片）→ 同一張卡多一列「補滿這一趟」
       const fillFor = meet.checked && picked && picked >= today ? { iso: picked, id: logTarget } : null;
       try { if ((!noteOnly && text) || fillFor) showReadCard(r.id, { text: noteOnly ? '' : text, date: today, hint: noteOnly ? null : hint, hinted, hintWhy, due: hinted ? picked : '', fill: fillFor }); } catch (e) { console.error('這則我讀到', e); }
     };
