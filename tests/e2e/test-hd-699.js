@@ -37,6 +37,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     const m = await info(pg);
     chk(!m.hd && /real\/pano\//.test(m.back) && /real\/pano\//.test(m.mid) && !/2x/.test(m.back + m.mid + m.hero + m.foot), `手機：照舊讀一倍的場景圖，不多下載 ${m.back.slice(-60)}`);
     chk(/real\/foot\//.test(m.foot), '手機：最下面的場景也是一倍的');
+    chk(await pg.evaluate(() => /gradient/.test(getComputedStyle(document.querySelector('#hudBar .hud-cell'), '::after').backgroundImage)), '手機：三格每格的壓暗照舊（版本 701 只改電腦）');
     chk(pg.errs.length === 0, `手機沒有錯誤 ${pg.errs.join('｜')}`);
     await ctx.close();
   }
@@ -53,6 +54,11 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     chk(hide.tight === 'none' && hide.wide !== 'none' && hide.noPic !== 'none', `大棕櫚擋得到照片看板時不出來，其他時候照舊 ${JSON.stringify(hide)}`);
     await pg.click('.tab[data-tab="cal"]'); await pg.waitForTimeout(900);
     chk(await pg.evaluate(() => /pano2x/.test(getComputedStyle(document.querySelector('#epHero')).backgroundImage)), '電腦：行事曆開頭的海報也讀兩倍的');
+    // 版本 701（使用者 2026/12/27「我想要電腦板上面三格的不要分的那麼明顯」）：電腦上每格不再各蓋一層漸層，整幅只留底下那道壓暗
+    await pg.click('.tab[data-tab="all"]'); await pg.waitForTimeout(600);
+    const seam = await pg.evaluate(() => { const cs = [...document.querySelectorAll('#hudBar .hud-cell')]; return { cell: cs.map((c) => getComputedStyle(c, '::after').backgroundImage), bar: getComputedStyle(document.querySelector('#hudBar'), '::after').backgroundImage.length > 40,
+      shadow: getComputedStyle(document.querySelector('#hudBar .hud-txt')).textShadow !== 'none', click: cs.length === 3 }; });
+    chk(seam.cell.every((b) => b === 'none') && seam.bar && seam.shadow && seam.click, `電腦：三格是一整幅連續的畫面（每格沒有自己的漸層、整幅的壓暗還在、字有陰影） ${JSON.stringify(seam.cell)}`);
     chk(pg.errs.length === 0, `電腦沒有錯誤 ${pg.errs.join('｜')}`);
     await ctx.close();
   }
