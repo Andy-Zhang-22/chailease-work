@@ -65,6 +65,6 @@
 
 /* ── 6 手機從左邊滑回來關詳細頁：跟著手指走 ── */
 .drawer-panel.is-swiping { transition: none !important; animation: none !important; }
-.drawer-panel.is-snapping { transition: transform .2s cubic-bezier(.22, .9, .3, 1); animation: none !important; }   /* 版本 703：時間由 polish.js 照剩下的距離與手速帶（inline transition-duration） */
+.drawer-panel.is-snapping { transition: transform .2s cubic-bezier(.22, .9, .3, 1); animation: none !important; }   /* 版本 704：時間由 polish.js 照剩下的距離與手速帶（inline transition-duration） */
 @media (max-width: 350px) { .logform .log-main > .log-checks { grid-template-columns: minmax(0, 1fr); } }   /* 最窄的手機一欄一個，字才不會疊到 */
 .drawer-panel.is-swiping, .drawer-panel.is-snapping { will-change: transform; }

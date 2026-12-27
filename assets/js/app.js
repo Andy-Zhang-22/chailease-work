@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261227-703';
+  const APP_VERSION = '20261227-704';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1988,6 +1988,14 @@
         try { golden = renderGolden(); } catch (e) { console.error('黃金時段', e); }   // 版本 582
         try { renderTicker({ p, items, calls: calls[today] || 0, nv, today, dayLabel, golden }); } catch (e) { console.error('跑馬燈', e); }   // 版本 610
         try { if (window.Street3D) window.Street3D.stats({ calls: calls[today] || 0 }); } catch (e) { console.error('3D 大道', e); }   // 版本 637：打一通亮一扇窗
+        // 版本 703：場景裡的細節跟著戰績——遠方城市亮的窗＝今天通數、海上停的帆船＝本週拜訪場數、城市跟這個月拜訪進度長高（月初留上個月的淡影）
+        try {
+          if (window.StreetFilm && window.StreetFilm.stats) {
+            const d0 = new Date(`${today.slice(0, 8)}01T00:00:00`); d0.setDate(0);
+            const lastYm = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}`;
+            window.StreetFilm.stats({ calls: calls[today] || 0, week: p.week, month: p.month, goalMonth: p.goalMonth, lastMonth: visitTally().filter((x) => (x.date || '').slice(0, 7) === lastYm).length });
+          }
+        } catch (e) { console.error('場景細節', e); }
         // 版本 645（使用者 2026/12/25「全部都換成3D規格」）：今天約到的客戶在大道旁各開一間小店（招牌是公司名）；本週拜訪達標或收工了整條街點燈；收工後鏡頭停在高處
         try {
           if (window.Street3D) {
@@ -7852,6 +7860,11 @@
     const row = el('div', { className: 'card-due' });
     if (r.nextDate) row.append(el('span', { className: `card-next${bucket === 'overdue' ? ' is-overdue' : ''}` }, [icon('cal'), document.createTextNode(`下次 ${dateLabel(r.nextDate)}${bucket === 'overdue' ? `（逾期 ${-dayDiff(r.nextDate)} 天）` : ''}`)]));
     else row.append(el('span', { className: 'card-next muted' }, [icon('cal'), document.createTextNode('未排定')]));
+    // 版本 703：下次聯絡日後面接一行小字「上次聯絡幾天前」（沒聯絡過的不寫；不加圖示、不佔新的一塊）
+    if (r.lastDate) {
+      const ago = -dayDiff(r.lastDate);
+      if (ago >= 0) row.firstChild.append(el('small', { className: 'card-ago', textContent: ago === 0 ? '今天聯絡過' : ago === 1 ? '昨天聯絡' : `${ago} 天前聯絡`, title: `上次聯絡 ${dateLabel(r.lastDate)}` }));
+    }
     if (r.phones.length) telLinks(r, 1).forEach((a) => row.append(a));
     node.append(row);
 
@@ -9667,6 +9680,15 @@
         : [el('small', { textContent: '上次講到' }), el('p', { className: 'is-none', textContent: '還沒講過，這是第一通' })]),
     ].filter(Boolean));
     const pic = posterPhoto(r.id); if (pic) box.style.setProperty('--dp-pic', `url("${pic}")`);
+    /*
+     * 版本 703：這張海報的底色跟著「跟這家多熟」變（使用者 2026/12/27「全都做」裡的最後一項）——講過話的紀錄越多，底色從清晨的冷色一路暖到金色；
+     * 成交過的是亮著燈的暖金色。只換底色（epic.css 16），不加圖、不加線、不動字；詳細頁面板本身的底不能放圖（版本 629），所以做在這張海報上。
+     * 熟悉度只看已經有的紀錄：同一組（同老闆）有寫內容、不是備註的通話幾則；不另外存欄位、不改任何狀態。
+     */
+    const talks = (state.logs || []).filter((l) => ids.has(l.recordId) && !isNoteLog(l) && String(l.text || '').trim()).length;
+    const known = r.dealWon ? 'won' : talks >= 6 ? '3' : talks >= 3 ? '2' : talks >= 1 ? '1' : '0';
+    box.dataset.known = known;
+    box.title = known === 'won' ? '成交過的客戶：燈常亮' : talks ? `講過 ${talks} 次：聯絡越多次，這張的底色越暖` : '還沒講過話：聯絡越多次，這張的底色越暖';
     return { el: box, why: !!why };
   }
   function detailBrief(r, opts) {

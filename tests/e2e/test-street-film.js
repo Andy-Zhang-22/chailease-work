@@ -20,13 +20,13 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     const mid = getComputedStyle(f.querySelector('.sf-mid'));
     return { tod: f.dataset.tod, back: bg('back'), mid: bg('mid'), near: bg('near'), hero: getComputedStyle(f.querySelector('.sf-hero')).backgroundImage, size: mid.backgroundSize, p: f.style.getPropertyValue('--p'), h: f.clientHeight, has3d: document.documentElement.classList.contains('has-3d'), canvas: !!document.querySelector('#hudBar canvas'), cellArt: getComputedStyle(document.querySelector('#hudBar .hud-art')).display };
   });
-  chk(a.tod === 'day' && /day-back\.webp/.test(a.back) && /day-mid/.test(a.mid) && /day-near/.test(a.near) && /day-hero/.test(a.hero), `白天的四層圖都掛上 ${a.back.slice(-40)}`);
+  chk(a.tod === 'day' && /day-(back|base)\.webp/.test(a.back) && /day-mid/.test(a.mid) && /day-near/.test(a.near) && /day-hero/.test(a.hero), `白天的四層圖都掛上 ${a.back.slice(-40)}`);
   const want = 2104 / 400 * a.h;
   chk(Math.abs(parseFloat(a.p) - want) < 1 && a.size.startsWith(a.p.trim()), `中景一段的寬度跟著高度（${a.p}，高 ${a.h}）`);
   chk(a.has3d && !a.canvas && a.cellArt === 'none', '平常不開即時 3D 畫布，三格的插畫藏起來');
   for (const [t, name] of [[0.5, 'dusk'], [1, 'night']]) {
     const r = await pg.evaluate((t) => { window.__tod = t; window.StreetFilm.refresh(); const f = document.querySelector('#hudBar .sfilm'); return { tod: f.dataset.tod, back: getComputedStyle(f.querySelector('.sf-back')).backgroundImage }; }, t);
-    chk(r.tod === name && new RegExp(`${name}-back`).test(r.back), `${name}：換成那個時段的圖`);
+    chk(r.tod === name && new RegExp(`${name}-(back|base)`).test(r.back), `${name}：換成那個時段的圖`);
   }
   // 光暈是 1.2 秒淡入；雲端機器忙的時候畫面更新慢，等到亮了為止（最多 10 秒）
   await pg.waitForFunction(() => +getComputedStyle(document.querySelector('#hudBar .sf-glow')).opacity > 0.9, null, { timeout: 10000 }).catch(() => {});
