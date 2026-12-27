@@ -202,3 +202,15 @@ html.is-hd .ep-title.ep-night .ep-bg, html.is-hd .ep-hero.ep-night { background-
 .sfilm { isolation: isolate; }
 .sfilm > .sf-road { z-index: 1; }
 .sfilm > .sf-dust { z-index: 2; }
+
+/* ---------- 12. 詳細頁海報：字讓開右上角的圖（版本 700，使用者 2026/12/27「這個文字被照片吃掉了，請保留照片的前提下幫我處理好」） ----------
+   右上角的小圓圖（照片 54px、沒放照片時的貼紙 40px）是背景圖，原本只有「為什麼打」那段留了空位，「上次講到」會排到圖底下。
+   電腦（左右兩欄）：整張卡的右邊留出圖的寬度，哪一段字都不會排進去。手機（上下排）：圖只在負責人那一列旁邊，那一列至少跟圖一樣高，下面的字用整個寬度。 */
+.detail-poster { padding-right: 58px; }
+html.has-card-photo .detail-poster { padding-right: 74px; }
+.detail-poster .dp-why p { padding-right: 0; }
+@media (max-width: 700px) {
+  .detail-poster, html.has-card-photo .detail-poster { padding-right: 12px; }
+  .detail-poster .dp-owner { min-height: 44px; padding-right: 48px; border-right: 0; }   /* 手機上下排，右邊那條直線會貼在圖旁邊，拿掉 */
+  html.has-card-photo .detail-poster .dp-owner { min-height: 60px; padding-right: 62px; }
+}
