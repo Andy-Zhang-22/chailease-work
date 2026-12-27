@@ -418,8 +418,8 @@
           nowEl = f;
         }
       } else {
-        const q = document.createElement('b'); q.textContent = i === goal ? '終' : '?'; f.append(q);
-        f.title = i === goal ? '終點：約滿才揭曉' : '還沒到：約到才揭曉';
+        const q = document.createElement('b'); q.textContent = i === goal ? '★' : '?'; f.append(q);
+        f.title = i === goal ? '達標站：約滿才揭曉' : '還沒到：約到才揭曉';
       }
       row.append(f);
     }

@@ -131,10 +131,13 @@ html:not(.no-motion) .ep-hero.is-in > div { animation: ep-rise .5s ease-out both
 
 /* ---------- 6. 特效：字卡、提示、字幕條都是同一套電影字 ---------- */
 /* 大字卡（直通老闆、本週達標、連擊…）：片名的排法——小字日期式的引言、襯線大字、金線、底下一行字幕 */
-.cine-card::before { height: 380px; margin-top: -190px; background: linear-gradient(transparent, rgba(30, 10, 50, .93) 24%, rgba(30, 10, 50, .93) 76%, transparent); }
-.cine-card::after { content: ""; position: absolute; z-index: -1; left: -10%; right: -10%; top: 50%; height: 2px; margin-top: 62px; background: linear-gradient(90deg, transparent, rgba(255, 240, 210, .85) 30%, #fff 50%, rgba(255, 240, 210, .85) 70%, transparent); box-shadow: 0 0 18px 4px rgba(255, 220, 160, .45); opacity: .85; }
+.cine-card::before { display: none; }
+.cine:has(> .cine-card)::before { content: ""; position: absolute; z-index: 3; left: 0; right: 0; top: 50%; height: 400px; margin-top: -200px; background: linear-gradient(transparent, rgba(30, 10, 50, .9) 24%, rgba(30, 10, 50, .9) 76%, transparent); animation: cine-fade .5s ease-out both; }
+/* 橫向的鏡頭光挪到字的上面，不劃過字 */
+.cine:has(> .cine-card) > .cine-flare { top: 22%; }
+/* 字卡上不畫橫線（使用者 12/27「那個劃線不要」）：大字下面那條、引言兩旁的短線都拿掉 */
+.cine-card .cine-kicker::before, .cine-card .cine-kicker::after { display: none; }
 .cine-kicker { font: 800 12px/1 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .5em; color: #ffe2a8; text-shadow: 0 2px 12px rgba(30, 10, 50, .8); }
-.cine-kicker::before, .cine-kicker::after { width: 30px; height: 1px; background: #ffd58a; }
 .cine-title { font-family: "Noto Serif TC", "Songti TC", serif; font-weight: 800; font-style: normal; font-size: clamp(40px, 11vw, 92px); letter-spacing: .14em; text-indent: .14em; color: #fff; -webkit-text-stroke: 0; text-shadow: 0 2px 18px rgba(40, 10, 60, .7), 0 0 34px rgba(255, 214, 150, .4); }
 .cine-sub { padding: 0; border: 0; background: none; font: 600 15px/1.6 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .26em; text-indent: .26em; color: #fff; text-shadow: 0 2px 12px rgba(30, 10, 50, .85); }
 /* 小提示三兄弟（底下的提示、新貼紙、左下字幕條）：同一種深紫霧面＋金線，各走各的位置，不再疊在一起 */
@@ -160,3 +163,24 @@ html:not(.no-motion) .ep-hero.is-in > div { animation: ep-rise .5s ease-out both
 /* 公司名＝這一頁的片名 */
 #drawerBody .detail-head h2, #drawerBody > h2 { font-size: clamp(24px, 3.4vw, 32px); letter-spacing: .08em; line-height: 1.25; }
 .card h3, .card .card-title, .remind-name { letter-spacing: .04em; }
+
+/* ---------- 8. 其餘特效：開工／收工、第一通日出、票根、被拒絕的海浪、任務完成，都是同一套 ---------- */
+/* 開工、收工那一張：後面壓暗聚光（深紫，不是黑），上面是一格電影畫面，標題是片名的排法 */
+.rt-sheet { background-color: rgba(52, 20, 72, .3); background-image: radial-gradient(90% 70% at 50% 42%, rgba(60, 24, 80, .1), rgba(34, 12, 54, .6)); }
+.rt-card { border: 0; box-shadow: 0 40px 80px -30px rgba(20, 6, 40, .85), 0 0 0 1px rgba(255, 220, 160, .55); }
+.rt-sky { height: 168px; }
+.rt-sky::after { background: radial-gradient(70% 70% at 82% 30%, rgba(255, 214, 150, .5), transparent 70%), linear-gradient(180deg, rgba(50, 20, 70, .12) 0%, transparent 40%, rgba(30, 10, 45, .62) 100%); }
+.rt-head { position: relative; margin-top: -74px; padding: 0 20px 14px; color: #fff; text-shadow: 0 1px 2px rgba(20, 8, 40, .6), 0 6px 20px rgba(20, 8, 40, .55); }
+.rt-head small { font: 800 11px/1 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .3em; color: #ffe2a8; }
+.rt-head b, .rt-head b.rt-mission { display: block; margin-top: 8px; padding: 0; background: none; transform: none; color: #fff; -webkit-text-fill-color: #fff; font: 800 34px/1.15 "Noto Serif TC", "Songti TC", serif; letter-spacing: .14em; }
+.rt-body { padding-top: 6px; }
+/* 第一通日出：小畫面換成真的海面晨光，太陽是一團光，不是色塊 */
+.rt-rise { width: 280px; height: 150px; border: 0; border-radius: 16px; background: #d9c2dc url("../img/real/pano/day-back.webp") 34% 52% / cover no-repeat; box-shadow: 0 30px 60px -24px rgba(30, 10, 50, .8), 0 0 0 1px rgba(255, 220, 160, .6); }
+.rt-rise::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(40, 14, 60, .45)); }
+.rt-rise-sun { left: 36px; bottom: 40px; width: 70px; height: 70px; border: 0; background: radial-gradient(circle, #fffdf2 0 30%, #ffe2a0 46%, rgba(255, 190, 120, .5) 62%, rgba(255, 170, 110, 0) 72%); box-shadow: 0 0 50px 22px rgba(255, 200, 130, .5); }
+.rt-rise-sea { display: none; }
+.rt-daystamp { z-index: 1; }
+/* 這幾句話（第一通、票根收好、被拒絕時的打氣）跟字幕條同一種 */
+.rt-rise-say, .rt-print-say, .fx-tide span { padding: 9px 18px; border: 0; border-left: 3px solid #ffd58a; border-radius: 12px; background: rgba(42, 20, 69, .94); color: #fff; font: 700 15px/1.5 "Noto Serif TC", "Songti TC", serif; letter-spacing: .1em; box-shadow: 0 22px 44px -18px rgba(30, 10, 50, .7); }
+/* 任務完成：片名的字 */
+.rt-done-band b { font-family: "Noto Serif TC", "Songti TC", serif; font-weight: 800; letter-spacing: .16em; }
