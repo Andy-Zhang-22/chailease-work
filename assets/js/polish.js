@@ -57,92 +57,95 @@
     sync();
   };
 
-  /* ── 6 從左緣往右滑：跟著手指走 ── */
-  let sw = null;
-  const panelOf = (d) => d && d.querySelector('.drawer-panel');
+  /* ── 6 邊緣滑動：跟著手指走 ── */
   /*
-   * 版本 702（使用者 2026/12/27「滑回上一層之後，想再滑一下回到剛剛那一家」）：往前一層＝從螢幕右緣往左滑。
-   * 往右滑已經是回上一層，所以反方向用右緣往左（跟 iOS 的上一頁／下一頁同一個習慣）。有得往前（window.NavFwd.can()）才接；
-   * 詳細頁開著時視窗跟著手指往左走，滑過三分之一就換成剛剛那一家、從右邊滑進來；詳細頁關著（補滿這趟回到行事曆）就直接打開。
-   * 我們每次回上一層都會重新墊一格瀏覽紀錄，系統沒有「下一頁」可走，所以這個方向不會跟系統手勢重複觸發。
+   * 版本 704（使用者 2026/12/27「滑的部分沒那麼絲滑請修正」）：左緣往右（回上一層／關掉）與右緣往左（往前一層，版本 702）合成同一套手勢。
+   *  - iPhone 從邊緣滑，系統自己的上一頁手勢會把整頁一起帶著走，跟我們的視窗位移疊在一起（視窗跑得比手指快、放手後兩邊各收各的）。
+   *    邊緣起手的那一下 preventDefault（touchstart 不能是 passive），系統手勢就不接手，只剩我們這一套；
+   *    那一下如果只是點（沒有滑），自己補一個 click，邊緣上的按鈕照樣點得到。擋不掉的裝置照舊有版本 692 的「兩個來源只算一次」墊底。
+   *  - 放手看速度：輕輕一撥（夠快）就完成，慢慢拖要過三分之一；往回拖就彈回。收合的時間照剩下的距離與手速算（110～240 毫秒）。
+   *  - 滑的期間視窗升成合成層（will-change），只動 transform；關掉的那種，後面的暗幕跟著手指淡掉。
+   *  - 右緣往左：有得往前（window.NavFwd.can()）才接；詳細頁關著（補滿這趟回到行事曆）就直接打開剛剛那一家。
    */
-  let fw = null;
+  const EDGE = 20;
+  let g = null;
+  let synthAt = -1e9;
+  const panelOf = (d) => d && d.querySelector('.drawer-panel');
   const canFwd = () => { try { return !!(window.NavFwd && window.NavFwd.can()); } catch (e) { return false; } };
-  document.addEventListener('touchstart', (e) => {
-    fw = null;
-    if (e.touches.length !== 1) return;
-    const t = e.touches[0]; if (t.clientX < window.innerWidth - 26 || !canFwd()) return;
-    const ones = openOnes(); const d = ones.pop(); if (d && d.id !== 'drawer') return;   // 上面蓋著別的視窗（編輯、設定）就不接
-    fw = { x: t.clientX, y: t.clientY, p: panelOf(d), on: false, dx: 0, w: (panelOf(d) && panelOf(d).offsetWidth) || window.innerWidth };
-  }, { passive: true });
-  document.addEventListener('touchmove', (e) => {
-    if (!fw) return;
-    const t = e.touches[0]; const dx = fw.x - t.clientX; const dy = t.clientY - fw.y;
-    if (!fw.on) {
-      if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { fw = null; return; }
-      if (dx < 10) return;
-      fw.on = true; if (fw.p) fw.p.classList.add('is-swiping');
-    }
-    fw.dx = Math.max(0, dx);
-    if (fw.p) fw.p.style.transform = `translateX(${-fw.dx}px)`;
-  }, { passive: true });
-  const endFwd = () => {
-    if (!fw) return;
-    const s = fw; fw = null;
-    if (!s.on) return;
-    const go = s.dx > Math.min(140, s.w / 3) && canFwd();
-    if (!s.p) { if (go) window.NavFwd.go(); return; }
-    s.p.classList.remove('is-swiping'); s.p.classList.add('is-snapping');
-    s.p.style.transform = go ? `translateX(${-s.w}px)` : 'translateX(0)';
-    setTimeout(() => {
-      s.p.classList.remove('is-snapping');
-      if (!go || !window.NavFwd.go()) { s.p.style.transform = ''; return; }
-      s.p.classList.add('is-swiping'); s.p.style.transform = 'translateX(30%)';
-      void s.p.offsetWidth;
-      s.p.classList.remove('is-swiping'); s.p.classList.add('is-snapping'); s.p.style.transform = 'translateX(0)';
-      setTimeout(() => { s.p.classList.remove('is-snapping'); s.p.style.transform = ''; }, 220);
-    }, 200);
+  const shade = (d, k) => { const b = d && d.querySelector('.drawer-backdrop'); if (b) b.style.opacity = k == null ? '' : String(Math.max(0, Math.min(1, k))); };
+  const place = (o) => {
+    if (!o.p) return;
+    o.p.style.transform = `translateX(${o.dir === 'back' ? o.dx : -o.dx}px)`;
+    if (o.closing) shade(o.d, 1 - 0.85 * Math.min(1, o.dx / o.w));
   };
-  document.addEventListener('touchend', endFwd, { passive: true });
-  document.addEventListener('touchcancel', endFwd, { passive: true });
-
-  document.addEventListener('touchstart', (e) => {
-    sw = null;
-    if (e.touches.length !== 1) return;
-    const t = e.touches[0]; if (t.clientX > 26) return;
-    const d = openOnes().pop(); const p = panelOf(d); if (!p) return;
-    sw = { x: t.clientX, y: t.clientY, p, d, on: false, dx: 0, w: p.offsetWidth || window.innerWidth };
-  }, { passive: true });
-  document.addEventListener('touchmove', (e) => {
-    if (!sw) return;
-    const t = e.touches[0]; const dx = t.clientX - sw.x; const dy = t.clientY - sw.y;
-    if (!sw.on) {
-      if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }   // 是在上下捲
-      if (dx < 10) return;
-      sw.on = true; sw.p.classList.add('is-swiping');
-    }
-    sw.dx = Math.max(0, dx);
-    sw.p.style.transform = `translateX(${sw.dx}px)`;
-  }, { passive: true });
-  const endSwipe = () => {
-    if (!sw) return;
-    const s = sw; sw = null;
-    if (!s.on) return;
-    const go = s.dx > Math.min(140, s.w / 3);
-    s.p.classList.remove('is-swiping'); s.p.classList.add('is-snapping');
-    s.p.style.transform = go ? `translateX(${s.w}px)` : 'translateX(0)';
-    setTimeout(() => {
-      const back = go && !!backOf(s.d);
-      if (go) closeTop('swipe');
-      s.p.classList.remove('is-snapping');
-      if (!back) { s.p.style.transform = ''; return; }
-      // 回上一層：這一頁往右滑出去之後，上一層那家從左邊滑進來（只動 transform）
-      s.p.classList.add('is-swiping'); s.p.style.transform = 'translateX(-30%)';
-      void s.p.offsetWidth;
-      s.p.classList.remove('is-swiping'); s.p.classList.add('is-snapping'); s.p.style.transform = 'translateX(0)';
-      setTimeout(() => { s.p.classList.remove('is-snapping'); s.p.style.transform = ''; }, 220);
-    }, 200);
+  const settle = (p, x, ms, then) => {
+    p.classList.remove('is-swiping'); p.classList.add('is-snapping');
+    p.style.transitionDuration = `${Math.round(ms)}ms`;
+    p.style.transform = `translateX(${x})`;
+    setTimeout(then, ms + 20);
   };
+  const rest = (p) => { p.classList.remove('is-snapping', 'is-swiping'); p.style.transitionDuration = ''; p.style.transform = ''; };
+  // 換成上一層／下一層那一家之後，從另一邊滑進來
+  const slideIn = (p, from) => {
+    p.classList.remove('is-snapping'); p.classList.add('is-swiping'); p.style.transform = `translateX(${from})`;
+    void p.offsetWidth;
+    requestAnimationFrame(() => settle(p, '0px', 220, () => rest(p)));
+  };
+  document.addEventListener('touchstart', (e) => {
+    g = null;
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0]; const W = window.innerWidth;
+    const d = openOnes().pop();
+    let dir = '';
+    if (t.clientX <= EDGE && d) dir = 'back';
+    else if (t.clientX >= W - EDGE && canFwd() && (!d || d.id === 'drawer')) dir = 'fwd';   // 上面蓋著別的視窗（編輯、設定）就不接
+    if (!dir) return;
+    const p = panelOf(d); if (dir === 'back' && !p) return;
+    if (e.cancelable) e.preventDefault();   // 不讓系統的邊緣手勢接手
+    g = { dir, x: t.clientX, y: t.clientY, t0: e.timeStamp, p, d, on: false, dx: 0, w: (p && p.offsetWidth) || W, pts: [], target: e.target, closing: dir === 'back' && !backOf(d) };
+  }, { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    if (!g) return;
+    const t = e.touches[0]; const dx = g.dir === 'back' ? t.clientX - g.x : g.x - t.clientX; const dy = t.clientY - g.y;
+    if (!g.on) {
+      if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { g = null; return; }   // 是在上下動
+      if (dx < 8) return;
+      g.on = true; if (g.p) g.p.classList.add('is-swiping');
+    }
+    g.dx = Math.max(0, dx);
+    g.pts.push([e.timeStamp, g.dx]); if (g.pts.length > 6) g.pts.shift();
+    place(g);
+  }, { passive: true });
+  const endSwipe = (e) => {
+    if (!g) return;
+    const o = g; g = null;
+    if (!o.on) {
+      // 邊緣上只是點一下：系統的點擊被我們擋掉了，自己補
+      if (e.type === 'touchend' && e.cancelable && e.timeStamp - o.t0 < 600) {
+        const el = document.elementFromPoint(o.x, o.y) || o.target;
+        if (el && typeof el.click === 'function') { synthAt = performance.now(); if (typeof el.focus === 'function' && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) el.focus(); el.click(); }
+      }
+      return;
+    }
+    // 手速：最後 100 毫秒內的位移（px／毫秒），正的＝往完成的方向
+    const last = o.pts[o.pts.length - 1]; const first = o.pts.find((q) => last[0] - q[0] <= 100) || last;
+    const v = last[0] > first[0] ? (last[1] - first[1]) / (last[0] - first[0]) : 0;
+    let go = e.type !== 'touchcancel' && v > -0.15 && (o.dx > Math.min(140, o.w / 3) || (v > 0.45 && o.dx > 24));
+    if (go && o.dir === 'fwd' && !canFwd()) go = false;
+    const ms = (rem) => Math.max(110, Math.min(240, rem / Math.max(Math.abs(v), 0.9)));
+    if (!o.p) { if (go) window.NavFwd.go(); return; }
+    if (!go) { settle(o.p, '0px', ms(o.dx), () => rest(o.p)); shade(o.d, null); return; }
+    const out = o.dir === 'back' ? o.w : -o.w;
+    if (o.closing) { const b = o.d.querySelector('.drawer-backdrop'); if (b) { b.style.transition = `opacity ${Math.round(ms(o.w - o.dx))}ms linear`; b.style.opacity = '0'; } }
+    settle(o.p, `${out}px`, ms(o.w - o.dx), () => {
+      const layered = o.dir === 'fwd' || !!backOf(o.d);
+      const done = o.dir === 'back' ? closeTop('swipe') : window.NavFwd.go();
+      const b = o.d.querySelector('.drawer-backdrop'); if (b) { b.style.transition = ''; b.style.opacity = ''; }
+      if (layered && done && !o.d.hidden) slideIn(o.p, o.dir === 'back' ? '-30%' : '30%'); else rest(o.p);
+    });
+  };
+  // 補的那一下之後半秒內，系統如果還是送了真的 click（沒被擋掉的裝置），吃掉，免得同一顆按鈕按兩次
+  document.addEventListener('click', (e) => { if (e.isTrusted && performance.now() - synthAt < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('touchend', endSwipe, { passive: true });
   document.addEventListener('touchcancel', endSwipe, { passive: true });
 
