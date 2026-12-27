@@ -93,4 +93,11 @@ test('版本 695：同音字、口語講法、只寫時間的短句', () => {
   assert.equal(one('暑假後再聯絡', d), 'contact:2027-09-01');
   assert.equal(one('7月有增加資本額', d), null, '長句裡只是提到月份的照舊不讀');
   assert.equal(one('8月結束', d), null);
+  // 使用者 2026/12/27「阿如果我說三月呢」：國字月份、只講月份一樣讀
+  assert.equal(one('3月在聯絡', d), 'contact:2027-03-01');
+  assert.equal(one('三月再聯絡', d), 'contact:2027-03-01');
+  assert.equal(one('三月', d), 'contact:2027-03-01');
+  assert.equal(one('明年三月', d), 'contact:2027-03-01');
+  assert.equal(one('十一月再聯絡', d), 'contact:2027-11-01');
+  assert.equal(one('三月要買設備', d), 'money:2027-02-08', '用錢的事提前三週');
 });
