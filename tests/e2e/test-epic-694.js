@@ -68,8 +68,9 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     chk(!!t && t.tx === '企業融資開發系統' && /10 月 7 日　星期三/.test(t.date) && /ep-day/.test(t.cls) && t.mark === TODAY, `每天第一次打開出片頭：日期、系統名字、跟著天色 ${JSON.stringify(t)}`);
     await pg.waitForFunction(() => { const b = document.querySelector('.ep-title .ep-bt'); return b && b.textContent; }, null, { timeout: 3000 }).catch(() => {});
     chk(/^5家等你打/.test(await pg.evaluate(() => (document.querySelector('.ep-title .ep-bt') || {}).textContent || '')), '片頭寫今天幾家等你打（跟三格同一個數字）');
-    // 機器忙的時候 1.7 秒可能已經自己收了：那就再放一次（放久一點）來點
-    if (await pg.evaluate(() => { const d = document.querySelector('.ep-title'); return !d || d.classList.contains('is-out'); })) { await pg.waitForTimeout(800); await pg.evaluate(() => window.Epic.play({ ms: 60000 })); await pg.waitForTimeout(300); }
+    // 「點一下跳過」另外放一次、放久一點來點：開頁那次 1.7 秒就自己收，機器忙的時候點下去剛好在淡出會點不到
+    await pg.waitForFunction(() => !document.querySelector('.ep-title'), null, { timeout: 6000 }).catch(() => {});
+    await pg.evaluate(() => window.Epic.play({ ms: 60000 })); await pg.waitForTimeout(400);
     await pg.click('.ep-title'); await pg.waitForTimeout(900);
     chk(!(await pg.evaluate(() => document.querySelector('.ep-title'))) && !(await pg.evaluate(() => window.Epic.showing)), '點一下就跳過，整層拿掉');
     await pg.evaluate(() => { window.Epic.play({ ms: 300 }); }); await pg.waitForTimeout(1300);
