@@ -282,3 +282,17 @@ html.has-card-photo .detail-poster[data-known] { background-image: var(--dp-pic,
 /* ═══════ 17. 版本 703：其他分頁開頭那張海報（#epHero）也有一點滑鼠視差——遠景跟著滑鼠慢慢偏、字往反方向偏一兩個像素（epic.js，只有電腦用滑鼠時）═══════ */
 .ep-hero { background-position: calc(var(--ep-x, 40%) + var(--ep-mx, 0%)) calc(60% + var(--ep-my, 0%)); }
 .ep-hero > div { translate: var(--ep-tx, 0px) var(--ep-ty, 0px); }
+
+/*
+ * 18. 其他分頁開頭那張海報也會換場景、會動（版本 705；使用者 2026/12/27「除了主力名單那頁，其他分頁上方的風景也要隨機更換跟會移動啊」）
+ *     海報後面掛一份跟三格同一套的分層場景（street-film.js 的 PAGE）；原本那張不會動的留著當載不到圖時的退路。
+ *     字在左下，下緣的壓暗（.ep-hero::after）蓋在場景上面；場景自己的那層壓暗關掉，不然疊兩層太暗。照片看板手機本來就不出現。
+ */
+.ep-hero > .sfilm { inset: 0; left: 0; right: 0; bottom: 0; border-radius: inherit; text-shadow: none; translate: none; animation: none !important; }
+/* 場景會換，亮的那幾張（白天的海、逆光棕櫚）白字要讀得到：整張左邊與下緣柔柔壓暗（滿版的漸層，沒有邊、不是線），取代場景自己那層 */
+.ep-hero > .sfilm::after { content: "" !important; display: block !important; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: linear-gradient(90deg, rgba(34, 14, 62, .46), rgba(34, 14, 62, .2) 34%, rgba(34, 14, 62, 0) 64%), linear-gradient(0deg, rgba(34, 14, 62, .34), rgba(34, 14, 62, 0) 60%) !important; }
+@media (max-width: 720px) { .ep-hero > .sfilm::after { background: linear-gradient(90deg, rgba(34, 14, 62, .4), rgba(34, 14, 62, .12) 70%, rgba(34, 14, 62, 0)), linear-gradient(0deg, rgba(34, 14, 62, .4), rgba(34, 14, 62, 0) 70%) !important; } }
+.ep-hero:has(> .sfilm.is-ready) { background-image: none !important; }
+.ep-hero > .sfilm ~ div small { text-shadow: 0 1px 2px rgba(20, 8, 40, .85), 0 0 12px rgba(20, 8, 40, .7); }
+.ep-hero.ep-night > .sfilm ~ div small { color: #c4f0ff; }

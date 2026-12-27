@@ -640,11 +640,16 @@ void main(){
     const loop = (now) => {
       st.raf = 0;
       if (!running()) return;
+      // 版本 705：上面量的只是「交給顯示卡」的時間，真的畫多久量不到——慢的機器一格要好幾秒也不會降，整頁跟著卡住。
+      // 改看兩格之間隔多久：連兩格都超過四分之一秒就一次降到位（只慢一格多半是第一次準備畫面，好的電腦不降），降到底還是慢就停
+      const gap = st.beat ? now - st.beat : 0; st.beat = now;
+      st.lag = gap > 250 ? (st.lag || 0) + 1 : 0;
+      if (st.lag > 1) { st.lag = 0; if (st.scale > 0.2) st.scale = Math.max(0.2, Math.min(st.scale, cv.width / Math.max(1, cv.clientWidth)) * Math.sqrt(80 / gap)); else if (gap > 1500) { st.dead = true; return; } }
       if (now - st.last >= 1000 / V.fps - 1) { st.last = now; draw(false); }
       st.raf = requestAnimationFrame(loop);
     };
     const running = () => st.visible && !st.scrolling && !document.hidden && (V.still || !document.documentElement.classList.contains('is-still')) && !st.dead && !RM;
-    st.kick = () => { if (!st.raf && running()) st.raf = requestAnimationFrame(loop); };
+    st.kick = () => { if (!st.raf && running()) { st.beat = 0; st.raf = requestAnimationFrame(loop); } };
     st.draw = draw;
     // 滑鼠、手機傾斜 → 視角
     window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { st.lookT = [(e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * -2]; } }, { passive: true });

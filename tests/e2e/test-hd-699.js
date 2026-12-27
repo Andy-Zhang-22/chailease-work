@@ -53,7 +53,8 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
       b.classList.remove('is-empty'); F.classList.add('is-tight'); const tight = getComputedStyle(h).display; F.classList.remove('is-tight'); const wide = getComputedStyle(h).display; b.classList.add('is-empty'); F.classList.add('is-tight'); const noPic = getComputedStyle(h).display; return { tight, wide, noPic }; });
     chk(hide.tight === 'none' && hide.wide !== 'none' && hide.noPic !== 'none', `大棕櫚擋得到照片看板時不出來，其他時候照舊 ${JSON.stringify(hide)}`);
     await pg.click('.tab[data-tab="cal"]'); await pg.waitForTimeout(900);
-    chk(await pg.evaluate(() => /pano2x/.test(getComputedStyle(document.querySelector('#epHero')).backgroundImage)), '電腦：行事曆開頭的海報也讀兩倍的');
+    // 版本 705：海報後面掛了會換的場景，載好後原本那張不再另外載 → 看場景的遠景（或還沒載好時的原本那張）讀的是兩倍的
+    chk(await pg.evaluate(() => { const h = document.querySelector('#epHero'); const b = h.querySelector('.sfilm .sf-back'); return /pano2x|foot2x/.test(getComputedStyle(h).backgroundImage) || (!!b && /pano2x|foot2x/.test(getComputedStyle(b).backgroundImage)); }), '電腦：行事曆開頭的海報也讀兩倍的');
     // 版本 701（使用者 2026/12/27「我想要電腦板上面三格的不要分的那麼明顯」）：電腦上每格不再各蓋一層漸層，整幅只留底下那道壓暗
     await pg.click('.tab[data-tab="all"]'); await pg.waitForTimeout(600);
     const seam = await pg.evaluate(() => { const cs = [...document.querySelectorAll('#hudBar .hud-cell')]; return { cell: cs.map((c) => getComputedStyle(c, '::after').backgroundImage), bar: getComputedStyle(document.querySelector('#hudBar'), '::after').backgroundImage.length > 40,
