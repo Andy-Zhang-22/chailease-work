@@ -1,0 +1,186 @@
+/*
+ * 好萊塢等級（版本 694；使用者 2026/12/27「我想要我的系統也達到好萊塢等級的」，看了樣張選「三個都做」）。
+ *   1. 全幅電影海報：名單頁最上面的三格拉高成一張滿版大海報，數字放大壓在左下，光有方向（太陽那一側亮、底下壓暗），中間一道橫向的鏡頭光。
+ *   2. 開場片頭：每天第一次打開，全螢幕的海面＋系統名字＋今天要打幾家，約 1.5 秒自己收掉，點一下就跳過（epic.js）。
+ *   3. 景深聚光：打開公司詳細頁時，後面的名單退焦、壓暗，視線留在這一家。
+ * 只是畫面：不動資料、不動排序。動的只有 transform／opacity，而且都是播一次就停；平常沒有多任何一直在跑的東西。
+ * 手機不做模糊（2026/12/21 詳細頁在 Windows 捲動卡過），只壓暗；電腦寬螢幕才退焦，後面的動畫在詳細頁打開時本來就全停（html.is-still）。
+ * 亮底不變：遮幅與壓暗用的是深紫，不是黑。
+ */
+
+/* ---------- 1. 全幅電影海報 ---------- */
+#hudBar { --ep-streak: linear-gradient(180deg, transparent 57.4%, rgba(255, 236, 200, .5) 57.9%, rgba(255, 255, 255, .92) 58%, rgba(255, 236, 200, .5) 58.1%, transparent 58.6%) 130% 0 / 75% 100% no-repeat;
+  --ep-h: clamp(250px, 44vh, 372px); height: auto; min-height: var(--ep-h); box-shadow: 0 30px 50px -28px rgba(40, 10, 60, .75), 0 0 0 1px rgba(36, 18, 63, .06); }
+@supports (height: 1svh) { #hudBar { --ep-h: clamp(250px, 44svh, 372px); } }
+#hudBar .hud-cell { z-index: 1; }
+#hudBar .hud-cell .st-tint { opacity: 0; }
+/* 調光：太陽那一側的暖光＋底下壓暗（字才站得住），跟著天色換 */
+#hudBar::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
+  background: var(--ep-streak),
+    radial-gradient(70% 55% at 88% 30%, rgba(255, 206, 130, .62), rgba(255, 140, 80, .2) 45%, transparent 72%),
+    linear-gradient(180deg, rgba(60, 20, 70, .1) 0%, transparent 35%, rgba(30, 10, 45, .78) 100%); }
+#hudBar:has(> .sfilm[data-tod="day"])::after { background: var(--ep-streak),
+    radial-gradient(60% 50% at 90% 8%, rgba(255, 250, 220, .8), rgba(255, 240, 190, .24) 45%, transparent 70%),
+    linear-gradient(180deg, rgba(10, 60, 110, .16) 0%, transparent 40%, rgba(8, 36, 64, .74) 100%); }
+#hudBar:has(> .sfilm[data-tod="night"])::after { background: var(--ep-streak),
+    radial-gradient(60% 45% at 80% 22%, rgba(255, 120, 200, .38), transparent 70%),
+    radial-gradient(50% 40% at 12% 30%, rgba(90, 200, 255, .28), transparent 70%),
+    linear-gradient(180deg, rgba(40, 20, 90, .1) 0%, transparent 40%, rgba(24, 12, 60, .8) 100%); }
+/* 字：壓在左下，數字放大 */
+#hudBar .hud-txt { top: auto; bottom: 20px; align-content: flex-end; text-shadow: 0 1px 2px rgba(20, 8, 40, .6), 0 6px 22px rgba(20, 8, 40, .55); }
+#hudBar .hud-txt small { font-family: "Noto Sans TC", "PingFang TC", sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .34em; color: #ffd58a; text-transform: none; white-space: nowrap; text-shadow: 0 1px 6px rgba(14, 8, 34, .7); }
+#hudBar:has(> .sfilm[data-tod="day"]) .hud-txt small { color: #ffe9a8; }
+#hudBar:has(> .sfilm[data-tod="night"]) .hud-txt small { color: #8fe3ff; }
+#hudBar .hud-txt b { font-size: 64px; line-height: .95; font-weight: 900; }
+#hudBar .hud-txt b.hud-time { font-size: 34px; line-height: 1.1; }
+@media (max-width: 900px) {
+  /* 手機：左右貼到螢幕邊、上面貼著分頁那排；即時戰況那條浮在海報最上面 */
+  #hudBar { margin-left: -16px; margin-right: -16px; border-radius: 0 0 30px 30px; }
+  #hudBar > .sfilm { border-radius: 0 0 30px 30px; }
+  #ticker:not([hidden]) { position: relative; z-index: 3; margin-top: -8px; margin-bottom: -50px; background-color: rgba(255, 255, 255, .84); }
+  #hudBar .hud-txt small { letter-spacing: .22em; }
+}
+@media (max-width: 360px) { #hudBar .hud-txt b { font-size: 52px; } #hudBar .hud-txt b.hud-time { font-size: 28px; } #hudBar .hud-txt small { letter-spacing: .1em; } }
+@media (min-width: 901px) { #hudBar { --ep-h: 330px; } }
+@media print { #hudBar { min-height: 0; } #hudBar::after { display: none; } }
+
+/* ---------- 2. 開場片頭（epic.js 放進來、播完拿掉） ---------- */
+.ep-title { position: fixed; inset: 0; z-index: 5000; overflow: hidden; background: #f1d8c8; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity .5s ease; }
+.ep-title.is-out { opacity: 0; pointer-events: none; }
+.ep-title .ep-bg { position: absolute; inset: -4%; background: 38% 50% / auto 100% no-repeat; transform: scale(1.05); }
+.ep-title.ep-day .ep-bg { background-image: url("../img/real/pano/day-back.webp"); }
+.ep-title.ep-dusk .ep-bg { background-image: url("../img/real/pano/dusk-back.webp"); }
+.ep-title.ep-night .ep-bg { background-image: url("../img/real/pano/night-back.webp"); }
+.ep-title .ep-gr { position: absolute; inset: 0; background:
+    radial-gradient(60% 34% at 50% 47%, rgba(255, 226, 170, .72), rgba(255, 170, 110, .18) 55%, transparent 75%),
+    linear-gradient(180deg, rgba(60, 20, 80, .5) 0%, rgba(60, 20, 80, .05) 30%, rgba(40, 14, 60, .1) 60%, rgba(30, 10, 50, .72) 100%); }
+.ep-title.ep-day .ep-gr { background:
+    radial-gradient(60% 34% at 50% 47%, rgba(255, 250, 225, .7), rgba(255, 240, 190, .16) 55%, transparent 75%),
+    linear-gradient(180deg, rgba(10, 50, 100, .5) 0%, rgba(10, 50, 100, .05) 30%, rgba(8, 36, 64, .1) 60%, rgba(8, 30, 60, .72) 100%); }
+.ep-title.ep-night .ep-gr { background:
+    radial-gradient(60% 34% at 50% 47%, rgba(190, 170, 255, .5), rgba(120, 120, 255, .14) 55%, transparent 75%),
+    linear-gradient(180deg, rgba(30, 16, 80, .55) 0%, rgba(30, 16, 80, .08) 30%, rgba(24, 12, 60, .14) 60%, rgba(20, 10, 54, .78) 100%); }
+.ep-title .ep-st { position: absolute; left: -10%; right: -10%; top: 47%; height: 2px; background: linear-gradient(90deg, transparent, rgba(255, 240, 210, .9) 30%, #fff 50%, rgba(255, 240, 210, .9) 70%, transparent); box-shadow: 0 0 18px 4px rgba(255, 220, 160, .5); }
+.ep-title .ep-bar { position: absolute; left: 0; right: 0; top: 0; height: 7.5vh; background: #2a1445; transition: transform .5s cubic-bezier(.5, 0, .7, .2); }
+.ep-title .ep-bar.is-b { top: auto; bottom: 0; }
+.ep-title.is-out .ep-bar { transform: translateY(-100%); }
+.ep-title.is-out .ep-bar.is-b { transform: translateY(100%); }
+.ep-title .ep-tx { position: absolute; left: 12px; right: 12px; top: 30%; text-align: center; color: #fff; text-shadow: 0 2px 18px rgba(40, 10, 60, .7); }
+.ep-title .ep-tx small { display: block; font: 800 11px/1 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .6em; text-indent: .6em; color: #ffe2a8; }
+.ep-title .ep-tx b { display: block; margin-top: 16px; font: 700 clamp(24px, 7.6vw, 44px)/1.3 "Noto Serif TC", "Songti TC", serif; letter-spacing: .22em; text-indent: .22em; }
+.ep-title .ep-tx i { display: block; width: 56px; height: 2px; margin: 18px auto 0; background: #ffd58a; }
+.ep-title .ep-bt { position: absolute; left: 12px; right: 12px; bottom: 17%; text-align: center; color: #fff; font: 600 14px/1.9 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .3em; text-indent: .3em; text-shadow: 0 2px 12px rgba(30, 10, 50, .8); transition: opacity .35s ease; }
+.ep-title .ep-bt:empty { opacity: 0; }
+.ep-title .ep-bt b { display: block; font: 900 54px/1 "Noto Serif TC", "Songti TC", serif; letter-spacing: .04em; text-indent: 0; font-variant-numeric: tabular-nums; }
+.ep-title:not(.is-calm) .ep-bg { animation: ep-push 2.6s cubic-bezier(.2, .6, .3, 1) both; }
+.ep-title:not(.is-calm) .ep-st { animation: ep-line 1.1s .1s cubic-bezier(.16, 1, .3, 1) both; }
+.ep-title:not(.is-calm) .ep-tx small { animation: ep-rise .6s .15s ease-out both; }
+.ep-title:not(.is-calm) .ep-tx b { animation: ep-rise .7s .28s ease-out both; }
+.ep-title:not(.is-calm) .ep-tx i { animation: ep-line .7s .5s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes ep-push { from { transform: scale(1.16); } to { transform: scale(1.05); } }
+@keyframes ep-line { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ep-rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (min-width: 901px) { .ep-title .ep-tx small { font-size: 14px; } .ep-title .ep-bt { font-size: 17px; } .ep-title .ep-bt b { font-size: 76px; } }
+@media print { .ep-title { display: none; } }
+
+/* ---------- 3. 景深聚光 ---------- */
+.drawer:not([hidden]) > .drawer-backdrop { background: radial-gradient(90% 120% at 100% 50%, rgba(40, 14, 60, .16), rgba(40, 14, 60, .56)); }
+@media (min-width: 901px) and (hover: hover) {
+  .drawer:not([hidden]) > .drawer-backdrop { -webkit-backdrop-filter: blur(7px) saturate(.8); backdrop-filter: blur(7px) saturate(.8); }
+}
+#drawer .drawer-panel { box-shadow: -60px 0 120px -30px rgba(30, 10, 50, .7), 0 0 0 1px rgba(255, 220, 160, .5); }
+@media print { #drawer .drawer-panel { box-shadow: none; } }
+
+/* ==========================================================================
+ * 使用者同日再補：「全系統都做這樣的規格」「特效也是」「文字也是」
+ * ========================================================================== */
+
+/* ---------- 4. 整頁調光：四角輕輕壓暗（一層不動的漸層，不擋點擊） ---------- */
+body::after { content: ""; position: fixed; inset: 0; z-index: 109; pointer-events: none; background: radial-gradient(130% 95% at 50% 38%, transparent 60%, rgba(50, 20, 60, .13) 100%); }
+@media print { body::after { display: none; } }
+
+/* ---------- 5. 行事曆、名單池、新聞：每一頁開頭一張同規格的電影海報（epic.js 放、換分頁時換字） ---------- */
+.ep-hero { position: relative; isolation: isolate; overflow: hidden; height: 200px; margin: 0 0 18px; border-radius: 22px; color: #fff; background: #cdb7d6 var(--ep-x, 40%) 60% / cover no-repeat; box-shadow: 0 30px 50px -28px rgba(40, 10, 60, .75), 0 0 0 1px rgba(36, 18, 63, .06); }
+.ep-hero[hidden] { display: none; }
+.ep-hero.ep-day { background-image: url("../img/real/pano/day-back.webp"); }
+.ep-hero.ep-dusk { background-image: url("../img/real/pano/dusk-back.webp"); }
+.ep-hero.ep-night { background-image: url("../img/real/pano/night-back.webp"); }
+.ep-hero::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent 61.4%, rgba(255, 236, 200, .5) 61.9%, rgba(255, 255, 255, .92) 62%, rgba(255, 236, 200, .5) 62.1%, transparent 62.6%) 130% 0 / 70% 100% no-repeat,
+    radial-gradient(70% 70% at 88% 26%, rgba(255, 206, 130, .6), rgba(255, 140, 80, .18) 45%, transparent 72%),
+    linear-gradient(180deg, rgba(60, 20, 70, .1) 0%, transparent 30%, rgba(30, 10, 45, .78) 100%); }
+.ep-hero.ep-day::after { background: linear-gradient(180deg, transparent 61.4%, rgba(255, 236, 200, .5) 61.9%, rgba(255, 255, 255, .92) 62%, rgba(255, 236, 200, .5) 62.1%, transparent 62.6%) 130% 0 / 70% 100% no-repeat,
+    radial-gradient(60% 60% at 90% 8%, rgba(255, 250, 220, .8), rgba(255, 240, 190, .24) 45%, transparent 70%),
+    linear-gradient(180deg, rgba(10, 60, 110, .16) 0%, transparent 34%, rgba(8, 36, 64, .76) 100%); }
+.ep-hero.ep-night::after { background: linear-gradient(180deg, transparent 61.4%, rgba(220, 236, 255, .45) 61.9%, rgba(255, 255, 255, .85) 62%, rgba(220, 236, 255, .45) 62.1%, transparent 62.6%) 130% 0 / 70% 100% no-repeat,
+    radial-gradient(60% 55% at 80% 22%, rgba(255, 120, 200, .36), transparent 70%),
+    linear-gradient(180deg, rgba(40, 20, 90, .1) 0%, transparent 34%, rgba(24, 12, 60, .8) 100%); }
+.ep-hero > div { position: absolute; z-index: 1; left: 26px; right: 26px; bottom: 20px; text-shadow: 0 1px 2px rgba(20, 8, 40, .6), 0 6px 22px rgba(20, 8, 40, .55); }
+.ep-hero small { display: block; font: 800 11px/1 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .34em; color: #ffd58a; }
+.ep-hero.ep-day small { color: #ffe9a8; }
+.ep-hero.ep-night small { color: #8fe3ff; }
+.ep-hero b { display: block; margin-top: 10px; font: 800 44px/1.1 "Noto Serif TC", "Songti TC", serif; letter-spacing: .12em; }
+.ep-hero span { display: block; margin-top: 8px; font: 600 13px/1.5 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .08em; opacity: .95; }
+html:not(.no-motion) .ep-hero.is-in > div { animation: ep-rise .5s ease-out both; }
+@media (max-width: 900px) {
+  .ep-hero { height: 168px; margin: 0 -16px 16px; border-radius: 0 0 30px 30px; }
+  .ep-hero > div { left: 20px; right: 20px; bottom: 18px; }
+  .ep-hero b { font-size: 36px; }
+}
+@media print { .ep-hero { display: none; } }
+
+/* ---------- 6. 特效：字卡、提示、字幕條都是同一套電影字 ---------- */
+/* 大字卡（直通老闆、本週達標、連擊…）：片名的排法——小字日期式的引言、襯線大字、金線、底下一行字幕 */
+.cine-card::before { display: none; }
+.cine:has(> .cine-card)::before { content: ""; position: absolute; z-index: 3; left: 0; right: 0; top: 50%; height: 400px; margin-top: -200px; background: linear-gradient(transparent, rgba(30, 10, 50, .9) 24%, rgba(30, 10, 50, .9) 76%, transparent); animation: cine-fade .5s ease-out both; }
+/* 橫向的鏡頭光挪到字的上面，不劃過字 */
+.cine:has(> .cine-card) > .cine-flare { top: 22%; }
+/* 字卡上不畫橫線（使用者 12/27「那個劃線不要」）：大字下面那條、引言兩旁的短線都拿掉 */
+.cine-card .cine-kicker::before, .cine-card .cine-kicker::after { display: none; }
+.cine-kicker { font: 800 12px/1 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .5em; color: #ffe2a8; text-shadow: 0 2px 12px rgba(30, 10, 50, .8); }
+.cine-title { font-family: "Noto Serif TC", "Songti TC", serif; font-weight: 800; font-style: normal; font-size: clamp(40px, 11vw, 92px); letter-spacing: .14em; text-indent: .14em; color: #fff; -webkit-text-stroke: 0; text-shadow: 0 2px 18px rgba(40, 10, 60, .7), 0 0 34px rgba(255, 214, 150, .4); }
+.cine-sub { padding: 0; border: 0; background: none; font: 600 15px/1.6 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .26em; text-indent: .26em; color: #fff; text-shadow: 0 2px 12px rgba(30, 10, 50, .85); }
+/* 小提示三兄弟（底下的提示、新貼紙、左下字幕條）：同一種深紫霧面＋金線，各走各的位置，不再疊在一起 */
+.toast { border-radius: 14px; padding: 12px 20px 12px 18px; background: rgba(42, 20, 69, .94); border-left: 3px solid #ffd58a; box-shadow: 0 22px 44px -18px rgba(30, 10, 50, .7); letter-spacing: .04em; }
+@media (max-width: 600px) { .toast { border-radius: 14px; } }
+.fx-newsticker { border: 0; border-left: 3px solid #ffd58a; border-radius: 14px; background: rgba(42, 20, 69, .94); box-shadow: 0 22px 44px -18px rgba(30, 10, 50, .7); }
+.fx-newsticker b { font-family: "Noto Serif TC", "Songti TC", serif; font-style: normal; font-weight: 800; letter-spacing: .16em; color: #ffe2a8; }
+.fx-newsticker i { color: #fff; font-weight: 600; letter-spacing: .06em; }
+@media (max-width: 900px) { .fx-newsticker { bottom: auto; top: calc(236px + env(safe-area-inset-top, 0px)); } }
+.cine-lt small { padding: 4px 12px; background: #ffd58a; color: #2a1445; font: 800 11px/1.4 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .3em; border-radius: 6px 6px 0 0; }
+.cine-lt b { padding: 8px 16px 9px; background: rgba(42, 20, 69, .94); border-left: 3px solid #ffd58a; border-radius: 0 10px 10px 10px; font-family: "Noto Serif TC", "Songti TC", serif; font-weight: 700; letter-spacing: .1em; box-shadow: 0 22px 44px -18px rgba(30, 10, 50, .7); }
+.cine-lt .cine-cheer { border-radius: 0 10px 10px 10px; }
+/* 底下的提示在的時候，左下字幕條往上讓（.cine-lt 是後來才加進 body 的，排在 #toast 後面） */
+.cine-lt { transition: transform .25s ease; }
+.toast:not([hidden]) ~ .cine-lt { transform: translateY(-150px); }
+@media (min-width: 901px) { .toast:not([hidden]) ~ .cine-lt { transform: none; } }
+
+/* ---------- 7. 文字：全系統同一套層次（字型不換，還是 12/26 定的混搭） ---------- */
+:root { --lx-ink-2: #4a3d63; --lx-ink-3: #746889; }
+/* 區塊標題＝片名小標：字距拉開、數字等寬對齊 */
+.remind-head .remind-title, .vg-head b, .cal-title, .cal-agenda h3, .section-title, .modal h2, #editorBody h2 { letter-spacing: .1em; }
+.remind-head .remind-title, .vg-head, .cal-title, .card, .hud, .ep-hero, .tabs .pill { font-variant-numeric: tabular-nums lining-nums; }
+/* 公司名＝這一頁的片名 */
+#drawerBody .detail-head h2, #drawerBody > h2 { font-size: clamp(24px, 3.4vw, 32px); letter-spacing: .08em; line-height: 1.25; }
+.card h3, .card .card-title, .remind-name { letter-spacing: .04em; }
+
+/* ---------- 8. 其餘特效：開工／收工、第一通日出、票根、被拒絕的海浪、任務完成，都是同一套 ---------- */
+/* 開工、收工那一張：後面壓暗聚光（深紫，不是黑），上面是一格電影畫面，標題是片名的排法 */
+.rt-sheet { background-color: rgba(52, 20, 72, .3); background-image: radial-gradient(90% 70% at 50% 42%, rgba(60, 24, 80, .1), rgba(34, 12, 54, .6)); }
+.rt-card { border: 0; box-shadow: 0 40px 80px -30px rgba(20, 6, 40, .85), 0 0 0 1px rgba(255, 220, 160, .55); }
+.rt-sky { height: 168px; }
+.rt-sky::after { background: radial-gradient(70% 70% at 82% 30%, rgba(255, 214, 150, .5), transparent 70%), linear-gradient(180deg, rgba(50, 20, 70, .12) 0%, transparent 40%, rgba(30, 10, 45, .62) 100%); }
+.rt-head { position: relative; margin-top: -74px; padding: 0 20px 14px; color: #fff; text-shadow: 0 1px 2px rgba(20, 8, 40, .6), 0 6px 20px rgba(20, 8, 40, .55); }
+.rt-head small { font: 800 11px/1 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .3em; color: #ffe2a8; }
+.rt-head b, .rt-head b.rt-mission { display: block; margin-top: 8px; padding: 0; background: none; transform: none; color: #fff; -webkit-text-fill-color: #fff; font: 800 34px/1.15 "Noto Serif TC", "Songti TC", serif; letter-spacing: .14em; }
+.rt-body { padding-top: 6px; }
+/* 第一通日出：小畫面換成真的海面晨光，太陽是一團光，不是色塊 */
+.rt-rise { width: 280px; height: 150px; border: 0; border-radius: 16px; background: #d9c2dc url("../img/real/pano/day-back.webp") 34% 52% / cover no-repeat; box-shadow: 0 30px 60px -24px rgba(30, 10, 50, .8), 0 0 0 1px rgba(255, 220, 160, .6); }
+.rt-rise::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(40, 14, 60, .45)); }
+.rt-rise-sun { left: 36px; bottom: 40px; width: 70px; height: 70px; border: 0; background: radial-gradient(circle, #fffdf2 0 30%, #ffe2a0 46%, rgba(255, 190, 120, .5) 62%, rgba(255, 170, 110, 0) 72%); box-shadow: 0 0 50px 22px rgba(255, 200, 130, .5); }
+.rt-rise-sea { display: none; }
+.rt-daystamp { z-index: 1; }
+/* 這幾句話（第一通、票根收好、被拒絕時的打氣）跟字幕條同一種 */
+.rt-rise-say, .rt-print-say, .fx-tide span { padding: 9px 18px; border: 0; border-left: 3px solid #ffd58a; border-radius: 12px; background: rgba(42, 20, 69, .94); color: #fff; font: 700 15px/1.5 "Noto Serif TC", "Songti TC", serif; letter-spacing: .1em; box-shadow: 0 22px 44px -18px rgba(30, 10, 50, .7); }
+/* 任務完成：片名的字 */
+.rt-done-band b { font-family: "Noto Serif TC", "Songti TC", serif; font-weight: 800; letter-spacing: .16em; }
