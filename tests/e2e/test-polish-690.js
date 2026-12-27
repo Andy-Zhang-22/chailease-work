@@ -74,7 +74,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     await pg.tap('#paneList article.card', { position: { x: 60, y: 24 } }); await pg.waitForSelector('#drawerBody h2'); await pg.waitForTimeout(500);
     const swipe = (x0, x1) => pg.evaluate(async ([a, b]) => { const p = document.querySelector('#drawer .drawer-panel'); const t = (x) => new Touch({ identifier: 1, target: p, clientX: x, clientY: 400 });
       const fire = (type, x, end) => document.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: end ? [] : [t(x)], changedTouches: [t(x)] }));
-      fire('touchstart', a); for (let i = 1; i <= 6; i += 1) { fire('touchmove', a + ((b - a) * i) / 6); await new Promise((r) => setTimeout(r, 16)); }
+      fire('touchstart', a); for (let i = 1; i <= 6; i += 1) { fire('touchmove', a + ((b - a) * i) / 6); await new Promise((r) => setTimeout(r, 60)); }   /* 版本 704 起放手看手速：慢慢拖（每步 60 毫秒）才是在驗距離 */
       const mid = p.style.transform; fire('touchend', b, true); await new Promise((r) => setTimeout(r, 350)); return mid; }, [x0, x1]);
     let mid = await swipe(8, 60);
     chk(/translateX\(5\d/.test(mid) && (await openOnes(pg)).join() === 'drawer', `從左緣滑一小段：視窗跟著手指走、放開彈回去 ${mid}`);
