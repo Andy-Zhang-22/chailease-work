@@ -2443,3 +2443,6 @@ a.credit-link { text-decoration: none; display: inline-flex; align-items: center
 /* 今天要打那一列引用原話（版本 693）：一行放不下就兩行，不要切到看不出在講什麼 */
 .remind-meta.is-say { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--ink, inherit); }
 .read-when .read-what { flex-basis: 100%; }
+
+/* 版本 695：打字時照內容講的時間點帶進下次聯絡，底下一行說明 */
+.logform .log-main > .live-hint { flex: 0 0 100%; margin: 0; font-size: .86em; line-height: 1.5; }
