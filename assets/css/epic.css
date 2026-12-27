@@ -214,3 +214,11 @@ html.has-card-photo .detail-poster { padding-right: 74px; }
   .detail-poster .dp-owner { min-height: 44px; padding-right: 48px; border-right: 0; }   /* 手機上下排，右邊那條直線會貼在圖旁邊，拿掉 */
   html.has-card-photo .detail-poster .dp-owner { min-height: 60px; padding-right: 62px; }
 }
+
+/* ---------- 13. 電腦版三格：一整幅連續的畫面（版本 701，使用者 2026/12/27「我想要電腦板上面三格的不要分的那麼明顯」） ----------
+   原本每一格各自蓋一層「左邊深、右邊透明」的紫色，三格並排就變成三片斜切的玻璃，看起來像三張圖拼的。
+   電腦上把每格那一層拿掉，整幅只留底下那一道壓暗（#hudBar::after，字站得住靠它），字自己加一點陰影。手機（720 以下）不動。 */
+@media (min-width: 721px) {
+  #hudBar .hud-cell::after { background: none; }
+  #hudBar .hud-cell .hud-txt { text-shadow: 0 1px 10px rgba(24, 10, 44, .55), 0 0 2px rgba(24, 10, 44, .35); }
+}
