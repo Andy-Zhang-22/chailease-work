@@ -82,7 +82,7 @@ vec3 skyCol(vec3 rd,bool disk){
 // ───── 背景：遠方天際線、島、海 ─────
 // 天際線：左邊海灣對岸，幾十棟玻璃大樓（方位角 → 樓高），有窗格、頂樓、霧
 float bldH(float i){ float r=h1(i*1.7+.3); return .016+.050*r*r+.016*h1(i+9.); }
-// 版本 697（使用者 2026/12/27「大樓的圖怎麼做的那麼差」）：原本一排一樣寬的方塊。改成前後兩排（後排矮、霧濃），
+// 版本 699（使用者 2026/12/27「大樓的圖怎麼做的那麼差」）：原本一排一樣寬的方塊。改成前後兩排（後排矮、霧濃），
 // 每棟寬窄不同、上面有退縮的塔樓、少數有尖頂，整排泡在海面上的霧氣裡（越遠越淡、樓腳最淡）。row：0＝前排、1＝後排
 vec4 skyrow(float az,float el,float row){
   if(az<-1.55||az>-.12) return vec4(0.);
@@ -216,7 +216,7 @@ vec2 palmMap(vec3 p){
   float bud=length((p-top-vec3(0.,.02,0.))*vec3(1.,.8,1.))-.17; if(bud<r.x) r=vec2(bud,3.5);
   if(length(p-top)<4.3){
     float al,sd; float seed=h1(i+11.)*6.;
-    // 版本 697：葉子 14 → 22 片，分上下兩圈（上圈短而挺、下圈長而垂），樹冠才滿
+    // 版本 699：葉子 14 → 22 片，分上下兩圈（上圈短而挺、下圈長而垂），樹冠才滿
     for(int k=0;k<22;k++){ float fk=float(k); float up=mod(fk,2.);
       float ang=fk*.2856+seed+.12*sin(fk*3.1+seed);
       float len=(up>.5?2.05:2.75)+.35*sin(fk*2.3+seed)+.2*h1(fk+i);

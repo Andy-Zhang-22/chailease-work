@@ -48,7 +48,7 @@ const cardBg = (pg) => pg.evaluate(() => { const cs = [...document.querySelector
       await pg.reload(); await pg.waitForSelector('#cards .card'); await waitRules(pg, 43);
       chk((await rules(pg)) === 43, '重新整理後 43 張都還在');
     }
-    // 版本 697：詳細頁海報右上角的小圓圖也是照片，而且跟這家卡片上的是同一張；刪光照片回到風景
+    // 版本 699：詳細頁海報右上角的小圓圖也是照片，而且跟這家卡片上的是同一張；刪光照片回到風景
     {
       const want = await pg.evaluate(() => { const c = document.querySelectorAll('#cards .card')[2]; return { rid: c.dataset.rid, url: (/url\("?(blob:[^")]+)/.exec(getComputedStyle(c).backgroundImage) || [])[1] || '' }; });
       await pg.click('#cards .card >> nth=2', { position: { x: 40, y: 14 } }); await pg.waitForSelector('#drawerBody h2');

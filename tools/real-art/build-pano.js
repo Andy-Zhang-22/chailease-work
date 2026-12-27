@@ -12,7 +12,7 @@ const { execFileSync } = require('child_process');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../..');
-// HD=1：電腦用的兩倍解析度那一套（800 高）→ assets/img/real/pano2x/（版本 697）
+// HD=1：電腦用的兩倍解析度那一套（800 高）→ assets/img/real/pano2x/（版本 699）
 const HD = process.env.HD === '1';
 const OUT = path.join(ROOT, HD ? 'assets/img/real/pano2x' : 'assets/img/real/pano');
 const H = +(process.env.H || (HD ? 800 : 400)); const SPP = +(process.env.SPP || 16);
@@ -45,7 +45,7 @@ const exe = process.env.PW_CHROMIUM || '';
       execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', png, '-c:v', 'libwebp', '-quality', q, '-compression_level', '6', path.join(OUT, `${tn}-${ln}.webp`)]);
       console.log(`${tn}-${ln}`, w, '×', h, Math.round((Date.now() - t) / 1000), '秒', Math.round(fs.statSync(path.join(OUT, `${tn}-${ln}.webp`)).size / 1024), 'KB');
     }
-    // 版本 697：最下面「遠方的城市」那張是把天際線拉近看，從 400 高的遠景放大兩倍會糊成方塊 → 遠景另外算一張兩倍大的，只留天際線那一塊（1500×300，不用再放大）
+    // 版本 699：最下面「遠方的城市」那張是把天際線拉近看，從 400 高的遠景放大兩倍會糊成方塊 → 遠景另外算一張兩倍大的，只留天際線那一塊（1500×300，不用再放大）
     if (!only.length || only.includes('city') || only.includes(tn)) {
       const t = Date.now();
       const url = await pg.evaluate(([td, ww, hh, sp]) => window.RealPano.render('back', td, ww, hh, { spp: sp }).toDataURL('image/png'), [tod, BACKW * 2, H * 2, SPP]);

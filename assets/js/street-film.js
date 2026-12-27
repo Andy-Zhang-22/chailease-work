@@ -18,7 +18,7 @@
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
   const VER = (() => { const s = document.currentScript && document.currentScript.src; const m = s && s.match(/[?&]v=([^&]+)/); return m ? m[1] : ''; })();
   /*
-   * 版本 697（使用者 2026/12/27「我希望圖片的畫質細膩度提升到4K水準」）：電腦（螢幕寬 1100 以上）用兩倍解析度那一套圖（pano2x/、foot2x/，800 高算的），
+   * 版本 699（使用者 2026/12/27「我希望圖片的畫質細膩度提升到4K水準」）：電腦（螢幕寬 1100 以上）用兩倍解析度那一套圖（pano2x/、foot2x/，800 高算的），
    * 寬螢幕、高像素密度的螢幕上不用再把 400 高的圖拉大。手機照舊用原本那一套（兩倍的圖一層要 20 多 MB 記憶體，手機會被拖慢）。
    */
   const HD = Math.max(window.innerWidth || 0, (window.screen && window.screen.width) || 0) >= 1100;
@@ -87,7 +87,7 @@
       const p = META.midW / META.h * h;
       F.root.style.setProperty('--p', `${p}px`);
       F.root.style.setProperty('--hero', `${META.heroW / META.h * h}px`);
-      // 版本 697：窄的版面（三格並排那種）右邊那棵大棕櫚會站在照片看板前面、擋到照片 → 擋得到的時候那棵不出來（epic.css）
+      // 版本 699：窄的版面（三格並排那種）右邊那棵大棕櫚會站在照片看板前面、擋到照片 → 擋得到的時候那棵不出來（epic.css）
       { const w = F.root.clientWidth || 400; const hw = META.heroW / META.h * h; F.root.classList.toggle('is-tight', 0.76 * w - hw * 0.3 < 0.57 * w + 0.68 * h * 0.78 && 0.76 * w + hw * 0.3 > 0.57 * w); }
       F.root.style.setProperty('--cw', `${(h * ((F.root.clientWidth || 400) < 700 ? 0.17 : 0.3) * 760 / 220).toFixed(1)}px`); F.root.style.setProperty('--bh', `${h}px`); F.root.style.setProperty('--bw', `${F.root.clientWidth || 400}px`);
     }
@@ -115,7 +115,7 @@
       const next = (ms) => setTimeout(life, ms);
       if (!running()) { next(4000); return; }
       const night = F.t === 'night';
-      // 版本 697：棕櫚沙洲、逆光棕櫚這兩張的樹是畫在圖裡的，會經過的帆船只能疊在圖上面＝看起來開在樹上 → 這兩個場景不出帆船（使用者 2026/12/27「後面跑的船都跑在樹上」）
+      // 版本 699：棕櫚沙洲、逆光棕櫚這兩張的樹是畫在圖裡的，會經過的帆船只能疊在圖上面＝看起來開在樹上 → 這兩個場景不出帆船（使用者 2026/12/27「後面跑的船都跑在樹上」）
       const pool = ['boat', 'boat', 'gulls', 'gulls'].concat(night ? ['shoot', 'shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !F.root.querySelector(`.sf-ev.${k}.go`) && !(k === 'boat' && ['isles', 'palms'].includes(F.scene)));
       const k = pool[Math.floor(Math.random() * pool.length)];
       if (k) {
@@ -308,7 +308,7 @@
     const box = footHost.querySelector(':scope > .sf-over');
     if (!box || footMode !== 'over' || !footRunning()) { next(4000); return; }
     const night = tod() === 'night';
-    const pool = ['gulls', 'gulls', 'boat'].concat(night ? ['shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !box.querySelector(`.sf-ev.${k}.go`) && !(k === 'boat' && ['isles', 'palms'].includes(footNow)));   // 版本 697：樹畫在圖裡的場景不出帆船
+    const pool = ['gulls', 'gulls', 'boat'].concat(night ? ['shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !box.querySelector(`.sf-ev.${k}.go`) && !(k === 'boat' && ['isles', 'palms'].includes(footNow)));   // 版本 699：樹畫在圖裡的場景不出帆船
     const k = pool[Math.floor(Math.random() * pool.length)];
     if (k) {
       const e = box.querySelector(`.sf-ev.${k}`);

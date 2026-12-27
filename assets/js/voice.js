@@ -72,6 +72,8 @@
     while ((m = reAfter.exec(s))) {
       const n = m[1] === '半' ? 0.5 : num(m[1]);
       if (!(n > 0)) continue;
+      // 版本 695：「5月後再看」是過了五月，不是五個月後；沒寫「個」的月只認半、兩（半月後、兩月後）
+      if (m[2] === '月' && !/個/.test(m[0]) && !/^[半兩]/.test(m[1])) continue;
       let d;
       if (m[2] === '天' || m[2] === '日') d = addDays(today, n);
       else if (m[2] === '月') { if (n === 0.5) d = addDays(today, 15); else { const x = at(today); x.setMonth(x.getMonth() + n); d = iso(x); } } else d = addDays(today, Math.round(n * 7));

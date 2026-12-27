@@ -1,8 +1,8 @@
-// 版本 697（使用者 2026/12/27「我希望圖片的畫質細膩度提升到4K水準，特效也是」「我想要8K的畫素」「請自己檢查好」）：
+// 版本 699（使用者 2026/12/27「我希望圖片的畫質細膩度提升到4K水準，特效也是」「我想要8K的畫素」「請自己檢查好」）：
 //   電腦讀兩倍解析度的場景圖（pano2x／foot2x）、手機照舊讀一倍的；車在大棕櫚前面；大棕櫚擋得到照片看板時不出來
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
-const ROOT = path.resolve(__dirname, '../..'); const PORT = 9897;
+const ROOT = path.resolve(__dirname, '../..'); const PORT = 9899;
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const srv = http.createServer((rq, rs) => { const f = path.join(ROOT, rq.url === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0])); fs.readFile(f, (e, b) => { if (e) { rs.writeHead(404); return rs.end(); } rs.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); rs.end(b); }); }).listen(PORT);
 const TODAY = '2026-10-07';

@@ -61,6 +61,7 @@
     };
     // 過半年、半年後、N個月後、N週後、N天後
     m = /(?:過|等)?\s*(半|\d{1,2}|[一二兩三四五六])\s*(?:個)?\s*(年|月|週|周|禮拜|星期|天)\s*(?:之?後|再)/.exec(c);
+    if (m && /[上下]/.test(c[m.index - 1] || '') && m[1] === '半') m = null;   // 「下半年再說」是下半年，不是半年後
     if (m && !(m[2] === '月' && !/個/.test(m[0]) && m[1] !== '半')) {
       const n = numOf(m[1]); const u = m[2];
       if (n > 0 && !(u === '年' && n > 2)) {
@@ -83,9 +84,10 @@
       return null;
     }
     // 下個月（初／中／底／N號）
-    m = /下個?月(?:的?月?(初|中旬?|底|上旬|下旬)|(\d{1,2})\s*[號日])?/.exec(c);
+    m = /下(下)?個?月(?:的?月?(初|中旬?|底|上旬|下旬)|(\d{1,2})\s*[號日])?/.exec(c);
+    if (m) { m = [m[0], m[2], m[3], m[1]]; }
     if (m) {
-      const nx = addMonths(`${logDate.slice(0, 8)}01`, 1); const y = +nx.slice(0, 4); const mo = +nx.slice(5, 7);
+      const nx = addMonths(`${logDate.slice(0, 8)}01`, m[3] ? 2 : 1); const y = +nx.slice(0, 4); const mo = +nx.slice(5, 7);
       if (m[2]) { const d = Math.min(+m[2], monthEnd(y, mo)); return { start: isoOf(y, mo, d), end: isoOf(y, mo, d), tok: m[0], level: 'day' }; }
       return { ...monthSpan(y, mo, m[1]), tok: m[0], level: m[1] ? 'part' : 'month' };
     }
@@ -125,7 +127,10 @@
         if (m[6]) { const d = Math.min(+m[6], monthEnd(y, m1)); span = { start: isoOf(y, m1, d), end: isoOf(y, m1, d) }; }
         else span = monthSpan(y, m1, m[5]);
         if (m2 && !m[6]) { const y2 = m2 < m1 ? y + 1 : y; span.end = isoOf(y2, m2, monthEnd(y2, m2)); }
-        if (span.end < logDate) return fixedYear ? null : null;
+        if (span.end < logDate) return null;
+        // 「5月後再看」「5月過後」「5月以後」：過了那個月才打 → 下個月一開始
+        const aft = !m[6] && !m[5] && /^\s*(?:之後|過後|以後|後)/.exec(c.slice(m.index + m[0].length));
+        if (aft) { const nx = addDays(span.end, 1); return { start: nx, end: addDays(nx, 20), tok: m[0].trim() + aft[0], level: 'month', far }; }
         return { ...span, tok: m[0].trim(), level: m[6] ? 'day' : m[5] ? 'part' : 'month', far };
       }
     }
@@ -145,6 +150,10 @@
       if (m[2] === '底') { const y = next ? Y + 1 : Y; return { start: isoOf(y, 12, 15), end: isoOf(y, 12, 31), tok: m[0], level: 'part' }; }
       return { start: isoOf(Y + 1, 1, 1), end: isoOf(Y + 1, 1, 31), tok: m[0], level: 'month' };
     }
+    m = /(明年度?)?\s*年中/.exec(c);
+    if (m && !/[\d幾多]$/.test(c.slice(0, m.index))) { let y = m[1] ? Y + 1 : Y; if (isoOf(y, 7, 31) < logDate) y += 1; return { start: isoOf(y, 6, 15), end: isoOf(y, 7, 31), tok: m[0], level: 'part' }; }
+    m = /暑假\s*(?:之後|過後|以後|後|完|結束)/.exec(c);
+    if (m) { const y = isoOf(Y, 9, 20) < logDate ? Y + 1 : Y; return { start: isoOf(y, 9, 1), end: isoOf(y, 9, 20), tok: m[0], level: 'part' }; }
     m = /(明年度?)?\s*下半年/.exec(c);
     if (m) { const y = m[1] || LM >= 7 ? Y + 1 : Y; return { start: isoOf(y, 7, 1), end: isoOf(y, 12, 31), tok: m[0], level: 'quarter' }; }
     m = /明年度?/.exec(c);
@@ -185,6 +194,12 @@
       const money = !past && (STRONG_RE.test(c) || (NOUN_RE.test(c) && MODAL_RE.test(c.replace(p.tok, ''))));
       if (p.far && !contact && !(money && MODAL_RE.test(c.replace(p.tok, '')))) return;
       const base = { start: p.start, end: p.end, level: p.level, tok: p.tok };
+      /*
+       * 整句只寫了時間（版本 695；使用者 2026/12/27 打「5月在聯絡」沒看到日期跟著變：「請改進」，順便補口語寫法）：
+       * 「等5月」「5月吧」「明年5月」「年後」「3個月後」——記錄欄裡單獨寫一個以後的時間，就是那時候再打。去掉時間與語助詞後沒剩別的字才算。
+       */
+      const bare = !past && c.length <= 10 && !c.replace(p.tok, '').replace(/[等到約大概左右吧了啦喔哦再才就先好的說看以之過後\s~～.…]/g, '');
+      if (!contact && !money && bare) { out.push({ kind: 'contact', ...base, say: trimSay(c, 44) }); return; }
       if (!contact && !money) { loose = { p: base, c }; return; }
       out.push({ kind: money ? 'money' : 'contact', ...base, say: trimSay(c, 44), ...(money && contact ? { both: true } : {}) });
     });

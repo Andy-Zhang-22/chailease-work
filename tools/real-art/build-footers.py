@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 R = os.path.join(ROOT, 'assets', 'img', 'real')
-S = int(os.environ.get('S', '1'))   # S=2：電腦用的兩倍解析度那一套（版本 697）→ foot2x/，來源是 pano2x/；下面的座標都還是 1500×300 的單位，貼的時候才乘 S
+S = int(os.environ.get('S', '1'))   # S=2：電腦用的兩倍解析度那一套（版本 699）→ foot2x/，來源是 pano2x/；下面的座標都還是 1500×300 的單位，貼的時候才乘 S
 P = os.path.join(R, 'pano2x' if S == 2 else 'pano')
 OUT = os.path.join(R, 'foot2x' if S == 2 else 'foot')
 W, H = 1500, 300
@@ -60,7 +60,7 @@ def build(t):
     put(im, boat, W * .5 - 520, hy(.46) + 8, 30)
     o['sea'] = im
     # 2 遠方的城市：拉近的天際線＋熱氣球
-    # 版本 697：天際線用另外算好的兩倍大那張（pano/<時段>-city.webp，build-pano.js），不再從 400 高的遠景放大；
+    # 版本 699：天際線用另外算好的兩倍大那張（pano/<時段>-city.webp，build-pano.js），不再從 400 高的遠景放大；
     # 寬螢幕上這張圖只露出中間三分之一高（上下被裁掉），熱氣球、海鷗都放在那一段裡，不會被上緣切到
     im = L(f'{t}-city').resize((W * S, H * S), Image.LANCZOS)
     put(im, balloon, W * .5 + 300, hy(.62) - 26, 58); put(im, balloon, W * .5 - 420, hy(.62) - 34, 40); put(im, gulls, W * .5 - 120, hy(.62) - 52, 26)
@@ -72,7 +72,7 @@ def build(t):
     # 4 棕櫚沙洲：一串小島
     im, k, x0, y0 = view(back, 420 if t != 'night' else 2900, .30, 230)
     ia, ib = L(f'isle-a-{t}', R), L(f'isle-b-{t}', R)
-    try:   # 版本 697：樹冠上面飄著的小碎葉（跟主體沒連在一起的小塊）拿掉
+    try:   # 版本 699：樹冠上面飄著的小碎葉（跟主體沒連在一起的小塊）拿掉
         from scipy import ndimage as nd
         def clean(sp):
             r = np.asarray(sp).copy(); lab, n = nd.label(r[..., 3] > 24)
@@ -81,7 +81,7 @@ def build(t):
             return Image.fromarray(r, 'RGBA')
         ia, ib = clean(ia), clean(ib)
     except ImportError: pass
-    if t == 'night':   # 版本 697：晚上的沙洲原本白得像盤子 → 亮的地方（沙）壓暗成夜色
+    if t == 'night':   # 版本 699：晚上的沙洲原本白得像盤子 → 亮的地方（沙）壓暗成夜色
         def dim(sp):
             r = np.asarray(sp, np.float32).copy(); l = r[..., :3].mean(-1, keepdims=True) / 255
             r[..., :3] *= 1 - .22 * np.clip((l - .45) / .3, 0, 1) * np.array([1, 1, .8], np.float32); return Image.fromarray(r.astype(np.uint8), 'RGBA')
@@ -92,7 +92,7 @@ def build(t):
     o['isles'] = im
     # 5 逆光的棕櫚：從樹下看出去
     im, k, x0, y0 = view(back, sunx, .66, 240)
-    # 版本 697：棕櫚重畫後樹冠變大，縮小一點、往下放，樹頂才不會被上緣切掉、兩棵不會疊成一團
+    # 版本 699：棕櫚重畫後樹冠變大，縮小一點、往下放，樹頂才不會被上緣切掉、兩棵不會疊成一團
     for cx, h, f in ((W * .5 - 500, 440, False), (W * .5 - 260, 340, True), (W * .5 + 290, 380, False), (W * .5 + 540, 470, True)):
         put(im, hero, cx, 56 + h * .98, h, f)
     put(im, gulls, W * .5 + 40, 90, 40)

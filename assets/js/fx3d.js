@@ -207,7 +207,7 @@ void main(){
     if (pl.raf) cancelAnimationFrame(pl.raf);
     const { cv, gl, U } = pl;
     const ms = Math.max(800, opt.ms || 3000);
-    // 版本 697（使用者 2026/12/27「畫質細膩度提升到4K水準，特效也是」）：電腦（螢幕寬 1100 以上）照螢幕的實際像素算（最多 2 倍、整張不超過 300 萬點）；
+    // 版本 699（使用者 2026/12/27「畫質細膩度提升到4K水準，特效也是」）：電腦（螢幕寬 1100 以上）照螢幕的實際像素算（最多 2 倍、整張不超過 300 萬點）；
     // 連續畫不動就先退回原本的六成解析度，再不行才交給備用的圖。手機照舊。
     const low = Math.min(1, (window.devicePixelRatio || 1)) * (opt.scale || 0.6);
     let hi = Math.max(window.innerWidth || 0, (window.screen && window.screen.width) || 0) >= 1100;

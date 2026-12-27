@@ -2443,3 +2443,34 @@ a.credit-link { text-decoration: none; display: inline-flex; align-items: center
 /* 今天要打那一列引用原話（版本 693）：一行放不下就兩行，不要切到看不出在講什麼 */
 .remind-meta.is-say { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--ink, inherit); }
 .read-when .read-what { flex-basis: 100%; }
+
+/* 版本 695：打字時照內容講的時間點帶進下次聯絡，底下一行說明 */
+.logform .log-main > .live-hint { flex: 0 0 100%; margin: 0; font-size: .86em; line-height: 1.5; }
+/* 補滿同一趟（版本 698）：行事曆那一列底下的名單，每家一句可以照念的話 */
+.fill-row { align-items: center; }
+.fill-line { flex: 1 1 100%; margin: 2px 0 0; padding: 6px 10px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 0 6px 6px 0; font-size: 14px; line-height: 1.55; color: var(--ink, inherit); overflow-wrap: anywhere; }
+.fill-line.is-full { border-left-color: var(--border); background: none; color: var(--muted); padding-left: 8px; }
+.fill-btn[aria-expanded="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fill-pool { margin-top: 8px; }
+.fill-bar { margin: 0 0 10px; display: grid; gap: 6px; }
+.fill-bar .detail-back { justify-self: start; }
+.fill-take { align-items: center; gap: 6px 8px; }
+.read-fill .read-what { flex-basis: 12em; }
+/* 約訪漏斗（版本 698）：本週拜訪那張卡裡收成一行，點了才展開 */
+.vg-funnel { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 13.5px; }
+.vg-funnel > summary { cursor: pointer; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
+.fn-list { display: grid; gap: 6px; margin: 8px 0 4px; }
+.fn-row { display: grid; grid-template-columns: minmax(8.5em, 11em) minmax(40px, 1fr) minmax(0, 2.2fr); align-items: center; gap: 4px 10px; }
+.fn-name { font-weight: 700; white-space: nowrap; }
+.fn-bar { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--ink, #222) 12%, transparent); overflow: hidden; }
+.fn-bar > i { display: block; height: 100%; border-radius: 99px; background: var(--primary); }
+.fn-row.is-worst .fn-bar > i { background: var(--accent); }
+.fn-row.is-worst .fn-num::after { content: '← 掉最多'; display: inline-block; margin-left: 8px; white-space: nowrap; color: var(--accent); font-weight: 700; }
+.fn-row.is-thin .fn-num { color: var(--muted); }
+.fn-num { overflow-wrap: anywhere; }
+.fn-tip { margin: 6px 0 2px; font-weight: 700; }
+.fn-note { margin: 2px 0 0; font-size: 12.5px; }
+@media (max-width: 560px) {
+  .fn-row { grid-template-columns: minmax(0, 1fr) 72px; }
+  .fn-num { grid-column: 1 / -1; }
+}
