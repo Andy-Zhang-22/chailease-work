@@ -37,11 +37,12 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   const ph = await pg.evaluate(async () => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#3a8'; g.fillRect(0, 0, 600, 800); const u = c.toDataURL('image/jpeg'); window.Street3D.photo(u); for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 250)); const bb = document.querySelector('#hudBar .sf-bill'); if (bb && bb.classList.contains('is-empty')) window.Street3D.photo(u);   /* 網站自己讀完照片（這裡沒有）會把看板收掉一次，機器慢時會晚到，再放一次 */
  if (i > 1 && bb && bb.getBoundingClientRect().height > 80 && bb.querySelector('img') && bb.querySelector('img').naturalWidth) break; } const b = document.querySelector('#hudBar .sf-bill'); const img = b.querySelector('img'); const r = b.getBoundingClientRect(); return { same: img.getAttribute('src') === u, shown: getComputedStyle(b).display !== 'none', h: r.height, nat: img.naturalWidth }; });
   chk(ph.same && ph.shown && ph.nat === 600 && ph.h > 80, `我的照片原圖（600 寬）貼在看板上，看板高 ${Math.round(ph.h)}px`);
-  // 點燈、招牌
-  const ls = await pg.evaluate(() => { window.__tod = 0; window.StreetFilm.refresh(); window.Street3D.lights(true); window.Street3D.signs(['測試甲公司', '測試乙公司']); const f = document.querySelector('#hudBar .sfilm'); return { lit: f.classList.contains('is-lit'), signs: [...f.querySelectorAll('.sf-sign b')].map((x) => x.textContent) }; });
-  await pg.waitForTimeout(1400);
-  const lg = await pg.evaluate(() => getComputedStyle(document.querySelector('#hudBar .sf-glow')).opacity);
-  chk(ls.lit && +lg > 0.9 && ls.signs.join() === '測試甲公司,測試乙公司', `點燈（白天也亮 ${lg}）、路邊招牌 ${ls.signs.join('、')}`);
+  // 點燈、招牌：先換回白天的圖，再同一口氣點燈量亮度（名單頁重畫時會照達標與否把燈改回來，隔一段時間再量不準）
+  await pg.evaluate(() => { window.__tod = 0; window.StreetFilm.refresh(); });
+  await pg.waitForFunction(() => { const F = document.querySelector('#hudBar .sfilm'); return F.dataset.tod === 'day' && F.dataset.src.includes('day'); }, null, { timeout: 10000 });
+  const ls = await pg.evaluate(() => { const f = document.querySelector('#hudBar .sfilm'); const g = f.querySelector('.sf-glow'); g.style.transition = 'none'; const op = (on) => { window.Street3D.lights(on); return getComputedStyle(g).opacity; }; const off = op(false); const on = op(true); g.style.transition = ''; window.Street3D.signs(['測試甲公司', '測試乙公司']); return { lit: f.classList.contains('is-lit'), off, on, signs: [...f.querySelectorAll('.sf-sign b')].map((x) => x.textContent) }; });
+  const lg = ls.on;
+  chk(ls.lit && +ls.off < 0.1 && +lg > 0.9 && ls.signs.join() === '測試甲公司,測試乙公司', `點燈（白天也亮 ${lg}）、路邊招牌 ${ls.signs.join('、')}`);
   // 滑鼠視差
   await pg.mouse.move(1400, 300); await pg.waitForTimeout(1200);
   const px = await pg.evaluate(() => { const m = (k) => new DOMMatrix(getComputedStyle(document.querySelector(`#hudBar .sf-${k}`)).transform).m41; return { cam: m('cam'), w: document.querySelector('#hudBar .sfilm').getBoundingClientRect(), box: document.querySelector('#hudBar .sf-box').getBoundingClientRect() }; });
@@ -54,9 +55,16 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   const car = await pg.evaluate(async () => {
     const f = document.querySelector('#hudBar .sfilm'); for (let i = 0; i < 80 && !f.querySelector('.sf-lane.a.go'); i += 1) await new Promise((r) => setTimeout(r, 250));
     const c = f.querySelector('.sf-lane.a.go .sf-car'); if (!c) return null; const J = await (await fetch(`assets/img/real/cg/road-${f.dataset.fmt}.json`)).json(); const b = f.querySelector('.sf-box').getBoundingClientRect(); const r = c.getBoundingClientRect();
-    return { wheel: (r.top + r.height * 0.9545 - b.top) / b.height, lane: J.lanes.near[0], w: r.width / b.width, want: 4.7 * J.lanes.near[1] / 0.95 };
+    return { wheel: (r.top + r.height * 0.9331 - b.top) / b.height, lane: J.lanes.near[0], w: r.width / b.width, want: 4.7 * J.lanes.near[1] / 0.914 };
   });
   chk(car && Math.abs(car.wheel - car.lane) < 0.01 && Math.abs(car.w - car.want) < 0.02, `車的輪子在路面上、大小跟路合得起來 ${JSON.stringify(car)}`);
+  // 大道的看板立在對面人行道：車從前面過（疊在看板上面），車頂不高過看板的框，不擋照片（版本 707）
+  const bd = await pg.evaluate(async () => {
+    const f = document.querySelector('#hudBar .sfilm'); const z = (q) => +getComputedStyle(f.querySelector(q)).zIndex || 0; const out = { front: z('.sf-bill') <= z('.sf-lane.b') && !!(f.querySelector('.sf-bill').compareDocumentPosition(f.querySelector('.sf-road')) & 4), gap: {} };
+    for (const k of ['m', 'd', 'w']) { const J = await (await fetch(`assets/img/real/cg/road-${k}.json`)).json(); const [, y0, , y1] = J.board; const photo = y0 + (y1 - y0) * 0.6556; const roof = Math.min(...['near', 'far'].map((l) => J.lanes[l][0] - 4.7 * J.lanes[l][1] / 0.914 * 0.329 * J.w / J.h * 0.9331)); out.gap[k] = +(roof - photo).toFixed(3); }
+    return out;
+  });
+  chk(bd.front && Object.values(bd.gap).every((v) => v > -0.04), `看板在車後面、照片不被車擋到 ${JSON.stringify(bd)}`);
   // 海鷗、熱氣球、船、流星會經過；詳細頁打開時整幅停下來，關掉才繼續
   const life = await pg.evaluate(async () => {
     const f = document.querySelector('#hudBar .sfilm'); const live = () => document.getAnimations().filter((a) => a.effect && a.effect.target && f.contains(a.effect.target) && a.effect.target.closest('.sf-ev, .sf-lane')); const wait = (ms) => new Promise((r) => setTimeout(r, ms));

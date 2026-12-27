@@ -339,10 +339,16 @@ if ONLY == 'fg':   # 前景（樹、欄杆、路燈、沙灘、馬路、草坡�
         for k, dx in (('go', 1.85), ('come', -1.85)):
             g['lanes'][k] = []
             for i in range(25): y = -3.5 + 115 * (i / 24) ** 1.7; a, b = q(cv(y) + dx - .5, y, 0), q(cv(y) + dx + .5, y, 0); g['lanes'][k].append([round((a[0] + b[0]) / 2, 5), round((a[1] + b[1]) / 2, 5), round(b[0] - a[0], 5)])
-    if SC in ('road', 'drive'):   # 我的照片看板（objects.py board：2.4 × 3.65 公尺）立在近的這邊人行道
-        cx, y = ({'m': 1.0, 'd': 1.5, 'w': 4.6}[FMT], 6.7 if FMT == 'w' else -2.9) if SC == 'road' else ({'m': 4.6, 'd': 5.0, 'w': 5.4}[FMT], {'m': 4, 'd': 1.5, 'w': 12}[FMT]); k = .8 if FMT == 'd' else 1; a, b = q(cx - 1.2 * k, y, .1), q(cx + 1.2 * k, y, .1 + 3.65 * k); g['board'] = [a[0], b[1], b[0], a[1]]
+    if SC in ('road', 'drive'):   # 我的照片看板（objects.py board：2.4 × 4.5 公尺）大道立在對面人行道（車從前面開過，只會擋到腳、不擋照片），公路立在右邊人行道
+        cx, y, k = ({'m': 2.5, 'd': 4.9, 'w': 4.6}[FMT], 6.7, {'m': 1.25, 'd': 1.2, 'w': .84}[FMT]) if SC == 'road' else ({'m': 4.6, 'd': 5.0, 'w': 5.7}[FMT], {'m': 4, 'd': 1.5, 'w': 7.3}[FMT], {'m': .9, 'd': .78, 'w': .8}[FMT]); a, b = q(cx - 1.2 * k, y, .1), q(cx + 1.2 * k, y, .1 + 4.5 * k); g['board'] = [a[0], b[1], b[0], a[1]]
     json.dump(g, open(os.path.join(OUT, 'geom.json'), 'w')); sys.exit()
 if ONLY == 'base' and E('ST'): citystage(int(E('ST')))
+if E('PATCH'):   # 只重算路燈那幾條（燈臂、燈頭、地上的影子），其他照原本的圖；晚上燈光照得遠，整張重算：patch.py 再貼回去
+    bs = sorted([p[0] - .055 if SC == 'drive' else p[0] - k, p[0] + .10 if SC == 'drive' else p[0] + k] for p, k in ((proj(o.matrix_world @ Vector((sum(c.co.x for c in o.data.vertices) / len(o.data.vertices), 0, 0))), {'m': .20, 'd': .17, 'w': .11}[FMT]) for o in bpy.data.objects if o.name.startswith('head')) if -.05 < p[0] < 1.05)
+    b = [0, 0, 1, 1] if NIGHT else [max(0, min(v[0] for v in bs)), 0, min(1, max(v[1] for v in bs)), 1]; info = json.load(open(E('PATCH'))); json.dump(b, open(os.path.join(OUT, 'patch.json'), 'w')); shot('base', b); S.cycles.samples = max(12, SPP * 2 // 3); c = info['city']; c = [max(b[0], c[0]), c[1], min(b[2], c[2]), c[3]]
+    if c[0] < c[2]:
+        for st in (1, 2, 3): citystage(st); shot('city%d' % st, c)
+    sys.exit()
 cr = E('CROP'); shot('base', [float(v) for v in cr.split(',')] if cr else None)
 if ONLY != 'base':
     S.cycles.samples = max(12, SPP * 2 // 3)

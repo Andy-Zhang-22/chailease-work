@@ -105,7 +105,7 @@
   }
 
   /* 物件（tools/real-art/blender/objects.py，三種光各一張）：side／away／come 的圖裁成一樣大，車身佔圖寬幾成、輪子在圖的哪個高度是量出來的 */
-  const OBJ = { side: { ar: 0.33, len: 0.95, base: 0.9545 }, away: { ar: 0.8239, len: 0.6902, base: 0.8945 }, come: { ar: 0.8239, len: 0.7293, base: 0.8865 }, boat: { ar: 0.4836, base: 0.6511 }, balloon: { ar: 0.6422 }, gulls: { ar: 0.4 } };
+  const OBJ = { side: { ar: 0.329, len: 0.914, base: 0.9331 }, away: { ar: 0.8239, len: 0.6902, base: 0.8945 }, come: { ar: 0.8239, len: 0.7293, base: 0.8865 }, boat: { ar: 0.4836, base: 0.6511 }, balloon: { ar: 0.6422 }, gulls: { ar: 0.4 } };
   const SIDE = ['super-red', 'super-teal', 'super-gold', 'super-pearl', 'sedan-silver', 'sedan-blue'];
   const FACE = ['super-red', 'super-pearl', 'sedan-silver', 'sedan-blue'];
   const one = (a) => a[Math.floor(Math.random() * a.length)];
