@@ -27,7 +27,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     const loaded = await Promise.all(imgs.map((im) => new Promise((r) => { const x = new Image(); x.onload = () => r(x.naturalWidth > 0); x.onerror = () => r(false); x.src = im.getAttribute('href'); })));
     return {
       real: !!(window.Film && window.Film.real && window.RealData), sheet: Array.from(document.styleSheets).some((x) => /real\.css/.test(x.href || '')),
-      hudImgs: imgs.length, hudLoaded: loaded.every(Boolean), sway: document.querySelectorAll('#hudBar .hud-art .fx-sway image').length, car: !!document.querySelector('#hudBar .hud-art .fx-car image'),
+      hudImgs: imgs.length, hudLoaded: loaded.every(Boolean), 
       filter: !!document.querySelector('#hudBar .hud-art filter, #hudBar .hud-art [filter]'), noStyle: !!hud && !hud.querySelector('style'),
       noInk: !/stroke="#2b1457"/.test(dec('tabs')) && /linearGradient|<image /.test(dec('tabs')),   // 版本 661：分頁列的貼紙全換成寫實小風景（圖），沒有向量太陽了
       footer: /class="a-sail"/.test(dec('footer')) && /<image/.test(dec('footer')) && /@keyframes/.test(dec('footer')),
@@ -37,7 +37,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     };
   });
   chk(s.real && s.sheet, `寫實畫法的圖與樣式有載到：${JSON.stringify([s.real, s.sheet])}`);
-  chk(s.hudImgs >= 10 && s.hudLoaded && s.sway >= 3 && s.car && !s.filter && s.noStyle, `三格是預先畫好的圖（會動的棕櫚、超跑各自一張、都載得到），沒有濾鏡、沒有全域 <style>：${JSON.stringify(s)}`);
+  chk(s.hudImgs >= 3 && s.hudLoaded && !s.filter && s.noStyle, `三格備用的海報是光線追蹤算好的圖（都載得到），沒有濾鏡、沒有全域 <style>：${JSON.stringify(s)}`);
   chk(s.noInk && s.footer && s.top && s.sticker && s.mini && s.roadCar, `小圖拿掉深紫粗線改受光漸層、頁首頁尾貼紙小車換成寫實圖，圖裡的動態還在：${JSON.stringify(s)}`);
 
   // 換畫法不經過量版面（getTotalLength）而且夠快、同一張只換一次

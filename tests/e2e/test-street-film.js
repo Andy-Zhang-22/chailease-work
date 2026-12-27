@@ -1,32 +1,33 @@
-// 版本 657：三格後面的海濱大道改成預先精算的高畫質分層圖（street-film.js）
-// 圖都載得到、白天／黃昏／夜晚換圖、中景左右重複的間距跟著高度、我的照片原圖貼在看板上、點燈、招牌、滑鼠視差、約到拜訪那幾秒才開即時 3D
+// 三格後面的風景（版本 657 起；版本 706 換成光線追蹤算好的圖 street-film.js、assets/img/real/cg/）
+// 圖都載得到、白天／黃昏／夜晚換圖、車照著路面的位置開、我的照片原圖貼在看板上、點燈、招牌、滑鼠視差、約到拜訪放短片（播不了才開即時 3D）
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '..', '..'); const PORT = 9868;
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4' };
 let miss = 0;
-const srv = http.createServer((rq, rs) => { const f = path.join(ROOT, rq.url === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0])); fs.readFile(f, (e, b) => { if (e) { if (/pano/.test(rq.url)) miss += 1; rs.writeHead(404); return rs.end(); } rs.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); rs.end(b); }); }).listen(PORT);
+const srv = http.createServer((rq, rs) => { const f = path.join(ROOT, rq.url === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0])); fs.readFile(f, (e, b) => { if (e) { if (/real\/cg\//.test(rq.url)) miss += 1; rs.writeHead(404); return rs.end(); } rs.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); rs.end(b); }); }).listen(PORT);
 let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) fail += 1; };
 (async () => {
   const br = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await br.newContext({ viewport: { width: 1458, height: 820 } });
-  await ctx.addInitScript('window.__forceFilm=true;window.__forceRitual=false;window.__tod=0');
+  await ctx.addInitScript('window.__forceFilm=true;window.__forceMotion=true;window.__forceRitual=false;window.__tod=0');
   await ctx.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' }));
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
   await pg.goto(`http://localhost:${PORT}/index.html`); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
   await pg.waitForSelector('#hudBar .sfilm.is-ready', { timeout: 15000 });
-  const a = await pg.evaluate(() => {
-    const f = document.querySelector('#hudBar .sfilm'); const bg = (k) => getComputedStyle(f.querySelector(`.sf-${k}`)).backgroundImage;
-    const mid = getComputedStyle(f.querySelector('.sf-mid'));
-    return { tod: f.dataset.tod, back: bg('back'), mid: bg('mid'), near: bg('near'), hero: getComputedStyle(f.querySelector('.sf-hero')).backgroundImage, size: mid.backgroundSize, p: f.style.getPropertyValue('--p'), h: f.clientHeight, has3d: document.documentElement.classList.contains('has-3d'), canvas: !!document.querySelector('#hudBar canvas'), cellArt: getComputedStyle(document.querySelector('#hudBar .hud-art')).display };
+  const look = () => pg.evaluate(() => {
+    const f = document.querySelector('#hudBar .sfilm'); const cv = f.querySelector('.sf-cv'); const b = f.querySelector('.sf-box').getBoundingClientRect(); const r = f.getBoundingClientRect(); const g = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < g.length; i += 4004) n += g[i] + g[i + 1] + g[i + 2]; const k = Math.ceil(g.length / 4004) * 3;
+    return { tod: f.dataset.tod, src: f.dataset.src, w: cv.width, h: cv.height, lum: Math.round(n / k), fills: b.left <= r.left + 1 && b.right >= r.right - 1 && b.top <= r.top + 1 && b.bottom >= r.bottom - 1, ratio: +(b.width / b.height).toFixed(3), has3d: document.documentElement.classList.contains('has-3d'), canvas3d: !!document.querySelector('#hudBar canvas.is-shot, #hudBar canvas.street3d'), cellArt: getComputedStyle(document.querySelector('#hudBar .hud-art')).display };
   });
-  chk(a.tod === 'day' && /day-(back|base)\.webp/.test(a.back) && /day-mid/.test(a.mid) && /day-near/.test(a.near) && /day-hero/.test(a.hero), `白天的四層圖都掛上 ${a.back.slice(-40)}`);
-  const want = 2104 / 400 * a.h;
-  chk(Math.abs(parseFloat(a.p) - want) < 1 && a.size.startsWith(a.p.trim()), `中景一段的寬度跟著高度（${a.p}，高 ${a.h}）`);
-  chk(a.has3d && !a.canvas && a.cellArt === 'none', '平常不開即時 3D 畫布，三格的插畫藏起來');
+  const a = await look();
+  chk(a.tod === 'day' && /^road-day-[mdw]$/.test(a.src) && a.w >= 1100 && a.lum > 60, `白天的大道那張畫上去了（${a.src}，${a.w}×${a.h}，平均亮度 ${a.lum}）`);
+  chk(a.fills && Math.abs(a.ratio - a.w / a.h) < 0.01, `圖鋪滿三格、比例沒有被拉歪（${a.ratio}）`);
+  chk(a.has3d && !a.canvas3d && a.cellArt === 'none', '平常不開即時 3D 畫布，三格的插畫藏起來');
+  let last = a.lum;
   for (const [t, name] of [[0.5, 'dusk'], [1, 'night']]) {
-    const r = await pg.evaluate((t) => { window.__tod = t; window.StreetFilm.refresh(); const f = document.querySelector('#hudBar .sfilm'); return { tod: f.dataset.tod, back: getComputedStyle(f.querySelector('.sf-back')).backgroundImage }; }, t);
-    chk(r.tod === name && new RegExp(`${name}-(back|base)`).test(r.back), `${name}：換成那個時段的圖`);
+    await pg.evaluate((t) => { window.__tod = t; window.StreetFilm.refresh(); }, t);
+    await pg.waitForFunction((n) => { const F = document.querySelector('#hudBar .sfilm'); return F.dataset.src.includes(n) && !F.querySelector('.sf-old'); }, name, { timeout: 10000 }); await pg.waitForTimeout(500); const r = await look();
+    chk(r.tod === name && r.src.startsWith(`road-${name}-`) && r.lum !== last, `${name}：換成那個時段的圖（平均亮度 ${r.lum}）`); last = r.lum;
   }
   // 光暈是 1.2 秒淡入；雲端機器忙的時候畫面更新慢，等到亮了為止（最多 10 秒）
   await pg.waitForFunction(() => +getComputedStyle(document.querySelector('#hudBar .sf-glow')).opacity > 0.9, null, { timeout: 10000 }).catch(() => {});
@@ -41,19 +42,36 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await pg.waitForTimeout(1400);
   const lg = await pg.evaluate(() => getComputedStyle(document.querySelector('#hudBar .sf-glow')).opacity);
   chk(ls.lit && +lg > 0.9 && ls.signs.join() === '測試甲公司,測試乙公司', `點燈（白天也亮 ${lg}）、路邊招牌 ${ls.signs.join('、')}`);
-  // 滑鼠視差：近的動得比遠的多
+  // 滑鼠視差
   await pg.mouse.move(1400, 300); await pg.waitForTimeout(1200);
-  const px = await pg.evaluate(() => { const m = (k) => new DOMMatrix(getComputedStyle(document.querySelector(`#hudBar .sf-${k}`)).transform).m41; return { back: m('back'), near: m('near') }; });
-  chk(px.near < px.back && px.near < -5, `滑鼠往右，近景往左移得比遠景多 ${JSON.stringify(px)}`);
+  const px = await pg.evaluate(() => { const m = (k) => new DOMMatrix(getComputedStyle(document.querySelector(`#hudBar .sf-${k}`)).transform).m41; return { cam: m('cam'), w: document.querySelector('#hudBar .sfilm').getBoundingClientRect(), box: document.querySelector('#hudBar .sf-box').getBoundingClientRect() }; });
+  chk(px.cam < -1 && px.box.left <= px.w.left + 1 && px.box.right >= px.w.right - 1, `滑鼠往右，整幅往左偏一點、兩邊不露底（${px.cam}）`);
   // 重畫三格（renderHud）後還是同一份、照片還在
   await pg.evaluate(() => window.switchTab('all')); await pg.waitForTimeout(300);
   const again = await pg.evaluate(() => ({ n: document.querySelectorAll('#hudBar .sfilm').length, inBar: !!document.querySelector('#hudBar > .sfilm') }));
-  chk(again.n === 1 && again.inBar, '換頁重畫三格：三格後面的分層圖只有一份、還掛在三格後面（版本 687：最下面抽到大道時另有自己的一份）');
-  // 約到拜訪的一鏡到底：那幾秒才開即時 3D，播完拿掉
-  const sh = await pg.evaluate(async () => { window.__shot = 0.3; const ok = window.Street3D.shot(); await new Promise((r) => setTimeout(r, 400)); const cv = document.querySelector('#hudBar canvas.street3d.is-shot'); return { ok, cv: !!cv }; });
-  chk(sh.ok && sh.cv, '約到拜訪：即時 3D 畫布蓋上來');
+  chk(again.n === 1 && again.inBar, '換頁重畫三格：三格後面的風景只有一份、還掛在三格後面（版本 687：最下面抽到大道時另有自己的一份）');
+  // 車照著路面開：輪子落在算圖時投影出來的車道上
+  const car = await pg.evaluate(async () => {
+    const f = document.querySelector('#hudBar .sfilm'); for (let i = 0; i < 80 && !f.querySelector('.sf-lane.a.go'); i += 1) await new Promise((r) => setTimeout(r, 250));
+    const c = f.querySelector('.sf-lane.a.go .sf-car'); if (!c) return null; const J = await (await fetch(`assets/img/real/cg/road-${f.dataset.fmt}.json`)).json(); const b = f.querySelector('.sf-box').getBoundingClientRect(); const r = c.getBoundingClientRect();
+    return { wheel: (r.top + r.height * 0.9545 - b.top) / b.height, lane: J.lanes.near[0], w: r.width / b.width, want: 4.7 * J.lanes.near[1] / 0.95 };
+  });
+  chk(car && Math.abs(car.wheel - car.lane) < 0.01 && Math.abs(car.w - car.want) < 0.02, `車的輪子在路面上、大小跟路合得起來 ${JSON.stringify(car)}`);
+  // 海鷗、熱氣球、船、流星會經過；詳細頁打開時整幅停下來，關掉才繼續
+  const life = await pg.evaluate(async () => {
+    const f = document.querySelector('#hudBar .sfilm'); const live = () => document.getAnimations().filter((a) => a.effect && a.effect.target && f.contains(a.effect.target) && a.effect.target.closest('.sf-ev, .sf-lane')); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (let i = 0; i < 100 && !f.querySelector('.sf-ev.go'); i += 1) await wait(250);
+    const ev = f.querySelector('.sf-ev.go'); const run = live().filter((a) => a.playState === 'running').length; const root = document.documentElement;
+    root.classList.add('is-still'); await wait(600); const still = live().filter((a) => a.playState === 'running').length; root.classList.remove('is-still'); await wait(600);
+    return { ev: ev ? ev.className : '', run, still, back: live().filter((a) => a.playState === 'running').length };
+  });
+  chk(life.ev && life.run > 0 && life.still === 0 && life.back > 0, `會動的東西有經過、詳細頁打開時停下來、關掉繼續 ${JSON.stringify(life)}`);
+  // 約到拜訪：放算好的短片，字照樣在上面；這台播不了影片就改開即時 3D
+  const sh = await pg.evaluate(async () => { window.__shot = 0.3; const ok = window.Street3D.shot(); await new Promise((r) => setTimeout(r, 600)); const v = document.querySelector('#hudBar > video.sf-shot'); const cv = document.querySelector('#hudBar canvas.street3d.is-shot');
+    return { ok, video: !!v, cv: !!cv, can: !!document.createElement('video').canPlayType('video/mp4; codecs="avc1.4d401f"'), pe: v ? getComputedStyle(v).pointerEvents : 'none' }; });
+  chk(sh.ok && (sh.can ? sh.video : sh.cv) && sh.pe === 'none', `約到拜訪：${sh.video ? '短片' : '即時 3D 畫布'}蓋上來、不擋點擊 ${JSON.stringify(sh)}`);
   await pg.evaluate(() => { delete window.__shot; });
-  await pg.waitForFunction(() => !document.querySelector('#hudBar canvas.street3d.is-shot'), null, { timeout: 15000 }).then(() => chk(true, '播完淡出拿掉，回到分層圖')).catch(() => chk(false, '播完沒有拿掉'));
+  await pg.waitForFunction(() => !document.querySelector('#hudBar canvas.street3d.is-shot, #hudBar > video.sf-shot'), null, { timeout: 30000 }).then(() => chk(true, '播完淡出拿掉，回到原本的風景')).catch(() => chk(false, '播完沒有拿掉'));
   chk(!miss, `圖都載得到（找不到 ${miss} 張）`);
   chk(!errs.length, `沒有錯誤 ${errs.join(' | ')}`);
   // 手機：吉祥物掛在頁首下緣（不擠進頁首那排、不蓋住「⋯」）；三格佔滿寬度，不立照片看板（不壓字）
@@ -76,8 +94,8 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     chk(m.sky && m.mascotTop !== null && m.mascotTop > m.tbBottom - 30 && !m.hit && m.menuRight <= m.vw, `手機：吉祥物掛在頁首下緣、不蓋「⋯」 ${JSON.stringify(m)}`);
     chk(m.title && m.bill === 'none', '手機：系統名稱完整、三格不立照片看板');
     // 頁首是天氣圖：只有天空（不是大道），下雨時疊雨雲與雨絲
-    const wx = await p2.evaluate(async () => { const v = document.querySelector('.topbar > .sf-still-sky'); if (!v) return null; const g = (ps) => getComputedStyle(v, ps); const size = v.style.backgroundSize; const dry = g('::after').opacity; document.documentElement.dataset.weather = 'rain'; for (let i = 0; i < 40 && !(+g('::after').opacity > 0.9 && +g('::before').opacity > 0.9); i++) await new Promise((r) => setTimeout(r, 250)); const out = { size, n: v.style.backgroundImage.split('url(').length - 1, dry, wet: g('::after').opacity, cloud: g('::before').opacity, anim: g('::after').animationName }; delete document.documentElement.dataset.weather; return out; });
-    chk(wx && wx.n === 1 && /^max\(100%, \d{4}px\) auto$/.test(wx.size) /* 版本 659：取景照預覽，帶到地平線與一點海；版本 674：至少跟頁首一樣寬 */ && +wx.dry === 0 && +wx.wet > 0.7 && +wx.cloud > 0.9 && wx.anim === 'sf-rain', `頁首是天空到地平線的天氣圖、下雨疊雨雲與雨絲 ${JSON.stringify(wx)}`);
+    const wx = await p2.evaluate(async () => { const v = document.querySelector('.topbar > .sf-still-sky'); if (!v) return null; const g = (ps) => getComputedStyle(v, ps); const dry = { img: v.style.backgroundImage, rain: g('::after').opacity }; document.documentElement.dataset.weather = 'rain'; for (let i = 0; i < 40 && !(+g('::after').opacity > 0.7); i++) await new Promise((r) => setTimeout(r, 250)); const out = { size: getComputedStyle(v).backgroundSize, dry, wet: g('::after').opacity, img: v.style.backgroundImage, anim: g('::after').animationName }; delete document.documentElement.dataset.weather; return out; });
+    chk(wx && wx.size === 'cover' && /cg\/sky-dusk\.webp/.test(wx.dry.img) && +wx.dry.rain === 0 && /cg\/sky-dusk-rain\.webp/.test(wx.img) && +wx.wet > 0.7 && wx.anim === 'sf-rain', `頁首是天空到地平線的天氣圖、下雨換成雨雲那張再加雨絲 ${JSON.stringify(wx)}`);
     await c2.close();
   }
   await br.close(); srv.close();

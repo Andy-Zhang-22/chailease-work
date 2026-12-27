@@ -45,7 +45,7 @@ const versioned = (h) => /[?&]v=/.test(h.url) && !/^\/(index\.html)?\?/.test(h.u
   chk(again.length === 0, `再開一次：帶版本號的檔一個都不問網路（問了 ${again.length} 個：${again.slice(0, 3).map((h) => h.url).join(' ')}）`);
   chk(hits.some((h) => /^\/index\.html/.test(h.url)), '首頁本身照舊問網路（新版才換得到）');
   chk(await a.pg.evaluate((v) => document.querySelector('#menuVersion').textContent.includes(v), VER), '畫面照常開起來');
-  const looks = await a.pg.evaluate(async () => { const im = new Image(); im.src = `assets/img/real/sunset-bg.webp?v=${window.RealData.scenes.sunset.bg.split('v=')[1]}`; await im.decode().catch(() => {}); return { css: [...document.styleSheets].filter((x) => { try { return x.cssRules.length > 0; } catch (e) { return false; } }).length, img: im.naturalWidth }; });
+  const looks = await a.pg.evaluate(async () => { const im = new Image(); im.src = window.RealData.scenes.sunset.bg; await im.decode().catch(() => {}); return { css: [...document.styleSheets].filter((x) => { try { return x.cssRules.length > 0; } catch (e) { return false; } }).length, img: im.naturalWidth }; });
   chk(looks.css >= 5 && looks.img > 0, `樣式和寫實圖都在：${JSON.stringify(looks)}`);
 
   // 二、上了新版：程式檔網址的版本號全換；內容沒變的檔帶 ETag 去問、主機只回「沒變」

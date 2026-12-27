@@ -1,5 +1,5 @@
 // 版本 699（使用者 2026/12/27「我希望圖片的畫質細膩度提升到4K水準，特效也是」「我想要8K的畫素」「請自己檢查好」）：
-//   電腦讀兩倍解析度的場景圖（pano2x／foot2x）、手機照舊讀一倍的；車在大棕櫚前面；大棕櫚擋得到照片看板時不出來
+//   手機、電腦各讀自己那種構圖的圖（版本 706 起每種螢幕各算一套），清楚到裝置的像素、又不多下載別的尺寸；三格是一整幅
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.resolve(__dirname, '../..'); const PORT = 9899;
@@ -25,36 +25,27 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     return { ctx, pg };
   };
 
-  const info = (pg) => pg.evaluate(async () => { const F = document.querySelector('#hudBar .sfilm') || document.querySelector('.sfilm'); const bg = (s) => { const e = F && F.querySelector(s); return e ? getComputedStyle(e).backgroundImage : ''; };
-    try { window.StreetFilm.foot('city'); } catch (e) { /* 沒有頁尾就算了 */ } await new Promise((r) => setTimeout(r, 400));
-    const foot = [...document.querySelectorAll('.s3d-footer *')].map((e) => getComputedStyle(e).backgroundImage).filter((x) => /foot/.test(x)).join(' ');
-    const ok = async (u) => { try { const r = await fetch(u); return r.ok; } catch (e) { return false; } };
-    return { hd: document.documentElement.classList.contains('is-hd'), back: bg('.sf-back'), mid: bg('.sf-mid'), hero: bg('.sf-hero'), foot,
-      files: (await Promise.all(['pano2x/day-back', 'pano2x/dusk-mid', 'pano2x/night-hero', 'pano2x/day-city', 'foot2x/city-day', 'foot2x/palms-night', 'foot2x/sea-dusk'].map((f) => ok(`assets/img/real/${f}.webp`)))).every(Boolean),
-      roadZ: F ? getComputedStyle(F.querySelector('.sf-road')).zIndex : '', heroShadow: F ? getComputedStyle(F.querySelector('.sf-hero'), '::after').backgroundImage.includes('gradient') : false }; });
+  const reqs = (pg) => { const r = []; pg.on('request', (q) => { const m = /real\/cg\/([a-z]+-(?:day|dusk|night)-[mdw])(?:[.-])/.exec(q.url()); if (m) r.push(m[1]); }); return r; };
+  const info = async (pg, sc) => { await pg.evaluate((k) => window.StreetFilm.foot(k), sc); await pg.waitForFunction((k) => { const f = document.querySelector('.s3d-footer > .sfilm'); return f && f.classList.contains('is-ready') && f.dataset.src.startsWith(k); }, sc, { timeout: 12000 }).catch(() => {});
+    return pg.evaluate(() => { const one = (f) => { const c = f.querySelector('.sf-cv'); const b = f.querySelector('.sf-box').getBoundingClientRect(); return { src: f.dataset.src, px: c.width, css: Math.round(b.width), k: +(c.width / b.width).toFixed(2) }; }; return { hud: one(document.querySelector('#hudBar .sfilm')), foot: one(document.querySelector('.s3d-footer > .sfilm')) }; }); };
   {
     const { ctx, pg } = await open({ width: 393, height: 852 }, true);
-    const m = await info(pg);
-    chk(!m.hd && /real\/pano\//.test(m.back) && /real\/pano\//.test(m.mid) && !/2x/.test(m.back + m.mid + m.hero + m.foot), `手機：照舊讀一倍的場景圖，不多下載 ${m.back.slice(-60)}`);
-    chk(/real\/foot\//.test(m.foot), '手機：最下面的場景也是一倍的');
-    chk(await pg.evaluate(() => /gradient/.test(getComputedStyle(document.querySelector('#hudBar .hud-cell'), '::after').backgroundImage)), '手機：三格每格的壓暗照舊（版本 701 只改電腦）');
+    const m = await info(pg, 'city');
+    chk(/-m$/.test(m.hud.src) && m.hud.k >= 2, `手機：三格讀直的那一套，比畫面細 ${m.hud.k} 倍（${JSON.stringify(m.hud)}）`);
+    chk(/-[md]$/.test(m.foot.src) && m.foot.k >= 2, `手機：最下面的場景也夠細（${JSON.stringify(m.foot)}）`);
+    const got = reqs(pg); await pg.reload(); await pg.waitForSelector('#hudBar .sfilm.is-ready', { timeout: 15000 }); await pg.waitForTimeout(800);
+    const kinds = [...new Set(got)]; chk(kinds.length <= 3 && !kinds.some((k) => /-w$/.test(k)), `手機：只下載正在看的那幾張，不載電腦用的長條 ${kinds.join(' ')}`);
+    chk(await pg.evaluate(() => [...document.querySelectorAll('#hudBar .hud-cell')].every((c) => getComputedStyle(c, '::after').backgroundImage === 'none') && /gradient/.test(getComputedStyle(document.querySelector('#hudBar'), '::after').backgroundImage)), '手機：三格也是一整幅（每格沒有自己的壓暗，整幅底下那道還在）');
     chk(pg.errs.length === 0, `手機沒有錯誤 ${pg.errs.join('｜')}`);
     await ctx.close();
   }
   {
     const { ctx, pg } = await open({ width: 1920, height: 1080 }, false);
-    const m = await info(pg);
-    chk(m.hd && /real\/pano2x\//.test(m.back) && /real\/pano2x\//.test(m.mid) && /real\/pano2x\//.test(m.hero), `電腦：三格後面讀兩倍解析度的場景圖 ${m.back.slice(-60)}`);
-    chk(/real\/foot2x\//.test(m.foot), '電腦：最下面的場景也是兩倍的');
-    chk(m.files, '兩倍解析度的圖都在（三個時段的遠景、中景、棕櫚、城市、頁尾）');
-    chk(m.roadZ === '1', `車那一層疊在大棕櫚上面（車在馬路上、樹在人行道上） z=${m.roadZ}`);
-    chk(m.heroShadow, '大棕櫚的樹腳有影子');
-    const hide = await pg.evaluate(() => { const F = document.querySelector('#hudBar .sfilm') || document.querySelector('.sfilm'); const b = F.querySelector('.sf-bill'); const h = F.querySelector('.sf-hero.b');
-      b.classList.remove('is-empty'); F.classList.add('is-tight'); const tight = getComputedStyle(h).display; F.classList.remove('is-tight'); const wide = getComputedStyle(h).display; b.classList.add('is-empty'); F.classList.add('is-tight'); const noPic = getComputedStyle(h).display; return { tight, wide, noPic }; });
-    chk(hide.tight === 'none' && hide.wide !== 'none' && hide.noPic !== 'none', `大棕櫚擋得到照片看板時不出來，其他時候照舊 ${JSON.stringify(hide)}`);
-    await pg.click('.tab[data-tab="cal"]'); await pg.waitForTimeout(900);
-    // 版本 705：海報後面掛了會換的場景，載好後原本那張不再另外載 → 看場景的遠景（或還沒載好時的原本那張）讀的是兩倍的
-    chk(await pg.evaluate(() => { const h = document.querySelector('#epHero'); const b = h.querySelector('.sfilm .sf-back'); return /pano2x|foot2x/.test(getComputedStyle(h).backgroundImage) || (!!b && /pano2x|foot2x/.test(getComputedStyle(b).backgroundImage)); }), '電腦：行事曆開頭的海報也讀兩倍的');
+    const m = await info(pg, 'city');
+    chk(/-[dw]$/.test(m.hud.src) && m.hud.k >= 1, `電腦：三格的圖不比畫面粗（${JSON.stringify(m.hud)}）`);
+    chk(/-w$/.test(m.foot.src) && m.foot.k >= 1, `電腦：最下面讀長條那一套（${JSON.stringify(m.foot)}）`);
+    await pg.click('.tab[data-tab="cal"]'); await pg.waitForFunction(() => document.querySelector('#epHero > .sfilm.is-ready'), null, { timeout: 12000 }).catch(() => {});
+    chk(await pg.evaluate(() => { const f = document.querySelector('#epHero > .sfilm'); return !!f && /-w$/.test(f.dataset.src) && f.querySelector('.sf-cv').width >= f.clientWidth; }), '電腦：行事曆開頭的海報也讀長條那一套、不比畫面粗');
     // 版本 701（使用者 2026/12/27「我想要電腦板上面三格的不要分的那麼明顯」）：電腦上每格不再各蓋一層漸層，整幅只留底下那道壓暗
     await pg.click('.tab[data-tab="all"]'); await pg.waitForTimeout(600);
     const seam = await pg.evaluate(() => { const cs = [...document.querySelectorAll('#hudBar .hud-cell')]; return { cell: cs.map((c) => getComputedStyle(c, '::after').backgroundImage), bar: getComputedStyle(document.querySelector('#hudBar'), '::after').backgroundImage.length > 40,

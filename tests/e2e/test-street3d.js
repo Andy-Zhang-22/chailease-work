@@ -23,7 +23,7 @@ const seed = async (pg) => {
     const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
     await seed(pg);
     const s = await pg.evaluate(() => ({ api: !!window.Street3D, on: window.Street3D && window.Street3D.on, cv: !!document.querySelector('#hudBar canvas.street3d'), cls: document.documentElement.classList.contains('has-3d'), art: document.querySelectorAll('#hudBar .hud-art image').length }));
-    chk(s.api && !s.on && !s.cv && !s.cls && s.art >= 10 && !errs.length, `自動化瀏覽器不開 3D，三格照舊是圖：${JSON.stringify(s)} ${errs.join('|')}`);
+    chk(s.api && !s.on && !s.cv && !s.cls && s.art >= 3 && !errs.length, `自動化瀏覽器不開 3D，三格照舊是圖：${JSON.stringify(s)} ${errs.join('|')}`);
     await ctx.close();
   }
   // 二、開起來（__force3d）：掛在三格裡、重畫三格還是同一張畫布、打一通亮一扇窗、約到拜訪一鏡到底、詳細頁打開停畫
@@ -36,7 +36,7 @@ const seed = async (pg) => {
     const gl = await pg.evaluate(() => { const c = document.createElement('canvas'); return !!c.getContext('webgl'); });
     if (!gl) {
       const s = await pg.evaluate(() => ({ on: window.Street3D.on, cls: document.documentElement.classList.contains('has-3d'), art: document.querySelectorAll('#hudBar .hud-art image').length }));
-      chk(!s.on && !s.cls && s.art >= 10 && !errs.length, `這台沒有 WebGL → 不開 3D，三格退回圖：${JSON.stringify(s)}`);
+      chk(!s.on && !s.cls && s.art >= 3 && !errs.length, `這台沒有 WebGL → 不開 3D，三格退回圖：${JSON.stringify(s)}`);
     } else {
       const a = await pg.evaluate(() => {
         const cv = document.querySelector('#hudBar canvas.street3d'); const r = cv && cv.getBoundingClientRect(); const hb = document.querySelector('#hudBar').getBoundingClientRect();
