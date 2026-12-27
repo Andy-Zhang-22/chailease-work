@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261227-694';
+  const APP_VERSION = '20261227-697';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -7687,6 +7687,7 @@
       className: `card${bucket === 'today' ? ' is-due' : ''}${bucket === 'overdue' ? ' is-overdue' : ''}`,
       tabIndex: 0,
     });
+    node.dataset.rid = r.id;   // 版本 697：詳細頁要找回這張卡片上的那張照片
     /*
      * 卡片變短（使用者：「你能夠幫我把系統畫面簡化嗎」→ 卡片只留重點，「能再多顯示中租往來及變更登記的事項嗎」
      * 「中租曾往來的不用標，只標有往來的就好」）。四行：
@@ -9296,6 +9297,22 @@
   }
   window.pickWhyOf = pickWhyOf;   // 測試用
   /*
+   * 詳細頁那張海報右上角的小圓圖（版本 697；使用者 2026/12/27「詳細頁上方的圖片也跟著換成照片」）：
+   * 有放自己的照片時，跟名單卡片右下角同一套小圓照片——名單上找得到這家的卡片就用那一張（點進去是同一張），
+   * 找不到（從今天要打、行事曆點進來）就照公司固定取一張。沒放照片照舊是風景小圖。照片只在這台裝置，不進 repo。
+   */
+  function posterPhoto(id) {
+    const urls = CARD_PH.urls;
+    if (!urls.length || !document.documentElement.classList.contains('has-card-photo')) return '';
+    try {
+      const card = [...document.querySelectorAll('.card[data-rid]')].find((c) => c.dataset.rid === String(id));
+      const m = card && /url\("?(blob:[^")]+)"?\)/.exec(getComputedStyle(card).backgroundImage || '');
+      if (m && urls.includes(m[1])) return m[1];
+    } catch (e) { /* 取不到就照公司固定取 */ }
+    let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return urls[h % urls.length];
+  }
+  /*
    * 詳細頁上方的小海報（版本 587；使用者 2026/12/20 對五項外觀說「都做」，第一項）：
    * 打電話前最常要看的三件事用大字放在一張海報上——負責人（開口叫得出名字）、為什麼打這家、上次講到哪。
    * 只把已經有的資料搬上來（負責人欄、pickWhy／挑它的原因、最近一則有寫內容的紀錄），不另外查；三樣都沒有就不放。
@@ -9319,6 +9336,7 @@
         ? [el('small', { textContent: `上次講到 ${calMd(last.date)}${whoLine(last) ? `・${whoLine(last).replace(/^📞 /, '')}` : ''}` }), el('p', { textContent: t.length > 60 ? `${t.slice(0, 60)}…` : t })]
         : [el('small', { textContent: '上次講到' }), el('p', { className: 'is-none', textContent: '還沒講過，這是第一通' })]),
     ].filter(Boolean));
+    const pic = posterPhoto(r.id); if (pic) box.style.setProperty('--dp-pic', `url("${pic}")`);
     return { el: box, why: !!why };
   }
   function detailBrief(r, opts) {

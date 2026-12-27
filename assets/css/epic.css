@@ -184,3 +184,7 @@ html:not(.no-motion) .ep-hero.is-in > div { animation: ep-rise .5s ease-out both
 .rt-rise-say, .rt-print-say, .fx-tide span { padding: 9px 18px; border: 0; border-left: 3px solid #ffd58a; border-radius: 12px; background: rgba(42, 20, 69, .94); color: #fff; font: 700 15px/1.5 "Noto Serif TC", "Songti TC", serif; letter-spacing: .1em; box-shadow: 0 22px 44px -18px rgba(30, 10, 50, .7); }
 /* 任務完成：片名的字 */
 .rt-done-band b { font-family: "Noto Serif TC", "Songti TC", serif; font-weight: 800; letter-spacing: .16em; }
+
+/* ---------- 9. 詳細頁海報右上角的小圓圖：有放自己的照片就換成照片（版本 697，app.js posterPhoto 給 --dp-pic） ---------- */
+html.has-card-photo .detail-poster { background-image: var(--dp-pic, var(--art-day)), linear-gradient(135deg, #fff4d6 0%, #ffe1ec 55%, #dff6f3 100%); background-size: 54px 54px, auto; background-position: right 8px top 8px, 0 0; }
+@media (max-width: 700px) { html.has-card-photo .detail-poster .dp-owner { padding-right: 62px; } }
