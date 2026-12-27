@@ -257,7 +257,7 @@
       }
       F.bar = bar;
       if (pending && !F.scene) F.scene = pending;
-      if (F.root.parentNode !== bar) { if (foot) bar.append(F.root); else bar.prepend(F.root); }
+      if (F.root.parentNode !== bar) { if (foot && foot !== 'page') bar.append(F.root); else bar.prepend(F.root); }
       if (!foot) document.documentElement.classList.add('has-3d', 'has-film');
       paint(); fit();
       if (RM) F.root.classList.add('is-calm');
@@ -298,6 +298,7 @@
     return { mount, unmount, photo, lights, signs, scene, repaint: () => { if (F && !F.dead) { F.t = ''; paint(); } }, get sceneNow() { return (F && F.scene) || pending || 'road'; }, refresh: () => { if (F && !F.dead) { paint(); fit(); } }, get F() { return F; } };
   }
   const HUD = make(false);
+  const PAGE = make('page');   // 版本 704：行事曆、名單池、新聞開頭那張海報後面的那一份
   const FOOT = make(true);
   const { mount, photo, lights, signs } = HUD;
   /*
@@ -332,7 +333,7 @@
       if (!footBag.length) { footBag = FOOTS.filter((x) => x !== footNow).sort(() => Math.random() - 0.5); if (footNow) footBag.splice(1 + Math.floor(Math.random() * footBag.length), 0, footNow); }
       k = footBag.shift();
     }
-    footNow = k; if (['isles', 'palms'].includes(k) && footHost) { const b = footHost.querySelector('.sf-over .sf-ev.boat.go'); if (b) b.classList.remove('go'); }
+    footNow = k; pageFix(); if (['isles', 'palms'].includes(k) && footHost) { const b = footHost.querySelector('.sf-over .sf-ev.boat.go'); if (b) b.classList.remove('go'); }
     stills.forEach((v) => { if (v.dataset.name === 'shore') { v.dataset.tod = ''; paintStill(v); } });
     try { footSync(); } catch (e) { console.error('最下面的大道', e); }
     try { hudNext(); } catch (e) { console.error('三格的場景', e); }
@@ -373,7 +374,7 @@
     const img = p.querySelector('img');
     if (!plain && img.getAttribute('src') !== picUrl) img.src = picUrl;
   }
-  function scenePhoto(u, plain) { picUrl = u || ''; picPlain = !!plain; stills.forEach((v) => { if (v.dataset.name === 'shore') placePic(v, v.dataset.scene || footNow); }); FOOT.photo(picUrl); }
+  function scenePhoto(u, plain) { picUrl = u || ''; picPlain = !!plain; stills.forEach((v) => { if (v.dataset.name === 'shore') placePic(v, v.dataset.scene || footNow); }); FOOT.photo(picUrl); PAGE.photo(picUrl); }
   /*
    * 最下面那張圖活起來（版本 687；使用者 2026/12/26「下面那個圖我希望他像3Ｄ大道一樣」）：
    *   - 海濱大道、公路這兩個場景：直接掛一份跟三格後面一樣的分層大道（遠景海與城市、中景棕櫚路燈、近景馬路；超跑開過、帆船、海鷗、熱氣球；看板放我的照片）。
@@ -399,6 +400,28 @@
     }
     HUD.scene(k);
   }
+  /*
+   * 其他分頁開頭那張海報（#epHero）的場景（版本 704；使用者 2026/12/27「除了主力名單那頁，其他分頁上方的風景也要隨機更換跟會移動啊」）：
+   * 跟三格後面同一套——七個場景、每換一個分頁抽下一張、一輪抽完才重洗、不跟同一頁最下面那張同一個；會動的東西也是同一份（make）。
+   * 自動化瀏覽器固定是海（測試要指定場景就叫 StreetFilm.page(host, 'city')）；載不到圖時那一份自己拿掉，底下是原本那張不會動的。
+   */
+  let pageBag = [];
+  function pagePick() {
+    if (navigator.webdriver && !window.__hudScenes) return PAGE.sceneNow === 'road' && !PAGE.F ? 'sea' : PAGE.sceneNow;
+    const ok = (x) => x !== footNow && x !== PAGE.sceneNow;
+    if (!pageBag.some(ok)) pageBag = pageBag.concat(FOOTS.filter(ok).sort(() => Math.random() - 0.5));
+    const i = pageBag.findIndex(ok);
+    return i >= 0 ? pageBag.splice(i, 1)[0] : PAGE.sceneNow;
+  }
+  function page(host, pick) {
+    if (!host) return '';
+    if (FOOTS.includes(pick)) PAGE.scene(pick);
+    else if (pick || !PAGE.F) PAGE.scene(pagePick());
+    if (PAGE.mount(host)) PAGE.photo(picUrl);
+    return PAGE.sceneNow;
+  }
+  // 最下面那張換了之後剛好跟海報同一張 → 海報再抽一張（只在海報看得到的時候）
+  function pageFix() { const F = PAGE.F; if (F && !F.dead && F.root.isConnected && F.bar && !F.bar.hidden && PAGE.sceneNow === footNow && !(navigator.webdriver && !window.__hudScenes)) PAGE.scene(pagePick()); }
   let footHost = null; let footMode = ''; let footIO = null; let footVisible = true; let footLifeT = 0; let footLook = 0; let footLookT = 0; let footRaf = 0;
   const footRunning = () => !!footHost && footHost.isConnected && footVisible && !document.hidden && !document.documentElement.classList.contains('is-still') && !document.documentElement.classList.contains('no-motion') && !RM;
   const rnd2 = (a, b) => a + Math.random() * (b - a);
@@ -490,5 +513,5 @@
   const sky = () => { try { const t = tod(); if (document.documentElement.dataset.pano !== t) document.documentElement.dataset.pano = t; } catch (e) { /* 算不出天色就用黃昏那張 */ } };
   sky();
   setInterval(() => { sky(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
-  window.StreetFilm = { stats, get detail() { return { ...ST, ready: !!DT }; }, still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, signs, want, refresh: () => { HUD.refresh(); FOOT.refresh(); stills.forEach(paintStill); }, get on() { const F = HUD.F; return !!F && !F.dead && F.root.isConnected; }, get tod() { const F = HUD.F; return F ? F.t : ''; }, get ready() { const F = HUD.F; return !!F && F.root.classList.contains('is-ready'); }, get footLive() { return footMode; }, hud, get hudScene() { return HUD.sceneNow; } };
+  window.StreetFilm = { stats, get detail() { return { ...ST, ready: !!DT }; }, still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, signs, want, page, get pageScene() { return PAGE.sceneNow; }, get pageOn() { const F = PAGE.F; return !!F && !F.dead && F.root.isConnected; }, refresh: () => { HUD.refresh(); FOOT.refresh(); PAGE.refresh(); stills.forEach(paintStill); }, get on() { const F = HUD.F; return !!F && !F.dead && F.root.isConnected; }, get tod() { const F = HUD.F; return F ? F.t : ''; }, get ready() { const F = HUD.F; return !!F && F.root.classList.contains('is-ready'); }, get footLive() { return footMode; }, hud, get hudScene() { return HUD.sceneNow; } };
 })();
