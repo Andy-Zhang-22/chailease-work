@@ -17,7 +17,14 @@
   const AUTO = navigator.webdriver && !window.__forceFilm;
   const RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
   const VER = (() => { const s = document.currentScript && document.currentScript.src; const m = s && s.match(/[?&]v=([^&]+)/); return m ? m[1] : ''; })();
-  const BASE = 'assets/img/real/pano/';
+  /*
+   * 版本 699（使用者 2026/12/27「我希望圖片的畫質細膩度提升到4K水準」）：電腦（螢幕寬 1100 以上）用兩倍解析度那一套圖（pano2x/、foot2x/，800 高算的），
+   * 寬螢幕、高像素密度的螢幕上不用再把 400 高的圖拉大。手機照舊用原本那一套（兩倍的圖一層要 20 多 MB 記憶體，手機會被拖慢）。
+   */
+  const HD = Math.max(window.innerWidth || 0, (window.screen && window.screen.width) || 0) >= 1100;
+  if (HD) document.documentElement.classList.add('is-hd');
+  const BASE = HD ? 'assets/img/real/pano2x/' : 'assets/img/real/pano/';
+  const FOOTDIR = HD ? 'assets/img/real/foot2x/' : 'assets/img/real/foot/';
   const url = (f) => `${BASE}${f}.webp${VER ? `?v=${VER}` : ''}`;
   const META = { h: 400, backW: 3760, midW: 2104, heroW: 400, horizon: 0.52 };
   // 時段：照真實時間（16:30～18:30 黃昏、19:00～5:00 夜晚）；__tod 可以指定（0 白天、0.5 黃昏、1 夜晚，跟 street3d 一樣）
@@ -60,13 +67,13 @@
       if (F.t === t && F.sc === sc) return;
       F.t = t; F.sc = sc; F.root.dataset.tod = t; F.root.dataset.scene = sc; F.root.classList.toggle('is-drive', sc === 'drive');
       ['back', 'mid', 'near', 'glint1', 'glint2'].forEach((k) => { F.L[k].style.backgroundImage = `url("${url(`${t}-${k}`)}")`; });
-      if (!roadLike) F.L.back.style.backgroundImage = `url("assets/img/real/foot/${sc}-${t}.webp${VER ? `?v=${VER}` : ''}")`;   // 版本 687：別的場景＝遠景換成那個場景的圖
+      if (!roadLike) F.L.back.style.backgroundImage = `url("${FOOTDIR}${sc}-${t}.webp${VER ? `?v=${VER}` : ''}")`;   // 版本 687：別的場景＝遠景換成那個場景的圖
       F.root.querySelectorAll('.sf-hero').forEach((h) => { h.style.backgroundImage = `url("${url(`${t}-hero`)}")`; });
       // 確認圖載得到，載不到就退回即時 3D（或原本的插畫）
       const im = new Image();
       im.onload = () => { F.root.classList.add('is-ready'); };
       im.onerror = () => { fail(); };
-      im.src = roadLike ? url(`${t}-back`) : `assets/img/real/foot/${sc}-${t}.webp${VER ? `?v=${VER}` : ''}`;
+      im.src = roadLike ? url(`${t}-back`) : `${FOOTDIR}${sc}-${t}.webp${VER ? `?v=${VER}` : ''}`;
     }
     function fail() {
       if (!F) return;
@@ -80,6 +87,8 @@
       const p = META.midW / META.h * h;
       F.root.style.setProperty('--p', `${p}px`);
       F.root.style.setProperty('--hero', `${META.heroW / META.h * h}px`);
+      // 版本 699：窄的版面（三格並排那種）右邊那棵大棕櫚會站在照片看板前面、擋到照片 → 擋得到的時候那棵不出來（epic.css）
+      { const w = F.root.clientWidth || 400; const hw = META.heroW / META.h * h; F.root.classList.toggle('is-tight', 0.76 * w - hw * 0.3 < 0.57 * w + 0.68 * h * 0.78 && 0.76 * w + hw * 0.3 > 0.57 * w); }
       F.root.style.setProperty('--cw', `${(h * ((F.root.clientWidth || 400) < 700 ? 0.17 : 0.3) * 760 / 220).toFixed(1)}px`); F.root.style.setProperty('--bh', `${h}px`); F.root.style.setProperty('--bw', `${F.root.clientWidth || 400}px`);
     }
     /*
@@ -106,7 +115,8 @@
       const next = (ms) => setTimeout(life, ms);
       if (!running()) { next(4000); return; }
       const night = F.t === 'night';
-      const pool = ['boat', 'boat', 'gulls', 'gulls'].concat(night ? ['shoot', 'shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !F.root.querySelector(`.sf-ev.${k}.go`));
+      // 版本 699：棕櫚沙洲、逆光棕櫚這兩張的樹是畫在圖裡的，會經過的帆船只能疊在圖上面＝看起來開在樹上 → 這兩個場景不出帆船（使用者 2026/12/27「後面跑的船都跑在樹上」）
+      const pool = ['boat', 'boat', 'gulls', 'gulls'].concat(night ? ['shoot', 'shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !F.root.querySelector(`.sf-ev.${k}.go`) && !(k === 'boat' && ['isles', 'palms'].includes(F.scene)));
       const k = pool[Math.floor(Math.random() * pool.length)];
       if (k) {
         const e = F.root.querySelector(`.sf-ev.${k}`);
@@ -180,7 +190,7 @@
       pending = k;
       if (!F || F.dead) return;
       if (F.scene === k) return;
-      F.scene = k;
+      F.scene = k; if (['isles', 'palms'].includes(k)) { const b = F.root.querySelector('.sf-ev.boat.go'); if (b) b.classList.remove('go'); }
       F.root.querySelectorAll('.sf-lane.go').forEach((e) => { e.classList.remove('go'); e.onanimationend = null; const lane = e.classList.contains('a') ? 'a' : 'b'; setTimeout(() => drive(lane), 3000); });
       paint(); fit();
     };
@@ -221,7 +231,7 @@
       if (!footBag.length) { footBag = FOOTS.filter((x) => x !== footNow).sort(() => Math.random() - 0.5); if (footNow) footBag.splice(1 + Math.floor(Math.random() * footBag.length), 0, footNow); }
       k = footBag.shift();
     }
-    footNow = k;
+    footNow = k; if (['isles', 'palms'].includes(k) && footHost) { const b = footHost.querySelector('.sf-over .sf-ev.boat.go'); if (b) b.classList.remove('go'); }
     stills.forEach((v) => { if (v.dataset.name === 'shore') { v.dataset.tod = ''; paintStill(v); } });
     try { footSync(); } catch (e) { console.error('最下面的大道', e); }
     try { hudNext(); } catch (e) { console.error('三格的場景', e); }
@@ -298,7 +308,7 @@
     const box = footHost.querySelector(':scope > .sf-over');
     if (!box || footMode !== 'over' || !footRunning()) { next(4000); return; }
     const night = tod() === 'night';
-    const pool = ['gulls', 'gulls', 'boat'].concat(night ? ['shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !box.querySelector(`.sf-ev.${k}.go`));
+    const pool = ['gulls', 'gulls', 'boat'].concat(night ? ['shoot', 'shoot'] : ['plane', 'balloon']).filter((k) => !box.querySelector(`.sf-ev.${k}.go`) && !(k === 'boat' && ['isles', 'palms'].includes(footNow)));   // 版本 699：樹畫在圖裡的場景不出帆船
     const k = pool[Math.floor(Math.random() * pool.length)];
     if (k) {
       const e = box.querySelector(`.sf-ev.${k}`);
@@ -359,7 +369,7 @@
       v.dataset.scene = footNow; v.classList.toggle('is-scene', scene);
       if (scene) {
         v.dataset.tod = t;
-        v.style.backgroundImage = `url("assets/img/real/foot/${footNow}-${t}.webp${VER ? `?v=${VER}` : ''}")`;
+        v.style.backgroundImage = `url("${FOOTDIR}${footNow}-${t}.webp${VER ? `?v=${VER}` : ''}")`;
         v.style.backgroundSize = 'cover'; v.style.backgroundRepeat = 'no-repeat'; v.style.backgroundPosition = '50% 50%';
         return;
       }

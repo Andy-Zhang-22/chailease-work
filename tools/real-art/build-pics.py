@@ -34,9 +34,9 @@ a_d = np.clip(dark, 0, .4); a_h = np.clip(hi, 0, .55)
 top[..., 0] = np.where(a_h > a_d, 255, 30); top[..., 1] = np.where(a_h > a_d, 250, 20); top[..., 2] = np.where(a_h > a_d, 235, 45)
 top[..., 3] = np.where(inside, np.maximum(a_d, a_h) * 255, 0)
 # 接縫：經線（球面上的直線），越靠邊越密
-ang = np.arctan2(dx, np.maximum(z, 1e-3)); seam = np.abs(((ang + math.pi) / (math.pi / 6)) % 1 - .5) > .485
+ang = np.arctan2(dx, np.maximum(z, 1e-3)); seam = (np.abs(((ang + math.pi) / (math.pi / 6)) % 1 - .5) > .485) & (np.abs(ang) > .2)   # 版本 699：正中間那條不畫（照片是人像時會劃過臉）
 edge = (dx * dx + dy * dy > .93) & inside
-top[seam & inside] = (40, 26, 50, 70); top[edge, 3] = np.maximum(top[edge, 3], 90); top[edge, :3] = (40, 26, 50)
+top[seam & inside] = (40, 26, 50, 40); top[edge, 3] = np.maximum(top[edge, 3], 90); top[edge, :3] = (40, 26, 50)
 im = Image.fromarray(np.clip(top, 0, 255).astype(np.uint8), 'RGBA'); d = ImageDraw.Draw(im)
 by = H * .885; mouth_y = cy + r * 1.3
 d.ellipse([cx - W * .13, mouth_y - 5 * S, cx + W * .13, mouth_y + 4 * S], fill=(58, 40, 46, 235))

@@ -84,10 +84,10 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   // ── 三格後面也換場景 ──
   const hud = () => pg.evaluate(() => { const r = document.querySelector('#hudBar > .sfilm'); if (!r) return null; const vis = (s) => { const e = r.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; }; return { scene: r.dataset.scene, back: r.querySelector('.sf-back').style.backgroundImage, mid: vis('.sf-mid'), road: vis('.sf-road'), life: vis('.sf-life'), veil: getComputedStyle(r, '::after').backgroundImage.slice(0, 15), txt: !!document.querySelector('#hudBar .hud-txt') }; });
   let h = await hud();
-  chk(h && h.scene === 'road' && /pano\/dusk-back/.test(h.back) && h.mid && h.road && (await pg.evaluate(() => window.StreetFilm.hudScene)) === 'road', `自動化瀏覽器裡三格固定是大道（舊測試不受影響） ${JSON.stringify(h)}`);
+  chk(h && h.scene === 'road' && /pano(2x)?\/dusk-back/.test(h.back) && h.mid && h.road && (await pg.evaluate(() => window.StreetFilm.hudScene)) === 'road', `自動化瀏覽器裡三格固定是大道（舊測試不受影響） ${JSON.stringify(h)}`);
   for (const sc of ['sea', 'city', 'hills', 'isles', 'palms']) {
     await pg.evaluate((k) => window.StreetFilm.hud(k), sc); await pg.waitForTimeout(80); h = await hud();
-    chk(h.scene === sc && new RegExp(`foot/${sc}-dusk\\.webp`).test(h.back) && !h.mid && !h.road && h.life && /linear-gradient/.test(h.veil) && h.txt, `三格換成 ${sc}：遠景換圖、馬路收起來、會經過的東西還在、下緣壓暗讓字清楚 ${JSON.stringify(h).slice(0, 170)}`);
+    chk(h.scene === sc && new RegExp(`foot(2x)?/${sc}-dusk\\.webp`).test(h.back) && !h.mid && !h.road && h.life && /linear-gradient/.test(h.veil) && h.txt, `三格換成 ${sc}：遠景換圖、馬路收起來、會經過的東西還在、下緣壓暗讓字清楚 ${JSON.stringify(h).slice(0, 170)}`);
   }
   // 換場景時正在開的車要收掉，換回大道會再發車
   const lane = await pg.evaluate(async () => { window.StreetFilm.hud('road'); const l = document.querySelector('#hudBar .sf-lane.a'); l.classList.add('go'); window.StreetFilm.hud('sea'); const stuck = l.classList.contains('go'); window.StreetFilm.hud('drive'); const r = document.querySelector('#hudBar > .sfilm'); return { stuck, drive: r.classList.contains('is-drive') && getComputedStyle(r.querySelector('.sf-road')).display !== 'none' }; });

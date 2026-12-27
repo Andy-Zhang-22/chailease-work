@@ -207,10 +207,14 @@ void main(){
     if (pl.raf) cancelAnimationFrame(pl.raf);
     const { cv, gl, U } = pl;
     const ms = Math.max(800, opt.ms || 3000);
-    const scale = Math.min(1, (window.devicePixelRatio || 1)) * (opt.scale || 0.6);
+    // 版本 699（使用者 2026/12/27「畫質細膩度提升到4K水準，特效也是」）：電腦（螢幕寬 1100 以上）照螢幕的實際像素算（最多 2 倍、整張不超過 300 萬點）；
+    // 連續畫不動就先退回原本的六成解析度，再不行才交給備用的圖。手機照舊。
+    const low = Math.min(1, (window.devicePixelRatio || 1)) * (opt.scale || 0.6);
+    let hi = Math.max(window.innerWidth || 0, (window.screen && window.screen.width) || 0) >= 1100;
+    let scale = hi ? Math.max(low, Math.min(2, window.devicePixelRatio || 1)) : low;
     host.prepend(cv);
     const t0 = performance.now(); let last = 0; pl.slow = 0;
-    const fit = () => { const r = cv.getBoundingClientRect(); const w = Math.max(2, Math.round(r.width * scale)); const h = Math.max(2, Math.round(r.height * scale)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); } };
+    const fit = () => { const r = cv.getBoundingClientRect(); const k = hi ? Math.max(low, Math.min(scale, Math.sqrt(3e6 / Math.max(1, r.width * r.height)))) : scale; const w = Math.max(2, Math.round(r.width * k)); const h = Math.max(2, Math.round(r.height * k)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); } };
     const stop = (failed) => {
       if (pl.raf) cancelAnimationFrame(pl.raf); pl.raf = 0; pl.run = null;
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -226,7 +230,7 @@ void main(){
         gl.uniform2f(U.R, cv.width, cv.height); gl.uniform1f(U.T, el / 1000); gl.uniform1f(U.D, ms / 1000);
         gl.uniform1f(U.K, KIND[kind]); gl.uniform1f(U.M, opt.minor ? 1 : 0);
         const a = performance.now(); gl.drawArrays(gl.TRIANGLES, 0, 3);
-        if (performance.now() - a > 50) { pl.slow += 1; if (pl.slow > 4) { stop(true); return; } } else pl.slow = 0;
+        if (performance.now() - a > 50) { pl.slow += 1; if (pl.slow > 4) { if (hi) { hi = false; scale = low; pl.slow = 0; fit(); } else { stop(true); return; } } } else pl.slow = 0;
       }
       pl.raf = requestAnimationFrame(frame);
     };

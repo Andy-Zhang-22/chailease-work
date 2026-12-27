@@ -9,7 +9,8 @@
  */
 
 /* ---------- 1. 全幅電影海報 ---------- */
-#hudBar { --ep-streak: linear-gradient(180deg, transparent 57.4%, rgba(255, 236, 200, .5) 57.9%, rgba(255, 255, 255, .92) 58%, rgba(255, 236, 200, .5) 58.1%, transparent 58.6%) 130% 0 / 75% 100% no-repeat;
+/* 版本 699：橫向的金色鏡頭光拿掉（使用者 2026/12/27「圖片為什麼有金線，請修正」——寬螢幕上就是一條劃過畫面的線）。三格、分頁海報、片頭都不畫 */
+#hudBar { --ep-streak: linear-gradient(transparent, transparent);
   --ep-h: clamp(250px, 44vh, 372px); height: auto; min-height: var(--ep-h); box-shadow: 0 30px 50px -28px rgba(40, 10, 60, .75), 0 0 0 1px rgba(36, 18, 63, .06); }
 @supports (height: 1svh) { #hudBar { --ep-h: clamp(250px, 44svh, 372px); } }
 #hudBar .hud-cell { z-index: 1; }
@@ -106,14 +107,11 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 109; pointer-even
 .ep-hero.ep-dusk { background-image: url("../img/real/pano/dusk-back.webp"); }
 .ep-hero.ep-night { background-image: url("../img/real/pano/night-back.webp"); }
 .ep-hero::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(180deg, transparent 61.4%, rgba(255, 236, 200, .5) 61.9%, rgba(255, 255, 255, .92) 62%, rgba(255, 236, 200, .5) 62.1%, transparent 62.6%) 130% 0 / 70% 100% no-repeat,
-    radial-gradient(70% 70% at 88% 26%, rgba(255, 206, 130, .6), rgba(255, 140, 80, .18) 45%, transparent 72%),
+  background: radial-gradient(70% 70% at 88% 26%, rgba(255, 206, 130, .6), rgba(255, 140, 80, .18) 45%, transparent 72%),
     linear-gradient(180deg, rgba(60, 20, 70, .1) 0%, transparent 30%, rgba(30, 10, 45, .78) 100%); }
-.ep-hero.ep-day::after { background: linear-gradient(180deg, transparent 61.4%, rgba(255, 236, 200, .5) 61.9%, rgba(255, 255, 255, .92) 62%, rgba(255, 236, 200, .5) 62.1%, transparent 62.6%) 130% 0 / 70% 100% no-repeat,
-    radial-gradient(60% 60% at 90% 8%, rgba(255, 250, 220, .8), rgba(255, 240, 190, .24) 45%, transparent 70%),
+.ep-hero.ep-day::after { background: radial-gradient(60% 60% at 90% 8%, rgba(255, 250, 220, .8), rgba(255, 240, 190, .24) 45%, transparent 70%),
     linear-gradient(180deg, rgba(10, 60, 110, .16) 0%, transparent 34%, rgba(8, 36, 64, .76) 100%); }
-.ep-hero.ep-night::after { background: linear-gradient(180deg, transparent 61.4%, rgba(220, 236, 255, .45) 61.9%, rgba(255, 255, 255, .85) 62%, rgba(220, 236, 255, .45) 62.1%, transparent 62.6%) 130% 0 / 70% 100% no-repeat,
-    radial-gradient(60% 55% at 80% 22%, rgba(255, 120, 200, .36), transparent 70%),
+.ep-hero.ep-night::after { background: radial-gradient(60% 55% at 80% 22%, rgba(255, 120, 200, .36), transparent 70%),
     linear-gradient(180deg, rgba(40, 20, 90, .1) 0%, transparent 34%, rgba(24, 12, 60, .8) 100%); }
 .ep-hero > div { position: absolute; z-index: 1; left: 26px; right: 26px; bottom: 20px; text-shadow: 0 1px 2px rgba(20, 8, 40, .6), 0 6px 22px rgba(20, 8, 40, .55); }
 .ep-hero small { display: block; font: 800 11px/1 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .34em; color: #ffd58a; }
@@ -184,3 +182,23 @@ html:not(.no-motion) .ep-hero.is-in > div { animation: ep-rise .5s ease-out both
 .rt-rise-say, .rt-print-say, .fx-tide span { padding: 9px 18px; border: 0; border-left: 3px solid #ffd58a; border-radius: 12px; background: rgba(42, 20, 69, .94); color: #fff; font: 700 15px/1.5 "Noto Serif TC", "Songti TC", serif; letter-spacing: .1em; box-shadow: 0 22px 44px -18px rgba(30, 10, 50, .7); }
 /* 任務完成：片名的字 */
 .rt-done-band b { font-family: "Noto Serif TC", "Songti TC", serif; font-weight: 800; letter-spacing: .16em; }
+
+/* ---------- 9. 詳細頁海報右上角的小圓圖：有放自己的照片就換成照片（版本 699，app.js posterPhoto 給 --dp-pic） ---------- */
+html.has-card-photo .detail-poster { background-image: var(--dp-pic, var(--art-day)), linear-gradient(135deg, #fff4d6 0%, #ffe1ec 55%, #dff6f3 100%); background-size: 54px 54px, auto; background-position: right 8px top 8px, 0 0; }
+@media (max-width: 700px) { html.has-card-photo .detail-poster .dp-owner { padding-right: 62px; } }
+
+.ep-title .ep-st { display: none; }
+
+/* ---------- 10. 電腦用兩倍解析度的場景圖（版本 699；street-film.js 在螢幕寬 1100 以上時加 html.is-hd） ---------- */
+html.is-hd .ep-title.ep-day .ep-bg, html.is-hd .ep-hero.ep-day, html.is-hd .rt-sky, html.is-hd .rt-rise { background-image: url("../img/real/pano2x/day-back.webp"); }
+html.is-hd .ep-title.ep-dusk .ep-bg, html.is-hd .ep-hero.ep-dusk, html.is-hd .rt-sky.is-dusk { background-image: url("../img/real/pano2x/dusk-back.webp"); }
+html.is-hd .ep-title.ep-night .ep-bg, html.is-hd .ep-hero.ep-night { background-image: url("../img/real/pano2x/night-back.webp"); }
+
+/* 11. 大棕櫚（版本 699）：擋得到照片看板時右邊那棵不出來；樹腳加一塊落在人行道上的影子，樹才站得住 */
+.sfilm.is-tight:has(.sf-bill:not(.is-empty)) .sf-hero.b { display: none; }
+.sf-hero::after { content: ""; position: absolute; left: 50%; top: 79.4%; width: 30%; height: 2.6%; transform: translateX(-42%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(40, 24, 60, .42), rgba(40, 24, 60, .18) 60%, rgba(40, 24, 60, 0)); }
+/* 車在馬路上、樹在人行道上：車開過去要在樹的前面（原本大棕櫚疊在車上） */
+.sfilm { isolation: isolate; }
+.sfilm > .sf-road { z-index: 1; }
+.sfilm > .sf-dust { z-index: 2; }

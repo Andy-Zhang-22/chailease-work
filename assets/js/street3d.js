@@ -474,6 +474,7 @@ void main(){
    * 每個鏡頭各一個 WebGL、各自看不到就不畫；次要鏡頭解析度與格數比較低。
    */
   let main = null;
+  const HD = Math.max(window.innerWidth || 0, (window.screen && window.screen.width) || 0) >= 1100;   // 版本 699：電腦用高畫質
   const VIEW = { street: { px: 400000, fps: 30 }, sky: { px: 140000, fps: 20 }, beach: { px: 60000, fps: 20, still: true }, cove: { px: 60000, fps: 20 }, shore: { px: 160000, fps: 20 } };
   function start(bar, view) {
     view = view || 'street';
@@ -515,7 +516,7 @@ void main(){
 
     st = { view, lamp: 0, lampT: 0, crane: null, closed: false, signs: 0, lit: 0, litT: 0, shot: null, cv, gl, U, scale: Math.min(2, window.devicePixelRatio || 1), slow: 0, visible: true, scrolling: 0, look: [0, 0], lookT: [0, 0], t0: performance.now(), last: 0, raf: 0, dead: false };
     const fit = () => {
-      const r = cv.getBoundingClientRect(); const k = Math.min(st.scale, Math.sqrt(V.px / Math.max(1, r.width * r.height)));   // 版本 639：最多 2 倍、總共不超過 40 萬點（手機才不會糊）
+      const r = cv.getBoundingClientRect(); const k = Math.min(st.scale, Math.sqrt(V.px * (HD ? 4 : 1) / Math.max(1, r.width * r.height)));   // 版本 699：電腦點數上限放寬四倍（街景 160 萬點），畫不動時下面照舊自己降   // 版本 639：最多 2 倍、總共不超過 40 萬點（手機才不會糊）
       const w = Math.max(2, Math.round(r.width * k)); const h = Math.max(2, Math.round(r.height * k));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
     };
@@ -723,7 +724,11 @@ void main(){
       if (main.cv.parentNode !== filmBar) filmBar.prepend(main.cv);
       main.fit(); main.cv.classList.add('is-shot');
       requestAnimationFrame(() => main.cv.classList.add('is-in'));
-      clearTimeout(main.shotOut); main.shotOut = setTimeout(() => { main.cv.classList.remove('is-in'); let n = 0; const rm = () => { if (!main.shot || (n += 1) > 30) main.cv.remove(); else setTimeout(rm, 500); }; setTimeout(rm, 700); }, 7400);   // 版本 694：第一格畫得慢（畫布變高、機器慢）時鏡頭還沒跑完，等它跑完再拿掉，不留一張看不見的畫布
+      clearTimeout(main.shotOut); main.shotOut = setTimeout(() => { main.cv.classList.remove('is-in'); const rm = () => {
+          // 版本 699：鏡頭照時鐘算有沒有跑完，不等下一格畫出來才知道（慢的機器一格要好幾秒，或畫不動停掉了，畫布就一直留著）；最晚按下去 10 秒一定收
+          const S = main.shot; const now = performance.now();
+          if (!S || main.dead || S.t0 == null || now - S.t0 > 6600 || now - S.asked > 10000) { main.shot = null; main.cv.remove(); } else setTimeout(rm, 300);
+        }; setTimeout(rm, 700); }, 7400);   // 版本 694：第一格畫得慢（畫布變高、機器慢）時鏡頭還沒跑完，等它跑完再拿掉，不留一張看不見的畫布
     }
     if (!main || main.dead || RM) return false;
     main.shot = { asked: performance.now(), t0: null }; main.kick();
