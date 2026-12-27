@@ -7,7 +7,7 @@ const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index
  fs.readFile(f,(e,b)=>{if(e){rs.writeHead(404);return rs.end();}rs.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});rs.end(b);});}).listen(9994);
 const TODAY='2026-10-05';   // 週一
 const mk=(id,company)=>({id,source:'A.csv',company,aliases:[],taxId:`2000000${id}`,grade:'',founded:'2019',capital:'12,000',phoneRaw:'02-1111-1111',phones:[{digits:'0211111111',ext:'',note:''}],owner:'王',keyman:'',industry:'',address:'新北市新莊區中正路1號',city:'新北市',district:'新莊區',notesRaw:'',timeline:[],outcome:'contacted',nextDate:'',lastDate:'2026-09-01',addedDate:'2026-09-01'});
-const RECS=[mk('1','晴川精密有限公司'),mk('2','海風貿易有限公司'),mk('3','山嵐工程有限公司'),mk('4','讀錯還原有限公司'),mk('5','以前紀錄有限公司'),mk('6','以前固定有限公司'),mk('7','今天到期有限公司'),mk('8','之後談過有限公司')];
+const RECS=[mk('1','晴川精密有限公司'),mk('2','海風貿易有限公司'),mk('3','山嵐工程有限公司'),mk('4','讀錯還原有限公司'),mk('5','以前紀錄有限公司'),mk('6','以前固定有限公司'),mk('7','今天到期有限公司'),mk('8','之後談過有限公司'),mk('9','即時帶入有限公司'),mk('10','即時固定有限公司')];
 const FIT={v:1,ratio:0.1,heads:{ok:'可以做',cond:'有條件',no:'不能做'},rules:[],read:{slots:[{key:'ask',cap:'要',kind:'amount',re:'想借|要借'}]}};
 (async()=>{
  let bad=0; const chk=(ok,m)=>{ if(!ok)bad++; console.log(`${ok?'PASS':'FAIL'} ${m}`); };
@@ -26,6 +26,8 @@ const FIT={v:1,ratio:0.1,heads:{ok:'可以做',cond:'有條件',no:'不能做'},
    await st({recordId:'6',nextDate:'2026-10-21',pinDate:true,lastDate:'2026-09-20'});
    await st({recordId:'7',nextDate:today,pinDate:true,lastDate:'2026-09-10',timeHint:{due:today,say:'10月初再打看看',from:'2026-09-10',kind:'contact',prev:{next:'2026-09-17',pin:false}}});
    await st({recordId:'8',nextDate:'2026-10-08',lastDate:'2026-09-28'});
+   await st({recordId:'9',nextDate:'2026-11-10'});   // 系統排的
+   await st({recordId:'10',nextDate:'2026-10-22',pinDate:true});   // 自己固定的
    const lg=(recordId,date,text,n)=>window.Store.addLog({recordId,date,text,outcome:'contacted',createdAt:Date.parse(date+'T10:00:00')+n});
    await lg('5','2026-09-20','老闆說2月在聯絡吧',1);
    await lg('6','2026-09-20','明年再聯絡',2);
@@ -121,6 +123,38 @@ const FIT={v:1,ratio:0.1,heads:{ok:'可以做',cond:'有條件',no:'不能做'},
  await pg.locator('#editorBody .reads-row:has-text("今天到期") .read-no').click(); await pg.waitForTimeout(500);
  s=await stateOf('7');
  chk(s.next==='2026-09-17' && !s.pin && !s.hint, `那一頁按「不對，還原」→ 改回原本的日期：${JSON.stringify(s)}`);
+
+ // 7. 版本 695：打字的當下就帶進下次聯絡（「5月在聯絡」＝再聯絡的同音字）；句子刪掉退回原本的；自己選過日期的不動；存了照舊記原話
+ await close();
+ f=await open('即時帶入');
+ const di=f.locator('input[type=date]'), note=f.locator('.live-hint'), ta=f.locator('textarea');
+ const want7=await wd('2027-05-01');
+ await ta.fill('5月在聯絡'); await pg.waitForTimeout(200);
+ chk(await di.inputValue()===want7, `打「5月在聯絡」還沒存，下次聯絡就帶 ${want7}：${await di.inputValue()}`);
+ chk(await note.isVisible() && /「5月在聯絡」/.test(await note.innerText()), `底下一行寫照哪一句帶的：${await note.innerText()}`);
+ chk(await f.locator('label:has-text("固定這天") input').isChecked(), '帶進來的日期自動勾固定');
+ await ta.fill(''); await pg.waitForTimeout(200);
+ chk(await di.inputValue()==='2026-11-10' && !(await note.isVisible()), `句子刪掉 → 退回原本的日期：${await di.inputValue()}`);
+ await di.fill('2026-10-30'); await di.dispatchEvent('change'); await ta.fill('5月在聯絡'); await pg.waitForTimeout(200);
+ chk(await di.inputValue()==='2026-10-30' && !(await note.isVisible()), `自己先選了日期 → 打字不動它：${await di.inputValue()}`);
+ await ta.fill(''); await di.fill('2026-11-10'); await di.dispatchEvent('change');
+ await ta.fill('老闆說五月後再看'); await pg.waitForTimeout(200);
+ const want7b=await wd('2027-06-01');
+ chk(await di.inputValue()===want7b, `國字「五月後再看」→ 六月初 ${want7b}：${await di.inputValue()}`);
+ await ta.fill('5月在聯絡'); await pg.waitForTimeout(200);
+ chk(await di.inputValue()===want7, `句子改了日期跟著改：${await di.inputValue()}`);
+ await f.locator('button:has-text("儲存紀錄")').click(); await pg.waitForTimeout(800);
+ s=await stateOf('9');
+ chk(s.next===want7 && s.pin && s.hint && s.hint.say==='5月在聯絡' && s.hint.prev.next==='2026-11-10', `存了照舊記原話與原本的日期：${JSON.stringify(s)}`);
+ chk(await card.isVisible() && /「5月在聯絡」/.test(await card.innerText()), '存完一樣出「這則我讀到」');
+ await card.locator('.read-close').click(); await close();
+ // 自己固定了日期的：不帶，底下寫讀到什麼、為什麼沒動
+ f=await open('即時固定');
+ await f.locator('textarea').fill('明年再聯絡'); await pg.waitForTimeout(200);
+ chk(await f.locator('input[type=date]').inputValue()==='2026-10-22', '自己固定的日期打字時不動');
+ const t7=await f.locator('.live-hint').innerText();
+ chk(/讀到「明年再聯絡」/.test(t7) && /你固定了日期，沒動/.test(t7), `底下寫為什麼沒動：${t7}`);
+ await close();
 
  chk(errs.length===0, `沒有 JS 錯誤：${errs.join(' | ')}`);
  console.log(bad?`\n${bad} 項失敗`:'\n全部通過');

@@ -76,3 +76,21 @@ test('一則裡好幾個時間點：取最早該打的；原話是那一句', ()
   assert.equal(p.kind, 'money'); assert.equal(p.iso, '2026-12-11');
   assert.equal(p.say, '明年度有個燈光設備想買大約80萬');
 });
+
+test('版本 695：同音字、口語講法、只寫時間的短句', () => {
+  const d = '2026-12-27';
+  assert.equal(one('5月在聯絡', d), 'contact:2027-05-01');
+  assert.equal(one('五月在連絡', d), 'contact:2027-05-01');
+  assert.equal(one('5月再說', d), 'contact:2027-05-01');
+  assert.equal(one('5月後再看', d), 'contact:2027-06-01', 'N月後＝過了那個月');
+  assert.equal(one('5月以後', d), 'contact:2027-06-01');
+  assert.equal(one('等5月', d), 'contact:2027-05-01');
+  assert.equal(one('5月吧', d), 'contact:2027-05-01');
+  assert.equal(one('過完年再打', d), 'contact:2027-02-14');
+  assert.equal(one('下半年再說', d), 'contact:2027-07-01', '不是「半年再說」');
+  assert.equal(one('下下個月再聯絡', d), 'contact:2027-02-01');
+  assert.equal(one('年中再聯絡', d), 'contact:2027-06-15');
+  assert.equal(one('暑假後再聯絡', d), 'contact:2027-09-01');
+  assert.equal(one('7月有增加資本額', d), null, '長句裡只是提到月份的照舊不讀');
+  assert.equal(one('8月結束', d), null);
+});

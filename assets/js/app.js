@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261227-693';
+  const APP_VERSION = '20261227-695';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -10505,6 +10505,7 @@
     paintBoss();
     const setWho = (k) => {
       who = k;
+      setTimeout(() => liveHint(), 0);   // 版本 695：改成只記事就不帶時間點
       bossRow.hidden = k !== 'fin' && k !== 'desk';
       // 總機接的：出過總機小卡（版本 585）
       deskBox.textContent = '';
@@ -10662,7 +10663,10 @@
        * 只在日期欄是空的時候才補，使用者自己填的一律尊重。
        */
       // 日期欄預設帶著原本的下次聯絡日，那不算「自己填的」；跟原本不一樣才是
-      const userPicked = !!nextInput.value && nextInput.value !== (r.nextDate || '');
+      // 版本 695：打字時照時間點帶進日期欄的不算自己選的，當成日期欄還是原本那天，下面照版本 693 的規則排、記原話
+      const live = !!liveIso && nextInput.value === liveIso && !booking();
+      const fieldVal = live ? (r.nextDate || '') : nextInput.value;
+      const userPicked = !!fieldVal && fieldVal !== (r.nextDate || '');
       /*
        * 日期欄帶著的是「原本的、已經到期的」下次聯絡日（今天或更早），而且不是在約拜訪／庶務（版本 611）：
        * 當成沒填，讓內容裡寫的日期、分級每月這兩個自動帶入照常作用。以前只有日期欄空白才會帶，
@@ -10670,7 +10674,7 @@
        * 隔天變逾期又被挪回來排最前面。什麼都沒帶到的話，最後照舊留著原本的日期。
        */
       const stale = !userPicked && !!r.nextDate && r.nextDate <= today && !booking() && !errandAny();
-      let picked = stale ? '' : nextInput.value;
+      let picked = stale ? '' : fieldVal;
       let auto = null;
       if (!picked) {
         auto = window.Normalize.findFollowUp(text, today);
@@ -10734,7 +10738,7 @@
       // 老闆幾點會在（版本 599）：有填就照那天回撥，蓋過自動排的日期（自己改過日期欄的照自己的）
       const boss = !noteOnly && !blocking && !bossRow.hidden ? bossWhen() : null;
       if (boss && !userPicked && !booking()) { picked = boss.iso; auto = null; parked = ''; cooled = ''; if (hinted) { hinted = false; hintWhy = '照老闆會在的時間排，沒動'; } }
-      if (stale && !picked && cooled !== 'cold') picked = nextInput.value;   // 沒有任何自動帶入：照舊留著原本的日期
+      if (stale && !picked && cooled !== 'cold') picked = fieldVal;   // 沒有任何自動帶入：照舊留著原本的日期
       /*
        * 寫進去之後要讀回來確認。
        *
@@ -10815,7 +10819,7 @@
           ...(noteOnly ? { dueDoneOn: today } : { outcome: outcomeSel.value, lastDate: today }),
           nextDate: picked || null,
           // 版本 620：自己選的日期自動固定；內容裡寫的日期（「約10/20再拜訪」）也是自己定的，一樣固定。照分級、降溫、打 4 通排三個月這些系統排的不固定
-          pinDate: !!(picked && (pin.checked || hinted || (auto && !auto.grade && picked === auto.iso))),
+          pinDate: !!(picked && ((live && !pinTouched ? !!r.pinDate : pin.checked) || hinted || (auto && !auto.grade && picked === auto.iso))),
           // 版本 693：照時間點排的記下原話；這通之後日期換了、或已經到那天才打的，舊的原話收掉
           ...(hinted ? { timeHint: { due: picked, say: hint.say, from: today, kind: hint.kind, prev: { next: r.nextDate || '', pin: !!r.pinDate } } }
             : (!noteOnly && r.timeHint && (picked !== r.timeHint.due || r.timeHint.due <= today)) ? { timeHint: null } : {}),
@@ -10895,6 +10899,37 @@
       };
     };
     memo.addEventListener('input', suggestWhen);
+    /*
+     * 內容講到的時間點，打字的當下就帶進下次聯絡（版本 695；使用者 2026/12/27 貼記錄欄打了「5月在聯絡」、下次聯絡還是原本那天的截圖：
+     * 「我這樣輸入就沒有偵測到下次聯絡日，請改進」——版本 693 讀得到這一句，但要按了儲存才排，打字時畫面看不出來）。
+     * 日期欄還是原本的（或上一次這裡帶的）才帶；自己選過別的日期、選了沒成的原因帶的、勾了約到拜訪／庶務／留名片、內容寫明哪一天的不動。
+     * 這家不能自動改的（中租往來、你固定的日期、約好回撥…）不帶，只在底下寫讀到什麼、為什麼沒動。句子改掉了就退回原本的日期。
+     * 存檔時照舊走版本 693 那一段（liveIso 帶的不算自己選的），所以原話、「不對，還原」都還在。
+     */
+    let liveIso = '';
+    const liveNote = el('p', { className: 'muted live-hint', hidden: true });
+    const liveHint = () => {
+      const today = todayISO();
+      const text = memo.value.trim();
+      const cur = nextInput.value;
+      const back = () => { if (liveIso && cur === liveIso) { nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); } liveIso = ''; liveNote.hidden = true; };
+      if (!text || booking() || outcomeSel.value === 'blocked' || who === 'note' || window.Normalize.findFollowUp(text, today)) { back(); return; }
+      let h = whenOfLog(text, today, r.id);
+      if (h && r.readSkip && r.readSkip.when === whenSig(today, h)) h = null;
+      if (!h) { back(); return; }
+      const untouched = !cur || cur === (r.nextDate || '') || cur === liveIso || cur === h.iso;
+      if (!untouched || (nextInput.dataset.longAuto && nextInput.dataset.longAuto === cur)) { liveIso = ''; liveNote.hidden = true; return; }
+      const why = hintBlock(r);
+      if (why) { back(); liveNote.textContent = `🗓 讀到「${h.say}」（${dShort(h.iso)}）：${why}，要改直接改日期`; liveNote.hidden = false; return; }
+      liveIso = h.iso;
+      if (cur !== h.iso) { nextInput.value = h.iso; nextInput.dispatchEvent(new Event('change')); }
+      liveNote.textContent = `🗓 照你寫的「${h.say}」帶 ${dShort(h.iso)}，不對直接改日期`;
+      liveNote.hidden = false;
+    };
+    memo.addEventListener('input', liveHint);
+    nextInput.addEventListener('change', () => { if (liveIso && nextInput.value !== liveIso) { liveIso = ''; liveNote.hidden = true; } });
+    [meet, errandChk, cardChk, outcomeSel].forEach((c) => c.addEventListener('change', liveHint));
+    liveHint();
     [meet, errandChk, cardChk].forEach((c) => c.addEventListener('change', () => { if (c.checked) { chipFor = ''; suggestWhen(); } }));
     const paintVoice = () => { voiceBtn.textContent = stopVoice ? '⏹ 講完了' : '🎤 用講的'; voiceBtn.classList.toggle('is-on', !!stopVoice); };
     voiceBtn.onclick = () => {
@@ -10921,7 +10956,7 @@
     quick.classList.add('log-quick');
     form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, voiceRow, draftNote, saveErr, el('div', { className: 'row log-main' }, [
       el('span', { className: 'muted log-lab', textContent: '狀態' }), outcomeSel,
-      el('span', { className: 'muted log-lab', textContent: '下次聯絡' }), withDateHint(nextInput, true), quick,
+      el('span', { className: 'muted log-lab', textContent: '下次聯絡' }), withDateHint(nextInput, true), quick, liveNote,
       el('div', { className: 'log-checks' }, [meetLabel, errandLabel, cardLabel, pinLabel]), meetTimes,
     ]));
     form.append(objRow);
