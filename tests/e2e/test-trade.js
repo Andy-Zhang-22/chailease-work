@@ -53,7 +53,7 @@ const mk=(id,company,taxId,o)=>Object.assign({id,source:'A.csv',company,aliases:
  chk(/新登記/.test(top) && /進口＋出口/.test(top) && /新莊分公司/.test(top), `卡片標籤：${top}`);
  const meta=(await first.locator('.card-meta').textContent()).replace(/\s+/g,' ');
  chk(/📞 02-2990-1234/.test(meta) && /📠 02-2990-1235/.test(meta) && /代表人 王O明/.test(meta) && /原始登記 2026\/08\/20（1 個月前）/.test(meta) && /最近異動 2026\/09\/10/.test(meta) && /🎂 成立 2019\/10（7 年）/.test(meta) && /💰 資本額 12,000 仟/.test(meta), `卡片內容：${meta}`);
- chk(/成立年還沒查到/.test(await pg.locator('#trade-cards .card:has-text("遠帆")').locator('.card-meta').textContent()), '沒查到成立年的有寫');
+ chk(/成立時間還沒查到/.test(await pg.locator('#trade-cards .card:has-text("遠帆")').locator('.card-meta').textContent()), '沒查到成立年的有寫');
  chk(await first.locator('a[href^="tel:"]').count()===1, '電話可以直接撥');
  chk(/已在名單/.test(await pg.locator('#trade-cards .card:has-text("遠帆")').locator('.card-top').textContent()), '已在名單的有標');
  const clickChip=async(host,label)=>{ await pg.locator(`${host} .chip:has-text("${label}")`).first().click(); await pg.waitForTimeout(250); };

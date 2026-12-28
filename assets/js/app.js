@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261228-710';
+  const APP_VERSION = '20261228-711';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -1890,7 +1890,7 @@
     // 車程（版本 592）：從公司或前一場算，沒填出發的給建議出發
     const leg = x ? visitLeg(x.log && x.log.meetingDate, v, x.arrive, x.depart) : null;
     if (leg) card.append(row('車程', [p(legText(leg))]));
-    const base = [v.capital ? `資本額 ${v.capital}` : '', v.founded ? `${v.founded} 年成立` : '', v.owner ? `負責人 ${v.owner}` : '', v.keyman ? `窗口 ${v.keyman}` : ''].filter(Boolean);
+    const base = [v.capital ? `資本額 ${v.capital}` : '', v.founded ? `${v.founded}${/^\d{4}$/.test(v.founded) ? ' 年' : ' '}成立` : '', v.owner ? `負責人 ${v.owner}` : '', v.keyman ? `窗口 ${v.keyman}` : ''].filter(Boolean);
     if (base.length) card.append(row('這家', [p(base.join('・'))]));
     card.append(row('誰接過', [p(b.who.length ? b.who.join('、') : b.calls ? `打過 ${b.calls} 通，沒記誰接的` : '還沒有通話紀錄')]));
     if (b.last) card.append(row('上次', [p(`${calMd(b.last.date)}${b.last.line ? `　${b.last.line}` : ''}`, 'muted'), p(b.last.text, 'brief-last')]));
@@ -2737,7 +2737,8 @@
     {
       const edited = edits && edits.keyman !== undefined ? String(edits.keyman || '').trim() : null;
       const found = window.Normalize.detectKeyman(allNotes);
-      const fileValue = String(record.keyman || '').trim();
+      // 名單檔帶進來只有數字的（年份、統編、日期）不是人名，當成沒填（版本 711）；原始資料沒動
+      const fileValue = window.Normalize.numberOnlyName(record.keyman) ? '' : String(record.keyman || '').trim();
       if (edited !== null && edited) { out.keyman = edited; out.keymanFrom = 'edit'; }
       else if (found.name && found.reason === '訪談明講') { out.keyman = found.name; out.keymanFrom = 'notes'; }
       else if (fileValue) { out.keyman = fileValue; out.keymanFrom = 'file'; }
@@ -7300,7 +7301,7 @@
     '- 標了禁止推廣的。',
     '',
     '## 商行、企業社',
-    '只看資本額跟成立年，依序：500 萬以上＋成立 5 年內 → 500 萬以上＋5 年以上 → 200 萬以上＋5 年內 → 其他。',
+    '只看資本額跟成立時間，依序：500 萬以上＋成立 5 年內 → 500 萬以上＋5 年以上 → 200 萬以上＋5 年內 → 其他。',
     '',
     '## 我的習慣',
     '- 地區：新莊分公司的範圍先，再往新北其他區、台北。',
@@ -9765,7 +9766,8 @@
     return { el: box, why: !!why };
   }
   function detailBrief(r, opts) {
-    const years = /^\d{4}$/.test(String(r.founded || '')) ? new Date().getFullYear() - Number(r.founded) : null;
+    const bornYear = window.Normalize.foundedYear(r.founded);
+    const years = bornYear ? new Date().getFullYear() - bornYear : null;
     const what = [r.industry ? `做 ${r.industry}` : '', r.capital ? `資本額 ${kComma(r.capital)} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : '',
       years != null && years >= 0 ? `成立 ${years} 年` : ''].filter(Boolean).join('・');
     const why = (String(r.notesRaw || '').match(/每日新名單，符合：([^\n]+)/) || [])[1] || '';
@@ -10503,7 +10505,7 @@
       ['母公司', r.parentHint ? `${parentHintLabel(r.parentHint)}${r.parentHint.name ? `：${r.parentHint.name}` : ''}` : ''],
       ['營造牌', r.builder ? '🚧 有營造牌（登記有綜合營造業）：一般組不能做，除非老闆另有一家沒有營造牌的公司' : ''],
       ['KEYMAN', r.keyman ? `${r.keyman}${r.keymanFrom === 'notes' ? `　（${r.keymanInfo.reason}：「${r.keymanInfo.snippet}」）` : r.keymanFrom === 'owner' ? '　（訪談看不出 KEYMAN，先填負責人）' : ''}` : ''],
-      ['產業別', r.industry ? `${r.industry}${r.industryFrom === 'notes' ? `　（${r.industryInfo.date ? `${Number(r.industryInfo.date.slice(5, 7))}/${Number(r.industryInfo.date.slice(8, 10))} ` : ''}紀錄寫的：「${r.industryInfo.snippet}」${r.industryFile ? `；名單原本寫「${r.industryFile}」` : ''}；不對按「編輯資料」改）` : ''}` : ''], ['成立年', r.founded],
+      ['產業別', r.industry ? `${r.industry}${r.industryFrom === 'notes' ? `　（${r.industryInfo.date ? `${Number(r.industryInfo.date.slice(5, 7))}/${Number(r.industryInfo.date.slice(8, 10))} ` : ''}紀錄寫的：「${r.industryInfo.snippet}」${r.industryFile ? `；名單原本寫「${r.industryFile}」` : ''}；不對按「編輯資料」改）` : ''}` : ''], ['成立時間', r.founded],
       ['資本總額', r.capital ? `${kComma(r.capital)} 仟元${capitalScale(r) ? `（${capitalScale(r)}）` : ''}` : ''],
       ['實收資本額', r.capitalPaid ? `${kComma(r.capitalPaid)} 仟元` : ''],
       /*
@@ -10690,7 +10692,7 @@
      */
     {
       // 最近異動日期也直接顯示（使用者：「最近異動日也顯示在詳細頁裡，不要收在下面」）；實收資本額也是（「實收資本額也不要收在下面」）
-      const KEEP = new Set(['統一編號', '負責人', '境外法人股東', 'KEYMAN', '成立年', '資本總額', '實收資本額', '最近異動日期', '動產擔保', '下次聯絡', '最近聯絡', '登記地址', '實際地址']);
+      const KEEP = new Set(['統一編號', '負責人', '境外法人股東', 'KEYMAN', '成立時間', '資本總額', '實收資本額', '最近異動日期', '動產擔保', '下次聯絡', '最近聯絡', '登記地址', '實際地址']);
       // 動產擔保接在最近異動日期後面、下次聯絡前面（跟成立年、資本額這些判斷用的放一起）
       const dtOf = (t) => [...dl.children].find((n) => n.tagName === 'DT' && n.textContent.trim() === t);
       const ch = dtOf('動產擔保'); const nx = dtOf('下次聯絡');
@@ -11570,8 +11572,11 @@
       }
       body.append(sec);
     }
-    // 版本 670：四列搬到電話下面（順序照舊：公司資料、附近順訪、回撥提醒、往來情形）
-    foldSlot.replaceWith(...['detail-more', 'nearby', 'remind-section', 'dealing-fold'].map((c) => body.querySelector(`:scope > details.${c}`)).filter(Boolean));
+    // 版本 670：收著的幾列搬到電話下面（公司資料、附近順訪）
+    const foldsOf = (list) => list.map((c) => body.querySelector(`:scope > details.${c}`)).filter(Boolean);
+    foldSlot.replaceWith(...foldsOf(['detail-more', 'nearby']));
+    // 版本 711（使用者 2026/12/28「回撥提醒跟往來情形」要在紀錄那側下面）：這兩列接在「儲存紀錄」下面；寬螢幕跟著記錄欄在右邊，手機在記錄欄底下
+    logSec.append(el('div', { className: 'log-folds' }, foldsOf(['remind-section', 'dealing-fold'])));
 
     // 時間軸：本機紀錄 + PDF 原始訪談內容
     const bundle = notesBundle(r);
@@ -11773,7 +11778,7 @@
     ['company', '公司名稱', 'text'],
     ['taxId', '統一編號', 'text'],
     ['grade', '分級', 'text'],
-    ['founded', '成立年', 'text'],
+    ['founded', '成立時間', 'text'],
     ['capital', '資本總額（仟元）', 'text'],
     ['capitalPaid', '實收資本額（仟元）', 'text'],
     ['regChanged', '最近異動日期', 'text'],
@@ -12219,18 +12224,22 @@ export default {
     ['capitalPaid', '實收資本額（仟元）'],
     ['owner', '負責人'],
     ['address', '登記地址'],
-    ['founded', '成立年'],
+    ['founded', '成立時間'],
     ['regChanged', '最近異動日期'],
   ];
-  // 登記給的是完整日期（2016/03/01），名單上只記年份：比對與寫入都只用年
+  /*
+   * 成立時間（版本 711，使用者 2026/12/28「成立年改成成立時間，並且填寫到完整日期」）：登記給的完整日期（2016/03/01）整個寫進名單，
+   * 以前只留年份。登記只給年份就只有年份；「1911年0月0日」是登記上沒有日期，當成沒查到。
+   * 年份一樣、只補上月日的不算變更登記。跟 tools/registry-drive.mjs 同一套規則。
+   */
+  const sameFoundedYear = (a, b) => String(a || '').slice(0, 4) === String(b || '').slice(0, 4);
   const registryValue = (key, data) => {
     const v = String(data[key] || '').trim();
-    if (key === 'founded') { const m = v.match(/^(\d{4})/); return m ? m[1] : ''; }
+    if (key === 'founded') return window.Normalize.foundedValue(v);
     return v;
   };
   const listValue = (key, r) => {
     const v = String(r[key] || '').trim();
-    if (key === 'founded') { const m = v.match(/(\d{4})/); return m ? m[1] : v; }
     return v;
   };
   /** 「最近核准變更日期」→ 毫秒；接受 2026/09/17、2026-09-17、115/09/17，看不懂回 0 */
@@ -12325,6 +12334,7 @@ export default {
         REGISTRY_FIELDS.forEach(([key]) => {
           const now = listValue(key, r);
           const next = registryValue(key, res.data);
+          if (key === 'founded' && next.length === 4 && sameFoundedYear(now, next)) return;   // 登記這次只給年份，不要把完整日期改短
           if (next && next !== now) all[key] = { from: now, to: next };
           // 查到不一致就更新，不分「只補空白」——查到了不寫入，等於白查
           if (next && next !== now) changes[key] = { from: now, to: next };
@@ -12363,6 +12373,7 @@ export default {
       // 核准變更日期本身不是一種變更：公司只要動任何登記它就會變，
       // 真正變了什麼看上面那幾個欄位就夠了
       if (key === 'regChanged') return;
+      if (key === 'founded' && sameFoundedYear(ch.from, ch.to)) return;   // 只補上月日
       if (key === 'capital' || key === 'capitalPaid') {
         const a = num(ch.from); const b = num(ch.to);
         if (key === 'capital' && paidNow && a === paidNow) return;
@@ -12392,7 +12403,7 @@ export default {
       if (c.status) patch.regStatus = c.status;   // 登記現況（核准設立、解散、停業…）
       if (kinds.length) {
         const kept = {};
-        Object.entries(c.changes).forEach(([key, ch]) => { if (String(ch.from || '').trim()) kept[key] = ch; });
+        Object.entries(c.changes).forEach(([key, ch]) => { if (String(ch.from || '').trim() && !(key === 'founded' && sameFoundedYear(ch.from, ch.to))) kept[key] = ch; });
         // 日期寫登記上的最近異動日期，不是今天（使用者：「變更日期不是 10/10，是依最近異動日期」）；登記沒給才寫今天
         const entry = { date: window.DriveSync.regDateISO(c.regChanged) || todayISO(), kinds, changes: kept };
         /*
@@ -13132,7 +13143,7 @@ export default {
       if (!await askConfirm(`${resume ? `上次查到一半，前面 ${all.length - left} 筆已經查過，這次接著查剩下的 ${left} 筆。\n\n` : `要查 ${all.length} 筆嗎？\n\n`}`
         + '會在背景一筆一筆送出（每筆間隔 0.3 秒，避免對政府網站造成負擔），'
         + '這個視窗會自動收起來，你可以繼續打電話；進度在畫面下方，隨時可以按停止。\n\n'
-        + '查到跟登記不一致的欄位（統編、資本總額、實收資本額、負責人、登記地址、成立年、最近異動日期）會直接更新，'
+        + '查到跟登記不一致的欄位（統編、資本總額、實收資本額、負責人、登記地址、成立時間、最近異動日期）會直接更新，'
         + '記成「已修改」，每一筆都可以在詳細頁還原。')) return;
       $('#editor').hidden = true;
       toast('已在背景開始更新，可以繼續用名單');
@@ -13286,7 +13297,7 @@ export default {
       const dl = el('dl');
       const rows = [
         ['公司名稱', r.company + (r.aliases.length ? `（另有 ${r.aliases.join('、')}）` : '')],
-        ['統編', r.taxId], ['分級', r.grade], ['成立年', r.founded],
+        ['統編', r.taxId], ['分級', r.grade], ['成立時間', r.founded],
         ['資本額', r.capital], ['電話', r.phoneRaw.replace(/\n/g, ' / ')],
         ['負責人', r.owner], ['KEYMAN', r.keyman], ['產業別', r.industry],
         ['下次聯絡', r.nextDate || ''], ['最近聯絡', r.lastDate || ''],
@@ -13427,11 +13438,11 @@ export default {
     host.textContent = '';
     host.append(el('h2', { textContent: `104 截圖：${companies.length} 家公司` }));
     host.append(el('p', { className: 'muted',
-      textContent: '下面是截圖辨識出來的內容，可以直接修改。按「查商工登記」會用公司名稱查統編、負責人、登記資本額、成立年與登記地址，查到的會蓋過截圖的值；沒查到就照截圖的加入，之後再補。' }));
+      textContent: '下面是截圖辨識出來的內容，可以直接修改。按「查商工登記」會用公司名稱查統編、負責人、登記資本額、成立時間與登記地址，查到的會蓋過截圖的值；沒查到就照截圖的加入，之後再補。' }));
 
     const FIELDS = [
       ['company', '公司名稱'], ['taxId', '統一編號'], ['owner', '負責人'], ['capital', '資本額（仟元）'],
-      ['founded', '成立年'], ['phone', '電話'], ['contact', '聯絡人'], ['industry', '產業別'],
+      ['founded', '成立時間'], ['phone', '電話'], ['contact', '聯絡人'], ['industry', '產業別'],
       ['addressActual', '實際地址（104）'], ['address', '登記地址（商工登記）'],
     ];
     const rows = companies.map((p) => ({
@@ -13488,7 +13499,7 @@ export default {
         set('taxId', hit.taxId);
         set('owner', hit.owner);
         set('capital', hit.capital);
-        set('founded', hit.founded ? String(hit.founded).slice(0, 4) : '');
+        set('founded', registryValue('founded', hit));
         set('address', hit.address);
         if (hit.name && hit.name.replace(/\s/g, '') !== name.replace(/\s/g, '')) set('company', hit.name);
         row.status.textContent = `已依商工登記（${res.label}）填入：統編 ${hit.taxId || '—'}、負責人 ${hit.owner || '—'}、資本額 ${hit.capital ? kComma(hit.capital) : '—'} 仟元、成立 ${hit.founded || '—'}。`;
@@ -13759,9 +13770,9 @@ export default {
    *   - 列高依訪談內容行數估算：Excel 開檔不會自動調整程式產生的列高，不設的話
    *     長篇訪談只看得到第一行。
    */
-  const EXPORT_HEAD = ['公司名稱', '統編', '分級', '成立年', '資本額', '電話', '負責人', 'KEYMAN', '產業別',
+  const EXPORT_HEAD = ['公司名稱', '統編', '分級', '成立時間', '資本額', '電話', '負責人', 'KEYMAN', '產業別',
     '下次聯絡日', '最近聯絡日', '訪談內容', '地址(至少填到行政區/路名)', '名單新增日期(必填)', '國家', '實際地址'];
-  const EXPORT_WIDTHS = [22, 10, 5, 7, 9, 18, 8, 12, 14, 11, 11, 44, 30, 13, 6, 30];
+  const EXPORT_WIDTHS = [22, 10, 5, 11, 9, 18, 8, 12, 14, 11, 11, 44, 30, 13, 6, 30];
   const EXPORT_LEFT = new Set([11, 12, 15]);   // 訪談內容、地址靠左，其餘置中
 
   const rocSlash = (iso) => { const [y, m, d] = String(iso).split('-'); return `${+y - 1911}/${m}/${d}`; };

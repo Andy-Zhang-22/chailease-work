@@ -28,13 +28,13 @@
     const secs = [];
     const add = (title, lines) => { const ls = lines.filter(Boolean); if (ls.length) secs.push([title, ls]); };
     const kv = (k, v) => (one(v) ? `${k}：${one(v)}` : '');
-    const years = /^\d{4}$/.test(s(f.founded)) && /^\d{4}/.test(s(f.today)) ? Number(s(f.today).slice(0, 4)) - Number(f.founded) : null;
+    const years = /^\d{4}(\/|$)/.test(s(f.founded)) && /^\d{4}/.test(s(f.today)) ? Number(s(f.today).slice(0, 4)) - Number(s(f.founded).slice(0, 4)) : null;
 
     const org = /股份有限公司/.test(s(f.company)) ? '股份有限公司' : /有限公司/.test(s(f.company)) ? '有限公司' : /(商行|企業社|工作室|行|社|號|店)$/.test(s(f.company)) ? '商號（獨資或合夥，以登記為準）' : '';
     add('基本資料（來源：公開登記與名單資料）', [
       kv('公司名稱', f.company), kv('統一編號', f.taxId), kv('組織', org), kv('負責人', f.owner),
       s(f.keyman) && s(f.keyman) !== s(f.owner) ? kv('主要窗口', f.keyman) : '',
-      s(f.founded) ? `設立：${s(f.founded)} 年${years != null && years >= 0 ? `（約 ${years} 年）` : ''}` : '',
+      s(f.founded) ? `設立：${s(f.founded)}${/^\d{4}$/.test(s(f.founded)) ? ' 年' : ''}${years != null && years >= 0 ? `（約 ${years} 年）` : ''}` : '',
       s(f.capital) ? `資本總額：${s(f.capital)} 仟元${s(f.scale) ? `（${s(f.scale)}）` : ''}` : '',
       s(f.capitalPaid) ? `實收資本額：${s(f.capitalPaid)} 仟元` : '',
       kv('營業項目／產業別', f.industry), kv('實際在做（上網查到的，待客戶確認）', f.what),
