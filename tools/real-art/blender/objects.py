@@ -222,6 +222,51 @@ def ob_sun():   # 小太陽（貼紙）：霧面金色的球與一圈光芒
 def ob_corner(): palm(1.6, 0, 6.2, -2.4, 61, 0, .95); camera((-1.0, -13, 3.2), 46, 8)
 
 
+def flat(w, px=None):   # 正前方、沒有透視（垂飾要左右接得起來）
+    camera((w / 2, -30, 0), 50, 0); c = S.camera.data; c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.ortho_scale = w
+def dark(): S.world = bpy.data.worlds.new('k'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs['Color'].default_value = (0, 0, 0, 1); S.render.film_transparent = False; S.view_settings.exposure = 0
+def ob_season():   # 節日佈景：頁首下緣那排垂飾，一段 12 × 2.8（＝120 × 28 像素），左右接得起來。KIND=xmas|newyear|lunar
+    kind = E('KIND', 'newyear'); top = 1.4; R = random.Random(5); sag = lambda x: top - .22 - .95 * (1 - (2 * ((x % 6) / 6) - 1) ** 2); X = [k * 12 for k in (-1, 0, 1)]
+    wire = mat('wire', (.10, .075, .045) if kind != 'xmas' else (.03, .07, .035), .45, Metallic=.2)
+    tube('wire', [(x / 8, 0, sag(x / 8)) for x in range(-96, 193)], .045, wire, 10); gold = mat('gd', (.83, .58, .22), .22, Metallic=1)
+    if kind == 'xmas':
+        C = [(1, .62, .22), (1, .80, .52), (1, .45, .28)]; gl = [mat('gl%d' % i, tuple(.35 + .65 * v for v in c), .02, Transmission_Weight=.55, Coat_Weight=1) for i, c in enumerate(C)]
+        for m, c in zip(gl, C): b = m.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = 1.5
+        for x0 in X:
+            for i, x in enumerate((.8, 2.0, 3.3, 4.7, 7.3, 8.7, 10.0, 11.2)):
+                z = sag(x); rod((x0 + x, 0, z + .02), (x0 + x, 0, z - .24), .11, gold, 20); ball((x0 + x, 0, z - .56), .25, gl[i % 3], (1, 1, 1.38)); l = bpy.data.lights.new('b', 'POINT'); l.energy = 6; l.color = C[i % 3]; l.shadow_soft_size = .3; o = bpy.data.objects.new('b', l); S.collection.objects.link(o); o.location = (x0 + x, -.7, z - .6)
+            P = [(math.sin(math.pi * k / 5) * (.52 if k % 2 == 0 else .22), math.cos(math.pi * k / 5) * (.52 if k % 2 == 0 else .22)) for k in range(10)]; vs = [(x0 + 6 + a, 0, sag(6) - .52 + b) for a, b in P] + [(x0 + 6, -.20, sag(6) - .52), (x0 + 6, .20, sag(6) - .52)]; mesh('star', vs, [(k, (k + 1) % 10, 10) for k in range(10)] + [((k + 1) % 10, k, 11) for k in range(10)], gold)
+    elif kind == 'newyear':   # 三角旗：布，有一點飄起來的皺褶、上緣收邊
+        C = [(.80, .53, .18), (.86, .80, .68), (.62, .06, .16), (.90, .42, .34), (.02, .27, .30), (.86, .80, .68)]; ms = [cloth('f%d' % i, c, .35, .55) for i, c in enumerate(C)]
+        for x0 in X:
+            for i in range(6):
+                a, b, q = i * 2 + .16, i * 2 + 1.84, R.uniform(0, 6) if x0 == X[0] else PH[i]
+                if x0 == X[0]: globals().setdefault('PH', []).append(q)
+                grid('flag', lambda u, v: (x0 + (a + b) / 2 + (u - .5) * (b - a) * (1 - v), -.10 * math.sin(math.pi * v) + .10 * v * math.sin(u * 8 + q) + .05 * math.sin(v * 5 + q), (sag(a) + (sag(b) - sag(a)) * u) * (1 - v) + (sag((a + b) / 2) - 1.62) * v), 24, 24, ms[i])
+                tube('hem', [(x0 + a + (b - a) * k / 12, -.03, sag(a + (b - a) * k / 12) - .02) for k in range(13)], .075, ms[i], 10)
+    else:   # 紅燈籠：紙面透著裡面的光，金蓋與流蘇
+        red = mat('lr', (.72, .025, .02), .5, Subsurface_Weight=.2); b = red.node_tree.nodes['Principled BSDF']; t = NT(red.node_tree); z = t.xyz(t.nd('ShaderNodeTexCoord').outputs['Object'])[2]; b.inputs['Emission Color'].default_value = (1, .13, .03, 1); red.node_tree.links.new(t.rng(t.M('ABSOLUTE', z), .55, 0, .15, 1.6), b.inputs['Emission Strength']); tas = mat('tas', (.80, .42, .08), .6); pk = cloth('pl', (.95, .55, .62), .4)
+        for x0 in X:
+            for x in (3, 9):
+                z0 = sag(x) - 1.0 + .16; o = grid('ln', lambda u, v: (lambda g, e: (.70 * math.cos(e) * (1 - .05 * abs(math.sin(8 * g))) * math.cos(g), .70 * math.cos(e) * (1 - .05 * abs(math.sin(8 * g))) * math.sin(g), .52 * math.sin(e)))(2 * math.pi * u, (v - .5) * math.pi * .86), 128, 32, red); o.location = (x0 + x, 0, z0)
+                rod((x0 + x, 0, z0 + .48), (x0 + x, 0, z0 + .62), .32, gold, 32); rod((x0 + x, 0, z0 - .48), (x0 + x, 0, z0 - .62), .32, gold, 32); rod((x0 + x, 0, z0 + .6), (x0 + x, 0, sag(x)), .03, gold)
+                for k in range(7): rod((x0 + x + (k - 3) * .035, .02 * (k % 2), z0 - .6), (x0 + x + (k - 3) * .055, 0, z0 - 1.08), .022, tas, 6)
+            for x in (.05, 6, 11.95) if False else (0, 6):
+                for k in range(5): a = 2 * math.pi * k / 5 + .3; ball((x0 + x + .21 * math.cos(a), 0, sag(x) - .12 + .21 * math.sin(a)), .20, pk, (1, .35, 1))
+                ball((x0 + x, -.10, sag(x) - .12), .085, gold)
+    flat(12)
+def ob_clear():   # 今天要打清空了：收工海灘（FMT=w）。傘和躺椅在左邊，右邊是椰子樹，中間空出來放吉祥物
+    sc_palms(); n0 = set(bpy.data.objects); parasol(); place(n0, Matrix.Translation((-4.1, 6.2, .25)) @ R_(18, 'Z') @ Matrix.Scale(.8, 4)); citystage(2); camera((0, -6, 2.3), 30, -3)
+def ob_flame():   # 連續紀錄的小火焰：一團會發光的氣體，雜訊往上流；FR 第幾格
+    dark(); fr = int(E('FR', '0')); bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 1)); o = bpy.context.object; o.scale = (.9, .9, 1.05); bpy.ops.object.transform_apply(location=True, scale=True); m = bpy.data.materials.new('fire'); m.use_nodes = True; m.node_tree.nodes.clear(); t = NT(m.node_tree); L_ = m.node_tree.links; M = t.M
+    p = t.nd('ShaderNodeTexCoord').outputs['Object']; x, y, z = t.xyz(p)[:3]; mp = t.nd('ShaderNodeMapping'); L_.new(p, mp.inputs[0]); mp.inputs['Location'].default_value = (3, 1, -fr * .13); mp.inputs['Scale'].default_value = (1, 1, .62)
+    n1, n2 = t.noise(mp.outputs[0], 1.5, 3, .5), t.noise(mp.outputs[0], 3.6, 4, .55); w = M('ADD', M('MULTIPLY', M('SUBTRACT', n1, .5), 1.5), M('MULTIPLY', M('SUBTRACT', n2, .5), .55)); q = M('MULTIPLY', w, M('MULTIPLY', z, .85)); X_ = M('ADD', x, q)
+    zz = M('MAXIMUM', M('SUBTRACT', z, .06), .0001); rad = M('MULTIPLY', M('POWER', zz, .42), M('POWER', M('MAXIMUM', M('SUBTRACT', 1.0, M('DIVIDE', zz, 1.85)), 0), 1.05)); r = M('DIVIDE', M('SQRT', M('ADD', M('MULTIPLY', X_, X_), M('MULTIPLY', y, y))), M('MAXIMUM', M('MULTIPLY', rad, .98), .0001))
+    d = M('MULTIPLY', M('SUBTRACT', 1.0, r), 3.2, clamp=True); hot = M('SUBTRACT', M('MULTIPLY', M('SUBTRACT', 1.0, r), 1.7), M('MULTIPLY', z, .42)); ra = t.nd('ShaderNodeValToRGB'); e = ra.color_ramp.elements; e[0].position = 0; e[0].color = (1, .06, .004, 1); e[1].position = .85; e[1].color = (1, .72, .28, 1); a = e.new(.38); a.color = (1, .25, .02, 1); t.put(hot, ra.inputs[0])
+    v = t.nd('ShaderNodeEmission'); L_.new(ra.outputs[0], v.inputs[0]); L_.new(M('MULTIPLY', d, M('ADD', 1.3, M('MULTIPLY', M('MAXIMUM', hot, 0), 5))), v.inputs[1]); out = t.nd('ShaderNodeOutputMaterial'); L_.new(v.outputs[0], out.inputs['Volume']); o.data.materials.append(m); S.cycles.volume_step_rate = .3
+    camera((0, -12, 1.0), 185 * .9, 0)
+
+
 if E('LIGHTAZ'): AZ = math.radians(float(E('LIGHTAZ'))); SD = Vector((math.sin(AZ) * math.cos(EL), math.cos(AZ) * math.cos(EL), math.sin(EL)))   # 貼紙：光從前面來
 S.render.film_transparent = E('BG', '') == ''; world()
 if 'moon' in bpy.data.materials: [setattr(o, 'visible_camera', False) for o in bpy.data.objects if o.type == 'MESH' and o.data.materials and o.data.materials[0].name == 'moon']

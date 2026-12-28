@@ -248,38 +248,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     }
     return '';
   }
-  // 每一種是一小段可以左右接起來的垂飾（寬 120、高 26），掛在頁首下緣一整排
-  /*
-   * 版本 645（使用者 2026/12/25「全部都換成3D規格」）：垂飾改成寫實的玻璃與金屬——燈泡是有高光、內部發光、底下暈光的玻璃球，
-   * 金屬燈座、細細的深綠電線；星星是有斜面明暗的金色；三角旗是布（有皺褶的明暗）；燈籠是透光的紙燈籠。沒有粗黑線。
-   */
-  const wire = '<path d="M0,3 Q30,15 60,3 T120,3" fill="none" stroke="#2f4a33" stroke-width="1.1"/><path d="M0,2.6 Q30,14.6 60,2.6 T120,2.6" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".4"/>';
-  const glass = (id, c0, c1, c2) => `<radialGradient id="${id}" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".18" stop-color="${c0}"/><stop offset=".6" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient><radialGradient id="${id}g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${c0}" stop-opacity=".55"/><stop offset="1" stop-color="${c0}" stop-opacity="0"/></radialGradient>`;
-  const cap = '<linearGradient id="cap" x1="0" x2="1"><stop offset="0" stop-color="#6d6250"/><stop offset=".5" stop-color="#e6d6a8"/><stop offset="1" stop-color="#5c513f"/></linearGradient>';
-  const SEASON = {
-    xmas: () => {
-      // 版本 690：糖果色大燈泡（卡通感）換成暖白小燈串——香檳金、暖白、玫瑰金，小顆、有一圈柔光，中間一顆小金星
-      const C = [['#fff3cf', '#ffd27a', '#c98a2a'], ['#fffaf0', '#ffe9b8', '#d9a85a'], ['#ffe6da', '#f6b79c', '#b8694a']];
-      const defs = `<defs>${C.map((c, i) => glass(`b${i}`, ...c)).join('')}${cap}<linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d0"/><stop offset=".45" stop-color="#f2c75a"/><stop offset=".55" stop-color="#c8902a"/><stop offset="1" stop-color="#f6d77e"/></linearGradient></defs>`;
-      const bulbs = [[8, 5.2], [22, 8], [38, 8.6], [50, 6.6], [70, 6.6], [82, 8.6], [98, 8], [112, 5.2]].map(([x, y], i) => `<g class="a-tw" style="animation-delay:${-(i % 3) * 0.5}s"><circle cx="${x}" cy="${y + 3.6}" r="6" fill="url(#b${i % 3}g)"/><rect x="${x - 1}" y="${y - 0.6}" width="2" height="2" rx=".4" fill="url(#cap)"/><ellipse cx="${x}" cy="${y + 3.8}" rx="1.9" ry="2.7" fill="url(#b${i % 3})"/><ellipse cx="${x - 0.6}" cy="${y + 2.9}" rx=".45" ry=".8" fill="#fff" opacity=".8"/></g>`).join('');
-      const star = '<g transform="translate(60 4.5) scale(.62) translate(-60 -5)"><path d="M60,5 l2.200,4.600 l5,0.600 l-3.700,3.400 l1,5 l-4.500,-2.500 l-4.500,2.500 l1,-5 l-3.700,-3.400 l5,-0.600Z" fill="url(#st)"/><path d="M60,5 l2.200,4.600 l-2.200,3.400Z M60,12.6 l4.6,4.4 l-4.6,-2.5Z" fill="#fff" opacity=".35"/></g>';
-      const thin = '<path d="M0,3 Q30,15 60,3 T120,3" fill="none" stroke="#6b5a3a" stroke-width=".7"/>';
-      return `${defs}${thin}${bulbs}${star}`;
-    },
-    newyear: () => {
-      const C = [['#ff7aa8', '#c41d5c'], ['#ffe08a', '#c98a12'], ['#5fe0d8', '#108f8a'], ['#ffffff', '#cfc8dc'], ['#a77cf0', '#5a2db8'], ['#ffb070', '#d45a12']];
-      const defs = `<defs>${C.map((c, i) => `<linearGradient id="f${i}" x1="0" y1="0" x2="1" y2=".6"><stop offset="0" stop-color="${c[0]}"/><stop offset=".55" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[0]}"/></linearGradient>`).join('')}</defs>`;
-      const flags = [[10, 6.500], [30, 9], [50, 6.500], [70, 6.500], [90, 9], [110, 6.500]].map(([x, y], i) => `<path d="M${x - 7},${y - 1} h14 l-7,13Z" fill="url(#f${i})"/><path d="M${x - 7},${y - 1} h14 l-.8,1.4 h-12.4Z" fill="rgba(0,0,0,.18)"/><path d="M${x},${y - 1} l-1.2,12.6" stroke="rgba(255,255,255,.3)" stroke-width=".6"/>`).join('');
-      return `${defs}${wire}${flags}`;
-    },
-    lunar: () => {
-      const defs = '<defs><radialGradient id="ln" cx=".45" cy=".4" r=".65"><stop offset="0" stop-color="#ffd27a"/><stop offset=".45" stop-color="#ff5a4a"/><stop offset="1" stop-color="#9c1424"/></radialGradient><linearGradient id="gd" x1="0" x2="1"><stop offset="0" stop-color="#9c6a1c"/><stop offset=".5" stop-color="#ffe39a"/><stop offset="1" stop-color="#8a5a14"/></linearGradient><radialGradient id="pm" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#ffc1d6"/><stop offset="1" stop-color="#e2799e"/></radialGradient></defs>';
-      const lantern = (x, y) => `<path d="M${x},${y - 7} v-4" stroke="#5a3a20" stroke-width=".9"/><ellipse cx="${x}" cy="${y}" rx="6.500" ry="6" fill="url(#ln)"/>${[-3.4, 0, 3.4].map((dx) => `<path d="M${x + dx},${y - 5.6} q${dx * .5},5.6 0,11.2" fill="none" stroke="rgba(120,20,20,.35)" stroke-width=".5"/>`).join('')}<rect x="${x - 3.500}" y="${y - 7.500}" width="7" height="2.200" rx=".5" fill="url(#gd)"/><rect x="${x - 3.500}" y="${y + 5.300}" width="7" height="2.200" rx=".5" fill="url(#gd)"/><path d="M${x},${y + 7.500} v5" stroke="#e0a030" stroke-width="1.2"/>`;
-      const plum = (x, y) => `<g>${[0, 72, 144, 216, 288].map((a2) => `<circle cx="${(x + Math.cos(a2 / 57.3) * 3.2).toFixed(1)}" cy="${(y + Math.sin(a2 / 57.3) * 3.2).toFixed(1)}" r="2.300" fill="url(#pm)"/>`).join('')}<circle cx="${x}" cy="${y}" r="1.400" fill="#f2c94c"/></g>`;
-      return `${defs}${wire}${lantern(30, 18)}${lantern(90, 18)}${plum(60, 7)}${plum(8, 8)}${plum(112, 8)}`;
-    },
-  };
-
+  // 垂飾的圖：版本 708 起是算好的立體燈串、三角旗、燈籠（assets/img/real/cg/fx/season-*.webp，assets/css/parts.css 掛上去）
   const seasonKey = typeof window !== 'undefined' && window.__season !== undefined ? window.__season : seasonOf(new Date());
   /*
    * 版本 635（使用者 2026/12/25「系統主題不變但畫風跟特效改成這個風格」「所有物件都改這個風格」）：
@@ -302,7 +271,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     st.setProperty('--art-strip', uri(strip));
     st.setProperty('--art-footer', uri(footer));
     st.setProperty('--art-pattern', uri(pattern));
-    if (SEASON[seasonKey]) { st.setProperty('--art-season', uri(box(120, 28, SEASON[seasonKey]()))); document.documentElement.dataset.season = seasonKey; }
+    if (seasonKey) document.documentElement.dataset.season = seasonKey;   // 垂飾的圖在 assets/css/parts.css
     st.setProperty('--art-card1', uri(card1));
     st.setProperty('--art-card2', uri(card2));
     st.setProperty('--art-card3', uri(card3));

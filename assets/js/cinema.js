@@ -25,21 +25,6 @@
   const get = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 無痕 */ } };
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const INK = '#2a1750';
-  const inkF = (x) => (typeof window !== 'undefined' && window.Film ? window.Film.ink(x) : x);   // 版本 635：劇場版畫法（film-art.js）
-  const svgUri = (vb, inner) => `url("data:image/svg+xml,${encodeURIComponent(inkF(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}">${inner}</svg>`))}")`;
-
-  // ── 自己畫的小圖 ──
-  const ART = {
-    shades: svgUri('0 0 64 22', `<g stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"><path d="M2,5 H62" fill="none"/><path d="M5,5 H28 Q28,19 17,19 Q6,19 5,5Z" fill="#2a1750"/><path d="M36,5 H59 Q58,19 47,19 Q36,19 36,5Z" fill="#2a1750"/></g><path d="M9,8 L16,8 M40,8 L47,8" stroke="#ff5c98" stroke-width="2.4" stroke-linecap="round"/><path d="M11,12 L14,12 M42,12 L45,12" stroke="#7ad9d2" stroke-width="2" stroke-linecap="round"/>`),
-    thumb: svgUri('0 0 40 40', `<g stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"><path d="M12,18 L19,6 Q23,4 23,9 L21,16 H32 Q36,17 35,21 L32,33 Q31,36 27,36 H12Z" fill="#ffd978"/><path d="M4,18 H12 V36 H4Z" fill="#ff5c98"/></g><path d="M24,22 H32 M23,27 H31" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" opacity=".55"/>`),
-    clock: svgUri('0 0 40 40', `<circle cx="20" cy="22" r="15" fill="#fff" stroke="${INK}" stroke-width="2.6"/><path d="M14,4 h12 M20,4 v3" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><path d="M33,9 l3,3" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><g stroke="#ff5c98" stroke-width="2" stroke-linecap="round"><path d="M20,10 v2 M32,22 h-2 M20,34 v-2 M8,22 h2"/></g>`),
-    hand: svgUri('0 0 40 40', `<path d="M20,22 V11" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="22" r="2.6" fill="#22bdb6" stroke="${INK}" stroke-width="1.4"/>`),
-    folder: svgUri('0 0 30 24', `<g stroke="${INK}" stroke-width="2" stroke-linejoin="round"><path d="M2,5 H11 L14,8 H28 V22 H2Z" fill="#ffd978"/><path d="M2,11 H28 V22 H2Z" fill="#ffbf47"/></g><path d="M7,16 H18" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>`),
-    card: svgUri('0 0 30 22', `<g stroke="${INK}" stroke-width="2" stroke-linejoin="round"><rect x="2" y="3" width="26" height="17" rx="2" fill="#fff"/></g><circle cx="9" cy="10" r="3" fill="#ff5c98"/><path d="M15,8 H24 M15,12 H22 M6,16 H24" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>`),
-    star: svgUri('0 0 24 24', `<path d="M12,1.5 l3.1,6.6 l7.2,.9 l-5.3,5 l1.4,7.1 l-6.4,-3.6 l-6.4,3.6 l1.4,-7.1 l-5.3,-5 l7.2,-.9Z" fill="#ffd978" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`),
-  };
-  try { Object.entries(ART).forEach(([k, v]) => document.documentElement.style.setProperty(`--cine-${k}`, v)); } catch (e) { /* 單元測試 */ }
 
   const mascotSrc = () => {
     const p = get('mascot-photo');
@@ -265,13 +250,10 @@
     const n = 7;
     for (let k = 0; k < n; k += 1) {
       const b = h('i', 'cine-burst');
-      b.style.cssText = `--x:${(8 + ((k * 37) % 84))}%;--y:${(22 + ((k * 19) % 30))}%;--c:${COLORS[k % COLORS.length]};--l:${(k * (ms / 1000 - 1.4) / n).toFixed(2)}s;--sz:${56 + (k % 3) * 18}px`;
-      for (let r = 0; r < 10; r += 1) { const ray = h('b'); ray.style.setProperty('--r', `${r * 36}deg`); b.append(ray); }
+      b.style.cssText = `--x:${(28 + ((k * 37) % 68))}%;--y:${(22 + ((k * 19) % 30))}%;--c:${COLORS[k % COLORS.length]};--l:${(k * (ms / 1000 - 1.4) / n).toFixed(2)}s;--sz:${56 + (k % 3) * 18}px`;
       d.append(b);
     }
     top.prepend(d);
-    // 版本 638：頁首的晚間煙火改成即時算的立體煙火（沒有 WebGL 就照舊用上面的）
-    try { if (window.FX3D && window.FX3D.play(d, 'fw', { slot: 'sky', ms, scale: 0.7 })) d.classList.add('has-fx3d'); } catch (e) { console.error('特效光影', e); }
     try { if (window.Depth) window.Depth.layer(d, 'fw'); } catch (e) { console.error('分層', e); }
     setTimeout(() => d.remove(), ms);
   }

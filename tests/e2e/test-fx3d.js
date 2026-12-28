@@ -57,9 +57,9 @@ const open = async (ctx) => {
         return { live: !!d.querySelector('.fx3d'), svg: !!d.querySelector('.cine-film svg'), cls: d.classList.contains('has-fx3d') };
       });
       chk(!slow.live && slow.svg && !slow.cls, `一格太慢就停、退回 SVG 光影：${JSON.stringify(slow)}`);
-      // 頁首晚間煙火、開工日出那張也是即時算的
-      const sky = await pg.evaluate(() => { window.Cinema.skyShow(2000); const d = document.querySelector('.topbar .cine-sky'); return { live: !!(d && d.querySelector('.fx3d')), cls: !!(d && d.classList.contains('has-fx3d')) }; });
-      chk(sky.live && sky.cls, `頁首的晚間煙火是即時算的：${JSON.stringify(sky)}`);
+      // 頁首晚間煙火（版本 708 起）是算好的一朵十六格、染成各種顏色
+      const sky = await pg.evaluate(() => { window.Cinema.skyShow(2000); const b = [...document.querySelectorAll('.topbar .cine-sky .cine-burst')]; const m = b[0] ? getComputedStyle(b[0]).maskImage || getComputedStyle(b[0]).webkitMaskImage : ''; return { n: b.length, art: /cg\/fx\/burst\.webp/.test(m), colors: new Set(b.map((e) => getComputedStyle(e).backgroundColor)).size }; });
+      chk(sky.n === 7 && sky.art && sky.colors >= 4, `頁首的晚間煙火用算好的煙火：${JSON.stringify(sky)}`);
       chk(/FX3D\.play\(wrap, kind === 'open' \? 'dawn' : 'dusk'/.test(fs.readFileSync(path.join(ROOT, 'assets/js/cinema.js'), 'utf8')), '開工是海上日出、收工是夕陽');
       chk(!errs.length, `沒有錯誤：${errs.join('|')}`);
     }

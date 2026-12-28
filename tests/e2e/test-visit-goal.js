@@ -73,8 +73,8 @@ const SEED=NAMES.slice(1).map((n,i)=>mk(String(i+1),n+'有限公司'));
  await pg.check('#drawerBody .meet-check'); await pg.fill('#drawerBody .logform textarea','老闆說明天可以'); await pg.fill('#drawerBody .logform input[type="date"]','2026-10-08');
  await pg.click('#drawerBody button:has-text("儲存紀錄")'); await pg.waitForTimeout(700);
  // 版本 662：超過目標的每一場多一顆更亮的星；總共超過 6 顆改寫「+N」；星星中間沒有那條線
- const over=await pg.evaluate(()=>{ const s=document.querySelector('#hudBar .hud-stars'); const t=(c)=>[...s.querySelectorAll(c)].map(e=>e.textContent).join(''); return { all:s.textContent, extra:t('.is-extra'), sub:document.querySelector('#hudBar .hud-c .hud-sub').textContent, line:getComputedStyle(s,'::before').content, color:getComputedStyle(s.querySelector('.is-extra.is-booked')).webkitTextStrokeColor }; });
- chk(over.all==='★★★★★' && over.extra==='★' && /^5\/4 場/.test(over.sub) && over.line==='none' && over.color==='rgb(255, 243, 196)', `5/4 場：目標 4 顆後面多一顆亮的（已排＝亮框），沒有橫線：${JSON.stringify(over)}`);
+ const over=await pg.evaluate(()=>{ const s=document.querySelector('#hudBar .hud-stars'); const t=(c)=>[...s.querySelectorAll(c)].map(e=>e.textContent).join(''); return { all:s.textContent, extra:t('.is-extra'), sub:document.querySelector('#hudBar .hud-c .hud-sub').textContent, line:getComputedStyle(s,'::before').content, glow:getComputedStyle(s.querySelector('.is-extra.is-booked')).filter }; });
+ chk(over.all==='★★★★★' && over.extra==='★' && /^5\/4 場/.test(over.sub) && over.line==='none' && /drop-shadow/.test(over.glow), `5/4 場：目標 4 顆後面多一顆亮的（有一圈光），沒有橫線：${JSON.stringify(over)}`);
  await pg.evaluate(()=>document.querySelector('#drawer .drawer-close').click()); await pg.waitForTimeout(300);
  const txt3=(await bar.textContent()).replace(/\s+/g,' ');
  chk(/5 \/ 4 場/.test(txt3) && /已排 3/.test(txt3) && /本月 7 \/ 16 場/.test(txt3), `勾了約到拜訪馬上算進去：${txt3}`);

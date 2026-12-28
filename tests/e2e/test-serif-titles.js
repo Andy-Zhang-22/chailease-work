@@ -26,7 +26,7 @@ const SEED=Array.from({length:12},(_,i)=>mk(i+1));
  };
  const { ctx, pg }=await open({width:1300,height:900});
  const ff=(q)=>pg.evaluate((q)=>{ const e=document.querySelector(q); return e?getComputedStyle(e).fontFamily:''; },q);
- const serif=/^"?Noto Serif TC/, html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+ const serif=/^(?:Icon3D, )?"?Noto Serif TC/, html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
  chk(/family=Noto\+Serif\+TC[^"]*display=swap/.test(html), 'index.html 載入思源宋體，而且字型沒到先顯示系統字（display=swap）');
  for (const q of ['.brand h1','.tab','.remind-name','#cards .card .card-name']) { const v=await ff(q); chk(serif.test(v) && /Noto Sans TC|PingFang TC/.test(v), `${q} 用宋體、載不到有原本的字墊著：${v.slice(0,70)}`); }
  for (const q of ['body','#cards .card a[href^="tel:"]','.remind-bar button']) { const v=await ff(q); chk(!!v && !/Noto Serif/.test(v) && /Inter/.test(v), `${q} 照舊（數字用 Inter）：${v.slice(0,50)}`); }

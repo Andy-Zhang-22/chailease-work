@@ -35,7 +35,6 @@
 .cine.has-fx3d .cine-flare, .cine.has-fx3d .cine-leak, .cine.has-fx3d .cine-dust { display: none; }
 .is-cine.has-fx3d { isolation: isolate; }
 .is-cine.has-fx3d > .cine-flare, .is-cine.has-fx3d > .cine-leak { display: none; }
-.cine-sky.has-fx3d > .cine-burst { display: none; }
 .cine-sky .fx3d { z-index: 0; }
 /* 版本 639：我的照片——名單頁最下面的相框（精品感：細金框、米白襯紙、玻璃反光、柔和落影）；照片只在他的裝置 */
 .photo-frame { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 28px auto 6px; }
@@ -62,7 +61,7 @@
 
 /* 版本 652：天氣字卡下面那句鼓勵話——襯線字、米白底、細金線，像電影字幕的第二行；字卡留 7.6 秒 */
 .cine-lt.has-cheer small, .cine-lt.has-cheer b { animation-duration: 7.6s; }
-.cine-cheer { max-width: min(420px, calc(100vw - 28px)); margin-top: 4px; padding: 6px 14px 7px; font-style: normal; font-family: 'Noto Serif TC', serif; font-size: 14.5px; line-height: 1.55; font-weight: 600; color: #3a2350;
+.cine-cheer { max-width: min(420px, calc(100vw - 28px)); margin-top: 4px; padding: 6px 14px 7px; font-style: normal; font-family: Icon3D, 'Noto Serif TC', serif; font-size: 14.5px; line-height: 1.55; font-weight: 600; color: #3a2350;
   background: linear-gradient(170deg, rgba(255, 250, 240, .97), rgba(243, 230, 200, .96)); border-left: 3px solid #c9a96a; border-radius: 0 10px 10px 0; box-shadow: 0 10px 24px -12px rgba(30, 12, 50, .55);
   animation: cine-lt-c 7.6s cubic-bezier(.2, .8, .3, 1) both; }
 .cine-lt.is-calm .cine-cheer { animation: cine-calm 7.6s ease both; }
@@ -232,7 +231,7 @@ html.dp-push .content > div:not([hidden]) { animation: dp-push .7s cubic-bezier(
  * 只換「標題」：三格的小標、各區塊標題、行事曆月份、詳細頁的區塊標題。公司名、電話、內文、按鈕照舊（要好讀）。
  * 區塊標題底下一道筆刷（頭重尾輕的一筆，自己畫的向量圖）。
  */
-:root { --brush-font: "LXGW WenKai TC", "Noto Serif TC", "Noto Sans TC", serif; }
+:root { --brush-font: Icon3D, "LXGW WenKai TC", "Noto Serif TC", "Noto Sans TC", serif; }
 /* 版本 661：h2、h3 會放公司名、人名（詳細頁標題「衍」字型缺字，一個字掉回粗黑體）→ 筆觸字只用在固定文字的小標，有公司名、人名的標題一律原本的字 */
 .remind-head .remind-title, .isle-cap b, .hud-txt small, .cal-title, .vg-head b, .section-title { font-family: var(--brush-font); font-weight: 700; letter-spacing: .04em; }
 .hud-txt small { font-size: 1.12em; letter-spacing: .16em; }
@@ -332,7 +331,7 @@ html[data-pano="night"] .sf-pic.is-boat.is-plain .sp-top { background-image: url
  * 使用者看了五種樣張選「E」：只換標題、公司名、分頁名、三格與本週拜訪的大數字；內文、電話、金額、日期、按鈕照舊（要好讀）。
  * 版本 659 有筆觸感的小標（--brush-font）照舊。
  */
-:root, html, body { --serif-title: "Noto Serif TC", "Songti TC", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", serif; --hud-font: var(--serif-title); --lx-display: var(--serif-title); }
+:root, html, body { --serif-title: Icon3D, "Noto Serif TC", "Songti TC", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", serif; --hud-font: var(--serif-title); --lx-display: var(--serif-title); }
 h1, h2, h3, .card-name, .remind-name, .tab, #drawerBody h2 { font-family: var(--serif-title); }
 /* 公司名旁邊那顆複製的點：宋體的字身比黑體高，照舊的 0.1em 會低 2px，再抬一點才對得到字的中線 */
 #drawerBody h2 .copy-dot { vertical-align: 0.19em; }
