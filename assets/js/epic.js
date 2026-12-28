@@ -65,6 +65,30 @@
     v.addEventListener('ended', settle); v.addEventListener('error', () => v.remove()); setTimeout(() => { if (!on) v.remove(); }, 1200);
     d.prepend(v); v.src = `assets/img/real/cg/fly-${film.k}.mp4`; const p = v.play(); if (p && p.catch) p.catch(() => v.remove());
   }
+  /*
+   * 收工升空（使用者 2026/12/28 對「收工升空」等四項回「都做」）：按收工，鏡頭從三格今天那個場景往上拉、穿進雲裡，停在雲上面，收工那張卡浮在上面。
+   * 空拍開場倒過來的短片（rise-*.mp4，只有黃昏、晚上；下午早早收工也用黃昏，收工本來就是天色轉成夕陽）。載不到、太慢、減少動態就直接出那張卡。
+   * done(層)：可以放卡片了；沒播成就給 null。點一下、按任何鍵直接跳到卡片。
+   */
+  function ascend(done) {
+    const F = document.querySelector('#hudBar > .sfilm'); const box = F && F.querySelector('.sf-box'); const src = (F && F.dataset.src) || ''; const m = src.match(/^(\w+)-(day|dusk|night)-([md])(-rain)?$/); const r = F && F.getBoundingClientRect();
+    if (!m || !box || calm() || shown || r.bottom < 60 || r.top > innerHeight * .8) { done(null); return; }
+    const [w, hh] = m[3] === 'm' ? [640, 1388] : [1280, 720]; const d = h('div', 'ep-rise'); const v = document.createElement('video'); let on = false; let ok = false;
+    v.className = `ep-fly${m[4] ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
+    v.style.width = `${w}px`; v.style.height = `${hh}px`; d.append(v, h('i')); document.body.append(d);
+    const finish = (play) => { if (ok) return; ok = true; document.removeEventListener('keydown', skip, true); d.removeEventListener('click', skip); if (!play) { d.remove(); done(null); return; } d.classList.add('is-top'); done(d); };
+    const skip = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } if (on && v.duration) { try { v.currentTime = Math.max(0, v.duration - .05); } catch (x) { /* 還沒載完 */ } } finish(on); };
+    const late = setTimeout(() => { if (!on) finish(false); }, 1200);
+    v.addEventListener('playing', () => {
+      if (on || ok) return; on = true; clearTimeout(late);
+      const b = box.getBoundingClientRect(); const c0 = b.width / w; const c = Math.max(innerWidth / w, innerHeight / hh); const a = `translate3d(${b.left}px,${b.top + b.height / 2 - hh * c0 / 2}px,0) scale(${c0})`; const z = `translate3d(${(innerWidth - w * c) / 2}px,${(innerHeight - hh * c) / 2}px,0) scale(${c})`;
+      const clip = `inset(${Math.max(0, r.top)}px ${innerWidth - r.right}px ${Math.max(0, innerHeight - r.bottom)}px ${r.left}px round ${getComputedStyle(F).borderRadius || '0px'})`; const o = { duration: 850, easing: 'cubic-bezier(.5, 0, .2, 1)', fill: 'both' };
+      d.classList.add('is-on'); v.style.transform = z; v.animate([{ transform: a }, { transform: z }], o); d.animate([{ clipPath: clip }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], o);
+      setTimeout(() => finish(true), Math.max(600, (v.duration || 3) * 1000 - 750));   // 最後一段還在往上時，卡片就浮出來
+    }, { once: true });
+    v.addEventListener('error', () => { clearTimeout(late); if (!on) finish(false); }); d.addEventListener('click', skip); document.addEventListener('keydown', skip, true);
+    v.src = `assets/img/real/cg/rise-${m[1]}-${m[2] === 'night' ? 'night' : 'dusk'}-${m[3]}.mp4`; const p = v.play(); if (p && p.catch) p.catch(() => { clearTimeout(late); if (!on) finish(false); });
+  }
   let shown = null;
   function play(o) {
     const opt = o || {};
@@ -167,7 +191,7 @@
     };
     window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !ok()) return; tx = (e.clientX / innerWidth - 0.5) * 2; ty = (e.clientY / innerHeight - 0.5) * 2; if (!raf) raf = requestAnimationFrame(step); }, { passive: true });
   }());
-  window.Epic = { FLY, play, mark, counts, paintHero, get showing() { return !!shown; } };
+  window.Epic = { FLY, play, ascend, mark, counts, paintHero, get showing() { return !!shown; } };
   const start = () => { watchTabs(); boot(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 }());

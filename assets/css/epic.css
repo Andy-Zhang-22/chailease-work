@@ -86,7 +86,16 @@
 .ep-title.is-land .ep-gr, .ep-title.is-land .ep-tx, .ep-title.is-land .ep-bt { opacity: 0; }
 .ep-title.is-fly.is-out { transition-duration: .45s; }
 .ep-title.is-fly .ep-bt { bottom: 8%; }
-@media print { .ep-title { display: none; } }
+/* 收工升空：從三格的框長成全螢幕往上飛，停在雲上面當收工那張卡的背景 */
+.ep-rise { position: fixed; inset: 0; z-index: 2090; overflow: hidden; pointer-events: none; opacity: 0; cursor: pointer; transition: opacity .3s ease; }
+.ep-rise.is-on { opacity: 1; pointer-events: auto; }
+.ep-rise .ep-fly { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; }
+.ep-rise .ep-fly.is-wet { filter: saturate(.55) brightness(.8); }
+.ep-rise > i { position: absolute; inset: 0; background: linear-gradient(transparent 34%, rgba(104, 56, 128, .62)); opacity: 0; transition: opacity .6s ease; }
+.ep-rise.is-top > i { opacity: 1; }
+.ep-rise.is-out { opacity: 0; pointer-events: none; transition-duration: .5s; }
+.rt-sheet.is-above { background-color: transparent; background-image: none; }
+@media print { .ep-title, .ep-rise { display: none; } }
 
 /* ---------- 3. 景深聚光 ---------- */
 .drawer:not([hidden]) > .drawer-backdrop { background: radial-gradient(90% 120% at 100% 50%, rgba(40, 14, 60, .16), rgba(40, 14, 60, .56)); }
