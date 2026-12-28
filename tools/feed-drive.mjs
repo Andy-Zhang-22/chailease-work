@@ -23,6 +23,7 @@
  *   --deals <檔>（版本 493）：使用者給的成交客戶 [{ taxId, dealWon }] 補記成交日（只動名單上已經有的那幾家的成交日）就寫回，只印家數
  *   --credit-files <檔>（版本 682）：送件表做完帶回來的 [{ taxId 或 id（名單 id）, url, name, rev（文件算的年營業額，仟元）, revNote, ask: [要跟客戶確認的事], docs: [還缺的文件], facts: [[標題, 內容]] }] 併進設定 credit-files（assets/js/pack.js 讀；詳細頁「📊 送件表」與小卡）就寫回，只印家數；同一家整筆換掉，什麼都沒有或 clear: true＝拿掉
  *   --fit-rules <檔>（版本 666）：「能不能做」的規則整份換進設定 fit-rules（assets/js/fit.js 讀；規則不放 repo）就寫回，只印條數；檔案是 { clear: true } 就清掉
+ *   --mascot <檔>（版本 712）：使用者自己的吉祥物換成同一張照片的大尺寸去背貼紙（設定 mascot-photo）就寫回；檔案是 { data: 'data:image/webp;base64,…', was: 現在那張的字串長度 }，現在那張長度對不上（他自己換過了）就不動。照片不進 repo、不印內容
  *   --found-phones <檔>（版本 473）：把上網查到的電話併進設定 found-phones（依統編，同一家新的蓋舊的；tel 空白＝拿掉那一家）就寫回，只印家數
  *   --new-quota <N>（或環境變數 NEW_QUOTA；版本 471）：只把「每天的新名單幾家」改成 N 就寫回，不挑名單
  *   --import-json <檔> --import-name <來源名稱.csv>（版本 454；使用者 11/29 看了整理好的名單：「請直接匯入給我」）：
@@ -72,6 +73,7 @@ const FOUND_PHONES = opt('found-phones', '');
 const DEALS = opt('deals', '');
 const WEB_CHECK = opt('web-check', '');   // 版本 496：新名單上網查到在做什麼 [{ taxId, ok, what, opener, src, parent }]
 const CREDIT_FILES = opt('credit-files', '');   // 版本 682：送件表帶回來的 [{ taxId｜id, url, name, rev, revNote, ask, docs, facts }]（整筆換掉；什麼都沒有或 clear＝拿掉），併進設定 credit-files
+const MASCOT = opt('mascot', '');   // 版本 712：吉祥物換成大尺寸的那張 { data, was }
 const FIT_RULES = opt('fit-rules', '');   // 版本 666：「能不能做」的規則（只在使用者的同步設定，不進 repo）
 const CALL_BRIEF = opt('call-brief', '');   // 版本 616：名單逐家整理的通話重點 [{ id, v, when, why, stuck, opener, boss, bw }]
 // 版本 642：通話重點自動更新（tools/call-brief.mjs）。只用專用金鑰 CALL_BRIEF_API_KEY（有促銷額度的那個組織建的），沒設就不跑
@@ -407,6 +409,32 @@ async function main() {
         await nap(6000);
         await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
         out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。打開那家的詳細頁就看得到。`);
+      } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
+
+    // 2-000. 吉祥物換成大尺寸（版本 712）：只在現在那張還是同一張（長度一樣）時換，免得蓋掉他剛換的。只印長度
+    if (MASCOT) {
+      const inp = JSON.parse(fs.readFileSync(MASCOT, 'utf8'));
+      const res = await page.evaluate(async ({ data, was }) => {
+        const now = localStorage.getItem('mascot-photo') || '';
+        if (typeof data !== 'string' || data.length > 390000 || !/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(data)) return { ok: false };
+        if (now === data) return { ok: true, changed: false, why: '已經是這張' };
+        if (now.length !== was) return { ok: true, changed: false, why: '他換過照片了，不動' };
+        await window.Store.setSetting('mascot-photo', data);
+        return { ok: true, changed: true };
+      }, inp);
+      if (!res.ok) throw new Error('--mascot 的檔案格式不對');
+      out(res.changed ? `吉祥物：換成大尺寸的（${inp.was} → ${inp.data.length} 字）` : `吉祥物：沒動（${res.why}）`);
+      if (MODE === 'write' && res.changed) {
+        const pinned = await pinCurrentRevision(token, file.id);
+        const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
+        if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+        await nap(6000);
+        await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+        out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。`);
       } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
       if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
       await writeSummary(summary);

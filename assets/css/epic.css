@@ -163,7 +163,7 @@ html:not(.no-motion) .ep-hero.is-in > div { animation: ep-rise .5s ease-out both
 .rt-sky::after { background: radial-gradient(70% 70% at 82% 30%, rgba(255, 214, 150, .5), transparent 70%), linear-gradient(180deg, rgba(50, 20, 70, .12) 0%, transparent 40%, rgba(30, 10, 45, .62) 100%); }
 .rt-head { position: relative; margin-top: -74px; padding: 0 20px 14px; color: #fff; text-shadow: 0 1px 2px rgba(20, 8, 40, .6), 0 6px 20px rgba(20, 8, 40, .55); }
 .rt-head small { font: 800 11px/1 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .3em; color: #ffe2a8; }
-.rt-head b, .rt-head b.rt-mission { display: block; margin-top: 8px; padding: 0; background: none; transform: none; color: #fff; -webkit-text-fill-color: #fff; font: 800 34px/1.15 "Noto Serif TC", "Songti TC", serif; letter-spacing: .14em; }
+.rt-head b, .rt-head b.rt-mission { display: block; margin-top: 8px; padding: 0; background: none; transform: none; color: #fff; -webkit-text-fill-color: #fff; white-space: nowrap; font: 800 min(34px, 8vw)/1.15 "Noto Serif TC", "Songti TC", serif; letter-spacing: .14em; }
 .rt-body { padding-top: 6px; }
 /* 第一通日出：小畫面換成真的海面晨光，太陽是一團光，不是色塊 */
 .rt-rise { width: 280px; height: 150px; border: 0; border-radius: 16px; background: #d9c2dc url("../img/real/cg/sea-dusk-d.webp") 62% 46% / 128% auto no-repeat; box-shadow: 0 30px 60px -24px rgba(30, 10, 50, .8), 0 0 0 1px rgba(255, 220, 160, .6); }
