@@ -54,12 +54,12 @@ const RULES={v:1,ratio:0.5,heads:{ok:'可以',cond:'有條件',no:'不行'},foot
  const st=await pg.evaluate(async()=>(await window.Store.allStates()).map(s=>s.outcome+s.nextDate).join());
  chk(st==='contacted2026-10-07,contacted2026-10-07,contacted2026-10-07,contacted2026-10-07', `洽談狀態與下次聯絡日沒被改：${st}`);
 
- // 2b) 詳細頁重排（版本 666）：公司資料、往來情形預設收著，點開過就記著；版本 670：收著的四列在電話下面、能不能做與記錄這通電話上面，順序照舊
+ // 2b) 詳細頁重排（版本 666）：公司資料、往來情形預設收著，點開過就記著；版本 670：收著的列在電話下面；版本 711：回撥提醒、往來情形改到記錄欄下面
  await open('沒事的');
- let lay=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody'); const kids=[...b.children]; const log=kids.findIndex(e=>/^記錄這通電話/.test(e.textContent)); const more=b.querySelector(':scope > details.detail-more'); const deal=b.querySelector(':scope > details.dealing-fold');
-   const ix=(q)=>kids.indexOf(b.querySelector(':scope > '+q)); const four=[ix('details.detail-more'),ix('details.nearby'),ix('details.remind-section'),ix('details.dealing-fold')];
-   return {logBefore:ix('.card-actions')>=0&&four[0]===ix('.card-actions')+1&&four.every((n,i)=>n===four[0]+i)&&four[3]<ix('.fit-card')&&four[3]<log,moreOpen:more.open,dealOpen:deal.open,grid:!!more.querySelector('dl.detail-grid'),grp:!!more.querySelector('.group-section'),search:!!more.querySelector('.phone-search'),sum:more.querySelector('summary').textContent,dsum:deal.querySelector('summary').textContent}; });
- chk(lay.logBefore && !lay.moreOpen && !lay.dealOpen && lay.grid && lay.grp && lay.search && /^公司資料/.test(lay.sum) && /^往來情形：沒有跟中租往來/.test(lay.dsum), `四列緊接在電話下面、小卡與記錄欄上面，公司資料（表、同老闆、搜尋）與往來情形收著：${JSON.stringify(lay)}`);
+ let lay=await pg.evaluate(()=>{ const b=document.querySelector('#drawerBody'); const kids=[...b.children]; const log=kids.findIndex(e=>/^記錄這通電話/.test(e.textContent)); const more=b.querySelector(':scope > details.detail-more'); const deal=b.querySelector('details.dealing-fold'); const sv=b.querySelector('.log-save'); const after=(q)=>!!(sv.compareDocumentPosition(b.querySelector(':scope > .log-section > .log-folds > '+q))&4);
+   const ix=(q)=>kids.indexOf(b.querySelector(':scope > '+q)); const two=[ix('details.detail-more'),ix('details.nearby')];
+   return {logBefore:ix('.card-actions')>=0&&two[0]===ix('.card-actions')+1&&two[1]===two[0]+1&&two[1]<ix('.fit-card')&&two[1]<log&&after('details.remind-section')&&after('details.dealing-fold'),moreOpen:more.open,dealOpen:deal.open,grid:!!more.querySelector('dl.detail-grid'),grp:!!more.querySelector('.group-section'),search:!!more.querySelector('.phone-search'),sum:more.querySelector('summary').textContent,dsum:deal.querySelector('summary').textContent}; });
+ chk(lay.logBefore && !lay.moreOpen && !lay.dealOpen && lay.grid && lay.grp && lay.search && /^公司資料/.test(lay.sum) && /^往來情形：沒有跟中租往來/.test(lay.dsum), `公司資料、附近順訪緊接在電話下面；回撥提醒、往來情形在儲存紀錄下面（版本 711）；公司資料（表、同老闆、搜尋）與往來情形收著：${JSON.stringify(lay)}`);
  await pg.click('#drawerBody details.detail-more > summary'); await pg.waitForTimeout(100);
  await open('太大的');
  lay=await pg.evaluate(()=>({more:document.querySelector('#drawerBody details.detail-more').open,deal:document.querySelector('#drawerBody details.dealing-fold').open}));

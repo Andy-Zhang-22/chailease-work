@@ -13,8 +13,8 @@ test('比對與分類：查到不一樣就算差異；原本空白的不算變�
   const rec = { id: 'a', company: '甲公司', taxId: '12345678', capital: '10,000', capitalPaid: '', owner: '王小明', address: '新北市新莊區中正路1號', founded: '2010' };
   const data = { taxId: '12345678', capital: '20,000', capitalPaid: '10,000', owner: '王大明', address: '新北市新莊區中正路1號', founded: '2010/05/01', regChanged: '2026/09/01' };
   const ch = m.diffFields(m.viewOf(rec, null), data);
-  assert.deepEqual(Object.keys(ch).sort(), ['capital', 'capitalPaid', 'owner', 'regChanged']);
-  assert.equal(ch.founded, undefined, '成立年只比西元年');
+  assert.deepEqual(Object.keys(ch).sort(), ['capital', 'capitalPaid', 'founded', 'owner', 'regChanged']);
+  assert.deepEqual(ch.founded, { from: '2010', to: '2010/05/01' }, '名單只有年份：補成登記的完整日期');
   // 資本總額 10,000→20,000 但實收剛好 10,000：舊值等於實收，是欄位對齊，不算增資
   assert.deepEqual(m.classify(ch, m.viewOf(rec, null)), ['owner']);
   const ch2 = m.diffFields(m.viewOf(rec, { edits: { capitalPaid: '5,000' } }), data);
@@ -115,4 +115,25 @@ test('只查新進的（版本 506）：只挑從沒查過的；不動「今天�
   assert.equal(m.stackReport('新的', ''), '新的');
   assert.match(m.stackReport('新的', '舊的'), /^新的[\s\S]*舊的$/);
   assert.ok(m.stackReport('新', 'x'.repeat(20000)).length < 12100, '太長切掉');
+});
+
+test('成立時間補到完整日期（版本 711）：同一年只補月日不算變更登記，登記只給年份就不改短', async () => {
+  const m = await import(path.join(ROOT, 'tools', 'registry-drive.mjs'));
+  const { DriveSync } = loadModules(['sync']);
+  const d = (founded, got) => m.diffFields({ founded }, { founded: got }).founded;
+  assert.deepEqual(d('2025', '2025/08/13'), { from: '2025', to: '2025/08/13' });
+  assert.deepEqual(d('', '2025/08/13'), { from: '', to: '2025/08/13' });
+  assert.equal(d('2025/08/13', '2025/08/13'), undefined);
+  assert.equal(d('2025/08/13', '2025'), undefined, '登記這次只給年份：不改短');
+  assert.deepEqual(d('', '2025'), { from: '', to: '2025' }, '登記只有年份：只寫年份，不補月日');
+  assert.equal(d('2025', '1911年0月0日'), undefined, '登記上沒有日期：不動');
+  assert.deepEqual(m.classify({ founded: { from: '2025', to: '2025/08/13' } }, {}), []);
+  assert.deepEqual(m.classify({ founded: { from: '2026', to: '2024/08/13' } }, {}), ['other'], '年份不一樣照舊算');
+  const res = { recordId: 'a', company: '甲', ok: true, view: { owner: '王' }, changes: { founded: { from: '2025', to: '2025/08/13' }, owner: { from: '王', to: '李' } }, regChanged: '2026/09/20' };
+  const out = m.applyResults({ records: [{ id: 'a' }], logs: [], states: [], settings: {} }, [res], { now: 5000, today: '2026-09-29', mergeRegChanges: DriveSync.mergeRegChanges, regHistoryOf: DriveSync.regHistoryOf });
+  assert.equal(out.states[0].edits.founded, '2025/08/13');
+  assert.deepEqual(Object.keys(out.states[0].regChanges[0].changes), ['owner'], '變更登記的歷程不寫補月日');
+  const only = { company: '乙', view: {}, changes: { founded: { from: '2020', to: '2020/01/02' } } };
+  const text = m.buildReport({ mode: 'write', today: '2026-09-29', results: [1, 2], diffs: [only, res], failed: [], missing: [], seconds: 1 });
+  assert.match(text, /1 筆只是把成立時間補到完整日期/); assert.doesNotMatch(text, /• 乙/); assert.match(text, /• 甲/);
 });

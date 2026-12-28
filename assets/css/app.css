@@ -291,8 +291,9 @@ details.detail-more > summary { cursor: pointer; list-style: none; }
 /* 版本 666：往來情形也收成一行，樣子跟公司資料一樣 */
 details.dealing-fold > summary { cursor: pointer; list-style: none; }
 details.dealing-fold > summary::-webkit-details-marker { display: none; }
-/* 版本 670：四列搬到電話下面，最後一列跟下面的小卡留一點距離 */
-#drawerBody > details.dealing-fold { margin-bottom: 12px; }
+/* 版本 711：回撥提醒、往來情形接在記錄欄（儲存紀錄）下面 */
+.log-folds > .detail-section { margin-top: 12px; }
+.log-folds > details[open] { background: var(--surface); border-radius: 12px; padding: 4px 8px 10px; }   /* 點開時蓋住背後的椰子樹，字才看得清楚 */
 details.dealing-fold > summary h3 { display: inline; }
 details.dealing-fold > summary::before { content: '▸ '; color: var(--muted); }
 details.dealing-fold[open] > summary::before { content: '▾ '; }
@@ -2244,7 +2245,7 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
  * 新加的動態只動 transform／opacity，沒有一直在跑的動畫；版面大小都沒動（框還是 1～1.5px，多的是不佔位置的偏移色塊）。 */
 /* 一、貼紙按鈕 */
 .btn:not(.btn-ghost), .tel, .remind-tel, .chip { border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); transition: transform .07s ease-out, box-shadow .07s ease-out, border-color .15s, background .15s; }
-.btn:not(.btn-ghost):not(.is-on):hover, .chip:hover { border-color: var(--ink); background: var(--primary-soft); }
+.btn:not(.btn-ghost):not(.is-on):not(.btn-primary):hover, .chip:hover { border-color: var(--ink); background: var(--primary-soft); }
 .btn-primary:not(.btn-ghost):hover { background: var(--primary); }
 .tel, .remind-tel { background: var(--primary-soft); box-shadow: 2px 2px 0 var(--primary); border-color: var(--primary); }
 .tel:hover, .remind-tel:hover { background: #fff; }

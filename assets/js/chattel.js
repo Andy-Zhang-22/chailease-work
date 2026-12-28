@@ -452,7 +452,7 @@
     const soon = current.filter((r) => r.days != null && r.days >= 0 && r.days <= 92).length;
     const unknown = current.filter((r) => !r.founded).length;
     const inList = current.filter((r) => mineOf(r, c.cm)).length;
-    $('#chattel-count').innerHTML = `符合 <b>${current.length.toLocaleString()}</b> 家<span class="muted">　／ ${soon ? `3 個月內到期 ${soon} 家` : ''}${inList ? `${soon ? '、' : ''}已在名單 ${inList} 家` : ''}${!soon && !inList ? `清冊未註銷共 ${rows.length.toLocaleString()} 筆` : ''}${unknown ? `　·　${unknown} 家還沒查到成立年` : ''}</span>`;
+    $('#chattel-count').innerHTML = `符合 <b>${current.length.toLocaleString()}</b> 家<span class="muted">　／ ${soon ? `3 個月內到期 ${soon} 家` : ''}${inList ? `${soon ? '、' : ''}已在名單 ${inList} 家` : ''}${!soon && !inList ? `清冊未註銷共 ${rows.length.toLocaleString()} 筆` : ''}${unknown ? `　·　${unknown} 家還沒查到成立時間` : ''}</span>`;
     const del = rows.filter((r) => deletedOf(r.cust.name, r.cust.id)).length;
     const hid = rows.filter((r) => isHid(r)).length + del;
     const hb = $('#chattel-hidden');

@@ -9,7 +9,7 @@
     ['company', ['公司名稱', '公司', '客戶名稱']],
     ['taxId', ['統編', '統一編號']],
     ['grade', ['分級', '等級']],
-    ['founded', ['成立年', '成立']],
+    ['founded', ['成立時間', '成立年', '成立']],
     ['capital', ['資本額', '資本']],
     ['phone', ['電話']],
     ['owner', ['負責人']],
@@ -715,6 +715,29 @@
     return false;
   }
 
+  /**
+   * 成立時間（版本 711，使用者 2026/12/28「成立年改成成立時間，並且填寫到完整日期」）：
+   * 有完整日期就存 2025/08/13；只有年份的照舊存 2025（不自己補月日）；看不懂回空字串。
+   */
+  function foundedValue(raw) {
+    const s = toHalfWidth(raw);
+    if (/^\s*1911年0月0日/.test(s)) return '';   // 登記上沒有日期的寫法（registry.js ZERO_DATE）
+    const d = s.match(/(?:^|\D)((?:19|20)\d{2})\s*[/\-.年]\s*(\d{1,2})\s*[/\-.月]\s*(\d{1,2})(?!\d)/);
+    if (d && +d[2] >= 1 && +d[2] <= 12 && +d[3] >= 1 && +d[3] <= 31) return `${d[1]}/${d[2].padStart(2, '0')}/${d[3].padStart(2, '0')}`;
+    const y = s.match(/(?:19|20)\d{2}/);
+    return y ? y[0] : '';
+  }
+  /** 成立時間 → 西元年（數字）；沒有回 null。成立幾年一律用這個算，跟只存年份的時候一樣 */
+  const foundedYear = (raw) => { const v = foundedValue(raw); return v ? Number(v.slice(0, 4)) : null; };
+  /**
+   * 人名欄只有數字的不是人（版本 711）：KEYMAN 空白的列，匯入時會去撿同一列沒人用的格子，
+   * 年份（2025）、掉了開頭 0 的統編、民國日期（1000915）就這樣跑進 KEYMAN。電話號碼（0 開頭 9～10 碼）留著。
+   */
+  function numberOnlyName(raw) {
+    const s = squash(toHalfWidth(raw));
+    return /^[\d\-.()]+$/.test(s) && /\d/.test(s) && !/^0\d{8,9}$/.test(s.replace(/\D/g, ''));
+  }
+
   const VALIDATORS = {
     taxId: (t) => {
       const s = squash(toHalfWidth(t));   // 全形數字（１２３…）先轉半形（版本 611：以前整格被當成沒填）
@@ -729,8 +752,7 @@
     founded: (t) => {
       const s = squash(t);
       if (!s || s.length > 16) return '';               // 長文一定不是年份欄
-      const m = s.match(/(?:19|20)\d{2}/);
-      return m ? m[0] : '';
+      return foundedValue(s);
     },
     capital: (t) => {
       const s = squash(t);
@@ -780,6 +802,7 @@
       if (!s || s.length > 26) return '';
       if (/\d{2,4}\/\d{1,2}\/\d{1,2}/.test(s)) return '';
       if (looksLikeAddress(s)) return '';        // 地址不是人名，別讓 KEYMAN 搶走
+      if (numberOnlyName(s)) return '';          // 只有數字也不是人名（年份、統編、日期）
       return /^[\u4e00-\u9fa5A-Za-z0-9()（）?？\-. ]{1,26}$/.test(s) ? body : '';
     },
     nextDate: dateOnly,
@@ -887,6 +910,8 @@
       let pickValue = '';
       for (let i = 0; i < cells.length; i++) {
         if (used.has(i)) continue;
+        // 成立時間不去撿聯絡日、新增日那幾欄（版本 711）：以前會把下次聯絡日的年份當成成立年
+        if (field === 'founded' && DATE_FIELDS.some((f) => map[f] === i)) continue;
         const value = validate(field, cells[i]);
         if (!value) continue;
         // 就近優先：離原本的欄位越近越可能是它
@@ -1497,10 +1522,9 @@
     if (total || paid) out.capital = total || paid;
     if (paid) out.capitalPaid = paid;
     if (got.founded) {
-      const y = got.founded.match(/(\d{4})\s*年?/);
-      const roc = got.founded.match(/^(\d{2,3})[\/年]/);
-      if (y) out.founded = y[1];
-      else if (roc) out.founded = String(+roc[1] + 1911);
+      // 民國的先換成西元，有月日的一起留著（版本 711）
+      const west = foundedValue(got.founded.replace(/^\s*(\d{2,3})(?=\s*[\/年])/, (m, y) => String(+y + 1911)));
+      if (west) out.founded = west;
     }
     // 最後核准變更日期：登記頁寫民國（114年07月16日），存成跟其他日期一樣的西元格式
     if (got.changed) {
@@ -1795,7 +1819,7 @@
   global.Normalize = {
     findbizUrl,
     companyKeys,
-    detectVisit, VISIT_LABEL, detectKeyman, detectIndustry, sameIndustry,
+    detectVisit, VISIT_LABEL, foundedValue, foundedYear, numberOnlyName, detectKeyman, detectIndustry, sameIndustry,
     parseKeyValue,
     toRecords, detectHeader, parseDate, extractPhones, phoneRows, serializePhones, parseNotes, splitCompanyNames,
     parseCsv, parseDelimited, detectDelimiter, parsePasted, STANDARD_HEADER,

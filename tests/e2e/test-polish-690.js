@@ -122,6 +122,9 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     await pg.click('.tab[data-tab="all"]'); await pg.waitForTimeout(400);
     await pg.click('#paneList article.card', { position: { x: 60, y: 24 } }); await pg.waitForSelector('#drawerBody h2'); await pg.waitForTimeout(500);
     const two = await pg.evaluate(() => { const p = document.querySelector('#drawer .drawer-panel').getBoundingClientRect(); const head = document.querySelector('#drawerBody .detail-head').getBoundingClientRect(); const log = document.querySelector('#drawerBody .log-section').getBoundingClientRect(); return { w: Math.round(p.width), side: log.left >= head.right - 1, top: Math.round(log.top - head.top), fits: log.bottom <= innerHeight + 1 || document.querySelector('#drawerBody .log-section').scrollHeight > 0 }; });
+    // 版本 711：回撥提醒、往來情形在記錄欄下面，不用捲就看得到，也不壓到儲存鈕
+    const folds = await pg.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(); const s = b('#drawerBody .log-save'); const r = b('#drawerBody .log-folds > .remind-section'); const d = b('#drawerBody .log-folds > .dealing-fold'); return { ok: r.top >= s.bottom && d.top >= r.bottom && d.bottom <= innerHeight, save: Math.round(s.bottom), remind: Math.round(r.top), deal: Math.round(d.bottom), vh: innerHeight }; });
+    chk(folds.ok, `回撥提醒、往來情形在儲存紀錄下面、一直看得到：${JSON.stringify(folds)}`);
     chk(two.w >= 900 && two.side && Math.abs(two.top) < 40, `寬螢幕：詳細頁加寬，公司資料在左、記錄欄在右 ${JSON.stringify(two)}`);
     const whoD = (await btn(pg, '財務／會計')).asElement(); await whoD.click(); await pg.waitForTimeout(350);
     const onD = await pg.evaluate(() => { const b = [...document.querySelectorAll('#drawer .logform .btn.is-on')][0]; const cs = getComputedStyle(b); return [cs.color, cs.backgroundColor]; });

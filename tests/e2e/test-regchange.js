@@ -7,7 +7,7 @@ const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index
  fs.readFile(f,(e,b)=>{if(e){rs.writeHead(404);return rs.end();}rs.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});rs.end(b);});}).listen(9072);
 const mk=(id,name,tax,o)=>({id,source:'A.csv',company:name,aliases:[],taxId:tax,grade:'',founded:'2010',capital:'5,000',phoneRaw:'02-1111-1111',phones:[{digits:'0211111111',ext:'',note:''}],owner:'王',keyman:'',industry:'',address:'新北市新莊區中正路1號',city:'新北市',district:'新莊區',notesRaw:'',timeline:[],outcome:'new',nextDate:'',lastDate:'',addedDate:'2026-09-01',...o});
 const SEED=[mk('1','增資甲','11111111'),mk('2','減資乙','22222222'),mk('3','搬家丙','33333333'),mk('4','其他丁','44444444'),mk('5','沒變戊','55555555'),mk('6','查不到己','66666666'),mk('7','補地址庚','77777777',{address:'',city:'',district:''})];
-const row=(t,name,o)=>({Business_Accounting_NO:t,Company_Name:name,Company_Status:'01',Responsible_Name:'王',Company_Location:'新北市新莊區中正路1號',Capital_Stock_Amount:'5000000',Company_Setup_Date:'0990101',...o});
+const row=(t,name,o)=>({Business_Accounting_NO:t,Company_Name:name,Company_Status:'01',Responsible_Name:'王',Company_Location:'新北市新莊區中正路1號',Capital_Stock_Amount:'5000000',Company_Setup_Date:'0990105',...o});
 const REG={'11111111':row('11111111','增資甲',{Capital_Stock_Amount:'8000000',Responsible_Name:'新老闆'}),
  '22222222':row('22222222','減資乙',{Capital_Stock_Amount:'2000000'}),
  '33333333':row('33333333','搬家丙',{Company_Location:'新北市泰山區明志路1號'}),
@@ -40,9 +40,12 @@ const REG={'11111111':row('11111111','增資甲',{Capital_Stock_Amount:'8000000'
  await pick('減資'); chk(JSON.stringify(await names())==='["減資乙"]', `減資：${await names()}`); await pick('減資');
  await pick('變更登記地址'); chk(JSON.stringify(await names())==='["搬家丙"]', `變更登記地址：${await names()}`); await pick('變更登記地址');
  await pick('負責人異動'); chk(JSON.stringify(await names())==='["增資甲"]', `負責人異動（同一家也算在增資）：${await names()}`); await pick('負責人異動');
- await pick('其他'); chk(JSON.stringify(await names())==='["其他丁"]', `其他（成立年）：${await names()}`); await pick('其他');
+ await pick('其他'); chk(JSON.stringify(await names())==='["其他丁"]', `其他（成立時間的年份不同）：${await names()}`); await pick('其他');
  await pick('無變更'); chk(JSON.stringify(await names())===JSON.stringify(['沒變戊','補地址庚'].sort()), `無變更（補空白不算變更）：${await names()}`); await pick('無變更');
  await pick('未查核'); chk(JSON.stringify(await names())==='["查不到己"]', `未查核（查不到的）：${await names()}`);
+ // 版本 711：成立時間補到完整日期；同一年只補月日（沒變戊、補地址庚）不算變更登記，上面「無變更 2」就是在看這個
+ const fd=await pg.evaluate(async()=>{ const st=await window.Store.allStates(); const g=(id)=>((st.find?st.find(x=>x.recordId===id):st.get(id)).edits||{}).founded; return [g('5'),g('4')]; });
+ chk(fd[0]==='2010/01/05' && fd[1]==='2015/01/01', `成立時間寫到完整日期：${fd}`);
  await openFilters(pg);
  await pg.click('#btnResetFilters'); await pg.waitForTimeout(300);
  const badge=(await pg.textContent('.card:has-text("增資甲") .badge-regchange').catch(()=>'')).replace(/\s+/g,' ').trim();

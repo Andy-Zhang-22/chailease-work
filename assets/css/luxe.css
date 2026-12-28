@@ -149,7 +149,7 @@ body::before {
   border: 1px solid var(--lx-line-2); border-radius: var(--lx-r-sm); background: #fff; color: var(--lx-ink); font-weight: 600;
   box-shadow: var(--lx-s1);
 }
-.btn:not(.btn-ghost):not(.is-on):hover { border-color: var(--lx-line-3); background: #fff; box-shadow: var(--lx-s2); transform: translateY(-1px); }
+.btn:not(.btn-ghost):not(.is-on):not(.btn-primary):hover { border-color: var(--lx-line-3); background: #fff; box-shadow: var(--lx-s2); transform: translateY(-1px); }
 .btn:not(.btn-ghost):active, .tel:active, .remind-tel:active, .chip:active { transform: translateY(0) scale(.97); box-shadow: var(--lx-s1); }
 .btn-primary:not(.btn-ghost), .btn-primary:not(.btn-ghost):hover {
   border-color: transparent; color: #fff; background: var(--lx-grad); font-weight: 700; letter-spacing: .03em;

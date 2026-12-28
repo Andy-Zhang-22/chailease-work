@@ -189,7 +189,7 @@
           hunt.fail += 1;
           if (hunt.fail >= 3) {
             hunt.paused = '商工登記連不上（官方、自架代理、g0v 鏡像都不通），先停下來；按「繼續」會從沒查到的接著查。';
-            toast('商工登記連不上，成立年先停下來；等一下按「繼續」再查');
+            toast('商工登記連不上，成立時間先停下來；等一下按「繼續」再查');
             stopHunt();
             break;
           }
@@ -228,7 +228,7 @@
     const running = hunt.active > 0 && !hunt.paused;
     bar.hidden = !st.todo && !hunt.paused;
     if (bar.hidden) return;
-    const text = `成立年：已知 ${st.known.toLocaleString()} 家${st.none ? `、登記上查不到 ${st.none} 家` : ''}、還有 ${st.todo.toLocaleString()} 家${running ? '，查詢中…' : ''}`;
+    const text = `成立時間：已知 ${st.known.toLocaleString()} 家${st.none ? `、登記上查不到 ${st.none} 家` : ''}、還有 ${st.todo.toLocaleString()} 家${running ? '，查詢中…' : ''}`;
     $('#leads-founded-text').textContent = hunt.paused ? `${text}　${hunt.paused}` : text;
     const btn = $('#leads-founded-btn');
     btn.textContent = running ? '暫停' : '繼續';
@@ -764,7 +764,7 @@
       el('div', { className: 'chattel-legend' }, [
         el('span', {}, [el('i', { className: 'swatch is-up' }), ' 增資']),
         el('span', {}, [el('i', { className: 'swatch is-mine' }), ' 已在你的名單裡'])]),
-      el('p', { className: 'muted leads-foot', textContent: '資料來源：經濟部商工登記「公司所營事業項目清冊」，GitHub Actions 每月 8 日自動抓取（清冊在次月初產製，8 月的清冊 9 月初才有）。這裡不存任何客戶資料；成立年是用統編查商工登記來的，查到的留在這台瀏覽器省得重查。' }),
+      el('p', { className: 'muted leads-foot', textContent: '資料來源：經濟部商工登記「公司所營事業項目清冊」，GitHub Actions 每月 8 日自動抓取（清冊在次月初產製，8 月的清冊 9 月初才有）。這裡不存任何客戶資料；成立時間是用統編查商工登記來的，查到的留在這台瀏覽器省得重查。' }),
     );
   }
 
