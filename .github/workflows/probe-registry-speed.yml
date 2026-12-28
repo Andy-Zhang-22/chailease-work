@@ -5,10 +5,10 @@ jobs:
   p:
     runs-on: ubuntu-latest
     timeout-minutes: 6
-    strategy: { fail-fast: false, matrix: { mode: [now, first-token, g0v-token, g0v-anon] } }
+    strategy: { fail-fast: false, matrix: { mode: [q] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
-      - run: node probe_reg/p.mjs ${{ matrix.mode }}
+      - run: node probe_reg/q.mjs
         env: { OPENFUN_TOKEN: '${{ secrets.OPENFUN_TOKEN }}' }
