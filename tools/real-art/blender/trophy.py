@@ -115,6 +115,11 @@ if __name__ == '__main__':
         for o in list(S.objects):
             if o is not root: o.parent = root
         studio(); S.render.film_transparent = True; cam((0, -8.2, 2.3), (0, 0, .99), 72); N = int(E('TURN', '24'))
+        from bpy_extras.object_utils import world_to_camera_view as w2c
+        bpy.context.view_layer.update(); J = []   # 牌子四個角每一格落在畫面哪裡，網頁照著把月份貼上去
+        for i in range(N):
+            a = 2 * pi * i / N; J.append([[round(q.x, 4), round(1 - q.y, 4)] for q in (w2c(S, S.camera, Vector((x * math.cos(a) + .667 * math.sin(a), x * math.sin(a) - .667 * math.cos(a), z))) for x, z in ((-.31, .2), (.31, .2), (.31, .07), (-.31, .07)))])
+        json.dump(J, open(os.path.join(OUT, 'plate.json'), 'w'))
         for i in range(int(E('FROM', '0')), N, int(E('STEP', '1'))):
             f = os.path.join(OUT, '%s-%02d.png' % (TIER, i))
             if os.path.exists(f): continue

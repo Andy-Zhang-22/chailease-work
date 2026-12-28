@@ -21,13 +21,6 @@
 @media (max-width: 600px) { .fx-stamp span { width: 232px; font-size: 31px; } .fx-stamp.is-visit span { width: 268px; font-size: 37px; } .fx-stamp.is-win span { font-size: 32px; } }
 
 /* 月份獎章、第一通的日期章、一週七天的章 */
-.rt-mstamp { border: 0; background: url('../img/real/cg/fx/medal-sea.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 5px 7px rgba(40, 14, 70, .3)); }
-.rt-mstamp.is-gold { background: url('../img/real/cg/fx/medal-gold.webp') center / 100% 100% no-repeat; }
-.rt-mstamp.is-silver { background: url('../img/real/cg/fx/medal-silver.webp') center / 100% 100% no-repeat; }
-.rt-mstamp.is-live { opacity: .82; }
-.rt-mstamp > * { flex: none; }
-.rt-mstamp small { order: 0; margin-top: 3px; } .rt-mstamp b { order: 1; } .rt-mstamp span { order: 2; white-space: nowrap; } .rt-mstamp em { order: 3; border-radius: 99px; margin: 2px 0 0; font-size: 11px; }   /* 場數通數放中間最寬的地方，不壓到邊 */
-.rt-mrow .rt-mstamp span { font-size: 9px; } .rt-mrow .rt-mstamp em { font-size: 10px; }
 .rt-daystamp { color: #b3224f; border: 0; background: url('../img/real/cg/fx/medal-silver.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 6px 8px rgba(40, 14, 70, .4)); }
 .rt-daystamp b { font-size: 18px; line-height: 1.2; }
 .rt-daystamp em { border-radius: 99px; margin-top: 3px; font-size: 10.5px; }

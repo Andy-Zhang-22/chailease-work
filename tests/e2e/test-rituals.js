@@ -33,13 +33,13 @@ const SEED=['甲一','乙二','丙三','丁四','戊五'].map((n,i)=>mk(String(i
  await pg.reload(); await pg.waitForSelector('.rt-sheet.is-open',{timeout:8000}); await pg.waitForTimeout(600);
  const o=await pg.evaluate(()=>{ const s=document.querySelector('.rt-sheet'); const q=(c)=>s.querySelector(c);
    return { head:q('.rt-head b').textContent, date:q('.rt-head small').textContent, lines:[...s.querySelectorAll('.rt-lines .rt-line')].map(x=>x.textContent), route:[...s.querySelectorAll('.rt-route li')].map(x=>x.textContent), last:(q('.rt-last')||{}).textContent,
-     curtain:s.querySelectorAll('.rt-curtain').length, cpe:getComputedStyle(q('.rt-curtain')).pointerEvents, month:(q('.rt-mstamp b')||{}).textContent||'', go:q('.rt-go').disabled, mark:localStorage.getItem('ritual-open'), ym:localStorage.getItem('ritual-month'), bg:getComputedStyle(s).backgroundColor }; });
+     curtain:s.querySelectorAll('.rt-curtain').length, cpe:getComputedStyle(q('.rt-curtain')).pointerEvents, month:(q('.rt-award .tp-plate')||{}).textContent||'', go:q('.rt-go').disabled, mark:localStorage.getItem('ritual-open'), ym:localStorage.getItem('ritual-month'), bg:getComputedStyle(s).backgroundColor }; });
  chk(o.head==='本週航線・今日任務' && /^10\/5（一）・/.test(o.date), `週一的開工是「本週航線・今日任務」（版本 588）：${o.head}／${o.date}`);
  chk(o.lines.length===2 && /^\d+家任務一：打完今天要打的$/.test(o.lines[0]) && o.lines[1]==='1場任務二：約到一場拜訪（本週 1/5）', `今日任務：打完今天要打的幾家、約到一場拜訪（版本 588）：${JSON.stringify(o.lines)}`);
  chk(o.route.length===1 && /10\/7（三） 14:00/.test(o.route[0]) && /戊五/.test(o.route[0]), `列出這週排好的拜訪：${JSON.stringify(o.route)}`);
  chk(o.last==='上週：打了 5 通、講到老闆 3 位、拜訪 1 場', `上週的成績：${o.last}`);
  chk(o.curtain===2 && o.cpe==='none' && !o.go, `兩片布幕不擋點擊，「開工」一開就能按：${JSON.stringify([o.curtain,o.cpe,o.go])}`);
- chk(o.month==='9月' && o.ym==='2026-10', `新月份第一次開工蓋上個月的大章，記住這個月蓋過了：${JSON.stringify([o.month,o.ym])}`);
+ chk(o.month==='九月出航' && o.ym==='2026-10', `新月份第一次開工頒上個月的獎盃，記住這個月頒過了：${JSON.stringify([o.month,o.ym])}`);
  chk(o.mark===TODAY && !/rgb\(0, 0, 0\)|rgba\(0, 0, 0/.test(o.bg), `一天只出一次（記今天），底不是黑的：${JSON.stringify([o.mark,o.bg])}`);
  await pg.click('.rt-go'); await pg.waitForTimeout(500);
  chk(await pg.locator('.rt-sheet').count()===0, '按「開工」就進名單');
@@ -86,12 +86,12 @@ const SEED=['甲一','乙二','丙三','丁四','戊五'].map((n,i)=>mk(String(i
  chk(pc.title==='這週的明信片' && pc.lines.join('|')==='2通這週打了|2位講到老闆|1場約到拜訪|2/5場本週拜訪' && /10\/5（一）2 通/.test(pc.note) && pc.post==='10/5–10/11', `明信片回顧這週：${JSON.stringify(pc)}`);
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
  chk(await pg.locator('.rt-sheet').count()===0, '按 Esc 也能關');
- // 貼紙簿第一頁是月份大章，最後是本月日出章
- await pg.click('#stickerChip'); await pg.waitForSelector('#editorBody .rt-mrow');
- const al=await pg.evaluate(()=>{ const b=document.querySelector('#editorBody'); const kids=[...b.children].map(x=>x.className||x.tagName); return { order:kids, stamps:[...b.querySelectorAll('.rt-mrow .rt-mstamp')].map(x=>`${x.querySelector('b').textContent}${x.querySelector('em').textContent}`), days:b.querySelectorAll('.rt-dstamp.is-got').length, dh:b.querySelector('.rt-album:last-child h3').textContent }; });
- chk(al.stamps.join(',')==='10月進行中,9月出航' && al.order.indexOf('rt-album')<al.order.indexOf('fx-book'), `貼紙簿第一頁掛月份大章（這個月進行中）：${JSON.stringify(al)}`);
+ // 貼紙簿第一頁是每月獎盃的展示櫃，最後是本月日出章
+ await pg.click('#stickerChip'); await pg.waitForSelector('#editorBody .tp-case');
+ const al=await pg.evaluate(()=>{ const b=document.querySelector('#editorBody'); const kids=[...b.children].map(x=>x.className||x.tagName); return { order:kids, stamps:[...b.querySelectorAll('button.tp-slot')].map(x=>x.getAttribute('aria-label').split('，')[0]), slots:b.querySelectorAll('.tp-slot').length, year:b.querySelector('.tp-title').textContent, days:b.querySelectorAll('.rt-dstamp.is-got').length, dh:b.querySelector('.rt-album:last-child h3').textContent }; });
+ chk(al.stamps.join(',')==='9 月銅盃（出航）,10 月進行中' && al.slots===12 && al.year==='2025/12～2026/11' && al.order.indexOf('rt-album')<al.order.indexOf('fx-book'), `貼紙簿第一頁是十二格展示櫃（12 月起算，這個月進行中）：${JSON.stringify(al)}`);
  chk(al.days===2 && al.dh==='本月日出章 2 枚', `本月日出章：有打電話的那天一枚：${JSON.stringify([al.days,al.dh])}`);
- chk(await pg.evaluate(()=>{ const s=window.Rituals.monthStamp('2026-10',{calls:{'2026-10-01':5},visits:Array(18).fill({date:'2026-10-02'}),goalMonth:18}); const t=window.Rituals.monthStamp('2026-10',{calls:{},visits:Array(12).fill({date:'2026-10-02'}),goalMonth:18}); return s.tier==='gold' && s.label==='達標' && t.tier==='silver'; }), '月份大章：排滿目標金色「達標」、三分之二粉紅「衝刺」');
+ chk(await pg.evaluate(()=>{ const s=window.Rituals.monthStamp('2026-10',{calls:{'2026-10-01':5},visits:Array(18).fill({date:'2026-10-02'}),goalMonth:18}); const t=window.Rituals.monthStamp('2026-10',{calls:{},visits:Array(12).fill({date:'2026-10-02'}),goalMonth:18}); return s.tier==='gold' && s.label==='達標' && t.tier==='silver'; }), '每月獎盃：排滿目標金盃「達標」、三分之二銀盃「衝刺」');
  chk(errs.length===0, `沒有錯誤：${errs.join('；')}`);
  // 自動化的瀏覽器（其他測試）預設不出儀式
  { const cx=await br.newContext(); const p3=await cx.newPage(); await p3.goto('http://localhost:9791/index.html'); await p3.waitForSelector('#dropzone');

@@ -11,8 +11,8 @@
  *      收工後頁首整天維持夕陽。
  *   5. 週一啟程／週五回顧：這週第一個上班日的開工是「本週航線」（這週排了哪幾場、還差幾場、上週的成績）；
  *      這週最後一個上班日的收工是一張明信片，回顧這週打幾通、講到幾位老闆、約到幾場、哪天打最多。
- *   6. 月底成就章：每個月一枚大章（拜訪場數、電話通數，達標／衝刺／出航三種顏色），掛在貼紙簿第一頁；
- *      新的月份第一次開工時，上個月的章「碰」一聲蓋下去。
+ *   6. 每月獎盃：每個月一座（拜訪場數、電話通數，達標金盃／衝刺銀盃／出航銅盃），放在貼紙簿第一頁的展示櫃（trophy.js）；
+ *      新的月份第一次開工時，上個月的獎盃先轉一圈再放進櫃子。
  *
  * 全部只是畫面：不寫名單資料、不改狀態、不動排序，數字都從既有的紀錄算（app.js renderHud 每次重畫時把數字交過來）。
  * 這台裝置只記「今天開工、收工過沒有」「哪個月的章恭喜過了」（localStorage ritual-*），換裝置頂多再看一次開工。
@@ -69,19 +69,6 @@
     const goal = Math.max(1, x.goalMonth || 18);
     const tier = visits >= goal ? 'gold' : visits * 3 >= goal * 2 ? 'silver' : 'sea';
     return { ym, calls, visits, goal, tier, label: tier === 'gold' ? '達標' : tier === 'silver' ? '衝刺' : '出航' };
-  }
-  const TIER_NOTE = { gold: '拜訪排滿目標', silver: '拜訪到目標的三分之二', sea: '有出海就算數' };
-  function bigStamp(s, opt) {
-    const o = opt || {};
-    const b = h('div', `rt-mstamp is-${s.tier}${o.live ? ' is-live' : ''}${o.drop ? ' is-drop' : ''}`);
-    b.append(
-      h('small', '', `${s.ym.slice(0, 4)}`),
-      h('b', '', `${+s.ym.slice(5, 7)}月`),
-      h('em', '', o.live ? '進行中' : s.label),
-      h('span', '', `${s.visits} 場・${s.calls} 通`),
-    );
-    b.title = `${+s.ym.slice(5, 7)} 月：拜訪 ${s.visits}/${s.goal} 場、電話 ${s.calls} 通（${TIER_NOTE[s.tier]}）`;
-    return b;
   }
   const prevYm = (ym) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 2, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 
@@ -154,7 +141,10 @@
         fill(d);
         s0.fill = fill;
       }
-      if (showMonth) body.prepend(h('p', 'rt-cap', `${+pm.slice(5, 7)} 月的成就章蓋好了，掛在貼紙簿第一頁`), bigStamp(pmStamp, { drop: true }));
+      if (showMonth) {   // 上個月的獎盃：先轉一圈給他看，再放進貼紙簿第一頁的櫃子
+        const t = window.Trophy.turner(pmStamp); t.el.classList.add('rt-award', 'rt-keep');
+        body.prepend(h('p', 'rt-cap', `${+pm.slice(5, 7)} 月的獎盃（${pmStamp.label}），放進貼紙簿第一頁的櫃子了`), t.el);
+      }
       const go = h('button', 'btn btn-primary rt-go rt-keep', '開工 →');
       go.type = 'button';
       go.onclick = (e) => { e.stopPropagation(); close(); };
@@ -330,12 +320,10 @@
     (D.visits || []).forEach((v) => months.add(String(v.date || '').slice(0, 7)));
     const cur = D.today.slice(0, 7);
     months.add(cur);
-    const list = [...months].filter((m) => /^\d{4}-\d\d$/.test(m) && m <= cur).sort().reverse().slice(0, 12);
+    const list = [...months].filter((m) => /^\d{4}-\d\d$/.test(m) && m <= cur).sort();
     const sec = h('div', 'rt-album');
-    sec.append(h('h3', '', '月份成就章'));
-    const row = h('div', 'rt-mrow');
-    list.forEach((m) => row.append(bigStamp(monthStamp(m), { live: m === cur })));
-    sec.append(row, h('p', 'muted rt-note', `拜訪排滿本月目標（${Math.max(1, D.goalMonth || 18)} 場）是金色「達標」、三分之二是粉紅「衝刺」、其他是藍色「出航」。每個月結束自動蓋好。`));
+    sec.append(h('h3', '', '每月獎盃'));
+    sec.append(window.Trophy.cabinet(list.map((m) => monthStamp(m)), cur), h('p', 'muted rt-note', `拜訪排滿本月目標（${Math.max(1, D.goalMonth || 18)} 場）是金盃「達標」、三分之二是銀盃「衝刺」、其他是銅盃「出航」。每個月結束自動放進櫃子，點一座可以拿出來轉。`));
     host.append(sec);
   }
   function albumBottom(host) {

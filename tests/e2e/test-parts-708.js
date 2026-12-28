@@ -43,11 +43,6 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     chk(r.bg.includes(`${img}.webp`) && r.bw === '0px' && r.pad > 0.07 && r.in, `「${t}」蓋在${img}上、兩邊留 ${Math.round(r.pad * 100)}%`);
   }
 
-  // ── 3. 月份獎章：字不壓到邊 ──
-  const md = await pg.evaluate(() => { const d = document.createElement('div'); d.className = 'rt-mrow'; d.innerHTML = ['gold', 'silver', 'sea'].map((t) => `<div class="rt-mstamp is-${t}"><small>2026</small><b>12月</b><em>進行中</em><span>18 場・568 通</span></div>`).join(''); document.body.append(d);
-    const o = [...d.children].map((m) => { m.style.transform = 'none'; const b = m.getBoundingClientRect(); const R = b.width / 2 * 0.8; const far = Math.max(...[...m.children].flatMap((e) => { const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(); const h = r.height * 0.28; return [[r.left, r.top + h], [r.right, r.top + h], [r.left, r.bottom - h], [r.right, r.bottom - h]].map(([x, y]) => Math.hypot(x - b.left - b.width / 2, y - b.top - b.height / 2)); })); return { bg: getComputedStyle(m).backgroundImage.replace(/^.*\//, ''), far: far / R }; }); d.remove(); return o; });
-  chk(md.every((m, i) => m.bg.startsWith(['medal-gold', 'medal-silver', 'medal-sea'][i]) && m.far < 1.02), `月份獎章三色、字都在象牙底裡：${JSON.stringify(md)}`);
-
   // ── 4. 頁首燈串：不壓到分頁的字 ──
   const gl = await pg.evaluate(() => { const t = document.querySelector('.topbar'); const cs = getComputedStyle(t, '::after'); const g = document.createRange(); g.selectNodeContents(document.querySelector('#tabs .tab')); return { bg: cs.backgroundImage, end: t.getBoundingClientRect().bottom - 3 + parseFloat(cs.height) * 0.74, txt: g.getBoundingClientRect().top }; });
   chk(/season-xmas\.webp/.test(gl.bg) && gl.end <= gl.txt + 3, `節日燈串掛在頁首下緣、不蓋分頁的字：${JSON.stringify(gl)}`);
