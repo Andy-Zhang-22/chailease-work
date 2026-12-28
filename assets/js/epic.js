@@ -45,8 +45,8 @@
   const LAND = 0.62;   // 最後這幾秒邊飛邊縮進框裡
   function flight() {
     const F = document.querySelector('#hudBar > .sfilm'); const s = F && F.dataset.scene; if (!s || document.documentElement.scrollTop > 40) return null;
-    const src = F.dataset.src || ''; const t = (src.match(/-(day|dusk|night)-/) || [])[1] || tod(); const f = (src.match(/-([md])(-rain)?$/) || [])[1];   // 照底下那張圖的時段（跨年整天是夜景）與直橫，落地才對得上
-    const k = `${s}-${t}-${f}`; return FLY[k] ? { k, size: FLY[k], root: F, wet: /-rain$/.test(src) } : null;
+    const src = F.dataset.src || ''; const t = (src.match(/-(day|dusk|night)-/) || [])[1] || tod(); const f = (src.match(/-([mdw])(-rain)?$/) || [])[1];   // 照底下那張圖的時段（跨年整天是夜景）與直橫，落地才對得上
+    const soft = f === 'w'; const k = `${s}-${t}-${soft ? 'd' : f}`; return FLY[k] ? { k, size: FLY[k], root: F, soft, wet: /-rain$/.test(src) } : null;   // soft：三格是整條長的（今天沒有要打的），構圖不一樣，不縮進去，直接淡到首頁
   }
   function takeoff(d, film, close, plain) {
     const v = document.createElement('video'); v.className = `ep-fly${film.wet ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
@@ -55,7 +55,7 @@
     const put = (p) => { v.style.transform = `translate3d(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px,0) scale(${p.c.toFixed(5)})`; };
     v.style.width = `${w}px`; v.style.height = `${hh}px`; put(cover());
     const settle = () => {   // 對齊三格：左右視角跟原圖一樣，所以寬度照原圖擺、上下以原圖的中間對齊
-      if (land || shown !== d) return; land = true; const box = film.root.querySelector('.sf-box'); const r = film.root.getBoundingClientRect(); if (!box || !r.height) { close(); return; }
+      if (land || shown !== d) return; land = true; if (film.soft) { d.classList.add('is-land'); setTimeout(close, 120); return; } const box = film.root.querySelector('.sf-box'); const r = film.root.getBoundingClientRect(); if (!box || !r.height) { close(); return; }
       const b = box.getBoundingClientRect(); const c = b.width / w; const to = { x: b.left, y: b.top + b.height / 2 - hh * c / 2, c }; const rd = getComputedStyle(film.root).borderRadius || '0px'; const ms = LAND * 1000; const ease = 'cubic-bezier(.6, 0, .2, 1)';
       const a = cover(); put(to); v.animate([{ transform: `translate3d(${a.x}px,${a.y}px,0) scale(${a.c})` }, { transform: v.style.transform }], { duration: ms, easing: ease });
       const end = `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round ${rd})`; d.style.clipPath = end; d.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: end }], { duration: ms, easing: ease }); d.classList.add('is-land');
