@@ -25,8 +25,8 @@ const SCENES = ['road', 'sea', 'city', 'hills', 'isles', 'palms', 'drive'];
 
   { // 哪幾天、哪些圖
     const { ctx, pg } = await open({ width: 1910, height: 1006 }, false);
-    const d = await pg.evaluate(() => { const f = (s, w) => window.Season.on(new Date(`${s}T12:00:00`), w); return [f('2026-12-23'), f('2026-12-24'), f('2027-01-01', 'rain'), f('2027-01-08'), f('2027-01-09'), f('2027-01-09', 'rain'), f('2027-12-31')].join(','); });
-    chk(d === ',newyear,newyear,newyear,,rain,newyear', `12/24～1/8 換成跨年（前後各一週），每年都會 ${d}`);
+    const d = await pg.evaluate(() => { const f = (s, w) => window.Season.on(new Date(`${s}T12:00:00`), w); return [f('2026-12-17'), f('2026-12-24'), f('2026-12-28'), f('2027-01-01', 'rain'), f('2027-01-08'), f('2027-01-09'), f('2027-01-09', 'rain'), f('2027-12-31')].join(','); });
+    chk(d === ',xmas,newyear,newyear,newyear,,rain,newyear', `12/28～1/8 換成跨年（前後各一週，跟聖誕重疊的算近的），每年都會 ${d}`);
     chk(await pg.evaluate(() => window.Season.pick() === '') && (await head(pg)).n === 0, '自動化瀏覽器預設不換');
     const day = await head(pg); chk(day.src === 'sky-day', `平常的頁首照舊 ${day.src}`);
     const miss = await pg.evaluate(async (S) => { const bad = []; for (const s of S) for (const f of ['m', 'd', 'w']) { const p = (window.Season.POS[s] || {})[f]; if (!p || p.length !== 3) bad.push(`${s}-${f} 位置`); const r = await fetch(`assets/img/real/cg/${s}-${f}-fw.webp`); if (!r.ok) bad.push(`${s}-${f}-fw`); } for (const x of ['sky-fw', 'fw-1', 'fw-2', 'fw-3', 'sky-night']) if (!(await fetch(`assets/img/real/cg/${x}.webp`)).ok) bad.push(x); return bad; }, SCENES);

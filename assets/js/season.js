@@ -14,7 +14,7 @@
    * FEST：場景、時段（節慶版只算這一種）；跨年是七個場景都有煙火。
    */
   const FEST = { newyear: ['city', 'night'], lunar: ['drive', 'dusk'], yuanxiao: ['hills', 'night'], mazu: ['sea', 'dusk'], duanwu: ['sea', 'day'], qixi: ['isles', 'night'], zhongyuan: ['sea', 'night'], zhongqiu: ['palms', 'night'], guoqing: ['road', 'night'], xmas: ['palms', 'night'] };
-  const READY = ['newyear', 'lunar', 'yuanxiao', 'mazu', 'duanwu'];   // 圖和影片都裝好、可以上的
+  const READY = ['newyear', 'lunar', 'yuanxiao', 'mazu', 'duanwu', 'qixi', 'zhongyuan', 'zhongqiu', 'guoqing', 'xmas'];   // 圖和影片都裝好、可以上的
   /* 農曆的日子換成國曆：除夕、元宵、媽祖生日、端午、七夕、中元、中秋（2027 年對過公開的行事曆；瀏覽器內建的農曆在 2027、2030 年初會差一天，所以用表） */
   const LUNAR = {
     2027: '0205 0220 0429 0609 0808 0816 0915', 2028: '0125 0209 0417 0528 0826 0903 1003', 2029: '0212 0227 0506 0616 0816 0824 0922', 2030: '0202 0217 0425 0605 0805 0813 0912', 2031: '0122 0206 0414 0624 0824 0901 1001',
