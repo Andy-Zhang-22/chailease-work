@@ -94,14 +94,15 @@
   /*
    * 成交大場面（使用者 2026/12/28 對四項新外觀回「都做」）：夜晚的海灣，遊艇靠過來，煙火照亮海面，下面寫公司名稱和金額。
    * o：{ key, name, date（YYYY-MM-DD）, amount（仟元，沒填就是 0）, onAmount(仟元), onClose }。回傳有沒有播。
-   * 同一家在這台裝置只播一次；補登以前的（超過 7 天）不播。短片 3 秒內放不出來、或關了動畫的，換成一張不會動的。
+   * 同一筆（公司＋成交日）在這台裝置只播一次；補登以前的（超過 7 天）不播。短片 3 秒內放不出來、或關了動畫的，換成一張不會動的。
    */
   const DEAL_KEY = 'epic-deals';
   function dealSeen(key) { try { return (JSON.parse(localStorage.getItem(DEAL_KEY)) || []).includes(key); } catch (e) { return false; } }
   function deal(o) {
+    const id = `${o.key}|${o.date}`;   // 同一家之後再成交第二筆，日期不同，照播
     const age = (Date.now() - new Date(`${o.date}T00:00:00`).getTime()) / 864e5;
-    if (!(age >= 0 && age < 8) || dealSeen(o.key) || document.querySelector('.ep-deal')) return false;
-    try { const a = JSON.parse(localStorage.getItem(DEAL_KEY)) || []; a.push(o.key); localStorage.setItem(DEAL_KEY, JSON.stringify(a.slice(-200))); } catch (e) { /* 存不進去就算了 */ }
+    if (!(age >= 0 && age < 8) || dealSeen(id) || document.querySelector('.ep-deal')) return false;
+    try { const a = JSON.parse(localStorage.getItem(DEAL_KEY)) || []; a.push(id); localStorage.setItem(DEAL_KEY, JSON.stringify(a.slice(-200))); } catch (e) { /* 存不進去就算了 */ }
     const f = innerWidth / innerHeight > 1 ? 'd' : 'm'; const base = `assets/img/real/cg/deal-${f}`;
     const d = h('div', `ep-deal is-${f}`); d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', `成交：${o.name}`);
     const tx = h('div', 'ep-deal-tx'); const nm = h('b', '', o.name); const n = [...o.name].length; if (n > 9) nm.classList.add(n > 16 ? 'is-xl' : 'is-long');
