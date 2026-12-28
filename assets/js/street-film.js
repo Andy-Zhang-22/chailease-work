@@ -156,8 +156,8 @@
       const sc = F.scene || 'road'; const se = window.Season ? window.Season.of(sc) : { key: '' }; const t = se.tod || tod(); const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150; const fmt = fmtOf(w, h);
       F.root.dataset.tod = t; F.root.dataset.scene = sc; F.root.dataset.fmt = fmt; F.root.dataset.season = se.key; F.root.classList.toggle('is-drive', sc === 'drive');
       if (F.t === t && F.sc === sc && F.fmt === fmt && F.se && F.se.key === se.key) { layout(); return; }
-      F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const key = `${sc}-${t}-${fmt}${se.wet ? '-rain' : ''}`; F.root.dataset.src = key;
-      Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k`).catch(() => null), se.wet ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null]).then(([base, J, mask, extra, front]) => {
+      F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const key = `${sc}-${t}-${fmt}${se.wet ? '-rain' : se.fest ? `-${se.fest}` : ''}`; F.root.dataset.src = key;
+      Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k${se.fest ? `-${se.fest}` : ''}`).catch(() => null), se.wet ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null]).then(([base, J, mask, extra, front]) => {
         if (!F || F.dead || ask !== F.ask) return;
         if (F.root.classList.contains('is-ready')) { const old = document.createElement('canvas'); old.className = 'sf-old'; old.width = F.cv.width; old.height = F.cv.height; old.getContext('2d').drawImage(F.cv, 0, 0); old.style.cssText = F.box.style.cssText; F.cam.append(old); setTimeout(() => old.remove(), 750); }
         F.J = J; F.on = sc; F.im = { base, mask, key, extra, front }; stop();
@@ -187,7 +187,7 @@
     /* 底圖＋城市＋船合成一張，交給顯示卡 */
     function compose() {
       const J = F.J; const { base, mask, key } = F.im; if (!J || !base) return;
-      const st = F.se && F.se.fw ? 3 : Math.max(0, ST.stage); const gh = ST.ghost > st ? ST.ghost : 0; const n = moor ? Math.min(7, ST.week, (J.boats || []).length) : 0; const ask = F.ask;
+      const st = F.se && F.se.fw ? 3 : Math.max(0, ST.stage); const gh = ST.ghost > st ? ST.ghost : 0; const n = moor && !(F.se && F.se.calm) ? Math.min(7, ST.week, (J.boats || []).length) : 0; const ask = F.ask;
       const opt = (f, need) => (need ? img(f).catch(() => null) : Promise.resolve(null));
       Promise.all([opt(`${key}-c${st}`, st > 0 && J.city), opt(`${key}-c${gh}`, gh > 0 && J.city), opt(`${key}-b`, n > 0)]).then(([c, g, b]) => {
         if (!F || F.dead || ask !== F.ask) return;
@@ -256,7 +256,7 @@
       const next = (ms) => setTimeout(life, ms); const J = F.J; const g = F.g;
       if (!running() || !J || !g) { next(4000); return; }
       const night = F.t === 'night'; const busy = (k) => F.life.querySelector(`.sf-ev.${k}.go`);
-      const pool = (F.se && F.se.fw ? ['boat'] : F.se && F.se.wet ? ['gulls', 'boat'] : ['gulls', 'gulls', 'boat', 'boat'].concat(night ? ['shoot', 'shoot', 'balloon'] : ['balloon'])).filter((k) => !busy(k) && !(k === 'boat' && (+F.root.dataset.moor > 0 || F.sc === 'drive')) && !(k === 'balloon' && F.root.querySelector('.sf-pic.is-balloon')));   // 海上停著船時不出（會從停著的船身上開過去）
+      const pool = (F.se && F.se.calm ? ['gulls'] : F.se && F.se.fw ? ['boat'] : F.se && F.se.wet ? ['gulls', 'boat'] : ['gulls', 'gulls', 'boat', 'boat'].concat(night ? ['shoot', 'shoot', 'balloon'] : ['balloon'])).filter((k) => !busy(k) && !(k === 'boat' && (+F.root.dataset.moor > 0 || F.sc === 'drive')) && !(k === 'balloon' && F.root.querySelector('.sf-pic.is-balloon')));   // 海上停著船時不出（會從停著的船身上開過去）
       const k = pool.length ? one(pool) : '';
       if (k) {
         const e = F.life.querySelector(`.sf-ev.${k}`); const rev = Math.random() < 0.5; const hz = J.hor * g.bh; const vx = -g.x; let w; let h; let top; let ms;
@@ -379,8 +379,10 @@
    */
   let hudBag = [];
   function hud(k) { if (FOOTS.includes(k)) HUD.scene(k); return HUD.sceneNow; }
+  let hudBegan = false;   // 跨年只有打開後的第一張固定放城市（接開場影片），之後照換
   function hudNext() {
     if (navigator.webdriver && !window.__hudScenes) return;
+    const fs = window.Season && (window.Season.scene() || (!hudBegan && window.Season.first())); hudBegan = true; if (fs) { HUD.scene(fs); return; }   // 節慶前後一週：固定那個節慶的場景
     if (!hudBag.length) hudBag = FOOTS.slice().sort(() => Math.random() - 0.5);
     let k = hudBag.shift();
     if (k === footNow || k === HUD.sceneNow) {
@@ -399,6 +401,7 @@
   let pageBag = [];
   function pagePick() {
     if (navigator.webdriver && !window.__hudScenes) return PAGE.sceneNow === 'road' && !PAGE.F ? 'sea' : PAGE.sceneNow;
+    if (window.Season && window.Season.scene()) return window.Season.scene();
     const ok = (x) => x !== footNow && x !== PAGE.sceneNow;
     if (!pageBag.some(ok)) pageBag = pageBag.concat(FOOTS.filter(ok).sort(() => Math.random() - 0.5));
     const i = pageBag.findIndex(ok);
@@ -412,7 +415,7 @@
     return PAGE.sceneNow;
   }
   // 最下面那張換了之後剛好跟海報同一張 → 海報再抽一張（只在海報看得到的時候）
-  function pageFix() { const F = PAGE.F; if (F && !F.dead && F.root.isConnected && F.bar && !F.bar.hidden && PAGE.sceneNow === footNow && !(navigator.webdriver && !window.__hudScenes)) PAGE.scene(pagePick()); }
+  function pageFix() { const F = PAGE.F; if (F && !F.dead && F.root.isConnected && F.bar && !F.bar.hidden && !(window.Season && window.Season.scene()) && PAGE.sceneNow === footNow && !(navigator.webdriver && !window.__hudScenes)) PAGE.scene(pagePick()); }
   let footHost = null;
   function footSync() {
     if (!footHost || !footHost.isConnected || !want()) return;
@@ -423,7 +426,7 @@
   function paintStill(v) {
     const t = tod(); v.dataset.tod = t; let f;
     if (v.dataset.name === 'sky') {
-      const wx = root.dataset.weather; const ny = !!window.Season && window.Season.pick() === 'newyear'; f = ny ? 'sky-night' : `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
+      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? 'sky-night' : fe ? `sky-${fe}` : `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
       v.classList.toggle('is-newyear', ny); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
       if (ny && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if (!ny && b) b.remove();
     } else {

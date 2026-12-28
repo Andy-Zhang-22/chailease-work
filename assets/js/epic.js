@@ -45,8 +45,9 @@
   const LAND = 0.62;   // 最後這幾秒邊飛邊縮進框裡
   function flight() {
     const F = document.querySelector('#hudBar > .sfilm'); const s = F && F.dataset.scene; if (!s || document.documentElement.scrollTop > 40) return null;
-    const src = F.dataset.src || ''; const t = (src.match(/-(day|dusk|night)-/) || [])[1] || tod(); const f = (src.match(/-([md])(-rain)?$/) || [])[1];   // 照底下那張圖的時段（跨年整天是夜景）與直橫，落地才對得上
-    const k = `${s}-${t}-${f}`; return FLY[k] ? { k, size: FLY[k], root: F, wet: /-rain$/.test(src) } : null;
+    const src = F.dataset.src || ''; const t = (src.match(/-(day|dusk|night)-/) || [])[1] || tod(); const f = (src.match(/-([md])(-[a-z]+)?$/) || [])[1];   // 照底下那張圖的時段（跨年整天是夜景）與直橫，落地才對得上
+    const k = `${s}-${t}-${f}`; const fe = (src.match(/-[md]-(?!rain)([a-z]+)$/) || [])[1] || (F.dataset.season === 'newyear' && s === 'city' ? 'newyear' : '');   // 節慶有自己那一支
+    return FLY[k] ? { k: fe ? `${k}-${fe}` : k, size: FLY[k], root: F, wet: /-rain$/.test(src) } : null;
   }
   function takeoff(d, film, close, plain) {
     const v = document.createElement('video'); v.className = `ep-fly${film.wet ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
@@ -71,10 +72,10 @@
    * done(層)：可以放卡片了；沒播成就給 null。點一下、按任何鍵直接跳到卡片。
    */
   function ascend(done) {
-    const F = document.querySelector('#hudBar > .sfilm'); const box = F && F.querySelector('.sf-box'); const src = (F && F.dataset.src) || ''; const m = src.match(/^(\w+)-(day|dusk|night)-([md])(-rain)?$/); const r = F && F.getBoundingClientRect();
+    const F = document.querySelector('#hudBar > .sfilm'); const box = F && F.querySelector('.sf-box'); const src = (F && F.dataset.src) || ''; const m = src.match(/^(\w+)-(day|dusk|night)-([md])(-[a-z]+)?$/); const r = F && F.getBoundingClientRect();
     if (!m || !box || calm() || shown || r.bottom < 60 || r.top > innerHeight * .8) { done(null); return; }
     const [w, hh] = m[3] === 'm' ? [640, 1388] : [1280, 720]; const d = h('div', 'ep-rise'); const v = document.createElement('video'); let on = false; let ok = false;
-    v.className = `ep-fly${m[4] ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
+    v.className = `ep-fly${m[4] === '-rain' ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
     v.style.width = `${w}px`; v.style.height = `${hh}px`; d.append(v, h('i')); document.body.append(d);
     const finish = (play) => { if (ok) return; ok = true; document.removeEventListener('keydown', skip, true); d.removeEventListener('click', skip); if (!play) { d.remove(); done(null); return; } d.classList.add('is-top'); done(d); };
     const skip = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } if (on && v.duration) { try { v.currentTime = Math.max(0, v.duration - .05); } catch (x) { /* 還沒載完 */ } } finish(on); };
@@ -87,7 +88,7 @@
       setTimeout(() => finish(true), Math.max(600, (v.duration || 3) * 1000 - 750));   // 最後一段還在往上時，卡片就浮出來
     }, { once: true });
     v.addEventListener('error', () => { clearTimeout(late); if (!on) finish(false); }); d.addEventListener('click', skip); document.addEventListener('keydown', skip, true);
-    v.src = `assets/img/real/cg/rise-${m[1]}-${m[2] === 'night' ? 'night' : 'dusk'}-${m[3]}.mp4`; const p = v.play(); if (p && p.catch) p.catch(() => { clearTimeout(late); if (!on) finish(false); });
+    v.src = `assets/img/real/cg/rise-${m[1]}-${m[4] && m[4] !== '-rain' ? `${m[2]}-${m[3]}${m[4]}` : `${m[2] === 'night' ? 'night' : 'dusk'}-${m[3]}`}.mp4`; const p = v.play(); if (p && p.catch) p.catch(() => { clearTimeout(late); if (!on) finish(false); });
   }
   /*
    * 成交大場面（使用者 2026/12/28 對四項新外觀回「都做」）：夜晚的海灣，遊艇靠過來，煙火照亮海面，下面寫公司名稱和金額。
