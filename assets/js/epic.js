@@ -1,8 +1,9 @@
 /*
  * 好萊塢等級的開場片頭（版本 694；使用者 2026/12/27 看了樣張選「三個都做」；海報與景深在 epic.css）。
  *
- * 每天第一次打開：全螢幕的海面（跟著天色：白天／黃昏／晚上）＋日期＋系統名字＋「今天幾家等你打、本週拜訪幾場」，
- * 約 1.5 秒自己淡掉、上下遮幅往外收；點一下或按任何鍵馬上跳過。一天只出一次（這台裝置記 localStorage epic-title）。
+ * 每個時段第一次打開：全螢幕的海面（跟著天色：白天／黃昏／晚上）＋日期＋系統名字＋「今天幾家等你打、本週拜訪幾場」，
+ * 約 1.5 秒自己淡掉、上下遮幅往外收；點一下或按任何鍵馬上跳過。
+ * 白天（5:00～16:30）、黃昏（～19:00）、晚上（～隔天 5:00）各出一次，跟三格換天色的時間一樣（使用者 2026/12/28 問每次都播會如何，說明後對「早上、下午、晚上各播一次」回「好啊」）；這台裝置記 localStorage epic-title。
  * 鎖畫面還沒解開時不出，解開了才播。數字是從三格海報讀的（名單還沒畫出來就先不寫那一行，不等它）。
  * 只是畫面：不寫資料。只動 transform／opacity，播完整層拿掉。裝置設了減少動態效果就不動、照樣淡出。
  * 自動化的瀏覽器（測試、後台）不出；測試要看就設 window.__forceEpic。
@@ -98,14 +99,17 @@
     let n = 0; const seek = () => { if (shown !== d || calm()) return; const f = flight(); if (f) takeoff(d, f, close, plain); else if ((n += 1) < 9) setTimeout(seek, 100); }; seek();   // 三格的風景還沒掛上去就等一下
     return d;
   }
+  function mark(now) {   // 哪一天的哪一段；半夜 12 點到 5 點還算前一晚，不再播一次
+    const d = now || new Date(); const m = d.getHours() * 60 + d.getMinutes(); const s = m >= 1140 || m < 300 ? 'night' : m >= 990 ? 'dusk' : 'day';
+    return `${iso(m < 300 ? new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1) : d)} ${s}`;
+  }
   function boot() {
     if (AUTO()) return;
-    const today = iso(new Date());
-    if (get('epic-title') === today && !window.__forceEpic) return;
+    if (get('epic-title') === mark() && !window.__forceEpic) return;
     let waited = 0;
     const go = () => {
       if (locked()) { waited += 1; if (waited < 600) setTimeout(go, 500); return; }   // 鎖著就等解開（最多等五分鐘）
-      put('epic-title', today);
+      put('epic-title', mark());
       play();
     };
     go();
@@ -163,7 +167,7 @@
     };
     window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !ok()) return; tx = (e.clientX / innerWidth - 0.5) * 2; ty = (e.clientY / innerHeight - 0.5) * 2; if (!raf) raf = requestAnimationFrame(step); }, { passive: true });
   }());
-  window.Epic = { FLY, play, counts, paintHero, get showing() { return !!shown; } };
+  window.Epic = { FLY, play, mark, counts, paintHero, get showing() { return !!shown; } };
   const start = () => { watchTabs(); boot(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 }());
