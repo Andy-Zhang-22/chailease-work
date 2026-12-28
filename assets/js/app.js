@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261228-717';
+  const APP_VERSION = '20261228-719';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3054,6 +3054,7 @@
     out.foreignCorps = (mine && mine.corps && mine.corps.foreign) || [];
     out.havenCorps = (mine && mine.corps && mine.corps.haven) || [];
     out.corpsAt = (mine && mine.corps && mine.corps.at) || 0;
+    out.corpsPh = !!(mine && mine.corps && mine.corps.ph);   // 版本 719：母公司真的查完了（見 parentDue）
     // 版本 663：有營造牌（所營事業有綜合營造業）——每月查好的那份，或這家自己查董監事時看到的；只標出來，不改狀態、排序、下次聯絡日
     out.corpsBd = mine && mine.corps && mine.corps.bd != null ? Number(mine.corps.bd) : null;
     out.builder = out.corpsBd === 1 || builderTax(out.taxId);
@@ -12763,6 +12764,7 @@ export default {
   function autoRegistryTick() {
     maybeAutoRegistry().catch((err) => console.error('自動更新商工登記失敗', err));
     checkAddedBacklog();
+    parentHintAfterImport(PARENT_TICK);   // 版本 719：母公司還沒查完的接著查
   }
 
   /*
@@ -12869,23 +12871,44 @@ export default {
     const listed = holders.find((h) => big && big.listed.has(h.id));
     if (listed) return { kind: 'listed', name: listed.name.slice(0, 40) };
     if (!window.Registry.corpFounded) return null;
-    for (const h of holders.slice(0, 2)) {
+    let cut = false;   // 版本 719：母公司的成立日沒查到（連不上），不能當成「不是老公司」
+    for (const h of holders.slice(0, 5)) {
       let r = null;
-      try { r = await window.Registry.corpFounded(h.id); } catch (e) { r = null; }
+      try { r = await window.Registry.corpFounded(h.id, { retry: true }); } catch (e) { r = null; }
+      if (!r || (!r.ok && !/^查不到|^HTTP 404/.test(r.reason || ''))) cut = true;
       if (r && r.ok && new Date().getFullYear() - r.year >= PARENT_AGE_OLD) return { kind: 'old', name: h.name.slice(0, 40), year: r.year };
     }
-    return null;
+    return cut ? { cut: true } : null;
   }
-  // 匯入（各分頁的「加入」也走匯入）完成後：自己加入、還沒查過的馬上查，一次最多 5 家
-  function parentHintAfterImport() {
-    if (!(corpsAuto() || window.__parentHint) || corpsBusy) return Promise.resolve();
-    const list = allViews().filter((v) => selfAdded(v) && corpsStale(v));
-    if (!list.length) return Promise.resolve();
+  /*
+   * 版本 719（使用者 2026/12/28 刪掉一家，寫「母公司 1979 年成立，不可能有需求」；問他刪之前有沒有看到提醒，回「沒有」）：
+   * 加入當下歐噴正在限流，查一次連不上就算了，之後只有打開詳細頁才會再查；母公司的成立日連不上時還會被記成「查過、不是老公司」，90 天不再查。
+   * 現在被限流先重試，還是不行就過 1、3、10、30 分鐘再查，查完才記 corps.ph。提醒上線前就加的、沒看過母公司的也慢慢補（一分鐘最多 PARENT_TICK 家）。
+   */
+  const PARENT_TICK = 3;
+  const PARENT_WAIT_MIN = [1, 3, 10, 30];
+  const parentRetry = new Map();   // 客戶 id → { n: 失敗幾次, at: 幾點以後再查 }
+  const parentDue = (v) => selfAdded(v) && !v.corpsPh && /^\d{8}$/.test(String(v.taxId || '').replace(/\D/g, ''));
+  function parentAgain(id) {
+    const n = ((parentRetry.get(id) || {}).n || 0) + 1;
+    parentRetry.set(id, { n, at: Date.now() + PARENT_WAIT_MIN[Math.min(n, PARENT_WAIT_MIN.length) - 1] * 60000 });
+  }
+  // 匯入（各分頁的「加入」也走匯入）完成後馬上查，一次最多 5 家；之後每分鐘看一次還有沒有沒查完的。剛加的先查
+  async function parentHintAfterImport(cap = 5) {
+    if (BACKEND_RUN || !(corpsAuto() || window.__parentHint) || corpsBusy) return;
+    const todo = () => allViews().filter((v) => parentDue(v) && Date.now() >= ((parentRetry.get(v.id) || {}).at || 0)).sort((a, b) => (b.importedAt || 0) - (a.importedAt || 0));
+    if (!todo().length) return;
     corpsBusy = true;
-    return refreshCorps(list, 5).catch(() => {}).finally(() => { corpsBusy = false; });
+    try {
+      // 商工登記也在問歐噴，同時問容易一起被限流：等它問完（最多一分鐘）
+      await new Promise((r) => setTimeout(r, 400));
+      for (let i = 0; i < 120 && addedBacklogBusy; i++) await new Promise((r) => setTimeout(r, 500));
+      await refreshCorps(todo(), cap);
+    } catch (e) { /* 下一輪再查 */ } finally { corpsBusy = false; }
   }
+  window.parentHintTick = () => parentHintAfterImport(PARENT_TICK);   // 測試用
   // 版本 663：以前查過、但那時還沒看營造牌的（corpsBd 沒記）也算要重查——每天補 60 家，名稱像營造、工程的先
-  const corpsStale = (v) => /^\d{8}$/.test(String(v.taxId || '').replace(/\D/g, '')) && (Date.now() - (v.corpsAt || 0) > CORPS_TTL || v.corpsBd == null);
+  const corpsStale = (v) => /^\d{8}$/.test(String(v.taxId || '').replace(/\D/g, '')) && (Date.now() - (v.corpsAt || 0) > CORPS_TTL || v.corpsBd == null || parentDue(v));
   const BUILDER_FIRST_RE = /營造|建設|土木|工程/;
   let corpsBusy = false;
   // 跟「商工登記自動更新」同一個開關：關掉就不自動查（測試也靠這個不去打外面的網站）
@@ -12896,19 +12919,24 @@ export default {
     const todo = list.filter(corpsStale).map((v, i) => [v, i]).sort((a, b) => Number(BUILDER_FIRST_RE.test(String(b[0].company || ''))) - Number(BUILDER_FIRST_RE.test(String(a[0].company || ''))) || a[1] - b[1]).map(([v]) => v).slice(0, cap);
     let saved = 0; let hinted = false;
     for (const v of todo) {
-      const res = await window.Registry.corpHolders(v.taxId);
+      const mine = selfAdded(v);
+      const res = await window.Registry.corpHolders(v.taxId, { retry: mine });
       // 連不上的不記，下次再查；查得到（或確定查不到這家）的記下時間，90 天內不重查
       if (res.ok || res.reason === '查不到這家' || /^HTTP 404/.test(res.reason || '')) {
         const corps = { at: Date.now(), foreign: res.foreign || [], haven: res.haven || [], n: (res.corps || []).length, bd: res.ok && res.builder ? 1 : 0 };
         if (corps.bd !== (v.builder ? 1 : 0)) hinted = true;   // 版本 663：營造牌的標記有變就重畫一次
-        if (res.ok && selfAdded(v)) { const ph = await parentHintOf(v, res); if (ph) { corps.parent = ph; hinted = true; } else if (v.parentHint) corps.parent = v.parentHint; }
+        if (mine) {
+          const ph = res.ok ? await parentHintOf(v, res) : null;
+          if (ph && !ph.cut) { corps.parent = ph; hinted = true; } else if (v.parentHint) corps.parent = v.parentHint;
+          if (ph && ph.cut) parentAgain(v.id); else { corps.ph = 1; parentRetry.delete(v.id); }
+        }
         try { await saveState(v.id, { corps }); saved += 1; got.set(v.id, corps.foreign); } catch (e) { /* 存不進去下次再查 */ }
-      }
-      if (todo.length > 1) await new Promise((r) => setTimeout(r, 250));
+      } else if (mine) parentAgain(v.id);
+      if (todo.length > 1) await new Promise((r) => setTimeout(r, mine ? 1300 : 250));   // 歐噴不帶金鑰一秒超過一家就開始擋
     }
     // saveState 已經更新記憶體；只有真的查到外國／境外法人才重畫一次名單（多半沒有，不打擾）。
     // quiet：詳細頁那一家，結果直接補在畫面上，不整頁重畫（打字打到一半不會被打斷）
-    if (!quiet && (hinted || [...got.values()].some((f) => f.length))) render();
+    if (!quiet && (hinted || [...got.values()].some((f) => f.length))) { render(); const shown = detailShownId(); if (hinted && shown && got.has(shown)) refreshDetailKeepScroll(shown); }
     if (saved) scheduleSync();
     return got;
   }
