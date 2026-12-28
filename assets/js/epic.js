@@ -35,6 +35,33 @@
     const wk = c && /本週拜訪\s*(\d+)\s*\/\s*(\d+)\s*場/.exec(c.getAttribute('aria-label') || '');
     return due ? { due: +due[1], week: wk ? `${wk[1]} / ${wk[2]}` : '' } : null;
   }
+  /*
+   * 空拍開場（使用者 2026/12/28 選「做」）：鏡頭從雲上面穿下來，停在三格今天那個場景平常的鏡位；最後縮進三格的框裡，跟底下那張圖對齊再淡掉。
+   * 有這個場景、時段、直橫的短片才播（FLY），沒有、播不動、載太慢（1.2 秒還沒開始）就照原本那張平面片頭。點一下照樣跳過。
+   */
+  const FLY = { 'isles-day-m': [640, 1388] };   // 短片檔名 fly-<場景>-<時段>-<m 直｜d 橫>.mp4：寬、高
+  const LAND = 0.62;   // 最後這幾秒邊飛邊縮進框裡
+  function flight() {
+    const F = document.querySelector('#hudBar > .sfilm'); const s = F && F.dataset.scene; if (!s || document.documentElement.scrollTop > 40) return null;
+    const k = `${s}-${tod()}-${innerWidth < 700 ? 'm' : 'd'}`; return FLY[k] ? { k, size: FLY[k], root: F } : null;
+  }
+  function takeoff(d, film, close, plain) {
+    const v = document.createElement('video'); v.className = 'ep-fly'; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
+    const [w, hh] = film.size; let on = false; let land = false;
+    const cover = () => { const c = Math.max(innerWidth / w, innerHeight / hh); return { x: (innerWidth - w * c) / 2, y: (innerHeight - hh * c) / 2, c }; };
+    const put = (p) => { v.style.transform = `translate3d(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px,0) scale(${p.c.toFixed(5)})`; };
+    v.style.width = `${w}px`; v.style.height = `${hh}px`; put(cover());
+    const settle = () => {   // 對齊三格：左右視角跟原圖一樣，所以寬度照原圖擺、上下以原圖的中間對齊
+      if (land || shown !== d) return; land = true; const box = film.root.querySelector('.sf-box'); const r = film.root.getBoundingClientRect(); if (!box || !r.height) { close(); return; }
+      const b = box.getBoundingClientRect(); const c = b.width / w; const to = { x: b.left, y: b.top + b.height / 2 - hh * c / 2, c }; const rd = getComputedStyle(film.root).borderRadius || '0px'; const ms = LAND * 1000; const ease = 'cubic-bezier(.6, 0, .2, 1)';
+      const a = cover(); put(to); v.animate([{ transform: `translate3d(${a.x}px,${a.y}px,0) scale(${a.c})` }, { transform: v.style.transform }], { duration: ms, easing: ease });
+      const end = `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round ${rd})`; d.style.clipPath = end; d.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: end }], { duration: ms, easing: ease }); d.classList.add('is-land');
+      setTimeout(close, ms + 60);
+    };
+    v.addEventListener('playing', () => { if (on || shown !== d) return; on = true; clearTimeout(plain); d.classList.add('is-fly'); setTimeout(settle, Math.max(0, (v.duration || 3) - LAND) * 1000 + 40); setTimeout(close, 6000); }, { once: true });
+    v.addEventListener('ended', settle); v.addEventListener('error', () => v.remove()); setTimeout(() => { if (!on) v.remove(); }, 1200);
+    d.prepend(v); v.src = `assets/img/real/cg/fly-${film.k}.mp4`; const p = v.play(); if (p && p.catch) p.catch(() => v.remove());
+  }
   let shown = null;
   function play(o) {
     const opt = o || {};
@@ -65,7 +92,8 @@
     };
     d.addEventListener('click', close);
     document.addEventListener('keydown', close, true);
-    setTimeout(close, opt.ms || 1700);
+    const plain = setTimeout(close, opt.ms || 1700);
+    let n = 0; const seek = () => { if (shown !== d || calm()) return; const f = flight(); if (f) takeoff(d, f, close, plain); else if ((n += 1) < 9) setTimeout(seek, 100); }; seek();   // 三格的風景還沒掛上去就等一下
     return d;
   }
   function boot() {
