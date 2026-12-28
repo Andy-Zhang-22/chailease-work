@@ -2,39 +2,44 @@
 python heal.py <fly-*.mp4> <cam-*.json> <輸出.mp4>；cam 是 intro.py 寫的每一格鏡頭 """
 import sys, os, json, subprocess
 import numpy as np
-from scipy.ndimage import uniform_filter1d as box, gaussian_filter as gauss, median_filter as med
-EDGE = {'palms': 151, 'road': 193, 'isles': 158}; SKIP = ('drive',)   # 遠邊的位置（世界座標）；海岸公路那邊的浪在水面下，沒有這條線
+from scipy.ndimage import gaussian_filter as gauss, map_coordinates as warp, maximum_filter as big
+EDGE = {'palms': 151, 'road': 193, 'isles': 158}; SKIP = ('drive',); NEAR, UP = 6, 4   # 遠邊的位置（世界座標）；海岸公路那邊的浪在水面下，沒有這條線
 SRC, CAM, DST = sys.argv[1:4]; K = os.path.basename(SRC)[4:-4].split('-'); SC, F = K[0], K[2]; ye = EDGE.get(SC, 174); J = json.load(open(CAM))['cam']
 W, H = [int(v) for v in subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', SRC]).decode().strip().split(',')]
 A = np.frombuffer(subprocess.check_output(['ffmpeg', '-loglevel', 'error', '-i', SRC, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']), 'u1').reshape(-1, H, W, 3); assert len(A) == len(J), (len(A), len(J))
 S3 = lambda t: t * t * (3 - 2 * t)
 
+air = lambda: S3(np.clip((FN - 19) / 6, 0, 1))   # 還在雲裡的時候不要碰，雲才不會被抹到
 
-def fix(im, o, R, tn):
-    k = S3(np.clip((o[2] - 3.5) / 10, 0, 1)) * S3(np.clip((190 - o[2] * (.3 if SC in ('palms', 'road', 'drive') else 1)) / 60, 0, 1))   # 落地前收掉（跟首頁那張圖要一樣）；還在雲裡的時候不用
+
+def fix(im, o, R, tn):   # 開闊的海：把近處的波紋照透視搬到那條線後面接下去，往遠處慢慢淡掉；兩邊的底色各讓一半
+    k = S3(np.clip((o[2] - 3.5) / 10, 0, 1)) * air(); R = np.array(R); o = np.array(o); a = (2 * (np.arange(W) + .5) / W - 1) * tn
     if k <= .01: return im
-    R = np.array(R); o = np.array(o); a = (2 * (np.arange(W) + .5) / W - 1) * tn; c = lambda yw: _row(R, o, a, yw)
-    r0, r1 = c(ye), c(ye - (120 if SC == 'sea' else 95 if o[2] < 60 else 80)); mid = r0[W // 2]
-    if not (12 < mid < H - 30): return im
-    U, D = (max(5, .016 * H), max(5, .012 * H))   # 浪有高度，那條線會落在算出來的位置上下這幾列之間：整段換成兩邊顏色的漸層
-    if SC == 'sea': D = max(D, float(np.median(c(ye - 38) - r0)))   # 開闊的海浪比較高，那條線會近一點
-    L = np.maximum(r1 - r0, 3 * D); lo = max(0, int(r0.min() - U) - 14); hi = min(H, int((r0 + L).max()) + 30); x = im[lo:hi].astype('f4'); n = hi - lo; y = np.arange(lo, hi)[:, None] - r0[None]; g = 1 - S3(np.clip((y - D) / (L[None] - D), 0, 1))
-    wide = gauss(box(x, 45, axis=1), (1.5, 0, 0)); at = lambda a: np.take_along_axis(wide, np.clip(np.round(r0 + a - lo), 0, n - 1).astype(int)[None, :, None].repeat(3, 2), 0)[0]
-    far, near = at(-U), sum(at(D + q) for q in (1, 4, 7)) / 3; st = np.clip(box(med(far - near, size=(61, 1)), 61, axis=0), -120, 120); low = wide + st[None] * (g[..., None] ** 1.5); m = np.clip((y + U) / (U + D), 0, 1)[..., None]; mid_ = far[None] * (1 - m) + (near + st)[None] * m
-    seam = (y >= -U) & (y < D); low = np.where(seam[..., None], mid_, low); gain = np.where(y < D, 0, 1 - g ** 1.3)[..., None]; out = low + (x - wide) * gain; w = (y >= -U).astype('f4')[..., None] * k
-    if SC == 'palms' and F == 'd': w = w * (1 - np.clip((o[0] + _wx(R, a, o, ye) - 26) / 16, 0, 1))[None, :, None]   # 右邊是沙灘，不要抹
-    dev = np.abs(x - wide).max(2, keepdims=True); w = w * np.where(y[..., None] > 3 * D, np.clip(1 - (dev - 46) / 30, 0, 1), 1)   # 前景的樹、燈桿差很多，留著
-    q = im.copy(); q[lo:hi] = np.clip(x + (out - x) * w + .5, 0, 255); return q
+    r0 = _row(R, o, a, ye); mid = r0[W // 2]; D = max(3, float(np.median(_row(R, o, a, ye - NEAR) - r0)))
+    if not (12 < mid < H - 24): return im
+    x = im.astype('f4'); r = np.arange(H)[:, None]; ln = r0 + D; below = (r >= ln[None]); m = below.astype('f4')[..., None]
+    G = lambda v, sy, sx: gauss(v, (sy, sx, 0)); near = G(x * m, 7, 40) / np.maximum(G(m, 7, 40), 1e-3); fm = (r < (r0 - UP)[None]).astype('f4')[..., None]; far = G(x * fm, 3, 24) / np.maximum(G(fm, 3, 24), 1e-3)
+    det = np.where(below[..., None], x - near, 0); dv = np.abs(det).max(2); fg = np.clip((big(gauss(dv, 1.2), 9) - 34) / 22, 0, 1) if SC in EDGE else 0 * dv; src = np.maximum(fg, gauss(big(np.clip((np.abs(gauss(det, (5, 5, 0))).max(2) - 9) / 8, 0, 1), 35), 6)) if SC in EDGE else fg; det = np.clip(det, -40, 40) * (1 - src)[..., None]; pick = lambda A, y: np.take_along_axis(A, np.clip(np.round(y), 0, H - 1).astype(int)[None, :, None].repeat(3, 2), 0)[0]
+    st = np.clip(gauss(pick(far, r0 - UP - 1) - pick(near, ln + 1), (30, 0)), -130, 130)   # 遠的減近的
+    B = (1 - 2 * (r + .5) / H) * tn * H / W; d = [R[i, 0] * a + R[i, 1] * B - R[i, 2] for i in range(3)]; t = -o[2] / np.minimum(d[2], -1e-5); X, Y = o[0] + t * d[0], o[1] + t * d[1]; yl = ye - NEAR
+    Yb = np.nanmin(np.where(below, Y, 1e9), axis=0); span = np.clip((yl - Yb) * .8, 8, 110)
+    P = [X - o[0], Y - span[None] - o[1], -o[2] * np.ones_like(X)]; v = [sum(R[i, j] * P[i] for i in range(3)) for j in range(3)]; q = -v[2]; sc = (v[0] / q / tn + 1) / 2 * W - .5; sr = (1 - v[1] / q / (tn * H / W)) / 2 * H - .5
+    up = ~below & (d[2] < -1e-3) & (Y - yl < span[None]) & (q > 0); fade = 1 - S3(np.clip((Y - yl) / span[None], 0, 1)); out = x.copy()
+    mir = np.stack([warp(gauss(det[..., c], (.6, .4)), [sr, sc], order=1, mode='mirror') for c in range(3)], 2)
+    farc = np.where((r < (r0 - UP)[None])[..., None], x, pick(far, r0 - UP - 1)[None]); half = .5
+    out = np.where(up[..., None], farc + (mir - st[None] * half) * fade[..., None], out)
+    g = 1 - S3(np.clip((yl - Y) / np.maximum(span, 40)[None], 0, 1)); j = below * (1 - S3(np.clip((yl - Y) / (span[None] * .22), 0, 1))) * (q > 0); out = np.where(below[..., None], x + st[None] * half * g[..., None] + (mir - det) * j[..., None], out)   # 接縫兩邊的波紋互相淡入
+    if SC in EDGE:   # 前景的樹、燈桿、沙灘不要動
+        lum = np.abs(x - np.where(below[..., None], near, farc)).max(2); fg = np.maximum(fg, np.clip((big(gauss(lum, 1.2), 7) - 34) / 22, 0, 1) * (Y - yl < span[None])); k = k * (1 - fg)[..., None]
+    return np.clip(x + (out - x) * k + .5, 0, 255).astype('u1')
+
 
 def _row(R, o, a, yw):   # 世界座標 y＝yw、z＝0 那條線，在每一欄落在第幾列：b 滿足 o.y+t·d.y＝yw、o.z+t·d.z＝0
     q = (yw - o[1]) / -o[2]; n = R[1, 0] * a - R[1, 2] - q * (R[2, 0] * a - R[2, 2]); m = q * R[2, 1] - R[1, 1]; b = n / m; return (1 - b / (np.tan(0) + TN * H / W)) / 2 * H
 
 
-def _wx(R, a, o, yw):
-    q = (yw - o[1]) / -o[2]; b = (R[1, 0] * a - R[1, 2] - q * (R[2, 0] * a - R[2, 2])) / (q * R[2, 1] - R[1, 1]); t = -o[2] / (R[2, 0] * a + R[2, 1] * b - R[2, 2]); return t * (R[0, 0] * a + R[0, 1] * b - R[0, 2])
-
 
 P = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', '24', '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-crf', '22.5', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', DST], stdin=subprocess.PIPE)
 for i in range(len(A)):
-    o, R, TN = J[i]; P.stdin.write((A[i] if SC in SKIP else fix(A[i], o, R, TN)).tobytes())
+    FN = i; o, R, TN = J[i]; P.stdin.write((A[i] if SC in SKIP else fix(A[i], o, R, TN)).tobytes())
 P.stdin.close(); P.wait(); print(os.path.basename(DST), os.path.getsize(DST))

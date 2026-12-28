@@ -23,9 +23,15 @@ def sc_palms():   # 逆光棕櫚：沙灘、浪花、兩棵椰子
     if FLY and FMT == 'm':   # 空拍：落地後看不到的那一段（左邊）沙灘岸線陡一點、平整一點，浪花浮在水面上，才不會被海浪蓋掉一截、沙灘上冒出水窪
         far = lambda x: min(1, max(0, (-4 - x) / 5)); bh0 = bh; up = lambda x: .30 * far(x)
         def bh(x, y): q = edge(x) - y; h = min(.28 * q, .45 + .07 * q) + .03 * noise.noise(Vector((x * 1.2, y * 1.2, 3))); return bh0(x, y) + (h - bh0(x, y)) * far(x)
+    elif FLY and FMT == 'd':   # 電腦版：右邊往海裡伸出去的那段岸線幾乎跟鏡頭同方向，照離岸的距離算坡度，浪花另外沿著岸鋪
+        up = 0; bh0 = bh; xe = lambda y: 5.2 + 7 * (max(0, y - 1.2) / 15) ** .87 + .5 * math.sin(y * .22) * min(1, max(0, (y - 14) / 10))
+        hi = lambda y: min(1, max(0, (y - 28) / 12))   # 遠一點那段有一道比較高的浪，沙灘和浪花墊高
+        def bh(x, y): f = min(1, max(0, (y - 9) / 8)); q = (x - xe(y)) / 1.08; h = min((.28 + .3 * hi(y)) * q, .45 + .5 * hi(y) + .07 * q) + .03 * noise.noise(Vector((x * 1.2, y * 1.2, 3))); return bh0(x, y) + (h - bh0(x, y)) * f
+        for i, (o, w, a) in enumerate(((-1.15, 1.5, .95), (.9, 1.3, .7), (-1.15, 1.5, .95), (.9, 1.3, .7))):
+            foam(lambda u: -xe(u), lambda u, v: bh(-v, u), o, w, .012 + i % 2 * .018, 60 + i, a, 13 + i // 2 * 43, 59 + i // 2 * 43, lambda u: .30 + .45 * hi(u)); next(b for b in reversed(bpy.context.scene.objects[:]) if b.name.startswith('foam') and b.data.materials[0].name.startswith('foam%d' % (60 + i))).rotation_euler[2] = math.pi / 2
     else: up = 0
     land(bh, -36, 40, -6, 44, 300, 240, sandmat()); sea(-29)
-    foam(edge, bh, -1.15, 1.5, .012, 2.3, .95, -30, 34, up); foam(edge, bh, .9, 1.3, .03, 7.7, .7, -30, 34, up)
+    xr = 11.5 if FLY and FMT == 'd' else 34; foam(edge, bh, -1.15, 1.5, .012, 2.3, .95, -30, xr, up); foam(edge, bh, .9, 1.3, .03, 7.7, .7, -30, xr, up)
     if FLY:   # 沙灘往兩側、往後接著鋪，再過去是草地和椰子樹
         def low(x, y):
             q = min(1, max(0, max(-36 - x, x - 40, -6 - y, y - 44) / 30)); h = bh(x, y); n = noise.noise(Vector((x * .03, y * .03, 7))); c = 1.8 + .5 * n; h = h + (min(h, c) - h) * q
@@ -34,7 +40,7 @@ def sc_palms():   # 逆光棕櫚：沙灘、浪花、兩棵椰子
         for a, c, d, e, i, j in ((-260, -36, -300, 60, 220, 360), (40, 420, -300, 200, 380, 500), (-36, 40, -300, -6, 80, 294), (-36, 40, 44, 200, 80, 156)): land(low, a, c, d, e, i, j, sandmat())
         lawn = lambda x, y: low(x, y) + min(.5, (edge(x) - y - 45 + 7 * noise.noise(Vector((x * .05, y * .05, 2)))) * .05); land(lawn, -260, 420, -300, 130, 560, 340, gr); R = random.Random(8); pts = []
         for x0 in range(-240, 250, 60):
-            if x0 not in (-0, -60, 60) or x0 == -60: foam(edge, low, -1.15, 1.5, .012, 20 + x0 / 60, .95, x0, x0 + 60, .30 if x0 < 0 or x0 > 30 else 0)
+            if x0 not in (-0, -60, 60) or x0 == -60: foam(edge, low, -1.15, 1.5, .012, 20 + x0 / 60, .95, x0, x0 + 60, .30 if FMT == 'm' and (x0 < 0 or x0 > 30) else 0)
             if x0 < 0 and FMT == 'm': foam(edge, low, .9, 1.3, .03, 40 + x0 / 60, .7, x0, x0 + 60, .30)
         for i in range(1500):
             x, y = R.uniform(-150, 200), R.uniform(-190, 60)
@@ -131,7 +137,11 @@ def sc_road():   # 海濱大道：隔著馬路看海，椰子樹一排、欄杆�
         land(lambda x, y: .1 + min(1.5, (-16.6 - y) * .06) + .3 * noise.noise(Vector((x * .06, y * .06, 5))), -200, 200, -300, -16.5, 200, 140, gr); R = random.Random(8); bushes([(x, y, .5, R.uniform(.5, 1.6)) for x, y in ((R.uniform(-150, 150), -21 - 150 * R.random() ** 1.3) for i in range(1500))])
         for i in range(26): palm(-110 + i * 8.8, -19.5 - (i * 5 % 3) * 3, 6 + (i * 7 % 4) * .5, .6 - (i % 3) * .5, 200 + i % 6, .3)
     vs, fs = [], []; box(0, -2.3, 400, .22, -.5, .17, vs, fs); mesh('curb', vs, fs, plain('curb', (.6, .57, .52), (.42, .37, .34)))
-    land(lambda x, y: .0 - (y - 10.8) * .055 + .06 * noise.noise(Vector((x * .5, y * .5, 1))), -90, 90, 10.6, 24, 300, 60, sandmat()); edge = lambda x: 17.4 + .8 * math.sin(x * .2); foam(edge, lambda x, y: -(y - 10.8) * .055, -.6, 1.6, .02, 5.5, .9, -60, 60, -.45)
+    edge = lambda x: 17.4 + .8 * math.sin(x * .2)
+    if FLY:   # 空拍：岸線陡一點、平整一點，浪花浮在水面上，沙灘往兩側鋪遠，才不會有鋸齒、水窪和切齊的一邊
+        bh = lambda x, y: -.45 + min(.28 * (edge(x) - y), .36 + .025 * (edge(x) - y)) + .025 * noise.noise(Vector((x * 1.2, y * 1.2, 3))); land(bh, -210, 210, 10.6, 24, 700, 60, sandmat())
+        for i, x0 in enumerate(range(-210, 210, 60)): foam(edge, bh, -1.15, 1.5, .012, 5.5 + i, .95, x0, x0 + 60, -.15); foam(edge, bh, .9, 1.3, .03, 25.5 + i, .7, x0, x0 + 60, -.15)
+    else: land(lambda x, y: .0 - (y - 10.8) * .055 + .06 * noise.noise(Vector((x * .5, y * .5, 1))), -90, 90, 10.6, 24, 300, 60, sandmat()); foam(edge, lambda x, y: -(y - 10.8) * .055, -.6, 1.6, .02, 5.5, .9, -60, 60, -.45)
     rm = mat('rail', (.75, .74, .72) if DAY else (.5, .46, .44), .35, Metallic=.3); vs, fs = [], []
     for z in (.62, .95, 1.28): box(0, 10.6, 400, .05, z - .025, z + .025, vs, fs)
     for i in range(-60, 61): box(i * 1.9, 10.6, .07, .07, .3, 1.32, vs, fs)
