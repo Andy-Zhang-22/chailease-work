@@ -52,7 +52,7 @@ EDGE = 178.   # 有海浪的那一片到這裡為止（世界座標的遠近）�
 
 def sea(im, o, R, tn, keep):   # 從高處看會露的兩個餡：海浪那片的遠邊像一條線、右邊反光被去雜訊抹成一塊灰
     k = min(1., max(0., (o[2] - 5) / 15))
-    if k <= 0: return im
+    if k <= 0 or not keep: return im
     W, H = im.size; a = (2 * (np.arange(W) + .5) / W - 1)[None, :] * tn; b = (1 - 2 * (np.arange(H) + .5) / H)[:, None] * tn * H / W; dx, dy, dz = [R[i, 0] * a + R[i, 1] * b - R[i, 2] for i in range(3)]
     with np.errstate(divide='ignore', invalid='ignore'): t = np.where(dz < -1e-3, -o[2] / dz, np.inf); x, y = o[0] + dx * t, o[1] + dy * t
     a = np.asarray(im, 'f4'); ok = np.isfinite(t); x = np.where(ok, x, 0); y = np.where(ok, y, 1e6)
@@ -70,7 +70,7 @@ def sea(im, o, R, tn, keep):   # 從高處看會露的兩個餡：海浪那片�
 ISLES = json.loads(os.environ.get('KEEP', '[]'))   # 沙洲的位置與半徑（世界座標），反光修正避開
 J = json.load(open(SRC + '/cam.json')); V = lambda v: np.array(v, 'f8')
 for p in sorted(glob.glob(SRC + '/*.png')):
-    f = int(os.path.basename(p)[:4]); q = os.path.join(DST, os.path.basename(p)); im = tone(Image.open(p).convert('RGB'), lift=lift('isles-' + TOD)); (o, R, tn) = J['cam'][f]; W, H = im.size; im = sea(im, V(o), V(R), tn, ISLES)
+    f = int(os.path.basename(p)[:4]); q = os.path.join(DST, os.path.basename(p)); im = tone(Image.open(p).convert('RGB'), lift=lift(os.environ.get('SC', 'isles') + '-' + TOD)); (o, R, tn) = J['cam'][f]; W, H = im.size; im = sea(im, V(o), V(R), tn, ISLES)
     if o[2] > Z0 - 60:
         k = 3 if W > 400 else 1; w, h = W // k, H // k; c = march(G, w, h, V(o), V(R), tn, V(J['sun']), Z0, Z1, CELL, V(SUN), V(AMB), V(HAZE)); fade = min(1., max(0., (o[2] - (Z0 - 60)) / 75)); up = lambda a: np.asarray(Image.fromarray(np.clip(a * 255 + .5, 0, 255).astype('u1')).resize((W, H), Image.BICUBIC), 'f4') / 255
         # 最亮的地方收住，雲才有層次
