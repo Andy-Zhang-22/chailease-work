@@ -65,7 +65,7 @@ def sc_isles():   # 棕櫚沙洲：淺灘是綠松石色
 def asphalt():   # 柏油：顆粒、修補過的深淺、輪胎壓亮的兩條、細裂縫
     m = mat('asphalt', (.05, .05, .055) if not DAY else (.12, .12, .125), .6); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']; p = t.pos(); g = t.noise(p, 1.1, 8, .7); f = t.noise(p, 55, 4, .7); v = t.nd('ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); w = t.nd('ShaderNodeVectorMath', operation='ADD'); n_ = t.nd('ShaderNodeTexNoise'); n_.inputs['Scale'].default_value = 2.5; m.node_tree.links.new(p, n_.inputs['Vector']); m.node_tree.links.new(p, w.inputs[0]); m.node_tree.links.new(n_.outputs[1], w.inputs[1]); m.node_tree.links.new(w.outputs[0], v.inputs['Vector']); v.inputs['Scale'].default_value = .32
     k = 1 if DAY else .45; c = t.MX(t.rng(g, .32, .68), tuple(q * k for q in (.075, .076, .082)), tuple(q * k for q in (.155, .152, .15))); c = t.MX(t.rng(f, .35, .7, 0, .55), c, tuple(q * k for q in (.26, .255, .25))); c = t.MX(t.M('MULTIPLY', t.M('LESS_THAN', v.outputs[0], .0018), .45), c, (.02, .02, .02)); m.node_tree.links.new(c, b.inputs['Base Color'])
-    m.node_tree.links.new(t.rng(g, .3, .7, .30 if not DAY else .5, .72 if not DAY else .9), b.inputs['Roughness']); m.node_tree.links.new(t.bump(f, .6, .008), b.inputs['Normal']); return m
+    m.node_tree.links.new(t.rng(g, .3, .7, .30 if not DAY else .5, .72 if not DAY else .9), b.inputs['Roughness']); m.node_tree.links.new(t.bump(f, .6, .008), b.inputs['Normal']); return wet(m)
 
 
 def plain(name, col, dk=None, rough=.75):
@@ -85,11 +85,11 @@ def lamp(x, y, z=.15, h=6.2, twin=False):   # 路燈：直直的桿子，頂端�
     for s in ((-1, 1) if twin else (-1,)): pipe([(s * R_ * (1 - math.cos(a)), k0 + up * math.sin(a)) for a in [math.pi / 2 * i / 12 for i in range(13)]], .05, .038); ends.append((x + s * (R_ + .22), z + top))
     mesh('pole', vs, fs, pm, True)
     for ex, ez in ends: vs, fs = [], []; box(ex, y, .72, .26, ez - .05, ez + .06, vs, fs); mesh('head', vs, fs, pm)
-    if DAY: return
-    em = bpy.data.materials.get('lampglow') or mat('lampglow', (0, 0, 0)); b = em.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (1, .70, .38, 1); b.inputs['Emission Strength'].default_value = 22 if NIGHT else 9
+    if DAY and not WET: return
+    em = bpy.data.materials.get('lampglow') or mat('lampglow', (0, 0, 0)); b = em.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (1, .70, .38, 1); b.inputs['Emission Strength'].default_value = 22 if NIGHT else 16 if WET else 9
     for ex, ez in ends:
         vs, fs = [], []; box(ex, y, .58, .2, ez - .085, ez - .052, vs, fs); fs.append((0, 3, 2, 1)); mesh('bulb', vs, fs, em); w = 1 / len(ends)
-        l = bpy.data.lights.new('l', 'SPOT'); l.energy = (1500 if NIGHT else 260) * w; l.color = (1, .68, .36); l.spot_size = math.radians(120); l.spot_blend = .8; l.shadow_soft_size = .2; o = bpy.data.objects.new('l', l); S.collection.objects.link(o); o.location = (ex, y, ez - .32)
+        l = bpy.data.lights.new('l', 'SPOT'); l.energy = (1500 if NIGHT else 480 if WET else 260) * w; l.color = (1, .68, .36); l.spot_size = math.radians(120); l.spot_blend = .8; l.shadow_soft_size = .2; o = bpy.data.objects.new('l', l); S.collection.objects.link(o); o.location = (ex, y, ez - .32)
         if NIGHT: q = bpy.data.lights.new('u', 'POINT'); q.energy = 420 * w; q.color = (1, .72, .40); q.shadow_soft_size = .25; o = bpy.data.objects.new('u', q); S.collection.objects.link(o); o.location = (ex, y - .5, ez - .5)   # 樹葉被路燈照亮
 
 
@@ -101,7 +101,7 @@ def sc_road():   # 海濱大道：隔著馬路看海，椰子樹一排、欄杆�
     pm = plain('pave', (.52, .46, .40), (.34, .28, .25), .8); t = NT(pm.node_tree); br = t.nd('ShaderNodeTexBrick'); br.inputs['Scale'].default_value = 1; br.inputs['Mortar Size'].default_value = .006; br.inputs['Brick Width'].default_value = .4; br.inputs['Row Height'].default_value = .2; br.inputs['Bias'].default_value = 0; c = pm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:3]
     for i, k in (('Color1', 1), ('Color2', .70), ('Mortar', .5)): br.inputs[i].default_value = (*[v * k for v in c], 1)
     pm.node_tree.links.new(t.pos(), br.inputs['Vector']); g = t.noise(t.pos(), .5, 7, .65); pm.node_tree.links.new(t.bump(br.outputs[1], -.5, .01), pm.node_tree.nodes['Principled BSDF'].inputs['Normal']); pm.node_tree.links.new(t.MX(1.0, br.outputs[0], t.MX(t.rng(g, .3, .7), (.62, .62, .64), (1.08, 1.06, 1.02)), 'MULTIPLY'), pm.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
-    vs, fs = [], []; box(0, 8.3, 400, 4.2, -1, .15, vs, fs); mesh('pave', vs, fs, pm); vs, fs = [], []; box(0, 6.12, 400, .2, -.5, .17, vs, fs); box(0, 10.6, 400, .4, -3, .32, vs, fs); mesh('curb', vs, fs, plain('curb', (.6, .57, .52), (.42, .37, .34)))
+    wet(pm, .55); vs, fs = [], []; box(0, 8.3, 400, 4.2, -1, .15, vs, fs); mesh('pave', vs, fs, pm); vs, fs = [], []; box(0, 6.12, 400, .2, -.5, .17, vs, fs); box(0, 10.6, 400, .4, -3, .32, vs, fs); mesh('curb', vs, fs, plain('curb', (.6, .57, .52), (.42, .37, .34)))
     vs, fs = [], []; box(0, -9.4, 400, 14.4, -1, .14, vs, fs); mesh('pave', vs, fs, pm); vs, fs = [], []; box(0, -2.3, 400, .22, -.5, .17, vs, fs); mesh('curb', vs, fs, plain('curb', (.6, .57, .52), (.42, .37, .34)))
     land(lambda x, y: .0 - (y - 10.8) * .055 + .06 * noise.noise(Vector((x * .5, y * .5, 1))), -90, 90, 10.6, 24, 300, 60, sandmat()); edge = lambda x: 17.4 + .8 * math.sin(x * .2); foam(edge, lambda x, y: -(y - 10.8) * .055, -.6, 1.6, .02, 5.5, .9, -60, 60, -.45)
     rm = mat('rail', (.75, .74, .72) if DAY else (.5, .46, .44), .35, Metallic=.3); vs, fs = [], []
@@ -122,7 +122,7 @@ def sc_drive():   # 海岸公路：順著路往前看，路一路彎向海與城
     vs, fs = [], []
     for i in range(46):
         y = -8 + i * 4.6; a, b = cv(y), cv(y + 2.2); k = len(vs); vs += [(a - .07, y, .014), (a + .07, y, .014), (b + .07, y + 2.2, .014), (b - .07, y + 2.2, .014)]; fs.append((k, k + 1, k + 2, k + 3))
-    mesh('dash', vs, fs, yl); pv = plain('pave', (.55, .49, .42), (.34, .29, .26)); strip(3.7, 5.6, .15, pv); strip(-5.6, -3.7, .15, pv)
+    mesh('dash', vs, fs, yl); pv = wet(plain('pave', (.55, .49, .42), (.34, .29, .26)), .55); strip(3.7, 5.6, .15, pv); strip(-5.6, -3.7, .15, pv)
     for s in (3.7, -3.7):
         vs = [(cv(y) + s, y, z) for y in ys for z in (-.1, .15)]; mesh('curb', vs, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(N)], pv)
     gm = mat('grass', (.10, .19, .045) if DAY else (.06, .085, .03), .95); t = NT(gm.node_tree); gm.node_tree.links.new(t.bump(t.noise(t.pos(), 9, 8, .75), 1, .12), gm.node_tree.nodes['Principled BSDF'].inputs['Normal'])

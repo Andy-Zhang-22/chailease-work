@@ -1,0 +1,41 @@
+"""
+天氣與節慶版：python season.py <算圖資料夾> <網站根目錄>
+  fw/<場景>-<構圖>/fw0..2.png（scene.py ONLY=fw）→ <場景>-<構圖>-fw.webp（三張灰階疊成一長條），位置寫進 assets/js/season.js 的 POS
+  out/<場景>-<時段>-<構圖>-rain/（scene.py WX=rain CWX=cloud）→ 底圖、城市、船（跟 build_web.py 同一套）＋ <場景>-<構圖>-wet.webp（哪裡有積水）
+"""
+import sys, os, json, glob, re
+from PIL import Image, ImageFilter, ImageChops
+from post import tone, lift
+from build_web import px
+import numpy as np
+SRC, ROOT = sys.argv[1:3]; D = lambda n: os.path.join(ROOT, 'assets/img/real/cg', n)
+
+
+def fw():
+    P = {}
+    for d in sorted(glob.glob(SRC + '/fw/*')):
+        k = os.path.basename(d); s, f = k.split('-')
+        if not os.path.exists(d + '/fw.json'): continue
+        P.setdefault(s, {})[f] = [[round(v, 4) for v in p] for p in json.load(open(d + '/fw.json'))]; L = [Image.open(f'{d}/fw{i}.png').convert('L') for i in range(3)]; w, h = L[0].size; o = Image.new('L', (w, h * 3))
+        for i, im in enumerate(L): o.paste(im, (0, i * h))
+        if not os.path.exists(D(k + '-fw.webp')): o.save(D(k + '-fw.webp'), quality=72, method=6)
+    p = os.path.join(ROOT, 'assets/js/season.js'); s = open(p, encoding='utf8').read(); s = re.sub(r'const POS = \{.*\};', lambda m: 'const POS = ' + json.dumps(P, separators=(',', ':')) + ';', s); open(p, 'w', encoding='utf8').write(s)
+
+
+def rain(folder):
+    k = os.path.basename(folder); s, t, f, _ = k.split('-'); J = json.load(open(folder + '/info.json')); w, h = J['w'], J['h']; base = Image.open(folder + '/base.png').convert('RGB'); L = .74 if t == 'day' else .86   # 下雨天要亮一點，不要灰成一片
+    if os.path.exists(D(k + '.webp')): return
+    tone(base, lift=L).save(D(k + '.webp'), quality=86, method=6); G = json.load(open(D(f'{s}-{f}.json')))
+    if J['city']:   # 範圍要跟晴天那一套一樣（位置資料共用）
+        c = [round(v * q) for v, q in zip(G['cb'], (w, h, w, h))]
+        for i in (1, 2, 3):
+            m = base.copy(); m.paste(Image.open(f'{folder}/city{i}.png').convert('RGB').crop(c), c[:2]); g = tone(m, lift=L).crop(c); W, H = g.size; e = 10; yy, xx = np.mgrid[0:H, 0:W]
+            a = np.clip(np.minimum.reduce([xx if c[0] > 0 else xx + e, W - 1 - xx if c[2] < w else W - 1 - xx + e, yy, H - 1 - yy]) / e, 0, 1); g.putalpha(Image.fromarray((a * 255).astype('u1'))); g.save(D(f'{k}-c{i}.webp'), quality=84, method=6)
+    if J['boats'] and 'bb' in G:
+        u = [round(v * q) for v, q in zip(G['bb'], (w, h, w, h))]; m = base.copy(); r = Image.open(folder + '/boats.png').convert('RGB'); m.paste(r.crop(u), u[:2]); g = tone(m, lift=L).crop(u); d = np.asarray(ImageChops.difference(r.crop(u), base.crop(u)).filter(ImageFilter.GaussianBlur(.8))).max(2).astype('f4').copy(); d[:4] = d[-4:] = 0; d[:, :4] = d[:, -4:] = 0
+        g.putalpha(Image.fromarray((np.clip((d - 9) / 16, 0, 1) * 255).astype('u1')).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.7))); g.save(D(k + '-b.webp'), quality=84, method=6)
+    if not os.path.exists(D(f'{s}-{f}-wet.webp')): Image.open(folder + '/wet.png').convert('L').resize((w // 2, h // 2), Image.BOX).save(D(f'{s}-{f}-wet.webp'), quality=70, method=6)
+
+
+if __name__ == '__main__':
+    fw(); [rain(p) for p in sorted(glob.glob(SRC + '/out/*-rain')) if not os.path.basename(p).startswith('sky') and os.path.exists(p + '/info.json')]

@@ -26,6 +26,7 @@ S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium Hig
 CLK = {'day': 1.0, 'dusk': .62, 'night': .30}[TOD]
 PG = {'day': 1.05, 'dusk': .62, 'night': 1}[TOD]
 NIGHT = TOD == 'night'; DAY = TOD == 'day'
+WET = E('WX', '') == 'rain'   # 下雨版：雨層雲、路面積水反光、路燈全天亮著、沒有月亮
 # 太陽（晚上＝月亮）：高度、方位（0＝正前方）、色溫、強度、天空強度、曝光
 EL, AZ, SUNC, SUNE, SKY, EXP, FOGD = {
     'day': (38, 52, (1, .92, .80), 5.4, .13, -.40, .00016),
@@ -38,6 +39,7 @@ AZ += {'road': 2, 'drive': 3, 'hills': -4, 'isles': 4}.get(SC, 0) if not DAY els
 if FMT != 'm' and not DAY: AZ += 3
 if DAY and SC == 'city': AZ = -98   # 白天的城市：太陽在鏡頭後面，樓的正面才亮
 if NIGHT and FMT != 'm': EL = 11 if FMT == 'd' else 6.5
+if WET: SUNE *= {'day': .30, 'dusk': .5, 'night': .5}[TOD]; EXP += {'day': .12, 'dusk': 1.0, 'night': .35}[TOD]; FOGD *= {'day': 3, 'dusk': 1.3, 'night': 1.8}[TOD]
 EL, AZ = math.radians(EL), math.radians(AZ); S.view_settings.exposure = EXP
 SD = Vector((math.sin(AZ) * math.cos(EL), math.cos(AZ) * math.cos(EL), math.sin(EL)))
 MASK = {}   # 材質 → 遮罩顏色
@@ -110,18 +112,18 @@ def world():
         base = sky.outputs[0]
     # 雲：clouds.py 算好的有體積的雲（同一個太陽），貼在天空上
     seed = {'road': 7, 'drive': 12, 'sea': 21, 'city': 31, 'hills': 41, 'isles': 52, 'palms': 3, 'sky': 60}.get(SC, 3); cw = 1600 if SCALE < .7 else 3200
-    f = os.path.join(CLD, 'c-%s%s-%d-%.1f-%.1f-%d.npy' % (TOD, E('WX', ''), seed, math.degrees(EL), math.degrees(AZ), cw))
-    if not os.path.exists(f) and not PSKY: os.makedirs(CLD, exist_ok=True); import subprocess, sys; subprocess.run([sys.executable, os.path.join(HERE, 'clouds.py'), f, TOD, str(math.degrees(EL)), str(math.degrees(AZ)), str(seed), str(cw), str(cw * 31 // 80)], check=True)
+    f = os.path.join(CLD, 'c-%s%s-%d-%.1f-%.1f-%d.npy' % (TOD, E('CWX', E('WX', '')), seed, math.degrees(EL), math.degrees(AZ), cw))
+    if not os.path.exists(f) and not PSKY: os.makedirs(CLD, exist_ok=True); import subprocess, sys; subprocess.run([sys.executable, os.path.join(HERE, 'clouds.py'), f, TOD, str(math.degrees(EL)), str(math.degrees(AZ)), str(seed), str(cw), str(cw * 31 // 80)], check=True, env={**os.environ, 'WX': E('CWX', E('WX', ''))})
     if not PSKY: c = np.load(f).astype(np.float32)
     else:
         import sys; sys.path.insert(0, HERE); import skies; q = skies.make(PHOTOS, PSKY, FMT); c = np.concatenate([q * PG / CLK / SKY, np.ones(q.shape[:2] + (1,), np.float32)], 2).astype(np.float32)
     im = bpy.data.images.new('cl', c.shape[1], c.shape[0], alpha=True, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; im.alpha_mode = 'CHANNEL_PACKED'; im.pixels.foreach_set(c.ravel()); im.update()
     uv = n.nd('ShaderNodeCombineXYZ'); n.put(n.rng(n.M('ARCTAN2', sx, sy), -math.radians(80), math.radians(80)), uv.inputs[0]); n.put(n.M('DIVIDE', n.M('ARCSINE', n.M('MAXIMUM', sz, 0)), math.radians(62)), uv.inputs[1])
     tx = n.nd('ShaderNodeTexImage', extension='EXTEND', interpolation='Cubic'); tx.image = im; w.node_tree.links.new(uv.outputs[0], tx.inputs[0])
-    if TOD == 'dusk': base = n.MX(n.M('MINIMUM', n.M('ADD', n.M('MULTIPLY', n.M('POWER', dot, 900), .5), n.M('MULTIPLY', n.M('POWER', dot, 90), .22)), 1), base, (20, 11, 5.5)); base = n.MX(n.rng(dot, math.cos(math.radians(.62)), math.cos(math.radians(.45))), base, (95, 62, 30)); base = n.MX(1.0, base, n.MX(n.M('MULTIPLY', n.nd('ShaderNodeLightPath').outputs['Is Glossy Ray'], n.M('MINIMUM', n.M('POWER', dot, 700), 1)), (0, 0, 0), (230, 120, 44)), 'ADD')   # 海面照到的太陽比較寬、比較亮，碎光帶才出得來
+    if TOD == 'dusk': base = n.MX(n.M('MINIMUM', n.M('ADD', n.M('MULTIPLY', n.M('POWER', dot, 900), .5), n.M('MULTIPLY', n.M('POWER', dot, 90), .22)), 1), base, (20, 11, 5.5)); base = n.MX(n.rng(dot, math.cos(math.radians(.62)), math.cos(math.radians(.45))), base, (20, 11, 5.5) if WET else (95, 62, 30)); base = n.MX(1.0, base, n.MX(n.M('MULTIPLY', n.nd('ShaderNodeLightPath').outputs['Is Glossy Ray'], n.M('MINIMUM', n.M('POWER', dot, 700), 1)), (0, 0, 0), (230, 120, 44)), 'ADD')   # 海面照到的太陽比較寬、比較亮，碎光帶才出得來
     s1 = n.MX(tx.outputs[1], base, (0, 0, 0)); s2 = n.MX(1.0, s1, n.MX(1.0, tx.outputs[0], (CLK, CLK, CLK), 'MULTIPLY'), 'ADD'); w.node_tree.links.new(s2, bg.inputs['Color'])
     sd = bpy.data.lights.new('sun', 'SUN'); sd.energy = SUNE; sd.color = SUNC; sd.angle = math.radians({'day': 1.2, 'dusk': 3.6, 'night': 4.2}[TOD]); so = bpy.data.objects.new('sun', sd); S.collection.objects.link(so); so.rotation_euler = SD.to_track_quat('Z', 'Y').to_euler(); so.visible_glossy = DAY   # 黃昏、晚上的海面反光由天空裡的太陽、月亮自己照，才會碎、不會糊成一片白
-    if NIGHT:   # 月亮：大、暖金、低低貼著海（使用者給的夜景照片的氣氛）；月面是 NASA 公有領域的圖
+    if NIGHT and not WET:   # 月亮：大、暖金、低低貼著海（使用者給的夜景照片的氣氛）；月面是 NASA 公有領域的圖
         bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=9000 * math.tan(math.radians(2.1 if FMT == 'm' else 1.7)), location=SD * 9000); mo = bpy.context.object; mo.rotation_euler = (math.radians(8), math.radians(-14), math.radians(-90) - AZ); m = mat('moon', (0, 0, 0)); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']; b.inputs['Specular IOR Level'].default_value = 0
         tx = t.nd('ShaderNodeTexImage', interpolation='Cubic'); tx.image = bpy.data.images.load(MOON); m.node_tree.links.new(t.nd('ShaderNodeTexCoord').outputs['UV'], tx.inputs[0]); v = t.nd('ShaderNodeRGBToBW'); m.node_tree.links.new(tx.outputs[0], v.inputs[0]); lw = t.nd('ShaderNodeLayerWeight'); lw.inputs[0].default_value = .35
         m.node_tree.links.new(t.MX(t.M('POWER', t.rng(v.outputs[0], .12, .72), 1.15), (.34, .17, .05), (1, .66, .27)), b.inputs['Emission Color']); m.node_tree.links.new(t.M('MULTIPLY', t.rng(lw.outputs[1], 0, 1, .95, .6), t.M('ADD', 1.0, t.M('MULTIPLY', t.nd('ShaderNodeLightPath').outputs['Is Glossy Ray'], 3.2))), b.inputs['Emission Strength']); mo.data.materials.append(m); bpy.ops.object.shade_smooth(); mo.visible_diffuse = False
@@ -166,6 +168,19 @@ def foam(edge, bh, off, wid, amp, seed, al, x0=-30, x1=30, lv=0):
     for l in me.loops: v = l.vertex_index; uv.data[l.index].uv = ((v % (nx + 1)) / nx * 56, (v // (nx + 1)) / ny)
     t = NT(m.node_tree); u = t.nd('ShaderNodeTexCoord'); v = t.xyz(u.outputs['UV'])[1]; q = t.noise(u.outputs['Object'], 5, 9, .7); ed = t.M('SUBTRACT', 1.0, v)
     a = t.M('MULTIPLY', t.M('SUBTRACT', t.M('ADD', q, t.M('MULTIPLY', t.M('POWER', ed, 2.2), .42)), .62), 7, clamp=True); a = t.M('MULTIPLY', a, t.M('MULTIPLY', v, 14, clamp=True)); m.node_tree.links.new(t.M('MULTIPLY', a, al), m.node_tree.nodes['Principled BSDF'].inputs['Alpha'])
+
+
+WETK = {}
+
+
+def wet(m, puddle=.5, film=.16):   # 淋濕：整面變深變亮，低窪的地方是一攤一攤的積水（像鏡子，只留一點雨滴打出來的波紋）
+    if not WET: return m
+    t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']; L = m.node_tree.links; p = t.pos(); g = lambda n: b.inputs[n].links[0].from_socket if b.inputs[n].links else None
+    q = t.nd('ShaderNodeVectorMath', operation='MULTIPLY'); L.new(p, q.inputs[0]); q.inputs[1].default_value = (.55, 1.25, 1); k = t.rng(t.noise(q.outputs[0], .62, 5, .52, .4), puddle, puddle + .055); c = g('Base Color') or tuple(b.inputs['Base Color'].default_value)[:3]
+    L.new(t.MX(k, t.MX(1.0, c, (.50, .50, .53), 'MULTIPLY'), t.MX(1.0, c, (.22, .23, .26), 'MULTIPLY')), b.inputs['Base Color']); L.new(t.M('ADD', t.M('MULTIPLY', t.M('SUBTRACT', 1.0, k), t.rng(t.noise(p, 2.2, 6, .65), .3, .7, film * .7, film * 1.9)), .018), b.inputs['Roughness'])
+    n0 = g('Normal'); v = t.nd('ShaderNodeTexVoronoi', feature='F1'); v.inputs['Scale'].default_value = 3.4; L.new(p, v.inputs['Vector']); WETK[m.name] = k; d = v.outputs['Distance']; w = t.M('MULTIPLY', t.M('SINE', t.M('MULTIPLY', d, 95)), t.rng(d, .02, .30, 1, 0)); n1 = t.bump(w, .16, .004)
+    if n0: x = t.nd('ShaderNodeMix', data_type='VECTOR'); t.put(k, x.inputs['Factor']); L.new(n0, x.inputs[4]); L.new(n1, x.inputs[5]); L.new(x.outputs[1], b.inputs['Normal'])
+    b.inputs['Specular IOR Level'].default_value = .75; return m
 
 
 # ── 棕櫚 ──
@@ -225,7 +240,7 @@ def cmat(name, kind, col, k):   # 立面：0 一格一格的窗、1 直條、2 �
     m = mat(name, col, .28 if kind else .4, (0, 0, 1)); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']; px, _, pz = t.xyz(t.pos())[:3]; W_, H_ = 3.4 * k, 3.9 * k; cx_, cz = t.M('DIVIDE', px, W_), t.M('DIVIDE', pz, H_)
     fx, fz = t.M('FRACT', cx_), t.M('FRACT', cz); gx, gz = t.M('GREATER_THAN', fx, .30), t.M('GREATER_THAN', fz, .34); g = [t.M('MULTIPLY', gx, gz), gx, gz][kind]; w = t.nd('ShaderNodeTexWhiteNoise', noise_dimensions='2D'); cb = t.nd('ShaderNodeCombineXYZ'); t.put(t.M('FLOOR', cx_), cb.inputs[0]); t.put(t.M('FLOOR', cz), cb.inputs[1]); m.node_tree.links.new(cb.outputs[0], w.inputs['Vector'])
     dk = tuple(v * .38 for v in col); m.node_tree.links.new(t.MX(t.M('MULTIPLY', g, .8), col, dk), b.inputs['Base Color'])
-    if not DAY:   # 零星、亮度不一、暖白冷白混著的窗；淡，數得到的那幾扇另外亮
+    if not DAY or WET:   # 零星、亮度不一、暖白冷白混著的窗；淡，數得到的那幾扇另外亮
         lit = t.M('MULTIPLY', t.M('MULTIPLY', gx, gz), t.M('GREATER_THAN', w.outputs[0], .80 if NIGHT else .92)); cc = t.nd('ShaderNodeSeparateColor'); m.node_tree.links.new(w.outputs[1], cc.inputs[0]); m.node_tree.links.new(t.MX(t.M('GREATER_THAN', cc.outputs[1], .72), (1, .62, .30), (.62, .78, 1)), b.inputs['Emission Color']); m.node_tree.links.new(t.M('MULTIPLY', lit, t.M('MULTIPLY', t.M('POWER', cc.outputs[2], 2), 1.5 if NIGHT else .55)), b.inputs['Emission Strength'])
     return m
 
@@ -307,6 +322,27 @@ exec(open(os.path.join(HERE, 'scenes.py'), encoding='utf8').read())
 world(); globals()['sc_' + SC](); bpy.context.view_layer.update()
 
 
+FWX = {'m': [-.62, .04, .56], 'd': [-.66, -.08, .52], 'w': [-.66, .04, .62]}   # 三個煙火位置：畫面左右、離鏡頭 1,350，高度見下
+
+
+def fwlight(i):   # 只留第 i 個煙火的光：天空、燈、窗全關，水面的倒影與樓面被照亮的那一層單獨出圖
+    S.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0
+    for o in list(bpy.data.objects):
+        if o.type == 'LIGHT' or o.name.startswith('fog') or (o.data and getattr(o.data, 'materials', None) and o.data.materials and o.data.materials[0] and o.data.materials[0].name == 'moon'): o.hide_render = True
+    for m in bpy.data.materials:
+        b = m.node_tree.nodes.get('Principled BSDF') if m.node_tree else None
+        if b:
+            for l in list(b.inputs['Emission Strength'].links): m.node_tree.links.remove(l)
+            b.inputs['Emission Strength'].default_value = 0
+    D_ = 1350; x = FWX[FMT][i] * D_ * pick(.58, .74, .82); z = pick((560, 700, 500), (370, 440, 345), (150, 182, 146))[i]; R_ = pick(165, 120, 60); g = random.Random(5 + i); vs, fs = [], []
+    for q in range(420):   # 一團火花：跟網站上會動的那朵一樣大
+        d = Vector((g.gauss(0, 1), g.gauss(0, 1), g.gauss(0, 1))).normalized() * R_ * (.55 + .45 * g.random() ** .5); k = len(vs); r = R_ * .022; c = Vector((x, D_, z)) + d
+        vs += [tuple(c + Vector(v) * r) for v in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]; fs += [tuple(k + e for e in f) for f in ((0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5))]
+    m = mat('fw', (0, 0, 0)); b = m.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (1, 1, 1, 1); b.inputs['Emission Strength'].default_value = 22; o = mesh('fw', vs, fs, m); o.visible_camera = False
+    l = bpy.data.lights.new('fwl', 'POINT'); l.energy = 1.5e7 * (R_ / 85) ** 2; l.shadow_soft_size = R_; o = bpy.data.objects.new('fwl', l); S.collection.objects.link(o); o.location = (x, D_, z); o.visible_glossy = False; o.visible_camera = False
+    bpy.context.view_layer.update(); return [*proj((x, D_, z))[:2], abs(proj((x + R_, D_, z))[0] - proj((x, D_, z))[0])]
+
+
 def shot(name, border=None):
     if E('RESUME') and os.path.exists(os.path.join(OUT, name + '.png')): return   # 中斷過：算好的不重算
     S.render.use_border = bool(border); S.render.use_crop_to_border = False
@@ -342,6 +378,12 @@ if ONLY == 'fg':   # 前景（樹、欄杆、路燈、沙灘、馬路、草坡�
     if SC in ('road', 'drive'):   # 我的照片看板（objects.py board：2.4 × 4.5 公尺）大道立在對面人行道（車從前面開過，只會擋到腳、不擋照片），公路立在右邊人行道
         cx, y, k = ({'m': 2.5, 'd': 4.9, 'w': 4.6}[FMT], 6.7, {'m': 1.25, 'd': 1.2, 'w': .84}[FMT]) if SC == 'road' else ({'m': 4.6, 'd': 5.0, 'w': 5.7}[FMT], {'m': 4, 'd': 1.5, 'w': 7.3}[FMT], {'m': .9, 'd': .78, 'w': .8}[FMT]); a, b = q(cx - 1.2 * k, y, .1), q(cx + 1.2 * k, y, .1 + 4.5 * k); g['board'] = [a[0], b[1], b[0], a[1]]
     json.dump(g, open(os.path.join(OUT, 'geom.json'), 'w')); sys.exit()
+if ONLY == 'fw':   # 跨年：三個煙火位置各一張「只有煙火的光」＋位置
+    citystage(int(E('ST', '2'))); S.view_settings.view_transform = 'Standard'; S.view_settings.look = 'None'; S.view_settings.exposure = 0; pos_ = []
+    for i in range(3):
+        for o in [o for o in bpy.data.objects if o.name.startswith('fw')]: bpy.data.objects.remove(o)
+        pos_.append(fwlight(i)); shot('fw%d' % i)
+    json.dump(pos_, open(os.path.join(OUT, 'fw.json'), 'w')); sys.exit()
 if ONLY == 'base' and E('ST'): citystage(int(E('ST')))
 if E('PATCH'):   # 只重算路燈那幾條（燈臂、燈頭、地上的影子），其他照原本的圖；晚上燈光照得遠，整張重算：patch.py 再貼回去
     bs = sorted([p[0] - .055 if SC == 'drive' else p[0] - k, p[0] + .10 if SC == 'drive' else p[0] + k] for p, k in ((proj(o.matrix_world @ Vector((sum(c.co.x for c in o.data.vertices) / len(o.data.vertices), 0, 0))), {'m': .20, 'd': .17, 'w': .11}[FMT]) for o in bpy.data.objects if o.name.startswith('head')) if -.05 < p[0] < 1.05)
@@ -375,11 +417,14 @@ if ONLY != 'base':
     for m in bpy.data.materials:
         if m.name not in MASK: continue
         t = m.node_tree; out = t.nodes['Material Output']; e = t.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value = (*MASK[m.name], 1)
+        if WET and m.name in WETK: e.inputs[0].default_value = (1, 1, 1, 1); t.links.new(WETK[m.name], e.inputs[1])
+        elif WET: e.inputs[0].default_value = (0, 0, 0, 1)
         if m.name.startswith('foam'): tr = t.nodes.new('ShaderNodeBsdfTransparent'); t.links.new(tr.outputs[0], out.inputs[0])
         else: t.links.new(e.outputs[0], out.inputs[0])
     S.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0
     for o in bpy.data.objects:
         if o.type == 'LIGHT': o.hide_render = True
+    if WET: shot('wet'); json.dump(info, open(os.path.join(OUT, 'info.json'), 'w')); sys.exit()   # 下雨版的水、樹、天空遮罩跟晴天同一張；這裡只多一張哪裡有積水
     shot('maskb')
     for obs, _ in BOATS:
         for o in obs: o.hide_render = True
