@@ -97,11 +97,11 @@
    * 同一筆（公司＋成交日）在這台裝置只播一次；補登以前的（超過 7 天）不播。短片 3 秒內放不出來、或關了動畫的，換成一張不會動的。
    */
   const DEAL_KEY = 'epic-deals';
-  function dealSeen(key) { try { return (JSON.parse(localStorage.getItem(DEAL_KEY)) || []).includes(key); } catch (e) { return false; } }
+  function dealSeen(key, date) { try { return (JSON.parse(localStorage.getItem(DEAL_KEY)) || []).some((x) => { const [k, d] = String(x).split('|'); return k === key && Math.abs(new Date(date) - new Date(d)) < 15 * 864e5; }); } catch (e) { return false; } }   // 兩個日期差不到 15 天＝同一筆改日期
   function deal(o) {
-    const id = `${o.key}|${o.date}`;   // 同一家之後再成交第二筆，日期不同，照播
+    const id = `${o.key}|${o.date}`;   // 同一家之後再成交第二筆，照播
     const age = (Date.now() - new Date(`${o.date}T00:00:00`).getTime()) / 864e5;
-    if (!(age >= 0 && age < 8) || dealSeen(id) || document.querySelector('.ep-deal')) return false;
+    if (!(age >= 0 && age < 8) || dealSeen(String(o.key), o.date) || document.querySelector('.ep-deal')) return false;
     try { const a = JSON.parse(localStorage.getItem(DEAL_KEY)) || []; a.push(id); localStorage.setItem(DEAL_KEY, JSON.stringify(a.slice(-200))); } catch (e) { /* 存不進去就算了 */ }
     const f = innerWidth / innerHeight > 1 ? 'd' : 'm'; const base = `assets/img/real/cg/deal-${f}`;
     const d = h('div', `ep-deal is-${f}`); d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', `成交：${o.name}`);
