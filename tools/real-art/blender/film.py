@@ -21,7 +21,7 @@ def tile():   # 一段路：柏油、標線、人行道、沙灘、欄杆、椰�
     for i in range(30): box(-L / 2 + 1 + i * 2, 10.6, .07, .07, .3, 1.32, vs, fs)
     mesh('rail', vs, fs, rm)
     for q, (x, l) in enumerate([(-26, .6), (-17.5, -.5), (-7, .4), (3.5, -.8), (12.5, .7), (22.5, -.4)]): palm(x, 9 + .3 * (q % 2), 6.1 + .5 * (q % 3), l, 31 + q, .15, .95)
-    for x in (-12, 17): lamp(x, 7.0, .15, 5.6, 1)
+    for x in (-12, 17): lamp(x, 7.0, .15, 5.6, True)
     NT.pos = world_pos; obs = [o for o in set(bpy.data.objects) - n0]; bpy.ops.object.empty_add(location=(0, 0, 0)); root = bpy.context.object
     for k in ((-2, -1, 0, 1, 2) if LOOP else (-3, -2, -1, 0, 1, 2, 3, 4)):
         for o in obs:

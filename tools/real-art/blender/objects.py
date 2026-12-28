@@ -15,7 +15,7 @@ def ground(col=(.10, .10, .105), catch=True, z=0):
 
 def ob_car(kind, c):
     ground(); car(kind, COL[c], spin=float(E('SPIN', '8'))); S.render.use_motion_blur = True; S.render.motion_blur_shutter = 1; S.frame_set(1); v = E('VIEW', 'side'); r = [o for o in bpy.data.objects if o.type == 'EMPTY' and o.parent is None][0]
-    if v == 'side': camera((0, -11.5, 1.55), 82, -4.6)
+    if v == 'side': camera((0, -11.5, 1.55), 78, -4.6)
     elif v == 'q': camera((6.2, -6.6, 1.7), 62, -7.2, -43)
     elif v == 'away': r.rotation_euler = (0, 0, math.pi / 2); camera((-1.1, -14, 1.9), 150, -4.6, 4.5)   # 公路那景：往前開走、迎面開來
     elif v == 'come': r.rotation_euler = (0, 0, -math.pi / 2); camera((2.4, -14, 1.9), 150, -4.6, -9.8)
@@ -139,7 +139,7 @@ def ob_gulls():
     i = int(E('FR', '0')); R = random.Random(3)
     for k, (x, z, s, r) in enumerate(((0, .2, 1.25, 1), (1.7, -.35, 1.0, 1.1), (-1.5, .55, .95, .93), (-2.6, -.25, .8, 1), (2.9, .65, .75, 1))): gull((x, k * .5, z), 2 * math.pi * (i / 12 + k * .23), s, 28 + 8 * k)
     camera((0, -14, -1.2), 78, 6.0)
-def ob_parasol(): ground(catch=True, z=-.02); parasol(); camera((.2, -9, 1.9), 56, -3.2)
+def ob_parasol(): ground(catch=True, z=-.02); parasol(); camera((.2, -9, 1.9), 50, -3.2)
 def ob_drink(): ground(catch=True); coconut(); camera((0, -8, 2.6), 64, -8.4)
 def ob_island():
     dune(3.0, 1.9, .5); palm(-.55, 0, 4.0, -1.1, 21, .4, .62); palm(.75, .3, 3.2, .9, 24, .4, .58); camera((0, -15, 3.2), 74, -2.0)
@@ -153,16 +153,16 @@ def ob_cballoon():
     city(-300, 900, 2300, 60, 1); citystage(2); fog(); camera((0, -5, 2.6), 50, 14)
 def ob_ccar():
     sc_road(); car('super', COL['red'], at=(.2, .4, .008), yaw=0, spin=6); S.render.use_motion_blur = True; S.render.motion_blur_shutter = 1; S.frame_set(1); citystage(2); camera((2.6, -6.4, 1.35), 40, 1.5, -20)
-def ob_board():   # 路邊看板：框是空的，網頁把使用者的照片貼在中間（2.1 × 2.7 公尺）
-    m = mat('bm', (.035, .028, .024), .32, Metallic=.6, Coat_Weight=.4); lip = mat('blip', (.62, .47, .24), .3, Metallic=.9); pa = mat('bpa', (.02, .02, .022), .5); vs, fs = [], []
-    for x in (-1.11, 1.11): box(x, 0, .10, .16, .55, 3.45, vs, fs)
-    for z in (.55, 3.35): box(0, 0, 2.32, .16, z, z + .10, vs, fs)
-    for x in (-.62, .62): box(x, .06, .11, .11, 0, .56, vs, fs); box(x, .05, .34, .26, 0, .05, vs, fs)
+def ob_board():   # 路邊看板：框是空的，網頁把使用者的照片貼在中間（2.1 × 2.7 公尺）。腳做高一點，車從前面過不會擋到照片
+    U = .85; m = mat('bm', (.035, .028, .024), .32, Metallic=.6, Coat_Weight=.4); lip = mat('blip', (.62, .47, .24), .3, Metallic=.9); pa = mat('bpa', (.02, .02, .022), .5); vs, fs = [], []
+    for x in (-1.11, 1.11): box(x, 0, .10, .16, .55 + U, 3.45 + U, vs, fs)
+    for z in (.55 + U, 3.35 + U): box(0, 0, 2.32, .172, z, z + .10, vs, fs)
+    for x in (-.62, .62): box(x, .06, .11, .11, 0, .56 + U, vs, fs); box(x, .05, .34, .26, 0, .05, vs, fs)
     mesh('fr', vs, fs, m); vs, fs = [], []
-    for x in (-1.045, 1.045): box(x, -.06, .03, .06, .64, 3.36, vs, fs)
-    for z in (.64, 3.33): box(0, -.06, 2.12, .06, z, z + .03, vs, fs)
-    mesh('lip', vs, fs, lip); vs, fs = [], []; box(0, .05, 2.1, .02, .65, 3.35, vs, fs); mesh('pa', vs, fs, pa)
-    camera((0, -30, 1.775), 50, 0); c = S.camera.data; c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.ortho_scale = 2.4
+    for x in (-1.045, 1.045): box(x, -.06, .03, .06, .64 + U, 3.36 + U, vs, fs)
+    for z in (.64 + U, 3.33 + U): box(0, -.06, 2.12, .068, z, z + .03, vs, fs)
+    mesh('lip', vs, fs, lip); vs, fs = [], []; box(0, .05, 2.1, .02, .65 + U, 3.35 + U, vs, fs); mesh('pa', vs, fs, pa)
+    camera((0, -30, 1.775 + U / 2), 50, 0); c = S.camera.data; c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.ortho_scale = 2.4
 def ob_tide():   # 換頁那道浪：一整排捲起來的浪頭，上緣是碎白的浪花（透明底）
     ns = lambda x, y, k, q=0: noise.noise(Vector((x * k, y * k, q))); crest = lambda x: .42 * math.sin(x * .55 + .6) + .30 * ns(x, 0, .5, 3) + .10 * ns(x, 0, 1.7, 5)
     m = mat('tide', (.012, .20, .22), .06, IOR=1.333, Transmission_Weight=0.0, Subsurface_Weight=.5); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']; b.inputs['Subsurface Radius'].default_value = (.2, .9, .9); o = t.nd('ShaderNodeTexCoord').outputs['Object']; z = t.xyz(o)[2]; mp = t.nd('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1, .6, .6); m.node_tree.links.new(o, mp.inputs[0])
@@ -208,7 +208,7 @@ def ob_shades():   # 太陽眼鏡
     out = lambda g, s: (s * .60 + s * .50 * math.copysign(abs(math.cos(g)) ** .72, math.cos(g)) * (1 + .08 * math.sin(g)), -.02 + .10 * abs(s * .6) ** 2, .40 * math.copysign(abs(math.sin(g)) ** .8, math.sin(g)))
     for s in (-1, 1):
         P = [out(2 * math.pi * i / 72, s) for i in range(73)]; tube('r', P, .062, fr); grid('l', lambda u, v, s=s: (lambda p: (s * .6 + (p[0] - s * .6) * v, p[1] - .05 * (1 - v * v), p[2] * v))(out(2 * math.pi * u, s)), 72, 12, gl); tube('t', [(s * 1.10, .02, .20), (s * 1.16, .10, .20), (s * 1.17, .9, .18), (s * 1.14, 1.5, .10), (s * 1.10, 1.95, -.12)], [.055, .055, .045, .045, .05], fr); ball((s * 1.03, -.06, .22), .028, gd)
-    tube('br', [(-.16, -.02, .12), (-.06, -.05, .17), (.06, -.05, .17), (.16, -.02, .12)], .05, fr); place(n0, Matrix.Translation((0, 0, .50)) @ R_(-7, 'X') @ R_(-20, 'Z')); camera((0, -9, 2.4), 122, -11.5)
+    tube('br', [(-.16, -.02, .12), (-.06, -.05, .17), (.06, -.05, .17), (.16, -.02, .12)], .05, fr); place(n0, Matrix.Translation((0, 0, .50)) @ R_(-7, 'X') @ R_(-20, 'Z')); camera((.12, -9, 2.4), 106, -11.5)
 def ob_flamingo():   # 紅鶴泳圈
     sea(-6, scale=.12, wind=3) if E('WATER') else ground(catch=True); pk = mat('pk', (.90, .20, .30), .16, Coat_Weight=1, Coat_Roughness=.04, Subsurface_Weight=.2); wh = mat('fw', (.92, .90, .86), .2, Coat_Weight=.6); bk = mat('fb', (.012, .012, .014), .15, Coat_Weight=1); n0 = set(bpy.data.objects)
     grid('ring', lambda u, v: ((1.05 + .40 * math.cos(2 * math.pi * v)) * math.cos(2 * math.pi * u), (1.05 + .40 * math.cos(2 * math.pi * v)) * math.sin(2 * math.pi * u), .40 + .40 * math.sin(2 * math.pi * v)), 120, 40, pk); P = [(1.0, 0, .55), (1.32, 0, 1.0), (1.42, 0, 1.5), (1.22, 0, 2.0), (1.12, 0, 2.35), (1.24, 0, 2.66), (1.52, 0, 2.80)]

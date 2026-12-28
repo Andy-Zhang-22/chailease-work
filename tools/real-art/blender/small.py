@@ -18,7 +18,7 @@ def need(*f):
 
 
 def rgba(im, glow=0, k=''): a = im.getchannel('A'); g = tone(im.convert('RGB'), glow=glow, lift=lift(k)); g.putalpha(a); return g
-def full(d, im): c = json.load(open(d + '/info.json'))['city']; w, h = im.size; u = [int(c[0] * w), int(c[1] * h), int(c[2] * w), int(c[3] * h)]; im.paste(Image.open(d + '/city3.png').convert('RGB').crop(u), u[:2]); return im   # 長滿的城市貼回去
+def full(d, im): c = json.load(open(d + '/info.json'))['city']; w, h = im.size; u = [int(c[0] * w), int(c[1] * h) + 3, int(c[2] * w), int(c[3] * h) - 3]; im.paste(Image.open(d + '/city3.png').convert('RGB').crop(u), u[:2]); return im   # 長滿的城市貼回去（上下各縮 3 點：算圖範圍的邊是黑的，貼進去會變一條線）
 def cover(im, w, h, x=.5, y=.5): s = max(w / im.width, h / im.height); im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS); l = round((im.width - w) * x); t = round((im.height - h) * y); return im.crop((l, t, l + w, t + h))
 
 

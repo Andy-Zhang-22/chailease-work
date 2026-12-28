@@ -39,10 +39,11 @@
 .sf-car { position: absolute; left: 0; top: 0; background: center / 100% 100% no-repeat; will-change: transform; }
 .sfilm.is-drive .sf-lane.b { z-index: 2; }
 /* 我的照片看板：框是算好的，照片原圖直接貼 */
-.sf-bill > img { position: absolute; left: 6.25%; top: 6.85%; width: 87.5%; height: 74%; object-fit: cover; transition: opacity .38s ease; }
+.sf-bill > img { position: absolute; left: 6.25%; top: 5.56%; width: 87.5%; height: 60%; object-fit: cover; transition: opacity .38s ease; }
 .sf-bill > img.is-out { opacity: 0; }
 .sf-frame { position: absolute; inset: 0; background: center / 100% 100% no-repeat; z-index: -1; }
 .sf-bill { z-index: 1; }
+.sfilm[data-scene="road"] .sf-bill { z-index: 0; }   /* 大道的看板在對面人行道，兩個車道的車都從前面過 */
 .sf-bill.is-empty, .sf-bill.is-off { display: none; }
 .sfilm[data-tod="dusk"] .sf-bill > img { filter: brightness(.94) saturate(.96); }
 .sfilm[data-tod="night"] .sf-bill > img { filter: brightness(.84); }
