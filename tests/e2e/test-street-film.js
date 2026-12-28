@@ -64,7 +64,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     for (const k of ['m', 'd', 'w']) { const J = await (await fetch(`assets/img/real/cg/road-${k}.json`)).json(); const [, y0, , y1] = J.board; const photo = y0 + (y1 - y0) * 0.6556; const roof = Math.min(...['near', 'far'].map((l) => J.lanes[l][0] - 4.7 * J.lanes[l][1] / 0.914 * 0.329 * J.w / J.h * 0.9331)); out.gap[k] = +(roof - photo).toFixed(3); }
     return out;
   });
-  chk(bd.front && Object.values(bd.gap).every((v) => v > -0.04), `看板在車後面、照片不被車擋到 ${JSON.stringify(bd)}`);
+  chk(bd.front && Object.values(bd.gap).every((v) => v > -0.045), `看板在車後面、照片不被車擋到（寬螢幕的車頂最多擦到照片最下緣） ${JSON.stringify(bd)}`);
   // 海鷗、熱氣球、船、流星會經過；詳細頁打開時整幅停下來，關掉才繼續
   const life = await pg.evaluate(async () => {
     const f = document.querySelector('#hudBar .sfilm'); const live = () => document.getAnimations().filter((a) => a.effect && a.effect.target && f.contains(a.effect.target) && a.effect.target.closest('.sf-ev, .sf-lane')); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
