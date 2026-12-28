@@ -100,6 +100,7 @@
   function dealSeen(key, date) { try { return (JSON.parse(localStorage.getItem(DEAL_KEY)) || []).some((x) => { const [k, d] = String(x).split('|'); return k === key && Math.abs(new Date(date) - new Date(d)) < 15 * 864e5; }); } catch (e) { return false; } }   // 兩個日期差不到 15 天＝同一筆改日期
   function deal(o) {
     const id = `${o.key}|${o.date}`;   // 同一家之後再成交第二筆，照播
+    if (window.__noDeal) return false;   // 給別的測試用：不播
     const age = (Date.now() - new Date(`${o.date}T00:00:00`).getTime()) / 864e5;
     if (!(age >= 0 && age < 8) || dealSeen(String(o.key), o.date) || document.querySelector('.ep-deal')) return false;
     try { const a = JSON.parse(localStorage.getItem(DEAL_KEY)) || []; a.push(id); localStorage.setItem(DEAL_KEY, JSON.stringify(a.slice(-200))); } catch (e) { /* 存不進去就算了 */ }
