@@ -165,7 +165,7 @@ def foam(edge, bh, off, wid, amp, seed, al, x0=-30, x1=30, lv=0):
     vs, fs, nx, ny = [], [], 700, 10
     for j in range(ny + 1):
         for i in range(nx + 1):
-            x = x0 + (x1 - x0) * i / nx; e = edge(x) + off + .55 * noise.noise(Vector((x * .45, seed, 0))) + .16 * noise.noise(Vector((x * 2.1, seed, 1))); y = e + wid * j / ny; vs.append((x, y, max(bh(x, y), lv) + .035 + amp * math.sin(math.pi * j / ny)))
+            x = x0 + (x1 - x0) * i / nx; e = edge(x) + off + .55 * noise.noise(Vector((x * .45, seed, 0))) + .16 * noise.noise(Vector((x * 2.1, seed, 1))); y = e + wid * j / ny; vs.append((x, y, max(bh(x, y), lv(x) if callable(lv) else lv) + .035 + amp * math.sin(math.pi * j / ny)))
     for j in range(ny):
         for i in range(nx): a = j * (nx + 1) + i; fs.append((a, a + 1, a + nx + 2, a + nx + 1))
     m = mat('foam%s' % seed, (.86, .82, .8), .55); ob = mesh('foam', vs, fs, m, True); me = ob.data; uv = me.uv_layers.new()
