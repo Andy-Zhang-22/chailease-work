@@ -41,9 +41,9 @@ const hud = (pg, s) => pg.evaluate(async (k) => { window.StreetFilm.hud(k); for 
     chk(await on(), '清晨：有薄霧'); await pg.evaluate(() => { window.__season = 'rain'; window.StreetFilm.refresh(); }); await pg.waitForTimeout(400); chk(!(await on()), '換成下雨那一套就沒有霧'); await pg.evaluate(() => { window.__season = ''; window.__dawn = 0; window.StreetFilm.refresh(); }); await pg.waitForTimeout(400); chk(!(await on()), '過了清晨就收起來'); await ctx.close();
   }
   for (const [name, block] of [['播得出來', null], ['短片載不到', /rise-.*\.mp4/]]) {
-    const { ctx, pg } = await open(br, { width: 1910, height: 1006 }, '18:00', 'window.__forceMotion=1;', block); await hud(pg, 'sea'); console.log(await pg.evaluate(() => { const F = document.querySelector('#hudBar > .sfilm'); const r = F.getBoundingClientRect(); return JSON.stringify([F.dataset.src, r.top, r.bottom, document.querySelectorAll('.ep-title').length]); }));
+    const { ctx, pg } = await open(br, { width: 1910, height: 1006 }, '18:00', 'window.__forceMotion=1;', block); let asked = 0; pg.on('request', (r) => { if (/rise-.*\.mp4/.test(r.url())) asked += 1; }); await hud(pg, 'sea'); console.log(await pg.evaluate(() => { const F = document.querySelector('#hudBar > .sfilm'); const r = F.getBoundingClientRect(); return JSON.stringify([F.dataset.src, r.top, r.bottom, document.querySelectorAll('.ep-title').length]); }));
     const ms = await pg.evaluate(() => new Promise((q) => { const t0 = performance.now(); window.Epic.ascend(() => q(performance.now() - t0)); setTimeout(() => q(99999), 12000); }));
-    chk(ms > 100 && ms < 9000, `收工升空（${name}）：${Math.round(ms)} 毫秒內交給收工總結`); await ctx.close();
+    chk(asked && ms > (block ? 0 : 600) && ms < 9000, `收工升空（${name}）：${Math.round(ms)} 毫秒內交給收工總結`); await ctx.close();
   }
   await br.close(); srv.close(); console.log(bad ? `有 ${bad} 項沒過` : '全部通過'); process.exit(bad ? 1 : 0);
 })();
