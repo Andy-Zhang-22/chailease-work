@@ -37,5 +37,19 @@ def rain(folder):
     if not os.path.exists(D(f'{s}-{f}-wet.webp')): Image.open(folder + '/wet.png').convert('L').resize((w // 2, h // 2), Image.BOX).save(D(f'{s}-{f}-wet.webp'), quality=70, method=6)
 
 
+def head():
+    """ 頁首的跨年版：哪裡是天空（煙火被大樓擋住）＋三朵小煙火（透明底，網頁上放大、變淡） """
+    k = Image.open(D('city-w-k.webp')).convert('RGB'); w, h = k.size; g = k.crop((0, int(h * .02), w, int(h * .665))).split()[1].resize((1260, 142), Image.LANCZOS).point(lambda v: min(255, int(v * 1.6))); o = Image.new('RGBA', g.size, (255, 255, 255, 0)); o.putalpha(g); o.save(D('sky-fw.webp'), quality=70, method=6)
+    rnd = np.random.default_rng(7); C = 480
+    for n, (c1, c2) in enumerate((((255, 190, 80), (255, 90, 30)), ((255, 80, 140), (255, 180, 90)), ((90, 170, 255), (190, 235, 255)))):
+        im = np.zeros((C, C, 3), 'f4'); N = 260; z = 1 - 2 * (np.arange(N) + .5) / N; a = np.arange(N) * 2.39996; r = np.sqrt(1 - z * z); X, Y = r * np.cos(a), z * .94 + r * np.sin(a) * .34; q = .88 + .2 * rnd.random(N)
+        for t in np.linspace(.22, 1, 130):   # 每一點拖一條往外亮起來的尾巴
+            e = 1 - np.exp(-3 * t); x = C / 2 + X * q * e * C * .44; y = C * .47 - Y * q * e * C * .44 + t * t * C * .035; f = ((t - .22) / .78) ** 1.4; col = np.array(c1) * (1 - f) + np.array(c2) * f if n != 0 else np.array(c1) * f + np.array(c2) * (1 - f)
+            ix, iy = x.astype(int), y.astype(int); fx, fy = x - ix, y - iy
+            for dx, dy, wt in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)), (0, 1, (1 - fx) * fy), (1, 1, fx * fy)): np.add.at(im, (np.clip(iy + dy, 0, C - 1), np.clip(ix + dx, 0, C - 1)), (wt * (.12 + .88 * f))[:, None] * col * .95)
+        b = [np.asarray(Image.fromarray(np.clip(im[..., i], 0, 255).astype('u1')).filter(ImageFilter.GaussianBlur(7)), 'f4') for i in range(3)]; im = np.clip(im * 1.5 + np.stack(b, -1) * 1.5, 0, 255); al = im.max(2); rgb = np.where(al[..., None] > 0, im * 255 / np.maximum(al, 1)[..., None], 255)
+        Image.fromarray(np.dstack([rgb, al]).astype('u1')).resize((240, 240), Image.LANCZOS).save(D(f'fw-{n + 1}.webp'), quality=82, method=6)
+
+
 if __name__ == '__main__':
-    fw(); [rain(p) for p in sorted(glob.glob(SRC + '/out/*-rain')) if not os.path.basename(p).startswith('sky') and os.path.exists(p + '/info.json')]
+    fw(); head(); [rain(p) for p in sorted(glob.glob(SRC + '/out/*-rain')) if not os.path.basename(p).startswith('sky') and os.path.exists(p + '/info.json')]

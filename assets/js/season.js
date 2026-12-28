@@ -8,11 +8,14 @@
  */
 (() => {
   const WET = ['road'];   // 下雨版算好的場景
+  const on = (d, w) => {   // 這一天、這個天氣要用哪一套
+    const m = d.getMonth() + 1; const day = d.getDate();
+    if ((m === 12 && day === 31) || (m === 1 && day === 1)) return 'newyear';
+    return w === 'rain' || w === 'storm' ? 'rain' : '';
+  };
   const pick = () => {
     if (typeof window.__season === 'string') return window.__season;
-    const d = new Date(); const m = d.getMonth() + 1; const day = d.getDate();
-    if ((m === 12 && day === 31) || (m === 1 && day === 1)) return 'newyear';
-    const w = document.documentElement.dataset.weather; return w === 'rain' || w === 'storm' ? 'rain' : '';
+    return navigator.webdriver ? '' : on(new Date(), document.documentElement.dataset.weather);   // 自動化瀏覽器預設不換，別的測試才不會到了 12/31 就看到夜景
   };
   const year = () => { const d = new Date(); return String(d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)); };
   /* 這個場景現在用哪一套：tod 要不要換時段、wet 底圖加 -rain、fw 有沒有煙火 */
@@ -108,5 +111,5 @@
       },
     };
   }
-  window.Season = { pick, of, fireworks, POS, WET, show };
+  window.Season = { on, pick, of, fireworks, POS, WET, show };
 })();

@@ -108,6 +108,53 @@ def site():   # 工地：RC 結構蓋到一半、鷹架、塔吊、怪手、砂�
     for i in range(6): tube([(-.15 + .0, -1.35 + i * .045, .075), (.95, -1.35 + i * .045, .075)], .018, M('#8a5a3f', .6, .6), smooth=False)
 
 
+def office():   # 看不出行業的：一棟辦公大樓
+    base(P('#c9c3b6', .85, bump=.2, scale=14)); box(0, -1.42, .035, 5.1, .62, .012, P(ASPH, .9, bump=.4, scale=16), .002)
+    for x, y, w, d, n in ((-.55, .45, 1.7, 1.5, 9), (.95, .62, 1.2, 1.15, 5)):
+        fr = P('#e9e4d8', .7, vary=.08); H = .34; box(x, y, .30, w - .12, d - .12, .52, M('#33526b', .06), .005)
+        for f in range(n):
+            z = .56 + f * H; box(x, y, z, w, d, .075, fr, .006); box(x, y, z + H / 2, w - .08, d - .08, H - .05, M('#5c89a8', .05, .35), .002)
+            for i in range(int(w / .28) + 1): box(x - w / 2 + .03 + i * (w - .06) / int(w / .28), y - d / 2 + .02, z + H / 2, .028, .05, H, fr, .002)
+            for i in range(int(d / .28) + 1): box(x + w / 2 - .02, y - d / 2 + .03 + i * (d - .06) / int(d / .28), z + H / 2, .05, .028, H, fr, .002)
+            for i in range(5):
+                if (i * 5 + f * 3 + n) % 7 < 2: box(x - w / 2 + .17 + i * (w - .06) / int(w / .28), y - d / 2 + .036, z + H / 2, .22, .01, H - .1, M('#ffd9a0', .3, em=.6), .002)
+        z = .56 + n * H; box(x, y, z, w + .04, d + .04, .10, fr, .008); box(x + .2, y + .1, z + .16, .42, .36, .24, P(CONC, .8), .01); cyl(x - .35, y + .2, z + .17, .14, .26, P('#cfd4da', .35, .7), 'z', .02)
+    box(-.55, -.42, .50, .9, .42, .05, P('#e9e4d8', .6), .01); [cyl(x, -.56, .25, .025, .46, M('#c9ced8', .3, 1.), 'z', .003) for x in (-.93, -.17)]; box(-.55, -.33, .24, .5, .03, .40, M('#ffe0b0', .2, em=.5), .004)
+    [tree(x, y) for x, y in ((-2.2, -.6), (-1.75, .9), (.45, -.65), (1.25, -.65), (2.05, -.6), (2.15, .9))]; [box(x, -.72, .06, .9, .22, .08, P('#5f8a3c', .95, bump=1., scale=22, vary=.4), .02) for x in (-1.75, .95)]
+
+
+def warehouse():   # 物流倉庫：大跨距鐵皮倉、一排卸貨門、兩輛貨車、棧板紙箱、堆高機
+    base(P(ASPH, .9, bump=.4, scale=16)); wall = P('#e6e3dc', .65, rib=70, vary=.08); x0, y0, W0, D = -.1, .72, 4.3, 1.75; bl = M('#2c6fa8', .5); y1 = y0 - D / 2
+    box(x0, y0, .62, W0, D, 1.18, wall, .01); v = [(x0 - W0 / 2 - .06, y1 - .08, 1.20), (x0 + W0 / 2 + .06, y1 - .08, 1.20), (x0 + W0 / 2 + .06, y0, 1.52), (x0 - W0 / 2 - .06, y0, 1.52), (x0 + W0 / 2 + .06, y0 + D / 2 + .08, 1.20), (x0 - W0 / 2 - .06, y0 + D / 2 + .08, 1.20)]
+    shape(v, [(0, 1, 2, 3), (3, 2, 4, 5)], P('#8fa3b8', .4, .5, rib=50)); shape([(p[0] * .985, p[1], p[2] - .012) for p in v], [(1, 4, 2), (0, 3, 5)], wall); box(x0, y1 - .01, 1.10, W0 + .02, .03, .16, bl, .004)
+    for i in range(5):
+        x = x0 - 1.72 + i * .86; box(x, y1 - .012, .42, .60, .03, .70, P('#a9b2bc', .5, .4), .004); [box(x, y1 - .03, .12 + q * .085, .58, .012, .010, M('#6d7681', .5), .001) for q in range(8)]; box(x, y1 - .05, .12, .66, .08, .12, P('#2a2c32', .8), .01); box(x, y1 - .14, .84, .70, .30, .03, bl, .004)
+        [box(x + s * .36, y1 - .55, .034, .014, .8, .006, M('#f3d23a', .6), .001) for s in (-1, 1)]
+    for i in (0, 1, 2): box(x0 - 1.2 + i * 1.2, y0 - .45, 1.375, .5, .5, .02, M('#bfe0ef', .1, em=.2), .002, rot=0)
+    truck(-1.82, -.78, -math.pi / 2 + .0, '#d8482f'); truck(-.10, -.78, -math.pi / 2, '#2f6db5')
+    bx = P('#c08d56', .85, vary=.2)
+    for x, y, h in ((.95, -.75, 3), (1.40, -.72, 2), (1.18, -1.15, 1)):
+        box(x, y, .06, .36, .36, .05, P('#9a7446', .9), .004)
+        for a in range(h): [box(x + dx, y + dy, .165 + a * .16, .165, .165, .15, bx, .004) for dx in (-.088, .088) for dy in (-.088, .088)]
+    fx, fy = 2.05, -.80; ye = M('#f0a81c', .4); box(fx, fy, .20, .42, .28, .20, ye, .03); box(fx + .12, fy, .36, .14, .26, .14, P('#2a2c32', .7), .02); [tube([(fx - .16, fy + s, .28), (fx - .12, fy + s, .62), (fx + .14, fy + s, .62), (fx + .18, fy + s, .30)], .012, P('#2a2c32', .6), smooth=False) for s in (-.12, .12)]; [box(fx - .25, fy + s, .40, .03, .03, .72, P('#33363d', .5, .5), .003) for s in (-.10, .10)]; [box(fx - .40, fy + s, .09, .30, .05, .02, P('#8b919b', .4, .8), .002) for s in (-.08, .08)]; [cyl(fx + a, fy + s, .10, .08, .06, P('#17181c', .8), 'y', .01) for a in (-.13, .14) for s in (-.14, .14)]
+    [tree(x, y) for x, y in ((-2.4, -1.45), (2.4, -1.5))]
+
+
+def shop():   # 店面：騎樓、大片玻璃亮著燈、條紋遮陽棚、樓上住家窗
+    base(P('#c2bcb0', .85, bump=.25, scale=14), 5.0, 3.6); box(0, -1.45, .035, 4.9, .58, .012, P(ASPH, .9, bump=.4, scale=16), .002); y1 = -.35
+    for k, (x, w, c, aw, n) in enumerate(((-1.45, 1.45, '#d9b48f', '#c9402f', 3), (0, 1.42, '#e9e2d3', '#1f7d72', 4), (1.45, 1.45, '#b9705a', '#e0a02a', 3))):
+        wl = P(c, .85, bump=.15, scale=18, vary=.12); h = .72 + n * .50; box(x, .55, .72 + n * .25, w, 1.8, n * .50, wl, .01); box(x, .75, .37, w, 1.4, .70, wl, .01); [box(x + s * (w / 2 - .06), y1 + .07, .37, .12, .14, .70, wl, .006) for s in (-1, 1)]
+        box(x, .045, .36, w - .2, .02, .58, M('#ffdca0', .15, em=1.1), .002); [box(x + a, .02, .36, .022, .05, .60, P('#3a3330', .5), .002) for a in (-.6, -.2, .2, .6)]; [box(x - .42 + i * .21, -.02, .15 + (i % 2) * .05, .15, .08, .16 + (i % 2) * .1, M(q, .6), .01) for i, q in enumerate(('#d8482f', '#e8b23a', '#4a8a4c', '#e9e4d8', '#3f7fb5'))]
+        m = 12; a0 = x - w / 2 + .04; ww = (w - .08) / m
+        for i in range(m): shape([(a0 + i * ww, y1 + .0, .82), (a0 + (i + 1) * ww, y1, .82), (a0 + (i + 1) * ww, y1 - .42, .62), (a0 + i * ww, y1 - .42, .62), (a0 + (i + 1) * ww, y1 - .42, .55), (a0 + i * ww, y1 - .42, .55)], [(0, 3, 2, 1), (3, 5, 4, 2)], P(aw if i % 2 else '#f4efe4', .85, vary=.06))
+        for f in range(n):
+            z = 1.05 + f * .50 if f else 1.08; win(x, y1 - .005, z + .02, .30, .27, 3, ax='x')
+            if f % 2 == k % 2: box(x, y1 - .10, z - .18, w * .82, .20, .03, P(CONC, .8), .004); [cyl(x - w * .39 + i * w * .078, y1 - .19, z - .09, .006, .16, P('#3a3330', .5), 'z', 0, n=8) for i in range(11)]; box(x, y1 - .19, z - .01, w * .82, .014, .014, P('#3a3330', .5), .002)
+        box(x, .55, h + .03, w + .05, 1.86, .07, P(CONC, .85), .01); cyl(x + .3, .9, h + .24, .15, .34, P('#d5d9de', .3, .8), 'z', .03); box(x - .3, .6, h + .17, .34, .3, .22, P(CONC, .85), .01)
+    [tree(x, -.98, .55) for x in (-2.2, -.72, .74, 2.2)]
+    for x, c in ((-1.45, '#d8482f'), (1.35, '#e9e4d8')): box(x, -1.40, .16, .74, .32, .14, M(c, .25), .06); box(x + .02, -1.40, .27, .40, .28, .13, M('#22323f', .06), .05); [cyl(x + a, -1.40 + s, .09, .07, .05, P('#17181c', .8), 'y', .01) for a in (-.23, .23) for s in (-.15, .15)]
+
+
 def light():
     S.render.engine = 'CYCLES'; S.cycles.samples = int(E('SPP', '64')); S.cycles.use_denoising = True; S.cycles.max_bounces = 6; S.render.film_transparent = True; w, h = [int(v) for v in E('SIZE', '640x480').split('x')]; S.render.resolution_x, S.render.resolution_y = w, h; S.render.image_settings.file_format = 'PNG'; S.render.image_settings.color_mode = 'RGBA'; S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.view_settings.exposure = .30
     wd = bpy.data.worlds.new('w'); S.world = wd; wd.use_nodes = True; b = wd.node_tree.nodes['Background']; b.inputs[0].default_value = (.62, .76, 1, 1); b.inputs[1].default_value = .62
@@ -116,7 +163,7 @@ def light():
     bpy.ops.object.select_all(action='DESELECT'); [q.select_set(q.type in ('MESH', 'CURVE')) for q in S.objects]; r = bpy.context.evaluated_depsgraph_get(); co = [v for q in S.objects if q.type in ('MESH', 'CURVE') for c_ in q.bound_box for v in (q.matrix_world @ Vector(c_))]; p, s = o.camera_fit_coords(r, co); o.location = p + (p - Vector((0, 0, .9))) * .02
 
 
-T = {'factory': factory, 'site': site}
+T = {'factory': factory, 'site': site, 'warehouse': warehouse, 'shop': shop, 'office': office}
 if __name__ == '__main__':
     os.makedirs(E('OUT'), exist_ok=True)
     for k in (E('ONLY') or ','.join(T)).split(','):

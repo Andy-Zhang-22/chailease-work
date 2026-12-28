@@ -419,7 +419,11 @@
   function footLive(host) { if (host && want()) { footHost = host; footSync(); } }
   function paintStill(v) {
     const t = tod(); v.dataset.tod = t; let f;
-    if (v.dataset.name === 'sky') { const wx = root.dataset.weather; f = `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`; } else {
+    if (v.dataset.name === 'sky') {
+      const wx = root.dataset.weather; const ny = !!window.Season && window.Season.pick() === 'newyear'; f = ny ? 'sky-night' : `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
+      v.classList.toggle('is-newyear', ny); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
+      if (ny && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if (!ny && b) b.remove();
+    } else {
       if (v.dataset.name === 'shore') { if (!footNow) { footNow = FOOTS[Math.floor(Math.random() * FOOTS.length)]; try { hudNext(); } catch (e) { console.error('三格的場景', e); } } v.dataset.scene = footNow; }
       f = `${v.dataset.name === 'shore' ? footNow : STILL[v.dataset.name]}-${t}-${fmtOf(v.clientWidth || 390, v.clientHeight || 150)}`;
     }
