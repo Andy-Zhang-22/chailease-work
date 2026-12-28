@@ -139,7 +139,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   }
   // 3 彩帶：金箔、不描邊（程式裡不再畫框）
   const fx = fs.readFileSync(path.join(ROOT, 'assets/js/effects.js'), 'utf8');
-  chk(/FOIL\[i % FOIL\.length\]/.test(fx) && !/strokeRect/.test(fx) && /kind: 'mote'/.test(fx), '約到拜訪的彩帶：金箔色、沒有描邊、多一層光點');
+  chk(/part\('ribbon'\)/.test(fx) && !/strokeRect|fillRect\(-/.test(fx) && /kind: 'star'/.test(fx) && fs.existsSync(path.join(ROOT, 'assets/img/real/cg/fx/ribbon.webp')), '約到拜訪的彩帶：算好的金箔片、沒有描邊、多一層小金星');
   await br.close(); srv.close();
   console.log(fail ? `${fail} 項沒過` : '全部通過'); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
