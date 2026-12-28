@@ -251,7 +251,7 @@
       r.fax ? el('span', { textContent: `📠 ${r.fax}` }) : '',
       r.rep ? el('span', { textContent: `👤 代表人 ${r.rep}`, title: '貿易署公開檔把中間字遮掉' }) : '',
       r.capital ? el('span', { textContent: `💰 資本額 ${money(r.capital)}`, title: '資本總額，查商工登記來的' }) : el('span', { className: 'muted', textContent: '💰 資本額還沒查到' }),
-      r.founded ? el('span', { textContent: `🎂 成立 ${r.founded.y}/${String(r.founded.m).padStart(2, '0')}（${r.years} 年）`, title: '查商工登記來的' }) : el('span', { className: 'muted', textContent: '🎂 成立年還沒查到', title: 'Actions 每月抓完會拿統編查商工登記補上' }),
+      r.founded ? el('span', { textContent: `🎂 成立 ${r.founded.y}/${String(r.founded.m).padStart(2, '0')}（${r.years} 年）`, title: '查商工登記來的' }) : el('span', { className: 'muted', textContent: '🎂 成立時間還沒查到', title: 'Actions 每月抓完會拿統編查商工登記補上' }),
       r.first ? el('span', { textContent: `🛳 原始登記 ${ymd(r.first)}（${whenLabel(r)}）` }) : '',
       r.issued && (!r.first || ymd(r.issued) !== ymd(r.first)) ? el('span', { textContent: `🔁 最近異動 ${ymd(r.issued)}` }) : '',
       r.ename ? el('span', { className: 'muted', textContent: r.ename }) : '',
@@ -513,7 +513,7 @@
           : `資料下載失敗：${err.message}`;
         return;
       }
-      $('#trade-sub').textContent = `${(index.cities || []).join('、')}的出進口廠商 ${Number(index.total || 0).toLocaleString()} 家（有電話 ${Number(index.withPhone || 0).toLocaleString()}）　·　這裡列原始登記在最近 ${index.months || 24} 個月內的 ${Number(index.recent || 0).toLocaleString()} 家　·　貿易署檔案 ${String(index.lastModified || '').replace(/^\w+, /, '').slice(0, 11)}，上次抓取 ${String(index.generatedAt || '').slice(0, 10).replace(/-/g, '/')}${index.foundedAt ? '　·　成立年、資本額查商工登記補的' : ''}`;
+      $('#trade-sub').textContent = `${(index.cities || []).join('、')}的出進口廠商 ${Number(index.total || 0).toLocaleString()} 家（有電話 ${Number(index.withPhone || 0).toLocaleString()}）　·　這裡列原始登記在最近 ${index.months || 24} 個月內的 ${Number(index.recent || 0).toLocaleString()} 家　·　貿易署檔案 ${String(index.lastModified || '').replace(/^\w+, /, '').slice(0, 11)}，上次抓取 ${String(index.generatedAt || '').slice(0, 10).replace(/-/g, '/')}${index.foundedAt ? '　·　成立時間、資本額查商工登記補的' : ''}`;
       $('#trade-loading').hidden = true;
       ready = true;
       if (global.Chattel && global.Chattel.ensureData) global.Chattel.ensureData().then(() => { if (ready) render(); }).catch(() => {});   // 動保載好才知道誰跟同業借（利率不敏感）

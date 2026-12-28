@@ -250,7 +250,7 @@
     ]);
     const meta = el('div', { className: 'card-meta' }, [
       d.capital ? el('span', { textContent: `💰 資本額 ${money(d.capital)}` }) : el('span', { className: 'muted', textContent: '💰 資本額不明' }),
-      d.years != null ? el('span', { textContent: `🎂 成立 ${d.years} 年` }) : el('span', { className: 'muted', textContent: '🎂 成立年不明' }),
+      d.years != null ? el('span', { textContent: `🎂 成立 ${d.years} 年` }) : el('span', { className: 'muted', textContent: '🎂 成立時間不明' }),
       d.address ? el('span', { textContent: `📍 ${d.address}` }) : '',
       d.taxId ? el('span', { textContent: `#${d.taxId}` }) : '',
     ]);

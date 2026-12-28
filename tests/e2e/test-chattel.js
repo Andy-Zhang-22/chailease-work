@@ -72,7 +72,7 @@ const SEED=[mk('1','昱昌汽車貨運股份有限公司','53217846',{outcome:'n
  chk(/擔保 12,000 仟/.test(meta) && /2023\/10\/15 → 2026\/10\/14/.test(meta) && /112新經動字第004821號/.test(meta), `金額、契約起迄、登記編號：${meta}`);
  chk(await first.locator('.card-name a[href="https://company.g0v.ronny.tw/id/28451237"]').count()===1, '公司名連到商工登記');
  chk(/成立 101\/10\/01（13 年）/.test(meta), `成立年（民國＋滿幾年）：${meta}`);
- chk(/2 家還沒查到成立年/.test((await pg.textContent('#chattel-count'))), `寫還有幾家沒查到成立年：${await pg.textContent('#chattel-count')}`);
+ chk(/2 家還沒查到成立時間/.test((await pg.textContent('#chattel-count'))), `寫還有幾家沒查到成立年：${await pg.textContent('#chattel-count')}`);
 
  // 已在名單：綠色、寫上次聯絡、按鈕變成打開那一筆；標過拒絕的灰掉
  const second=pg.locator('#chattel-cards .card').nth(1);
