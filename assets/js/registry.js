@@ -866,11 +866,28 @@
   const FOREIGN_PREFIX = /^(香港|澳門|新加坡|美|日|英|德|法|韓|澳|紐西蘭|加拿大|馬來西亞|泰|越南|菲律賓|印尼|荷蘭|瑞士|瑞典|義大利|比利時|盧森堡|百慕達|薩摩亞|英屬維京群島|英屬蓋曼群島|英屬|開曼群島|開曼|蓋曼群島|安圭拉|塞席爾|模里西斯|貝里斯|馬紹爾群島|巴拿馬|中國大陸|大陸)商/;
   const HAVEN_RE = /薩摩亞|英屬|維京|開曼|蓋曼|安圭拉|塞席爾|模里西斯|貝里斯|馬紹爾|巴拿馬|百慕達|SAMOA|VIRGIN|\bBVI\b|CAYMAN|ANGUILLA|SEYCHELLES|MAURITIUS|BELIZE|MARSHALL|PANAMA|BERMUDA/i;
   const isForeignCorp = (n) => { const t = String(n || '').trim(); return FOREIGN_PREFIX.test(t) || HAVEN_RE.test(t) || (/[A-Za-z]{3,}/.test(t) && !/有限公司|股份/.test(t)); };
-  async function corpHolders(taxId) {
+  /*
+   * 查歐噴的一家公司。retry（版本 719）：被限流（429 不帶 CORS 標頭，瀏覽器只看得到「連不上」）就跟查商工登記一樣，
+   * 等 3 秒換 twcompany 那個網址、再等 6 秒問最後一次。只有自己加入的公司查母公司時用；後台整批查有自己的限速，不重試。
+   */
+  async function openfunShow(id, retry) {
+    const url = `https://company.g0v.ronny.tw/api/show/${id}`;
+    const ask = (u) => fetch(u, typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : {});
+    if (!retry) return ask(url);
+    const tries = [url, OPENFUN_TWIN(url), url];
+    for (let i = 0; ; i++) {
+      let res = null; let err = null;
+      try { res = await ask(tries[i]); } catch (e) { err = e; }
+      if (res && res.status !== 429 && res.status < 500) return res;
+      if (i >= OPENFUN_WAITS.length) { if (res) return res; throw err; }
+      await new Promise((done) => setTimeout(done, OPENFUN_WAITS[i]));
+    }
+  }
+  async function corpHolders(taxId, { retry = false } = {}) {
     const id = String(taxId || '').replace(/\D/g, '');
     if (!/^\d{8}$/.test(id)) return { ok: false, reason: '沒有統編' };
     let res;
-    try { res = await fetch(`https://company.g0v.ronny.tw/api/show/${id}`, typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : {}); }
+    try { res = await openfunShow(id, retry); }
     catch (err) { return { ok: false, reason: `連不上：${err && err.message ? err.message : err}` }; }
     if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
     let json = null;
@@ -894,11 +911,11 @@
   }
 
   // 版本 554：查一家公司的成立年（每日新名單看「母公司是不是成立 15 年以上的老公司」）。g0v 的核准設立日期是 { year, month, day }，也收字串
-  async function corpFounded(taxId) {
+  async function corpFounded(taxId, { retry = false } = {}) {
     const id = String(taxId || '').replace(/\D/g, '');
     if (!/^\d{8}$/.test(id)) return { ok: false, reason: '沒有統編' };
     let res;
-    try { res = await fetch(`https://company.g0v.ronny.tw/api/show/${id}`, typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : {}); }
+    try { res = await openfunShow(id, retry); }
     catch (err) { return { ok: false, reason: `連不上：${err && err.message ? err.message : err}` }; }
     if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
     let json = null;
