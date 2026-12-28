@@ -41,7 +41,7 @@
   --lx-s3: 0 2px 6px rgba(36, 18, 63, .06), 0 22px 50px -20px rgba(70, 24, 110, .38);
   --lx-glow: 0 18px 44px -18px rgba(138, 63, 252, .55), 0 10px 24px -14px rgba(255, 79, 139, .45);
   --lx-ease: cubic-bezier(.22, .8, .24, 1);
-  --lx-display: "Inter", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --lx-display: Icon3D, "Inter", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   /* 舊變數也一起調柔：還有很多地方直接用 */
   --radius: 14px;
   --border: rgba(36, 18, 63, .09);

@@ -1,0 +1,72 @@
+/*
+ * 特效的小零件（版本 708，使用者 2026/12/28「其他特效跟小圖呢？」「我要換」「都換」）
+ * 印章、獎章、旗子、燈串、星星、墨鏡、時鐘、火焰、煙火、收工海灘：都是光線追蹤算好的圖（tools/real-art/blender/fx.py → fxpack.py），
+ * 字（第幾通、月份、場數）照舊是網頁的字疊在上面。文字裡的小圖示是彩色字型 Icon3D（icons.py → icon_font.py）。
+ */
+@font-face { font-family: Icon3D; font-display: swap; src: url('../fonts/icon3d.woff2') format('woff2'); unicode-range: U+23F0, U+23F3, U+23F9, U+2600, U+2601, U+2614, U+2696, U+26A0, U+26C8, U+26D4, U+2702, U+2705, U+2709, U+270D, U+2744, U+274C, U+27A1, U+2B50, U+1F195, U+1F302, U+1F307, U+1F30F, U+1F310, U+1F319, U+1F327, U+1F371, U+1F382, U+1F389, U+1F3A4, U+1F3AB, U+1F3C6, U+1F3D7, U+1F3DB, U+1F3DD, U+1F3E2, U+1F3ED, U+1F3F7, U+1F441, U+1F464, U+1F4A1, U+1F4AC, U+1F4B0, U+1F4B5, U+1F4C1, U+1F4C2, U+1F4C4, U+1F4C5, U+1F4C7, U+1F4C8, U+1F4CA, U+1F4CB, U+1F4CC, U+1F4CD, U+1F4D6, U+1F4DC, U+1F4DD, U+1F4DE, U+1F4E0, U+1F4E6, U+1F4F0, U+1F4F1, U+1F4F7, U+1F501, U+1F50D, U+1F50E, U+1F512, U+1F514, U+1F517, U+1F525, U+1F527, U+1F52C, U+1F5C2, U+1F5D3, U+1F5E3, U+1F5FA, U+1F680, U+1F68C, U+1F695, U+1F697, U+1F69A, U+1F6A7, U+1F6AA, U+1F6CE, U+1F6F3, U+1F916, U+1F91D, U+1F9D1, U+1F9E0, U+1F9ED, U+1F9EE, U+1F9F2, U+1F9F3, U+1F9FE, U+1FAAA, U+FE0F; }
+@font-face { font-family: Star3D; font-display: swap; src: url('../fonts/icon3d.woff2') format('woff2'); unicode-range: U+2605; }   /* 只給三格上的本週星星用，其他地方的 ★ 照舊是字 */
+:root { --cine-star: url('../img/real/cg/fx/star-1.webp'); --cine-thumb: url('../img/real/cg/fx/thumb.webp'); --cine-shades: url('../img/real/cg/fx/shades.webp'); --cine-clock: url('../img/real/cg/fx/clock.webp'); --cine-hand: url('../img/real/cg/fx/needle.webp'); --cine-folder: url('../img/real/cg/fx/folder.webp'); --cine-card: url('../img/real/cg/fx/idcard.webp'); }
+
+/* 連續紀錄的火焰：十二格輪流 */
+.fx-fire { display: block; width: 18px; height: 21px; margin: -2px 0 0; background: url('../img/real/cg/fx/flame.webp') 0 0 / 1200% 100% no-repeat; animation: fx-fire 1s steps(12, jump-none) infinite; }
+@keyframes fx-fire { to { background-position: 100% 0; } }
+.no-motion .fx-fire, .is-still .fx-fire { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fx-fire { animation: none; } }
+
+/* 蓋章：厚的琺瑯牌子，金框、鉚釘，字是凸起來的白字 */
+.fx-stamp span { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: min(288px, 74vw); aspect-ratio: 3; padding: 0 6%; font-family: var(--hud-font); font-size: 38px; font-weight: 900; letter-spacing: .06em; color: #fff; white-space: nowrap; text-shadow: 0 1px 0 rgba(255, 255, 255, .5), 0 2px 1px rgba(60, 8, 40, .65), 0 4px 10px rgba(60, 8, 40, .35);
+  background: url('../img/real/cg/fx/plate-call.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 12px 14px rgba(40, 14, 70, .38)); transform: rotate(-7deg); animation: fx-stamp 1.45s cubic-bezier(.2, 1.2, .3, 1) both; }
+.fx-stamp.is-visit span { width: min(340px, 82vw); font-size: 46px; background-image: url('../img/real/cg/fx/plate-visit.webp'); }
+.fx-stamp.is-win span { font-size: 40px; background-image: url('../img/real/cg/fx/plate-win.webp'); }
+@media (max-width: 600px) { .fx-stamp span { width: 232px; font-size: 31px; } .fx-stamp.is-visit span { width: 268px; font-size: 37px; } .fx-stamp.is-win span { font-size: 32px; } }
+
+/* 月份獎章、第一通的日期章、一週七天的章 */
+.rt-mstamp { border: 0; background: url('../img/real/cg/fx/medal-sea.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 5px 7px rgba(40, 14, 70, .3)); }
+.rt-mstamp.is-gold { background: url('../img/real/cg/fx/medal-gold.webp') center / 100% 100% no-repeat; }
+.rt-mstamp.is-silver { background: url('../img/real/cg/fx/medal-silver.webp') center / 100% 100% no-repeat; }
+.rt-mstamp.is-live { opacity: .82; }
+.rt-mstamp > * { flex: none; }
+.rt-mstamp small { order: 0; margin-top: 3px; } .rt-mstamp b { order: 1; } .rt-mstamp span { order: 2; white-space: nowrap; } .rt-mstamp em { order: 3; border-radius: 99px; margin: 2px 0 0; font-size: 11px; }   /* 場數通數放中間最寬的地方，不壓到邊 */
+.rt-mrow .rt-mstamp span { font-size: 9px; } .rt-mrow .rt-mstamp em { font-size: 10px; }
+.rt-daystamp { color: #b3224f; border: 0; background: url('../img/real/cg/fx/medal-silver.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 6px 8px rgba(40, 14, 70, .4)); }
+.rt-daystamp b { font-size: 18px; line-height: 1.2; }
+.rt-daystamp em { border-radius: 99px; margin-top: 3px; font-size: 10.5px; }
+.rt-dstamp.is-got { border: 0; color: #b3224f; background: url('../img/real/cg/fx/medal-silver.webp') center / 100% 100% no-repeat; }
+
+/* 節日垂飾：一段 720×168，左右接得起來 */
+[data-season] .topbar::after { content: ""; display: block; position: absolute; left: 0; right: 0; top: calc(100% - 3px); bottom: auto; width: auto; height: 25px; background: var(--art-season) left top / auto 100% repeat-x; pointer-events: none; opacity: 1; transform: none; filter: drop-shadow(0 2px 2px rgba(40, 14, 70, .22)); }
+[data-season="xmas"] { --art-season: url('../img/real/cg/fx/season-xmas.webp'); }
+[data-season="newyear"] { --art-season: url('../img/real/cg/fx/season-newyear.webp'); }
+[data-season="lunar"] { --art-season: url('../img/real/cg/fx/season-lunar.webp'); }
+@media (max-width: 600px) { [data-season] .topbar::after { height: 23px; } }
+@media print { [data-season] .topbar::after { display: none; } }
+
+/* 名單池的四色旗、今天進度的旗 */
+.mix-flags { display: inline-flex; gap: 1px; margin-right: 4px; vertical-align: -3px; }
+.mix-flag { display: inline-block; flex: none; width: 18px; height: 19px; background: url('../img/real/cg/fx/flag-white.webp') center / contain no-repeat; }
+.mix-flag.is-A { background-image: url('../img/real/cg/fx/flag-pink.webp'); } .mix-flag.is-B { background-image: url('../img/real/cg/fx/flag-teal.webp'); } .mix-flag.is-C { background-image: url('../img/real/cg/fx/flag-gold.webp'); } .mix-flag.is-D { background-image: url('../img/real/cg/fx/flag-purple.webp'); }
+.road-flag { position: absolute; bottom: -1px; width: 20px; height: 21px; background: url('../img/real/cg/fx/flag-white.webp') center / contain no-repeat; }
+.road-flag:not(.is-hit), .mix-flag.is-none { filter: brightness(.8) saturate(1.6); }
+.road-half.is-hit { background-image: url('../img/real/cg/fx/flag-gold.webp'); }
+.road-end.is-hit { background-image: url('../img/real/cg/fx/flag-pink.webp'); }
+
+/* 今天要打清空了：收工海灘。電腦上那一格窄，留左邊的傘；吉祥物站右邊 */
+.clear-art { background: url('../img/real/cg/fx/clear-dusk.webp') 6% 60% / cover no-repeat; }
+[data-pano="day"] .clear-art { background-image: url('../img/real/cg/fx/clear-day.webp'); }
+[data-pano="night"] .clear-art { background-image: url('../img/real/cg/fx/clear-night.webp'); }
+.clear-me { left: 74%; }
+@media (max-width: 600px) { .clear-art { min-height: 112px; background-position: 30% 60%; } .clear-me { left: 62%; } }
+
+/* 達標那天頁首的煙火：一朵十六格，染成各種顏色 */
+.topbar > .cine-sky { position: absolute !important; }   /* 頁首其他東西都被排到風景上面，煙火要貼在風景上、字的後面 */
+.cine-burst { position: absolute; left: var(--x); top: var(--y); width: calc(var(--sz) * 1.5); height: calc(var(--sz) * 1.5); margin: calc(var(--sz) * -.75) 0 0 calc(var(--sz) * -.75); background: var(--c); -webkit-mask: url('../img/real/cg/fx/burst.webp') 0 0 / 400% 400% no-repeat; mask: url('../img/real/cg/fx/burst.webp') 0 0 / 400% 400% no-repeat; opacity: 0; animation: cine-bx .44s steps(4, jump-none) var(--l) 4 both, cine-by 1.76s steps(4, jump-none) var(--l) both, cine-bo 1.76s linear var(--l) both; }
+@keyframes cine-bx { from { -webkit-mask-position-x: 0; mask-position-x: 0; } to { -webkit-mask-position-x: 100%; mask-position-x: 100%; } }
+@keyframes cine-by { from { -webkit-mask-position-y: 0; mask-position-y: 0; } to { -webkit-mask-position-y: 100%; mask-position-y: 100%; } }
+@keyframes cine-bo { 0% { opacity: 0; } 4%, 82% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fx-stamp span { animation: fx-fade 1.2s both; } .cine-burst { animation: none; } }
+
+/* 三格上的本週星星：去過的是金星，排好還沒去的是淡一點的金星加金邊，還沒排的是灰星 */
+.hud-stars { font-family: Star3D, var(--hud-font); letter-spacing: -.12em; margin-left: -.1em; }
+.hud-stars > .is-done, .hud-stars > .is-booked, .hud-stars > .is-extra:not(.is-more) { color: #fff; text-shadow: none; -webkit-text-stroke: 0; }
+.hud-stars > .is-booked, .hud-stars > .is-extra.is-booked { color: rgba(255, 255, 255, .62); }
+.hud-stars > .is-left { color: rgba(255, 255, 255, .42); filter: grayscale(1) brightness(1.25); }

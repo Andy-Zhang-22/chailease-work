@@ -28,7 +28,6 @@
   const SUN_FULL = 20;     // 打到幾通太陽升到最高
   const INK = '#2b1457';
   const COLORS = ['#ff5c98', '#ffd978', '#22bdb6', '#7a45d6', '#ff8a3c', '#ffffff'];
-  const FOIL = ['#e9c46a', '#f6e3a1', '#c9a96a', '#f2b8a0', '#fff4d6', '#d9a441', '#ecc9c0'];   // 版本 690：金箔（香檳金、玫瑰金、象牙白）
   const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const AUTO = typeof navigator !== 'undefined' && !!navigator.webdriver && !window.__forceMotion;   // 跟 hud-art.js 同一條：自動化的瀏覽器不放動態
   const still = () => AUTO || calm();
@@ -63,7 +62,7 @@
     return n;
   }
 
-  const FLAME = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 28" aria-hidden="true" focusable="false"><path d="M12,2 C13,8 20,10 20,18 A8,8 0 0 1 4,18 C4,14 6,12 7,9 C9,11 10,12 10,14 C12,11 12,6 12,2Z" fill="#ff8a3c" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M12,14 C13,17 16,18 16,21 A4,4 0 0 1 8,21 C8,19 10,18 12,14Z" fill="#ffd978"/></svg>`;
+  const FLAME = '<i class="fx-fire" aria-hidden="true"></i>';   // 版本 708：會燒的火是算好的十二格（assets/css/parts.css）
 
   let pending = { bump: false, star: false };
   let last = { calls: 0, week: 0, goalWeek: 5, today: '' };
@@ -460,7 +459,7 @@
   // 蓋章：畫面中間蓋一下就滑走，不擋點擊
   function stamp(text, kind) {
     const d = document.createElement('div');
-    d.className = `fx-stamp${kind ? ` is-${kind}` : ''}`;
+    d.className = `fx-stamp${kind ? ` is-${kind}` : ''}${/達標/.test(text) ? ' is-win' : ''}`;
     d.setAttribute('aria-hidden', 'true');
     const s = document.createElement('span'); s.textContent = text;
     const fl = document.createElement('i'); fl.className = 'fx-stamp-flare';   // 版本 600：蓋下去那一下橫過一道鏡頭光
@@ -484,29 +483,37 @@
     g.scale(dpr, dpr);
     const P = [];
     const rnd = (a, b) => a + Math.random() * (b - a);
-    // 彩帶：從上面兩個角落往中間噴
-    const N = Math.min(160, Math.round(W / 6) + 60);
+    // 版本 708：彩帶、星星、煙火都是光線追蹤算好的零件圖（tools/real-art/blender/fx.py、film.py 的 burst），這裡只管怎麼飛
+    const tape = part('ribbon'); const starImg = part('star'); const burst = big ? part('burst') : null;
+    // 彩帶：從上面兩個角落往中間噴，大的近、小的遠
+    const N = Math.min(130, Math.round(W / 8) + 46);
     for (let i = 0; i < N; i += 1) {
-      const left = i % 2 === 0;
-      // 版本 690：平塗描邊的色塊（卡通感）換成金箔——香檳金、玫瑰金、象牙白，沒有描邊，翻面時亮一下
-      P.push({ x: left ? -10 : W + 10, y: rnd(H * 0.05, H * 0.35), vx: (left ? 1 : -1) * rnd(2, W / 55 + 5), vy: rnd(-9, -1), w: rnd(4, 8), h: i % 5 === 0 ? rnd(16, 24) : rnd(8, 14), r: rnd(0, 6.28), vr: rnd(-0.3, 0.3), c: FOIL[i % FOIL.length], t: 0, life: rnd(110, 170), kind: 'tape', delay: 0 });
+      const left = i % 2 === 0; const near = rnd(0, 1) ** 2;
+      P.push({ x: left ? -20 : W + 20, y: rnd(H * 0.05, H * 0.35), vx: (left ? 1 : -1) * rnd(2, W / 55 + 5) * (0.8 + near * 0.4), vy: rnd(-9, -1), h: 17 + near * 26, r: rnd(0, 6.28), vr: rnd(-0.09, 0.09), row: i % 3, ph: rnd(0, 8), sp: rnd(0.12, 0.34) * (i % 4 < 2 ? 1 : -1), t: 0, life: rnd(110, 170), kind: 'tape', delay: 0 });
     }
-    // 光點：慢慢飄下來、一閃一閃（疊亮，不描邊）
-    const M = Math.round(N / 4);
+    // 小金星：慢慢飄下來、自己轉
+    const M = Math.round(N / 5);
     for (let i = 0; i < M; i += 1) {
-      P.push({ x: rnd(0, W), y: rnd(-H * 0.1, H * 0.5), vx: rnd(-0.3, 0.3), vy: rnd(0.4, 1.3), w: rnd(1.2, 2.6), h: 0, r: rnd(0, 6.28), vr: rnd(0.08, 0.2), c: i % 3 ? '#ffe9b0' : '#ffd3c4', t: 0, life: rnd(120, 180), kind: 'mote', delay: Math.round(rnd(0, 30)) });
+      P.push({ x: rnd(0, W), y: rnd(-H * 0.12, H * 0.45), vx: rnd(-0.3, 0.3), vy: rnd(0.6, 1.6), h: rnd(12, 26), r: rnd(-0.5, 0.5), vr: rnd(-0.012, 0.012), ph: rnd(0, 8), sp: rnd(0.06, 0.16), t: 0, life: rnd(120, 180), kind: 'star', delay: Math.round(rnd(0, 30)) });
     }
-    // 煙火：幾朵從中間炸開
+    // 煙火：幾朵依序炸開，每朵染一個顏色
     if (big) {
-      for (let k = 0; k < 6; k += 1) {
-        const cx = rnd(W * 0.15, W * 0.85); const cy = rnd(H * 0.12, H * 0.5); const c = FOIL[k % FOIL.length]; const delay = k * 16;
-        for (let i = 0; i < 46; i += 1) {
-          const a = (i / 46) * 6.283; const sp = rnd(2.5, 6.5);
-          P.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, w: 4, h: 4, r: 0, vr: 0, c: i % 4 === 0 ? '#ffffff' : c, t: 0, life: rnd(50, 80), kind: 'spark', delay });
-        }
+      const C = ['#ffb347', '#ff4d6d', '#ffe08a', '#5cc8ff', '#ff7ab8', '#b48cff', '#7be0c0'];
+      for (let k = 0; k < 7; k += 1) {
+        const R = Math.min(W, H) * rnd(0.42, 0.72);
+        P.push({ x: W * (0.14 + ((k * 0.37 + rnd(0, 0.12)) % 0.74)), y: H * rnd(0.14, 0.46), h: R, c: C[k % C.length], t: 0, life: 88, kind: 'fw', delay: k * 17 });
       }
     }
+    const t0 = performance.now(); const LONG = big ? (slow ? 7800 : 6500) : 5000;   // 慢的機器跑不滿格數，時間到也收
     let frame = 0; const MAX = big ? (slow ? 420 : 260) : 190;
+    const ok = (im) => im && im.complete && im.naturalWidth > 0;
+    const tint = {};   // 一個顏色染一次，之後直接拿
+    const dyed = (c) => {
+      if (tint[c]) return tint[c];
+      const t = document.createElement('canvas'); t.width = burst.naturalWidth; t.height = burst.naturalHeight; const q = t.getContext('2d');
+      q.fillStyle = c; q.fillRect(0, 0, t.width, t.height); q.globalCompositeOperation = 'destination-in'; q.drawImage(burst, 0, 0);
+      return (tint[c] = t);
+    };
     const step = () => {
       frame += 1;
       g.clearRect(0, 0, W, H);
@@ -517,35 +524,31 @@
         p.t += k;
         if (p.t > p.life) continue;
         alive += 1;
-        if (p.kind === 'mote') { /* 等速飄 */ } else if (p.kind === 'tape') { p.vy += 0.22 * k; p.vx *= 1 - 0.015 * k; } else { p.vy += 0.05 * k; p.vx *= 1 - 0.04 * k; p.vy *= 1 - 0.04 * k; }
-        p.x += p.vx * k; p.y += p.vy * k; p.r += p.vr * k;
-        g.globalAlpha = Math.max(0, Math.min(1, (p.life - p.t) / 25));
-        g.fillStyle = p.c;
-        if (p.kind === 'tape') {
-          const f = Math.cos(p.t / 6 + p.r); const a0 = g.globalAlpha;
-          g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.scale(1, f);
-          g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-          if (f < 0) { g.globalAlpha = a0 * 0.28; g.fillStyle = '#5a3a1a'; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); }           // 背面暗一點
-          else if (f > 0.82) { g.globalAlpha = a0 * (f - 0.82) * 5; g.fillStyle = '#fffbe8'; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); }   // 正對時反光
-          g.restore();
-        } else if (p.kind === 'mote') {
-          const a0 = g.globalAlpha * (0.55 + 0.45 * Math.sin(p.t * p.vr + p.r));
-          g.globalCompositeOperation = 'lighter';
-          g.globalAlpha = a0 * 0.16; g.beginPath(); g.arc(p.x, p.y, p.w * 4, 0, 6.283); g.fill();
-          g.globalAlpha = a0 * 0.9; g.beginPath(); g.arc(p.x, p.y, p.w, 0, 6.283); g.fill();
-          g.globalCompositeOperation = 'source-over';
-        } else {
-          const a0 = g.globalAlpha;
-          g.globalCompositeOperation = 'lighter';
-          g.globalAlpha = a0 * 0.2; g.beginPath(); g.arc(p.x, p.y, 7, 0, 6.283); g.fill();
-          g.globalAlpha = a0; g.beginPath(); g.arc(p.x, p.y, 2.2, 0, 6.283); g.fill();
-          g.globalCompositeOperation = 'source-over';
+        if (p.kind === 'fw') {
+          if (!ok(burst)) continue;
+          const f = Math.min(15.99, (p.t / p.life) * 16); const i = Math.floor(f); const s = burst.naturalWidth / 4; const im = dyed(p.c); const mix = f - i;
+          g.globalAlpha = 1 - mix * 0.6; g.drawImage(im, (i % 4) * s, Math.floor(i / 4) * s, s, s, p.x - p.h / 2, p.y - p.h / 2, p.h, p.h);
+          if (i < 15) { g.globalAlpha = mix; g.drawImage(im, ((i + 1) % 4) * s, Math.floor((i + 1) / 4) * s, s, s, p.x - p.h / 2, p.y - p.h / 2, p.h, p.h); }   // 前後兩格交疊，慢動作也順
+          continue;
         }
+        if (p.kind === 'tape') { p.vy += 0.22 * k; p.vy *= 1 - 0.022 * k; p.vx *= 1 - 0.015 * k; }
+        p.x += p.vx * k; p.y += p.vy * k; p.r += p.vr * k; p.ph += p.sp * k;
+        const im = p.kind === 'tape' ? tape : starImg;
+        if (!ok(im)) continue;
+        const i = ((Math.floor(p.ph) % 8) + 8) % 8; const cw = im.naturalWidth / 8; const ch = p.kind === 'tape' ? im.naturalHeight / 3 : im.naturalHeight; const w = p.h * (cw / ch);
+        g.globalAlpha = Math.max(0, Math.min(1, (p.life - p.t) / 25));
+        g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.drawImage(im, i * cw, p.kind === 'tape' ? p.row * ch : 0, cw, ch, -w / 2, -p.h / 2, w, p.h); g.restore();
       }
-      if (alive && frame < MAX) requestAnimationFrame(step); else cv.remove();
+      if (alive && frame < MAX && performance.now() - t0 < LONG) requestAnimationFrame(step); else cv.remove();
     };
-    requestAnimationFrame(step);
+    // 零件圖第一次用要等它下載（最多等一秒，等不到的那種就先不畫）
+    const L = [tape, starImg, burst].filter(Boolean); let went = false; const go = () => { if (!went) { went = true; requestAnimationFrame(step); } };
+    Promise.all(L.map((im) => (im.decode ? im.decode().catch(() => {}) : null))).then(go); setTimeout(go, 1000);
   }
+  const PART = {};
+  function part(n) { if (!PART[n]) { const im = new Image(); im.decoding = 'async'; im.src = `assets/img/real/cg/fx/${n}.webp`; PART[n] = im; } return PART[n]; }
+  // 開頁閒下來先把彩帶與星星抓好，約到那一下才不用等
+  if (typeof window !== 'undefined' && window.requestIdleCallback) window.requestIdleCallback(() => { part('ribbon'); part('star'); }, { timeout: 20000 });
 
   /*
    * app.js 在紀錄存好之後叫：fire('call', { meeting, note }) ／ fire('visit')。

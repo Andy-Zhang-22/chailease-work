@@ -47,7 +47,7 @@ const SEED=Array.from({length:30},(_,i)=>mk(i+1));
  chk(await pg.evaluate(()=>!document.querySelector('#dayClear')), '還沒清空不出現收工海報');
  // 二、清空：整塊換成收工小海報
  await pg.click('#remindBar .btn-done'); await pg.waitForTimeout(300); await pg.click('#remindBar .btn-done'); await pg.waitForTimeout(500);
- const c=await pg.evaluate(()=>{ const d=document.querySelector('#dayClear'); return d && { bar:document.querySelector('#remindBar').hidden, prev:d.previousElementSibling.id, title:d.querySelector('.clear-title').textContent, sub:d.querySelector('.clear-sub').textContent, art:!!d.querySelector('.clear-art svg'), n:document.querySelectorAll('#dayClear').length }; });
+ const c=await pg.evaluate(()=>{ const d=document.querySelector('#dayClear'); return d && { bar:document.querySelector('#remindBar').hidden, prev:d.previousElementSibling.id, title:d.querySelector('.clear-title').textContent, sub:d.querySelector('.clear-sub').textContent, art:/cg\/fx\/clear-(day|dusk|night)\.webp/.test(getComputedStyle(d.querySelector('.clear-art')).backgroundImage), n:document.querySelectorAll('#dayClear').length }; });
  chk(c && c.bar && c.prev==='remindBar' && c.title==='今天的名單清空了' && /今天處理了 4 家/.test(c.sub) && c.art && c.n===1, `清空了換成收工小海報：${JSON.stringify(c)}`);
  await pg.click('#hudBar .hud-c'); await pg.click('#hudBar .hud-c'); await pg.waitForTimeout(200);
  chk(await pg.evaluate(()=>document.querySelectorAll('#dayClear').length)===1, '重畫不會多出一張');

@@ -94,8 +94,8 @@ const SEED=[mk('1','甲一有限公司'),mk('2','乙二有限公司'),mk('3','�
  await pg.waitForTimeout(3200);
  // 3. 行事曆：庶務是文件夾、留名片是名片，字還是 📋
  await pg.evaluate(()=>window.openCalendar('2026-10-08')); await pg.waitForTimeout(500);
- const cal=await pg.evaluate(()=>[...document.querySelectorAll('.cal-day[data-date="2026-10-08"] .cal-ev')].map(e=>{ const i=e.querySelector('.cal-ico'); return { t:e.textContent, cls:i?i.className:'', bg:i?getComputedStyle(i).backgroundImage.slice(0,20):'' }; }));
- chk(cal.length===2 && cal.some(x=>/is-folder/.test(x.cls) && /📋/.test(x.t) && /丁四/.test(x.t)) && cal.some(x=>/is-card/.test(x.cls) && /戊五/.test(x.t)) && cal.every(x=>/svg/.test(x.bg)), `行事曆：收件是文件夾、留名片是名片的小圖：${JSON.stringify(cal)}`);
+ const cal=await pg.evaluate(()=>[...document.querySelectorAll('.cal-day[data-date="2026-10-08"] .cal-ev')].map(e=>{ const i=e.querySelector('.cal-ico'); return { t:e.textContent, cls:i?i.className:'', bg:i?getComputedStyle(i).backgroundImage.replace(/^.*\//,''):'' }; }));
+ chk(cal.length===2 && cal.some(x=>/is-folder/.test(x.cls) && /📋/.test(x.t) && /丁四/.test(x.t)) && cal.some(x=>/is-card/.test(x.cls) && /戊五/.test(x.t)) && cal.every(x=>/^(folder|idcard)\.webp/.test(x.bg)), `行事曆：收件是文件夾、留名片是名片的小圖：${JSON.stringify(cal)}`);
  // 4. 開工片頭：上下黑邊、布幕之上還是能一按就進
  await pg.evaluate(()=>{ window.__forceRitual=true; }); 
  const op=await pg.evaluate(async()=>{ window.Rituals.opening({}); await new Promise(r=>setTimeout(r,80)); const s=document.querySelector('.rt-sheet'); return s ? { cine:s.classList.contains('is-cine'), bars:s.querySelectorAll('.cine-bar').length } : null; });
