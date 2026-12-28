@@ -1,7 +1,10 @@
 # bash farm.sh rain_<場景>_<構圖>  或  fly_<場景>_<時段>_<構圖>  或  look_<場景>_<構圖>（空拍預覽：每 8 格一張、小圖）
 set -eo pipefail; IFS=_ read K A B C <<< "$1"; H=tools/real-art/blender; export NOPH=1 MOON=$PWD/$H/moon.jpg CLD=/tmp/clouds; mkdir -p farm-out
 try() { for n in 1 2 3; do "$@" && return 0; echo "重試 $n"; done; return 1; }
-if [ $K = rain ]; then for t in day dusk night; do o=/tmp/o/$A-$t-$B-rain; mkdir -p $o
+if [ $K = deal ]; then o=/tmp/o; mkdir -p $o; [ $A = m ] && S=640x1388 || S=1280x720   # deal_<m|d>_<第幾段，0～3>
+  try env FMT=$A SIZE=$S FROM=$((B * 39)) TO=$((B * 39 + 39)) SPP=28 OUT=$o python $H/deal.py | grep -E 'RENDER|Error'; python $H/deal.py post $o /tmp/p
+  for f in /tmp/p/*.png; do ffmpeg -y -loglevel error -i $f -q:v 1 farm-out/deal-$A-$(basename $f .png).jpg; done
+elif [ $K = rain ]; then for t in day dusk night; do o=/tmp/o/$A-$t-$B-rain; mkdir -p $o
   try env WX=rain CWX=cloud SC=$A TOD=$t FMT=$B SPP=34 RESUME=1 OUT=$o python $H/scene.py | grep -E 'RENDER|Error' ; test -f $o/info.json
   python - $o <<'P'
 import sys, os; o = sys.argv[1]; sys.path.insert(0, 'tools/real-art/blender'); sys.argv = ['x', '/tmp/o', os.getcwd()]; import season; season.rain(o)
