@@ -1598,19 +1598,30 @@ html.has-card-photo .card { background-position: right 8px bottom 8px; backgroun
 .mascot img { display: block; margin: 0 auto; }
 .mascot-fig { position: relative; display: block; width: max-content; margin: 0 auto; }
 .mascot.is-photo img { width: 44px; height: 44px; border-radius: 50%; border: 2.5px solid var(--ink); background: #fff; box-shadow: 2px 2px 0 var(--primary); object-fit: cover; }
-.mascot.is-cut img { width: auto; height: auto; max-width: 44px; max-height: 50px; filter: drop-shadow(0 0 .8px var(--ink)) drop-shadow(2px 2px 0 var(--primary)); }
+/* 版本 712（使用者 2026/12/28「在電腦上跟手機上都看不清楚」）：以前最高 50px，臉只有幾個點，照片再清楚也看不到，放大；桃紅色硬影子像疊影，換成淡影子 */
+.mascot.is-cut img { width: auto; height: auto; max-width: 60px; max-height: 78px; filter: drop-shadow(0 2px 3px rgba(40, 20, 60, .45)); }
+@media (min-width: 1700px) { .mascot.is-cut img { max-width: 80px; max-height: 104px; } }
+/* 很寬的螢幕右邊是空的，放得下更大張 */
+@media (min-width: 1900px) { .mascot.is-cut img { max-width: 100px; max-height: 150px; } }
+@media (min-width: 2200px) { .mascot.is-cut img { max-width: 130px; max-height: 200px; } }
 .mascot.is-empty { animation: none; opacity: .85; }
 .mascot.is-empty span { display: block; padding: 0 6px; font-size: 11px; line-height: 18px; font-weight: 700; white-space: nowrap; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--primary); }
 .mascot.is-hop .mascot-fig { animation: fx-hop .8s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes fx-hop { 0%, 100% { transform: translateY(0) scale(1); } 30% { transform: translateY(8px) scale(1.18, .88); } 60% { transform: translateY(-4px) scale(.94, 1.1); } }
 @keyframes fx-swing { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 .has-mascot .tabs { background-position: right 76px bottom, 0 0; }
-@media (max-width: 600px) { .mascot { right: 24px; } .mascot.is-photo img { width: 38px; height: 38px; } .mascot.is-cut img { max-width: 42px; max-height: 46px; } .mascot i { height: 3px; } .mascot.is-empty span { font-size: 10px; line-height: 16px; padding: 0 4px; } .has-mascot .tabs { background-image: none; } }
+@media (min-width: 1700px) { .has-mascot .tabs { background-position: right 100px bottom, 0 0; } }
+@media (min-width: 1900px) { .has-mascot .tabs { background-position: right 126px bottom, 0 0; } }
+@media (min-width: 2200px) { .has-mascot .tabs { background-position: right 156px bottom, 0 0; } }
+@media (max-width: 600px) { .mascot { right: 24px; } .mascot.is-photo img { width: 38px; height: 38px; } .mascot.is-cut { top: calc(100% - 20px); } .mascot.is-cut img { max-width: 52px; max-height: 73px; } .mascot i { height: 3px; } .mascot.is-empty span { font-size: 10px; line-height: 16px; padding: 0 4px; } .has-mascot .tabs { background-image: none; } }
 .no-motion .mascot { animation: none; }
 @media (prefers-reduced-motion: reduce) { .mascot { animation: none; } }
 @media print { .mascot { display: none; } }
 .mascot-crop { position: relative; width: 260px; height: 260px; max-width: 100%; margin: 12px auto 6px; overflow: hidden; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--primary); background: var(--surface-2) var(--art-drink) center / 90px no-repeat; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .mascot-crop::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 200px rgba(255, 255, 255, .55); outline: 2px dashed var(--ink); outline-offset: -2px; pointer-events: none; }
+.mascot-crop[hidden], .mascot-row[hidden] { display: none; }
+.mascot-now { display: block; margin: 12px auto 6px; max-width: 86%; height: min(54vh, 460px); object-fit: contain; filter: drop-shadow(0 8px 16px rgba(40, 20, 60, .35)); }
+.mascot-now.is-round { height: 180px; border-radius: 50%; border: 4px solid #fff; }
 .mascot-crop.is-lasso { cursor: crosshair; }
 .mascot-crop.is-lasso::after { display: none; }
 .mascot-crop img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
@@ -1748,8 +1759,11 @@ html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cub
 @keyframes rt-up { from { transform: translateY(70px); } to { transform: translateY(0); } }
 @keyframes rt-down { from { transform: translateY(-14px); } to { transform: translateY(46px); } }
 .rt-sea { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: #22bdb6; border-top: 3px solid #fff; }
-.rt-me { position: absolute; right: 16px; bottom: 18px; max-width: 64px; max-height: 76px; filter: drop-shadow(1px 1px 0 var(--ink)) drop-shadow(2px 2px 0 var(--primary)); transform-origin: 50% 100%; animation: rt-hop .6s ease-out 1.1s 3 alternate both; }
+.rt-me { position: absolute; right: 16px; bottom: 14px; max-width: 92px; max-height: 134px; transform-origin: 50% 100%; animation: rt-hop .6s ease-out 1.1s 3 alternate both; }
 .rt-me.is-round { width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--ink); object-fit: cover; filter: none; box-shadow: 2px 2px 0 var(--primary); }
+/* 開工那張下面有大標題：吉祥物站高一點、小一點，不壓到字 */
+.rt-sky:not(.is-dusk) .rt-me:not(.is-round) { bottom: 58px; max-height: 102px; }
+.rt-sky.is-dusk .rt-me:not(.is-round) { right: 30px; }
 .rt-me.is-wave { animation: rt-wave .5s ease-in-out .4s 6 alternate both; }
 @keyframes rt-hop { from { transform: translateY(0); } to { transform: translateY(-14px); } }
 @keyframes rt-wave { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
@@ -2033,7 +2047,7 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .cine-title span { display: inline-block; opacity: 0; animation: cine-letter .6s cubic-bezier(.2, 1.2, .3, 1) calc(var(--i) * 70ms + .3s) both; }
 .cine-sub { padding: 5px 14px; color: #fff; font-size: 16px; font-weight: 700; background: rgba(26, 13, 51, .6); border-left: 4px solid #ffd978; animation: cine-fade .6s ease-out .9s both; }
 .cine-boss-art, .cine-clock-big { position: relative; width: 132px; height: 132px; animation: cine-pop .7s cubic-bezier(.2, 1.3, .3, 1) .1s both; }
-.cine-me { display: block; width: 132px; height: 132px; object-fit: contain; filter: drop-shadow(0 0 1px #2a1750) drop-shadow(4px 4px 0 #ff5c98); }
+.cine-me { display: block; width: 132px; height: 132px; object-fit: contain; filter: drop-shadow(0 4px 7px rgba(30, 12, 50, .5)); }
 .cine-me.is-round { border-radius: 50%; border: 4px solid #2a1750; background: #fff; object-fit: cover; }
 .cine-boss-shades { position: absolute; left: var(--eye-x, 50%); top: var(--eye-y, 38%); width: var(--eye-w, 72%); aspect-ratio: 64 / 22; translate: -50% -50%; background: var(--cine-shades) center / contain no-repeat; animation: cine-shades .55s cubic-bezier(.3, 1.4, .4, 1) .75s both; }
 .cine-boss-thumb { position: absolute; right: -26px; bottom: -6px; width: 58px; height: 58px; background: var(--cine-thumb) center / contain no-repeat; animation: cine-pop .5s cubic-bezier(.2, 1.5, .3, 1) 1.15s both; }
@@ -2269,7 +2283,7 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 /* 三、清空了的收工小海報（feel.js clear） */
 .day-clear { display: grid; grid-template-columns: minmax(130px, 34%) 1fr; margin: 6px 0 14px; border: 2.5px solid var(--ink); box-shadow: 5px 5px 0 var(--primary); background: #fff; overflow: hidden; }
 .clear-art { position: relative; min-height: 118px; overflow: hidden; border-right: 2.5px solid var(--ink); }
-.clear-me { position: absolute; left: 50%; bottom: 4px; height: 62%; max-width: 60%; object-fit: contain; transform: translateX(-50%) rotate(-5deg); filter: drop-shadow(2px 2px 0 rgba(43, 20, 87, .45)); }
+.clear-me { position: absolute; left: 50%; bottom: 4px; height: 62%; max-width: 60%; object-fit: contain; transform: translateX(-50%) rotate(-5deg); filter: drop-shadow(0 2px 4px rgba(43, 20, 87, .5)); }
 .clear-me.is-photo { height: 54%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 3px solid #fff; }
 .clear-body { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding: 14px 18px; min-width: 0; }
 .clear-title { font-family: var(--hud-font); font-style: italic; font-weight: 900; font-size: 22px; letter-spacing: .03em; color: var(--ink); padding-bottom: 8px; background: var(--sunset) left bottom / 88px 5px no-repeat; }
