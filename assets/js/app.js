@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261228-712';
+  const APP_VERSION = '20261228-713';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -901,8 +901,8 @@
    * 我的吉祥物（版本 579，使用者 2026/12/19 貼了車上掛的玩偶照片：「把這隻玩偶放到系統內，我看到他會開心」
    * →「我不要這個吉祥物，請給我照片那隻」）。
    * 那隻玩偶是別人有版權的角色，repo 又是公開的，所以不重畫、不把照片放進 repo；系統自己也不畫預設的吉祥物：
-   * 使用者在自己的裝置選照片 → 拖、放大 →（可以）用手指沿著玩偶畫一圈，裁成去背的貼紙（白邊，最長 144px），
-   * 沒圈就是圓形小貼紙（128px JPEG）。存在會同步的設定 mascot-photo（只在他的裝置與他自己的雲端硬碟同步檔），
+   * 使用者在自己的裝置選照片 → 拖、放大 →（可以）用手指沿著玩偶畫一圈，裁成去背的貼紙（白邊，最長 900px；版本 712 以前是 144px），
+   * 沒圈就是圓形小貼紙（384px JPEG；以前 128px）。存在會同步的設定 mascot-photo（只在他的裝置與他自己的雲端硬碟同步檔），
    * 像車上的吊飾一樣掛在頁首右下角晃；點它就能換。還沒放的時候是一張小吊牌「＋吉祥物」。
    */
   const mascotData = () => {
@@ -1057,6 +1057,7 @@
     let kept = 0; let x0 = W; let y0 = H; let x1 = 0; let y1 = 0;
     for (let i = 0; i < N; i++) { if (tag[i]) { p[i * 4 + 3] = 0; continue; } kept++; const x = i % W; const y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     if (kept < N * 0.08) return null;
+    if (opt.maskOnly) { const mask = new Uint8Array(N); for (let i = 0; i < N; i++) mask[i] = tag[i] ? 0 : 1; return { mask, W, H }; }
     g.putImageData(id, 0, 0);
     const pad = 4; const ow = x1 - x0 + 1 + pad * 2; const oh = y1 - y0 + 1 + pad * 2;
     const sil = document.createElement('canvas'); sil.width = W; sil.height = H; const sg = sil.getContext('2d');
@@ -1067,6 +1068,143 @@
     og.drawImage(cv, pad - x0, pad - y0);
     return { url: out.toDataURL('image/png'), ref, lum, sat, T, removed: N - kept, seeds: seeds.length, near: near.length };
   }
+  /*
+   * 大尺寸去背貼紙（版本 712；使用者 2026/12/28「我覺得吉祥物的畫質很差，請調整清晰一點的」「我在電腦上跟手機上都看不清楚」）：
+   * 以前選照片時就縮成最長 144px 存起來，約到拜訪的動畫在手機上要 400 個實際像素，怎麼放都糊；去背也是在 144px 上一點一點切，邊緣鋸齒、頭髮被啃。
+   * 現在最長存 900px（不放大：照片本身沒那麼大就存到照片原本的大小），去背分兩步：
+   *   1. 用縮到 300px 的那張找出哪裡是人／玩偶（cleanSticker 同一套規則，300px 看得到髮絲、144px 看不到）；
+   *   2. 回到大圖，只在交界那一圈算「這一點有幾成是人」：跟附近的人、附近的背景各是什麼顏色比，算出半透明，再把混進去的背景色拿掉。
+   * 只做縮放、去背、修邊，照片裡的人不動。背景清不出來（亮的、太雜的）就照圈的線裁。存的時候做一次，顯示時不再修（見 mascotShownUrl）。
+   */
+  const STICKER = 900; const STICKER_LO = 300; const STICKER_MAX = 380000;   // 最長邊、找輪廓用的大小、存成字串最長（mascotData 的上限是 400000）
+  const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+  /** 一次縮太多會有鋸齒：先對半縮到接近，再縮到要的大小。回傳畫布 */
+  function shrinkTo(src, w, h) {
+    let cur = src; let cw = src.naturalWidth || src.width; let ch = src.naturalHeight || src.height;
+    while (cw > w * 2 && ch > h * 2) { const c = newCanvas(cw / 2, ch / 2); c.getContext('2d').drawImage(cur, 0, 0, c.width, c.height); cur = c; cw = c.width; ch = c.height; }
+    const out = newCanvas(w, h); const g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, out.width, out.height);
+    return out;
+  }
+  /** 方框模糊（兩次）；數值陣列進、出 */
+  function boxBlur(src, W, H, R) {
+    let a = src;
+    for (let n = 0; n < 2; n++) {
+      const t = new Float32Array(W * H); const o = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) { let s = 0; const b = y * W; for (let x = -R; x < W; x++) { if (x + R < W) s += a[b + x + R]; if (x - R - 1 >= 0) s -= a[b + x - R - 1]; if (x >= 0) t[b + x] = s / (2 * R + 1); } }
+      for (let x = 0; x < W; x++) { let s = 0; for (let y = -R; y < H; y++) { if (y + R < H) s += t[(y + R) * W + x]; if (y - R - 1 >= 0) s -= t[(y - R - 1) * W + x]; if (y >= 0) o[y * W + x] = s / (2 * R + 1); } }
+      a = o;
+    }
+    return a;
+  }
+  /** art＝照片裁好的那一塊（四邊各留 edge 沒畫東西），pts＝圈的線（同一個座標）。回傳去背、描好白邊的畫布 */
+  function bigSticker(art, pts, edge) {
+    const W = art.width; const H = art.height; const N = W * H;
+    const outline = (g, k) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0] * k, p[1] * k) : g.moveTo(p[0] * k, p[1] * k))); g.closePath(); };
+    // 圈的範圍（邊緣有反鋸齒）
+    const lc = newCanvas(W, H); const lg = lc.getContext('2d'); outline(lg, 1); lg.fill();
+    const lasso = lg.getImageData(0, 0, W, H).data;
+    const ag = art.getContext('2d'); const id = ag.getImageData(0, 0, W, H); const p = id.data;
+    // 1. 小張找輪廓：做成以前那種「圈起來＋白邊」的樣子交給 cleanSticker
+    const lk = Math.min(1, STICKER_LO / Math.max(W, H));
+    const lo = newCanvas(W * lk, H * lk); const g = lo.getContext('2d'); const small = shrinkTo(art, lo.width, lo.height);
+    g.lineJoin = 'round'; outline(g, lk); g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = Math.max(4, edge * lk * 1.6); g.stroke(); g.fill();
+    g.save(); outline(g, lk); g.clip(); g.drawImage(small, 0, 0); g.restore();
+    let m = null; try { m = cleanSticker(lo, { maskOnly: true }); } catch (e) { console.warn('吉祥物去背', e); }
+    if (m) {
+      const mc = newCanvas(m.W, m.H); const mg = mc.getContext('2d'); const mi = mg.createImageData(m.W, m.H);
+      for (let i = 0; i < m.mask.length; i++) mi.data[i * 4 + 3] = m.mask[i] ? 255 : 0;
+      mg.putImageData(mi, 0, 0);
+      const up = newCanvas(W, H); const ug = up.getContext('2d'); ug.imageSmoothingQuality = 'high'; ug.drawImage(mc, 0, 0, W, H);
+      const ud = ug.getImageData(0, 0, W, H).data; const u = new Float32Array(N); for (let i = 0; i < N; i++) u[i] = ud[i * 4 + 3] / 255;
+      const step = 1 / lk;
+      // 2. 交界那一圈：跟附近確定是背景的顏色差多少（偏藍／偏紅的差別加重，深色頭髮跟深藍背景才分得開）。差得多＝是人、差不多＝背景，中間的半透明
+      const soft = boxBlur(u, W, H, Math.max(1, Math.round(step * 0.8)));
+      const R = Math.max(3, Math.round(step * 4));
+      const w = new Float32Array(N); const c = [0, 1, 2].map(() => new Float32Array(N));
+      for (let i = 0; i < N; i++) if (soft[i] < 0.02 && lasso[i * 4 + 3] > 250) { w[i] = 1; for (let k = 0; k < 3; k++) c[k][i] = p[i * 4 + k]; }
+      const bw = boxBlur(w, W, H, R); const bc = c.map((x) => boxBlur(x, W, H, R));
+      const w2 = new Float32Array(N); const c2 = [0, 1, 2].map(() => new Float32Array(N)); const R2 = Math.max(2, Math.round(step * 1.5));   // 附近確定是人的顏色
+      for (let i = 0; i < N; i++) if (soft[i] > 0.98) { w2[i] = 1; for (let k = 0; k < 3; k++) c2[k][i] = p[i * 4 + k]; }
+      const fw = boxBlur(w2, W, H, R2); const fc = c2.map((x) => boxBlur(x, W, H, R2));
+      const apart = (r, g, b) => { const h = (b - r) * 1.6; return Math.sqrt(r * r + g * g + b * b + h * h); };
+      // 手指這種細的地方，附近沒有「確定是人」的點：改拿旁邊跟背景差很多的亮色（皮膚、白毛邊）當人的顏色
+      const w3 = new Float32Array(N); const c3 = [0, 1, 2].map(() => new Float32Array(N));
+      for (let i = 0; i < N; i++) if (soft[i] > 0.3 && bw[i] > 0.002 && p[i * 4 + 1] > 110 && apart(p[i * 4] - bc[0][i] / bw[i], p[i * 4 + 1] - bc[1][i] / bw[i], p[i * 4 + 2] - bc[2][i] / bw[i]) > 200) { w3[i] = 1; for (let k = 0; k < 3; k++) c3[k][i] = p[i * 4 + k]; }
+      const sw = boxBlur(w3, W, H, R2 + 1); const sc = c3.map((x) => boxBlur(x, W, H, R2 + 1));
+      for (let i = 0; i < N; i++) if (fw[i] < 0.02 && sw[i] > 0.02) { fw[i] = sw[i]; for (let k = 0; k < 3; k++) fc[k][i] = sc[k][i]; }
+      // 小張的輪廓在手指縫、指尖會多包到一點背景：從外面往裡走，跟附近背景幾乎一樣的顏色也算背景（最多走幾格，不會走到身體裡）
+      const near4 = (i, f) => { const x = i % W; if (x > 0) f(i - 1); if (x < W - 1) f(i + 1); if (i >= W) f(i - W); if (i < N - W) f(i + W); };
+      // 旁邊是皮膚、白毛邊這種亮的：照片壓縮會在外面暈一圈偏紫的背景，放寬一點；旁邊是深色頭髮就抓緊，才不會啃到頭髮
+      const loose = (j) => { if (fw[j] < 0.002) return 17; const d = apart(fc[0][j] / fw[j] - bc[0][j] / bw[j], fc[1][j] / fw[j] - bc[1][j] / bw[j], fc[2][j] / fw[j] - bc[2][j] / bw[j]); return d > 120 && fc[1][j] / fw[j] > 90 ? Math.min(75, d * 0.34) : 17; };
+      const walk = new Int16Array(N).fill(-1); let wq = []; const deep = Math.round(step * 5);
+      for (let i = 0; i < N; i++) if (w[i]) { walk[i] = 0; wq.push(i); }
+      for (let n = 0; n < wq.length; n++) {
+        const i = wq[n]; if (walk[i] >= deep) continue;
+        near4(i, (j) => { if (walk[j] >= 0 || bw[j] < 0.002 || lasso[j * 4 + 3] < 250) return; if (apart(p[j * 4] - bc[0][j] / bw[j], p[j * 4 + 1] - bc[1][j] / bw[j], p[j * 4 + 2] - bc[2][j] / bw[j]) < loose(j)) { walk[j] = soft[j] < 0.02 ? 0 : walk[i] + 1; wq.push(j); } });
+      }
+      wq = []; for (let i = 0; i < N; i++) if (walk[i] > 0) { soft[i] = 0; near4(i, (j) => { if (walk[j] < 0) wq.push(j); }); }
+      for (let n = 0; n < 2; n++) { const nx = []; for (const i of wq) { if (soft[i] > 0.9) soft[i] = 0.75; near4(i, (j) => { if (walk[j] < 0) nx.push(j); }); } wq = nx; }   // 新的交界也要算半透明
+      const like = new Float32Array(N);   // 1＝不是背景、0＝背景、0.5＝看不出來
+      for (let i = 0; i < N; i++) {
+        like[i] = soft[i] > 0.98 ? 1 : soft[i] < 0.02 ? 0 : 0.5;
+        if (like[i] !== 0.5 || bw[i] < 0.002) continue;
+        const b0 = bc[0][i] / bw[i]; const b1 = bc[1][i] / bw[i]; const b2 = bc[2][i] / bw[i];
+        // 人跟背景差很多的地方（皮膚、白毛邊），差一點點的是混到的過渡色，不能算人，不然會留一圈黑線
+        const full = fw[i] > 0.002 ? apart(fc[0][i] / fw[i] - b0, fc[1][i] / fw[i] - b1, fc[2][i] / fw[i] - b2) * 0.72 : 60;
+        like[i] = Math.min(1, Math.max(0, (apart(p[i * 4] - b0, p[i * 4 + 1] - b1, p[i * 4 + 2] - b2) - 16) / (Math.min(190, Math.max(60, full)) - 16)));
+      }
+      for (let i = 0; i < N; i++) {
+        let a = soft[i] > 0.98 ? 1 : soft[i] < 0.02 ? 0 : -1;
+        if (a < 0) {
+          const x = i % W; let t = like[i] * 4; let n = 4;   // 跟上下左右平均一下，雜訊不會變成一點一點的洞
+          if (x > 0) { t += like[i - 1]; n++; } if (x < W - 1) { t += like[i + 1]; n++; } if (i >= W) { t += like[i - W]; n++; } if (i < N - W) { t += like[i + W]; n++; }
+          a = Math.min(1, Math.max(0, (soft[i] - 0.5) * 1.5 + 0.5 + (t / n - 0.5) * 1.3));
+          a = Math.min(1, Math.max(0, (a - 0.22) / 0.68));   // 很淡的殘點不要，不然白邊上一點一點的
+          if (a > 0.15 && a < 0.98 && bw[i] >= 0.002) for (let k = 0; k < 3; k++) p[i * 4 + k] = Math.min(255, Math.max(0, (p[i * 4 + k] - (1 - a) * bc[k][i] / bw[i]) / a));   // 拿掉混進去的背景色
+        }
+        p[i * 4 + 3] = Math.round(a * lasso[i * 4 + 3]);
+      }
+    } else for (let i = 0; i < N; i++) p[i * 4 + 3] = lasso[i * 4 + 3];
+    // 白邊上飄著的碎點、細線（沒連著身體的）拿掉
+    const seen = new Uint8Array(N); const parts = [];
+    for (let i = 0; i < N; i++) {
+      if (seen[i] || p[i * 4 + 3] < 90) continue;
+      const part = [i]; seen[i] = 1;
+      for (let n = 0; n < part.length; n++) { const j = part[n]; const x = j % W; for (const q of [x > 0 ? j - 1 : -1, x < W - 1 ? j + 1 : -1, j - W, j + W]) if (q >= 0 && q < N && !seen[q] && p[q * 4 + 3] >= 90) { seen[q] = 1; part.push(q); } }
+      parts.push(part);
+    }
+    const most = parts.reduce((x, part) => Math.max(x, part.length), 0);
+    for (const part of parts) if (part.length < most * 0.004) for (const i of part) p[i * 4 + 3] = 0;
+    ag.putImageData(id, 0, 0);
+    // 白邊：輪廓往外長一圈，再抹順（不跟著每根髮絲抖）
+    const al = new Float32Array(N); for (let i = 0; i < N; i++) al[i] = p[i * 4 + 3] > 110 ? 1 : 0;
+    const rim = edge * 0.62; const RR = Math.max(1, Math.round(rim / 2)); const fat = boxBlur(al, W, H, RR);
+    const wc = newCanvas(W, H); const wg = wc.getContext('2d'); const wi = wg.createImageData(W, H); const soft2 = Math.max(0.03, 0.5 / rim);
+    let x0 = W; let y0 = H; let x1 = 0; let y1 = 0;
+    for (let i = 0; i < N; i++) {
+      const v = Math.min(1, Math.max(0, (fat[i] - 0.05) / soft2 + 0.5)); const a = Math.max(v, al[i]);
+      wi.data[i * 4] = wi.data[i * 4 + 1] = wi.data[i * 4 + 2] = 255; wi.data[i * 4 + 3] = Math.round(a * 255);
+      if (a > 0.02) { const x = i % W; const y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < x0) return art;
+    wg.putImageData(wi, 0, 0); wg.drawImage(art, 0, 0);
+    const out = newCanvas(x1 - x0 + 3, y1 - y0 + 3); out.getContext('2d').drawImage(wc, 1 - x0, 1 - y0);
+    // 照片很小的也撐到 260：顯示時用「超過 240」認出這是修好邊的，不會再修一次把頭髮啃掉
+    const long = Math.max(out.width, out.height);
+    return long >= 260 ? out : shrinkTo(out, out.width * 260 / long, out.height * 260 / long);
+  }
+  /** 存成字串：會存 webp 的存 webp；Safari 只會存 PNG（檔案大），太長就縮小一點再存 */
+  function stickerData(cv) {
+    let c = cv;
+    for (let n = 0; n < 12; n++) {
+      let s = c.toDataURL('image/webp', 0.92);
+      if (!/^data:image\/webp/.test(s)) s = c.toDataURL('image/png');
+      if (s.length <= STICKER_MAX) return s;
+      const k = Math.min(0.92, Math.sqrt(STICKER_MAX / s.length)); c = shrinkTo(cv, c.width * k, c.height * k);
+    }
+    return c.toDataURL('image/png');
+  }
+  window.mascotCut = { bigSticker, stickerData, shrinkTo, size: STICKER };   // 測試用
   const mascotClean = { src: '', url: '' };
   /** 去背貼紙要顯示的那張：修過邊的（算不出來、不用修就用原圖） */
   async function mascotShownUrl(src) {
@@ -1076,13 +1214,38 @@
       const im = new Image();
       im.src = src;
       await im.decode();
-      const r = cleanSticker(im);
+      // 版本 712：大張的（最長超過 240px）存的時候就去好背、修好邊了，直接用
+      const r = Math.max(im.naturalWidth, im.naturalHeight) > 240 ? null : cleanSticker(im);
       url = r ? r.url : '';
     } catch (e) { console.warn('吉祥物修邊', e); url = ''; }
     mascotClean.src = src; mascotClean.url = url;
     return url || src;
   }
   window.mascotShownUrl = mascotShownUrl;   // 測試用
+  /** 頁首那張：照螢幕真正要畫的點數先縮好、輕輕銳利一下再放上去，不讓瀏覽器自己一次縮到底變得糊糊的。只動不透明的地方，白邊不會長雜點 */
+  const crisp = { src: '', w: 0, url: '' };
+  async function crispMascot(img, src) {
+    if (!img.isConnected || !img.offsetWidth) return;
+    const w = Math.round(img.offsetWidth * Math.min(3, window.devicePixelRatio || 1));
+    if (crisp.src !== src || crisp.w !== w) {
+      try {
+        const im = new Image(); im.src = src; await im.decode();
+        if (im.naturalWidth < w * 1.15) return;   // 沒有比較大張，縮不了
+        const cv = shrinkTo(im, w, w * im.naturalHeight / im.naturalWidth); const W = cv.width; const H = cv.height;
+        const g = cv.getContext('2d'); const id = g.getImageData(0, 0, W, H); const d = id.data; const o = new Uint8ClampedArray(d);
+        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+          const i = (y * W + x) * 4; const q = [i - 4, i + 4, i - W * 4, i + W * 4];
+          if (o[i + 3] < 255 || q.some((j) => o[j + 3] < 255)) continue;
+          for (let k = 0; k < 3; k++) d[i + k] = o[i + k] + 0.45 * (o[i + k] - (o[i + k] * 2 + o[q[0] + k] + o[q[1] + k] + o[q[2] + k] + o[q[3] + k]) / 6);
+        }
+        g.putImageData(id, 0, 0);
+        crisp.src = src; crisp.w = w; crisp.url = cv.toDataURL('image/png');
+      } catch (e) { console.warn('吉祥物縮圖', e); return; }
+    }
+    if (img.isConnected && img.src !== crisp.url) img.src = crisp.url;
+  }
+  let crispT = 0;
+  window.addEventListener('resize', () => { clearTimeout(crispT); crispT = setTimeout(() => { const m = $('#mascot.is-cut img'); const own = mascotData(); if (m && own) mascotShownUrl(own).then((u) => crispMascot(m, u)); }, 200); });
   function renderMascot() {
     const top = document.querySelector('.topbar');
     if (!top) return;
@@ -1106,7 +1269,7 @@
       m.append(el('i'), fig || el('span', { textContent: '＋吉祥物' }));
       m.dataset.mode = mode;
       m.dataset.own = own ? String(own.length) + own.slice(-24) : '';
-      if (img && mode === 'cut') mascotShownUrl(own).then((u) => { if (img.isConnected && u && img.src !== u) img.src = u; });
+      if (img && mode === 'cut') mascotShownUrl(own).then(async (u) => { if (!img.isConnected || !u) return; if (img.src !== u && img.src !== crisp.url) { img.src = u; await img.decode().catch(() => {}); } await crispMascot(img, u); });
     }
     ['empty', 'photo', 'cut'].forEach((k) => m.classList.toggle(`is-${k}`, k === mode));   // 不整個換掉 class：正在跳、轉圈的不要被重畫打斷
     m.title = own ? '我的吉祥物（點一下可以換）' : '放上你的吉祥物';
@@ -1177,9 +1340,32 @@
           umbW: Math.min(150, Math.max(85, pct(hw * 1.5, W))),
         };
       }
+      // 版本 712：吉祥物放大後看得出墨鏡掛在嘴巴上（兔耳朵、長頭髮、舉起來的手讓輪廓猜不準）。是人的照片就從膚色找臉：最上面那一塊夠大的膚色
+      const f = faceOf(img); if (f) Object.assign(out, f);
     } catch (e) { /* 讀不到像素就用預設位置 */ }
     wearCache.set(key, out);
     return out;
+  }
+  /** 去背照片裡的臉：回傳墨鏡的位置（%）；沒有膚色（玩偶、動物）回傳 null */
+  function faceOf(img) {
+    const W = 96; const H = Math.max(8, Math.round(W * img.naturalHeight / Math.max(1, img.naturalWidth)));
+    const px = shrinkTo(img, W, H).getContext('2d').getImageData(0, 0, W, H).data;
+    const skin = (i) => { const k = i * 4; const a = px[k]; const b = px[k + 1]; const c = px[k + 2]; return px[k + 3] > 200 && a > 150 && b > 95 && c > 70 && a > b + 8 && b >= c - 6 && a - c < 110 && a - c > 14; };
+    const seen = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) {   // 由上往下掃，第一塊夠大的就是臉
+      if (seen[i] || !skin(i)) continue;
+      const part = [i]; seen[i] = 1;
+      for (let n = 0; n < part.length; n++) { const j = part[n]; const x = j % W; for (const q of [x > 0 ? j - 1 : -1, x < W - 1 ? j + 1 : -1, j - W, j + W]) if (q >= 0 && q < W * H && !seen[q] && skin(q)) { seen[q] = 1; part.push(q); } }
+      if (part.length < W * H * 0.004) continue;
+      const top = (i / W) | 0; if (top > H * 0.45) return null;
+      // 臉寬：從髮際往下，最寬的那一排（還沒到脖子、肩膀：最多往下看一個臉寬）
+      let l = W; let r = 0; const lim = top + Math.max(6, Math.round(W * 0.2));
+      for (const j of part) { if (((j / W) | 0) <= lim) { const x = j % W; if (x < l) l = x; if (x > r) r = x; } }
+      const w = r - l + 1; if (w < 8 || w > W * 0.6) return null;
+      const pct = (v, of) => Math.round(v / of * 1000) / 10;
+      return { eyeY: pct(top + w * 0.42, H), eyeX: pct((l + r + 1) / 2, W), eyeW: pct(w * 1.12, W) };
+    }
+    return null;
   }
   function fitMascotWear(fig, img, mode) {
     const w = mascotWear(img, mode);
@@ -1532,7 +1718,7 @@
   window.renderPhotoFrame = renderPhotoFrame;   // 測試用
   function openMascot() {
     const host = $('#editorBody');
-    const VIEW = 260; const OUT = 128; const CUT = 144;
+    const VIEW = 260; const OUT = 384;
     let pic = null; let z = 1; let ox = 0; let oy = 0;
     let lasso = false; let path = []; let drawing = false;
     host.textContent = '';
@@ -1541,6 +1727,9 @@
     view.hidden = true;
     const ink = el('canvas', { width: VIEW * 2, height: VIEW * 2, className: 'mascot-ink' });
     frame.append(view, ink);
+    // 版本 712：頁首那張小，點開來先看到現在這張的大圖；選了新照片就收起來
+    const now = mascotData(); let big = null;
+    if (now) { big = el('img', { className: `mascot-now${/^data:image\/jpeg/.test(now) ? ' is-round' : ''}`, alt: '現在的吉祥物' }); mascotShownUrl(now).then((u) => { big.src = u; }); frame.hidden = true; }
     const zoom = el('input', { type: 'range', min: '1', max: '5', step: '0.01', value: '1', className: 'mascot-zoom' });
     zoom.disabled = true;
     const use = el('button', { className: 'btn btn-primary', type: 'button', textContent: '用這張' });
@@ -1589,7 +1778,7 @@
       if (!f) return;
       const url = URL.createObjectURL(f);
       const im = new Image();
-      im.onload = () => { pic = im; z = 1; ox = 0; oy = 0; zoom.value = '1'; use.disabled = false; cut.disabled = false; lasso = false; path = []; view.src = url; view.hidden = false; place(); mode(); };
+      im.onload = () => { pic = im; z = 1; ox = 0; oy = 0; zoom.value = '1'; use.disabled = false; cut.disabled = false; lasso = false; path = []; view.src = url; view.hidden = false; frame.hidden = false; if (big) big.remove(); [zoomRow, cutRow].forEach((x) => { x.hidden = false; }); place(); mode(); };
       im.onerror = () => { toast('這個檔案不是看得懂的圖片，換一張試試'); };
       im.src = url;
     };
@@ -1634,43 +1823,45 @@
       const { w, h } = size();
       const x0 = VIEW / 2 - w / 2 + ox; const y0 = VIEW / 2 - h / 2 + oy;
       if (lasso && closed()) {
-        // 去背貼紙：只留圈起來的那一塊，外面加一圈白邊
+        // 去背貼紙：只留圈起來的那一塊，外面加一圈白邊。用照片原本的像素算，最長 900px，不放大
         const xs = path.map((p) => p[0]); const ys = path.map((p) => p[1]);
         const bx = Math.min(...xs); const by = Math.min(...ys);
         const bw = Math.max(1, Math.max(...xs) - bx); const bh = Math.max(1, Math.max(...ys) - by);
-        const k = CUT / Math.max(bw, bh); const pad = 5;
-        const cv = el('canvas', { width: Math.round(bw * k) + pad * 2, height: Math.round(bh * k) + pad * 2 });
-        const g = cv.getContext('2d');
-        g.translate(pad - bx * k, pad - by * k);
-        g.lineJoin = 'round'; g.lineCap = 'round';
-        trace(g, k); g.closePath(); g.strokeStyle = '#fff'; g.lineWidth = pad * 2; g.stroke(); g.fillStyle = '#fff'; g.fill();
-        g.save(); trace(g, k); g.closePath(); g.clip();
-        g.drawImage(pic, x0 * k, y0 * k, w * k, h * k);
-        g.restore();
-        let out = cv.toDataURL('image/webp', 0.9);
-        if (!/^data:image\/webp/.test(out)) out = cv.toDataURL('image/png');   // 不會存 webp 的瀏覽器（Safari）給 PNG
-        done(out, '去背的吉祥物掛上去了，在頁首右邊');
+        const real = pic.naturalWidth / w;   // 畫面上 1px＝照片幾個像素
+        const k = Math.max(260, Math.min(STICKER, Math.max(bw, bh) * real)) / Math.max(bw, bh);
+        const edge = Math.max(5, Math.round(Math.max(bw, bh) * k * 0.034));
+        use.disabled = true; use.textContent = '去背中…';
+        setTimeout(() => {
+          try {
+            const crop = newCanvas(bw * real, bh * real);
+            crop.getContext('2d').drawImage(pic, (bx - x0) * real, (by - y0) * real, bw * real, bh * real, 0, 0, crop.width, crop.height);
+            const art = newCanvas(bw * k + edge * 2, bh * k + edge * 2);
+            art.getContext('2d').drawImage(shrinkTo(crop, bw * k, bh * k), edge, edge);
+            done(stickerData(bigSticker(art, path.map((p) => [(p[0] - bx) * k + edge, (p[1] - by) * k + edge]), edge)), '去背的吉祥物掛上去了，在頁首右邊');
+          } catch (e) { console.error('吉祥物去背', e); use.disabled = false; use.textContent = '用這張'; toast('這張處理不了，換一張試試'); }
+        }, 30);
         return;
       }
-      const k = OUT / VIEW;
-      const cv = el('canvas', { width: OUT, height: OUT });
-      const g = cv.getContext('2d');
-      g.fillStyle = '#fff'; g.fillRect(0, 0, OUT, OUT);
-      g.drawImage(pic, x0 * k, y0 * k, w * k, h * k);
-      done(cv.toDataURL('image/jpeg', 0.86), '吉祥物掛上去了，在頁首右邊');
+      const real = pic.naturalWidth / w; const side = VIEW * real;
+      const n = Math.round(Math.max(128, Math.min(OUT, side)));
+      const crop = newCanvas(side, side); const g = crop.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, crop.width, crop.height);
+      g.drawImage(pic, -x0 * real, -y0 * real, side, side, 0, 0, crop.width, crop.height);
+      done(shrinkTo(crop, n, n).toDataURL('image/jpeg', 0.9), '吉祥物掛上去了，在頁首右邊');
     };
     const off = el('button', { className: 'btn', type: 'button', textContent: '拿掉吉祥物' });
     off.hidden = !mascotData();
     off.onclick = () => done('', '吉祥物拿掉了');
     // 版本 688（使用者：「把加照片的功能放到吉祥物那」）：名單卡片上那些照片從這裡加、刪
+    const zoomRow = el('div', { className: 'card-actions mascot-row' }, [el('span', { className: 'muted', textContent: '放大' }), zoom]);
+    const cutRow = el('div', { className: 'card-actions mascot-row' }, [cut]);
+    if (big) { zoomRow.hidden = true; cutRow.hidden = true; tip.textContent = '現在掛的是這張。要換就再選一張照片。'; }
     const photos = el('button', { className: 'btn mascot-photos', type: 'button', textContent: PH.ids.length ? `名單卡片的照片（${PH.ids.length} 張）：加照片／管理` : '名單卡片的照片：＋加照片', onclick: () => openMyPhoto() });
     host.append(
       el('div', { className: 'card-actions mascot-photos-row' }, [photos]),
       el('h2', { textContent: '我的吉祥物' }),
       el('p', { className: 'muted', textContent: '選一張你喜歡的照片（例如車上的吊飾），它會像吊飾一樣掛在頁首右邊晃，存一通電話時會跳一下。照片只存在你的裝置和你自己的雲端硬碟同步檔，不會放到網站上。' }),
-      file, frame, tip,
-      el('div', { className: 'card-actions mascot-row' }, [el('span', { className: 'muted', textContent: '放大' }), zoom]),
-      el('div', { className: 'card-actions mascot-row' }, [cut]),
+      ...(big ? [big] : []), file, frame, tip, zoomRow, cutRow,
       el('div', { className: 'card-actions' }, [use, off]),
     );
     $('#editor').hidden = false;
@@ -10265,7 +10456,7 @@
         body.append(box);
       }
     }
-    // 版本 712（使用者 2026/12/28 圈 Google／地圖／104／1111 那排：「這個別收在公司資料裡面，做在外頭」）：直接放在電話下面，不用展開。沒電話的那排（後面多一格貼電話）本來就在外面，照舊
+    // 版本 713（使用者 2026/12/28 圈 Google／地圖／104／1111 那排：「這個別收在公司資料裡面，做在外頭」）：直接放在電話下面，不用展開。沒電話的那排（後面多一格貼電話）本來就在外面，照舊
     if (r.phones.length || r.blocked) body.append(phoneSearchRow(r, { detail: true }));
     /*
      * 版本 670（使用者 2026/12/26 貼了最下面收著的四列：「我想要這些排在詳細頁的上方位置」「這我常在看」）：
@@ -10466,7 +10657,7 @@
     /*
      * 詳細頁重排（版本 666；使用者 2026/12/25「我這樣詳細頁好像會有點多東西」「你看能不能調整一下」，看了對照圖選「照調整後這樣排」）：
      * 打電話時用的留在上面——電話、能不能做、被拒絕時、記錄這通電話；
-     * 查資料用的收進底下一行「公司資料」（點了才展開）：統編地址那張表、更多資料、還沒連結時的同老闆（Google／地圖／104／1111 那排版本 712 搬到電話下面）。往來情形也收成一行。功能都在。
+     * 查資料用的收進底下一行「公司資料」（點了才展開）：統編地址那張表、更多資料、還沒連結時的同老闆（Google／地圖／104／1111 那排版本 713 搬到電話下面）。往來情形也收成一行。功能都在。
      */
     const logSlot = el('div', { hidden: true });   // 記錄這通電話做好後放回這個位置
     body.append(logSlot);
