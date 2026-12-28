@@ -73,7 +73,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     await pg.evaluate(() => window.Epic.play({ ms: 60000 })); await pg.waitForTimeout(400);
     await pg.click('.ep-title'); await pg.waitForTimeout(900);
     chk(!(await pg.evaluate(() => document.querySelector('.ep-title'))) && !(await pg.evaluate(() => window.Epic.showing)), '點一下就跳過，整層拿掉');
-    await pg.evaluate(() => { window.Epic.play({ ms: 300 }); }); await pg.waitForTimeout(1300);
+    await pg.evaluate(() => { window.Epic.play({ ms: 300 }); }); await pg.waitForFunction(() => !document.querySelector('.ep-title'), null, { timeout: 8000 }).catch(() => {});   // 空拍短片已經開始播的話，要播完才收（約 4 秒，最多 6 秒）
     chk(!(await pg.evaluate(() => document.querySelector('.ep-title'))), '不點也會自己收掉');
     await pg.evaluate(() => { window.__forceEpic = 0; });
     const d = await hud(pg);
