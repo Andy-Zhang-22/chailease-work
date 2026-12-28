@@ -54,13 +54,20 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const REGISTRY_FIELDS = [
   ['taxId', '統一編號'], ['capital', '資本總額（仟元）'], ['capitalPaid', '實收資本額（仟元）'],
-  ['owner', '負責人'], ['address', '登記地址'], ['founded', '成立年'], ['regChanged', '最近異動日期'],
+  ['owner', '負責人'], ['address', '登記地址'], ['founded', '成立時間'], ['regChanged', '最近異動日期'],
 ];
 const FIELD_LABEL = Object.fromEntries(REGISTRY_FIELDS);
 const REG_KIND_ORDER = ['capitalUp', 'capitalDown', 'address', 'owner', 'other'];
 /** 登記現況不是營業中（跟 app.js 的 CLOSED_RE 同一條）：解散、撤銷、廢止、清算、停業、歇業、合併消滅 */
 const CLOSED_RE = /解散|撤銷|廢止|清算|停業|歇業|消滅|撤回/;
-const registryValue = (key, data) => { const v = String((data && data[key]) || '').trim(); if (key === 'founded') { const m = v.match(/^(\d{4})/); return m ? m[1] : ''; } return v; };
+/**
+ * 成立時間（版本 711，使用者 2026/12/28「填寫到完整日期」）：登記給的是 2025/08/13，以前只留年份，現在整個日期寫進名單。
+ * 登記只給年份就只有年份；「1911年0月0日」是登記上沒有日期，當成沒查到。
+ */
+const foundedDate = (v) => { const d = v.match(/^((?:19|20)\d{2})[/-](\d{2})[/-](\d{2})$/); if (d) return `${d[1]}/${d[2]}/${d[3]}`; const y = v.match(/^(\d{4})/); return y && y[1] !== '1911' ? y[1] : ''; };
+/** 年份一樣＝只是補上月日（或登記這次只回年份），不算公司變更登記 */
+const sameFoundedYear = (a, b) => String(a || '').slice(0, 4) === String(b || '').slice(0, 4);
+const registryValue = (key, data) => { const v = String((data && data[key]) || '').trim(); return key === 'founded' ? foundedDate(v) : v; };
 /** 舊資料的地址一格裡寫「104登記：… / 公司登記：…」：登記地址取「公司登記」那段（跟 normalize.js 的 splitAddress 同一條規則），不然會跟登記查到的永遠不一樣 */
 const registeredAddress = (raw) => {
   const text = String(raw || '').replace(/\s+/g, ' ').trim();
@@ -69,7 +76,7 @@ const registeredAddress = (raw) => {
   const only = text.match(/^(?:104登記|公司登記)[：:]\s*(.+)$/); if (only) return only[1].trim();
   return text;
 };
-const listValue = (key, r) => { const v = String((r && r[key]) || '').trim(); if (key === 'founded') { const m = v.match(/(\d{4})/); return m ? m[1] : v; } if (key === 'address') return registeredAddress(v); return v; };
+const listValue = (key, r) => { const v = String((r && r[key]) || '').trim(); if (key === 'address') return registeredAddress(v); return v; };
 
 /** 名單上這筆現在的樣子＝原始資料蓋上使用者（或上次登記更新）的編輯 */
 const viewOf = (rec, st) => (st && st.edits ? { ...rec, ...st.edits } : rec);
@@ -85,6 +92,7 @@ function diffFields(r, data) {
   if (staleRegistry(r, data)) return changes;
   REGISTRY_FIELDS.forEach(([key]) => {
     const now = listValue(key, r); const next = registryValue(key, data);
+    if (key === 'founded' && next.length === 4 && sameFoundedYear(now, next)) return;   // 登記這次只給年份，不要把名單上的完整日期改短
     if (next && next !== now) changes[key] = { from: now, to: next };
   });
   return changes;
@@ -98,6 +106,7 @@ function classify(changes, r) {
   Object.entries(changes).forEach(([key, ch]) => {
     if (!String(ch.from || '').trim()) return;
     if (key === 'regChanged') return;
+    if (key === 'founded' && sameFoundedYear(ch.from, ch.to)) return;   // 只補上月日
     if (key === 'capital' || key === 'capitalPaid') {
       const a = num(ch.from); const b = num(ch.to);
       if (key === 'capital' && paidNow && a === paidNow) return;
@@ -131,7 +140,7 @@ function applyResults(dump, results, opts) {
       const kinds = classify(res.changes, res.view);
       if (kinds.length) {
         const kept = {};
-        Object.entries(res.changes).forEach(([key, ch]) => { if (String(ch.from || '').trim()) kept[key] = ch; });
+        Object.entries(res.changes).forEach(([key, ch]) => { if (String(ch.from || '').trim() && !(key === 'founded' && sameFoundedYear(ch.from, ch.to))) kept[key] = ch; });
         // 日期寫登記上的最近異動日期，不是跑的那天（使用者：「變更日期不是 10/10，是依最近異動日期」）
         st.regChanges = mergeRegChanges([{ date: regDateISO(res.regChanged) || today, kinds, changes: kept }], regHistoryOf(prev));
         [st.regChange] = st.regChanges;
@@ -257,7 +266,11 @@ function buildReport({ mode, today, results, diffs, failed, missing, seconds, on
   if (closed.length) lines.push('', `※ ${closed.length} 筆登記現況不是營業中（網站名單上方會提醒，禁不禁止推廣你決定）：`, ...closed.slice(0, 60).map((r) => `  ・${r.company}：${r.status}`));
   if (diffs.length) {
     lines.push('', `▍有差異的 ${diffs.length} 筆`);
-    diffs.forEach((d) => {
+    // 只補成立時間月日的不逐家列（第一次會有好幾百家，把真的變更擠掉）
+    const dateOnly = (d) => Object.entries(d.changes).every(([k, ch]) => k === 'founded' && ch.from && sameFoundedYear(ch.from, ch.to));
+    const filled = diffs.filter(dateOnly).length;
+    if (filled) lines.push(`• ${filled} 筆只是把成立時間補到完整日期`);
+    diffs.filter((d) => !dateOnly(d)).forEach((d) => {
       const kinds = classify(d.changes, d.view);
       lines.push(`• ${d.company}${kinds.length ? `（${kinds.map((k) => KIND[k]).join('、')}）` : '（補齊空白欄位）'}：${Object.entries(d.changes).map(([k, ch]) => `${FIELD_LABEL[k]} ${ch.from || '（空）'} → ${ch.to}`).join('；')}`);
     });
