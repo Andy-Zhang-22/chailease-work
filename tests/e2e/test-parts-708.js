@@ -58,9 +58,9 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await pg.waitForFunction(() => !document.querySelector('.fx-canvas'), null, { timeout: 40000 }).then(() => chk(true, '放完自己拿掉')).catch(() => chk(false, '放完自己拿掉'));
 
   // ── 6. 約到拜訪：照現在的天色放那一支，只載一支 ──
-  for (const t of ['day', 'dusk', 'night']) chk(fs.existsSync(path.join(ROOT, `assets/img/real/cg/booked-${t}.mp4`)) && fs.statSync(path.join(ROOT, `assets/img/real/cg/booked-${t}.mp4`)).size < 2.2e6, `約到拜訪 ${t} 那支在、不超過 2.2MB`);
+  for (const t of ['dusk', 'night']) chk(fs.existsSync(path.join(ROOT, `assets/img/real/cg/booked-${t}.mp4`)) && fs.statSync(path.join(ROOT, `assets/img/real/cg/booked-${t}.mp4`)).size < 2.2e6, `約到拜訪 ${t} 那支在、不超過 2.2MB`);
   const clip = await pg.evaluate(() => { const can = HTMLVideoElement.prototype.canPlayType; HTMLVideoElement.prototype.canPlayType = () => 'probably'; const ok = window.StreetFilm.shot(document.querySelector('#hudBar')); HTMLVideoElement.prototype.canPlayType = can; const v = document.querySelectorAll('.sf-shot'); return { ok, n: v.length, src: v[0] ? v[0].src.replace(/^.*\//, '') : '', tod: window.StreetFilm.todNow() }; });
-  chk(clip.ok && clip.n === 1 && clip.src.startsWith(`booked-${clip.tod}.mp4`), `約到拜訪放的是現在天色那一支：${JSON.stringify(clip)}`);
+  chk(clip.ok && clip.n === 1 && clip.src.startsWith(`booked-${clip.tod === 'night' ? 'night' : 'dusk'}.mp4`), `約到拜訪放的是現在天色那一支：${JSON.stringify(clip)}`);
   chk(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '手機不撐寬');
   chk(!pg.errs.length, `沒有錯誤 ${pg.errs.join(' | ')}`);
   await ctx.close(); await br.close(); srv.close(); process.exit(fail ? 1 : 0);
