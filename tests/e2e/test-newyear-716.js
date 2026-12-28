@@ -1,5 +1,5 @@
 // 版本 716（使用者 2026/12/28「四季、天氣、節慶版風景」選「做」；跨年樣張看了說「可以」；「頁首的圖會變嗎？」）：
-//   12/31、1/1 整天，三格、最下面、頁首都換成煙火夜景；前後一天、別的天氣照舊。
+//   12/24～1/8 整天（版本 720：前後各一週），三格、最下面、頁首都換成煙火夜景；之前之後照舊。
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.resolve(__dirname, '../..'); const PORT = 9716;
@@ -25,8 +25,8 @@ const SCENES = ['road', 'sea', 'city', 'hills', 'isles', 'palms', 'drive'];
 
   { // 哪幾天、哪些圖
     const { ctx, pg } = await open({ width: 1910, height: 1006 }, false);
-    const d = await pg.evaluate(() => { const f = (s, w) => window.Season.on(new Date(`${s}T12:00:00`), w); return [f('2026-12-30'), f('2026-12-31'), f('2027-01-01', 'rain'), f('2027-01-02'), f('2027-12-31')].join(','); });
-    chk(d === ',newyear,newyear,,newyear', `只有 12/31、1/1 換成跨年，每年都會 ${d}`);
+    const d = await pg.evaluate(() => { const f = (s, w) => window.Season.on(new Date(`${s}T12:00:00`), w); return [f('2026-12-23'), f('2026-12-24'), f('2027-01-01', 'rain'), f('2027-01-08'), f('2027-01-09'), f('2027-01-09', 'rain'), f('2027-12-31')].join(','); });
+    chk(d === ',newyear,newyear,newyear,,rain,newyear', `12/24～1/8 換成跨年（前後各一週），每年都會 ${d}`);
     chk(await pg.evaluate(() => window.Season.pick() === '') && (await head(pg)).n === 0, '自動化瀏覽器預設不換');
     const day = await head(pg); chk(day.src === 'sky-day', `平常的頁首照舊 ${day.src}`);
     const miss = await pg.evaluate(async (S) => { const bad = []; for (const s of S) for (const f of ['m', 'd', 'w']) { const p = (window.Season.POS[s] || {})[f]; if (!p || p.length !== 3) bad.push(`${s}-${f} 位置`); const r = await fetch(`assets/img/real/cg/${s}-${f}-fw.webp`); if (!r.ok) bad.push(`${s}-${f}-fw`); } for (const x of ['sky-fw', 'fw-1', 'fw-2', 'fw-3', 'sky-night']) if (!(await fetch(`assets/img/real/cg/${x}.webp`)).ok) bad.push(x); return bad; }, SCENES);
