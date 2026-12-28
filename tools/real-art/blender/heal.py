@@ -40,6 +40,6 @@ def _row(R, o, a, yw):   # 世界座標 y＝yw、z＝0 那條線，在每一欄�
 
 
 P = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', '24', '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-crf', '22.5', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', DST], stdin=subprocess.PIPE)
-for i in range(len(A)):
+for i in range(6 if SC == 'palms' and F == 'd' else 0, len(A)):   # 電腦版海灘最前面四分之一秒，畫面最底下會露出一截沙灘，不要
     FN = i; o, R, TN = J[i]; P.stdin.write((A[i] if SC in SKIP else fix(A[i], o, R, TN)).tobytes())
 P.stdin.close(); P.wait(); print(os.path.basename(DST), os.path.getsize(DST))
