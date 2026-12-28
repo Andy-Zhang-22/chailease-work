@@ -161,7 +161,7 @@
     };
     window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !ok()) return; tx = (e.clientX / innerWidth - 0.5) * 2; ty = (e.clientY / innerHeight - 0.5) * 2; if (!raf) raf = requestAnimationFrame(step); }, { passive: true });
   }());
-  window.Epic = { play, counts, paintHero, get showing() { return !!shown; } };
+  window.Epic = { FLY, play, counts, paintHero, get showing() { return !!shown; } };
   const start = () => { watchTabs(); boot(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 }());

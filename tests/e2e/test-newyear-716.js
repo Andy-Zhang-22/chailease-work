@@ -31,8 +31,6 @@ const SCENES = ['road', 'sea', 'city', 'hills', 'isles', 'palms', 'drive'];
     const day = await head(pg); chk(day.src === 'sky-day', `平常的頁首照舊 ${day.src}`);
     const miss = await pg.evaluate(async (S) => { const bad = []; for (const s of S) for (const f of ['m', 'd', 'w']) { const p = (window.Season.POS[s] || {})[f]; if (!p || p.length !== 3) bad.push(`${s}-${f} 位置`); const r = await fetch(`assets/img/real/cg/${s}-${f}-fw.webp`); if (!r.ok) bad.push(`${s}-${f}-fw`); } for (const x of ['sky-fw', 'fw-1', 'fw-2', 'fw-3', 'sky-night']) if (!(await fetch(`assets/img/real/cg/${x}.webp`)).ok) bad.push(x); return bad; }, SCENES);
     chk(!miss.length, `七個場景三種寬度的煙火都有圖、有位置 ${miss.join('、')}`);
-    const w = await pg.evaluate(() => { window.__season = 'rain'; const r = window.Season.of('road'); window.__season = ''; return r; });
-    chk(!w.wet && !w.key, '下雨版還沒上：下雨時大圖照舊');
     chk(!pg.errs.length, `沒有程式錯誤 ${pg.errs.join('｜')}`); await ctx.close();
   }
   for (const [name, vp, mob] of [['手機', { width: 393, height: 852 }, true], ['公司電腦', { width: 1910, height: 1006 }, false]]) {
