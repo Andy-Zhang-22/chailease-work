@@ -4,7 +4,7 @@ const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=require('path').resolve(__dirname,'../..'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
 const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index.html':decodeURIComponent(rq.url.split('?')[0]));
  fs.readFile(f,(e,b)=>{if(e){rs.writeHead(404);return rs.end();}rs.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});rs.end(b);});}).listen(9058);
-const SEED=[{id:'R1',source:'A.csv',company:'貝邦有限公司',aliases:[],taxId:'11111111',grade:'B',founded:'2015',capital:'10,000',
+const SEED=[{id:'R1',source:'A.csv',company:'範例有限公司',aliases:[],taxId:'11111111',grade:'B',founded:'2015',capital:'10,000',
  phoneRaw:'02-1111-1111',phones:[{digits:'0211111111',ext:'',note:''}],owner:'王',keyman:'',industry:'',address:'新北市板橋區大觀路3段236號',city:'新北市',district:'板橋區',
  notesRaw:'19752183\n0023-42\n15',timeline:[{date:null,text:'19752183\n0023-42\n15'}],
  outcome:'contacted',   // 舊版匯入時存下來的
