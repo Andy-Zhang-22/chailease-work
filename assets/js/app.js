@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261228-709';
+  const APP_VERSION = '20261228-710';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -682,7 +682,7 @@
       if (!who.length) return null;
       const on = state.filters.opp.has(k);
       const b = el('button', { className: `btn btn-tiny opp-btn${on ? ' is-on' : ''}`, type: 'button', 'data-opp': k,
-        textContent: `${OPP_LABEL[k]} ${who.length} 家${k === 'watch' && who.some((v) => v.watchHits.length) ? `・${who.filter((v) => v.watchHits.length).length} 家有新事件` : ''}${on ? '（看全部）' : ''}`,
+        textContent: `${OPP_LABEL[k]} ${who.length} 家${k === 'watch' && who.some((v) => v.watch.from) ? `（關企 ${who.filter((v) => v.watch.from).length}）` : ''}${k === 'watch' && who.some((v) => v.watchHits.length) ? `・${who.filter((v) => v.watchHits.length).length} 家有新事件` : ''}${on ? '（看全部）' : ''}`,
         title: `${OPP_HINT[k]}\n` + who.slice(0, 12).map((v) => `${v.company}：${oppText(v, k)}`).join('\n') + (who.length > 12 ? `\n…還有 ${who.length - 12} 家` : '') });
       b.onclick = () => {
         state.filters.opp.clear();
@@ -2360,9 +2360,10 @@
       // 排在別天的回撥：「2026/10/05 10:30」塞不進那一欄、會壓到名字，改成兩行「10/5」「10:30」
       const time = el('b', { className: 'remind-time', textContent: kind === 'timed' ? remindTimeLabel(r.remindAt) : kind === 'watch' ? '新事件' : '今天' });
       if (kind === 'timed') time.dataset.at = String(r.remindAt);   // 版本 600：約的時間前 10 分鐘亮倒數時鐘、到了「就是現在」（effects.js clockTick）
+      const hits = watchRowHits(r, mates);
       const openBtn = el('button', { className: 'remind-open', type: 'button', title: mates.length ? `同一組關係企業：${mates.map((m) => m.r.company).join('、')}` : '' }, [
         el('span', { className: 'remind-name' }, [document.createTextNode(r.company), mates.length ? el('span', { className: 'remind-mates', textContent: `＋${mates.length} 家關係企業` }) : '']),
-        el('span', { className: `remind-meta${r.timeHint ? ' is-say' : ''}`, textContent: [r.timeHint ? `🗓 ${dShort(r.timeHint.from)} 你寫的「${r.timeHint.say}」` : '', r.watchHits && r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? `（還有 ${r.watchHits.length - 1} 件）` : ''}` : '', r.remindNote, r.keyman].filter(Boolean).join('　') }),
+        el('span', { className: `remind-meta${r.timeHint ? ' is-say' : ''}${hits.length ? ' is-hit' : ''}`, textContent: [r.timeHint ? `🗓 ${dShort(r.timeHint.from)} 你寫的「${r.timeHint.say}」` : '', hits.length ? `👁 ${hits[0]}${hits.length > 1 ? `（還有 ${hits.length - 1} 件）` : ''}` : '', r.remindNote, r.keyman].filter(Boolean).join('　') }),
       ]);
       openBtn.onclick = () => openDetail(r.id);
       const main = el('div', { className: 'remind-main' }, [openBtn]);
@@ -2382,7 +2383,7 @@
         try {
           await saveState(r.id, { ...patchFor(kind), ...watchSeenPatch(r) });   // 版本 572：盯時機的按完成＝這些事件看過了
           // 收在底下的關係企業一起完成，不然按掉一家下一家又跳出來
-          for (const m of mates) await saveState(m.r.id, patchFor(m.kind, m.r));
+          for (const m of mates) await saveState(m.r.id, { ...patchFor(m.kind, m.r), ...watchSeenPatch(m.r) });   // 版本 710：關係企業的新事件也算看過
         } catch (err) {
           console.error('完成提醒失敗', err);
           toast(`存不進去：${err && err.message ? err.message : err}。請重新整理再試一次。`);
@@ -4605,10 +4606,14 @@
        * 而且以前這裡沒有 try——寫入被瀏覽器擋下來時畫面完全沒反應，使用者會
        * 以為自己沒按到，實際上是白做一次。失敗就把視窗留著、講出原因。
        */
+      let watchJoined = 0;
       try {
         if (dropped.length) await setGroup(dropped, '');
         if (picked.size) await setGroup(ids, group);
         else if (r.group) await setGroup([r.id], '');
+        // 版本 710：連在一起的跟著進盯時機；解除的、組裡沒人帶頭的拿出來
+        await watchGroupClean([...ids, ...dropped]);
+        watchJoined = picked.size ? await watchGroupSync(ids) : 0;
         const states = await window.Store.allStates();
         const groupOf = (id) => (states.find((x) => x.recordId === id) || {}).group || '';
         const ok = picked.size
@@ -4621,7 +4626,7 @@
         return;
       }
       $('#editor').hidden = true;
-      toast(picked.size ? `已連結 ${picked.size + 1} 家公司` : '已解除連結');
+      toast(picked.size ? `已連結 ${picked.size + 1} 家公司${watchJoined ? `，${watchJoined} 家跟著放進盯時機` : ''}` : '已解除連結');
       render();
       openDetail(r.id);
       scheduleSync();
@@ -4631,6 +4636,7 @@
       await setGroup([r.id], '');
       // 其他成員的成員名單也要更新，否則備援機制會把這家補回去
       if (rest.length > 1) await setGroup(rest, r.group); else if (rest.length === 1) await setGroup(rest, '');
+      await watchGroupClean([r.id, ...rest]);   // 版本 710
       $('#editor').hidden = true;
       toast('已解除連結');
       render();
@@ -4915,14 +4921,81 @@
   async function setWatch(id, on, opts) {
     const v = allViews().find((x) => x.id === id);
     if (!v) return false;
-    if (!on) { await saveState(id, { watch: null }); scheduleSync(); return true; }
-    const w = { since: todayISO() };
+    if (!on) {
+      await saveState(id, { watch: null });
+      await watchGroupClean([id, ...groupPeerIds(id)]);   // 版本 710：帶頭的那家拿出來，跟著進來的一起拿出來
+      scheduleSync();
+      return true;
+    }
+    // 版本 710：同老闆已經有一家在盯，這家按下去＝跟著那一家（聯絡日照舊）
+    const head = v.watch || (opts && opts.own) ? null : watchHeadOf(v);
+    if (head) { await watchFollow(v, head); scheduleSync(); return true; }
+    const w = { since: (v.watch && v.watch.since) || todayISO() };
     if (watchLoaded) w.known = watchEventsOf(v).map((e) => e.key);
     // 版本 583：標「有機會」帶進來的（keepDate）是正在跟的客戶，下次聯絡日照舊排，盯時機只是多一條「有新事件就提前跳出來」
     const keepDate = (opts && opts.keepDate) || v.pinDate || (v.remindAt && v.remindAt > Date.now());
     await saveState(id, { watch: w, ...(keepDate ? {} : { nextDate: null }) });
+    await watchGroupSync([id]);
     scheduleSync();
     return true;
+  }
+  /*
+   * 同老闆連結的關係企業一起進盯時機（版本 710；使用者 2026/12/28「盯時機跟有機會的部分我發現關企沒有一起進來」）。
+   * 「有機會」本來就整組共用，盯時機卻是一家一家記，同一個老闆只盯到其中一家，另一家增資、得標、買廠房就漏掉。
+   *   - 帶頭的＝自己按盯時機（或標有機會）的那家；同組其他家跟著進來，watch 多記 from（帶頭那家的 id）。
+   *   - 只寫 watch：每家自己的下次聯絡日、固定日期、洽談狀態、有沒有機會都不動。
+   *   - 只認使用者自己連結的（group），不用負責人姓名猜——同名同姓的人很多。整組有禁止推廣的（offLimits）不放。
+   *   - 自己把某一家拿出來的（watch 是 null）不會再放回去；帶頭的拿出來、解除連結，跟著進來的就一起拿出來（清成沒有，不是 null）。
+   */
+  const watchFromText = (v) => { const h = v.watch && v.watch.from && state.records.find((x) => x.id === v.watch.from); return h ? `跟著同老闆的「${view(h).company}」` : ''; };
+  const watchOwn = (v) => !!(v && v.watch && !v.watch.from);
+  /** 同組裡帶頭在盯的那家（不含自己） */
+  const watchHeadOf = (v) => (v && v.group && !offLimits(v) ? allViews().find((x) => x.group === v.group && x.id !== v.id && watchOwn(x)) || null : null);
+  async function watchFollow(v, head) {
+    const w = { since: todayISO(), from: head.id };
+    if (watchLoaded) w.known = watchEventsOf(v).map((e) => e.key);
+    await saveState(v.id, { watch: w });
+  }
+  /** 把還沒進來的關係企業放進盯時機，回放了幾家。ids：只看這幾家所在的組，不給就全部 */
+  async function watchGroupSync(ids) {
+    const views = allViews();
+    const only = ids ? new Set(views.filter((v) => ids.includes(v.id) && v.group).map((v) => v.group)) : null;
+    const todo = views.filter((v) => {
+      if (!v.group || v.watch || offLimits(v) || (only && !only.has(v.group))) return false;
+      const st = state.userStates.get(v.id);
+      return !(st && st.watch === null);   // 自己拿出來的不放回去
+    }).map((v) => [v, watchHeadOf(v)]).filter(([, head]) => head);
+    let n = 0;
+    for (const [v, head] of todo) {
+      try { await watchFollow(v, head); n += 1; } catch (err) { console.error('關係企業放進盯時機', err); }
+    }
+    return n;
+  }
+  /** 跟著進來、但同組已經沒有帶頭的（帶頭的拿出來了、解除連結了）：一起拿出來 */
+  async function watchGroupClean(ids) {
+    for (const v of allViews().filter((x) => x.watch && x.watch.from && (ids.includes(x.id) || ids.includes(x.watch.from)) && !watchHeadOf(x))) await saveState(v.id, { watch: undefined });
+  }
+  /** 每次同步完看一次：別台新連結的、舊版標的也補得到 */
+  async function watchGroupAfterSync() {
+    const n = await watchGroupSync();
+    if (n) { render(); scheduleSync(); toast(`${n} 家關係企業跟著放進盯時機了：各自的下次聯絡日照舊`); }
+    return n;
+  }
+  window.watchGroupSync = watchGroupSync;   // 測試用
+  /** 同組其他家也有的新事件一起算看過（一通電話談的是整組） */
+  async function watchGroupSeen(id) {
+    const peers = new Set(groupPeerIds(id));
+    for (const v of allViews().filter((x) => peers.has(x.id) && x.watchHits && x.watchHits.length)) await saveState(v.id, watchSeenPatch(v));
+  }
+  /** 提醒列一組只列一家：整組的新事件合在一起，別家的寫是哪一家，同一件事只算一次 */
+  function watchRowHits(r, mates) {
+    const seen = new Set(); const out = [];
+    [r, ...mates.map((m) => m.r)].forEach((v) => (v.watchHits || []).forEach((e) => {
+      if (seen.has(e.key)) return;
+      seen.add(e.key);
+      out.push(`${v.id === r.id ? '' : `${v.company}：`}${watchHitText(e)}`);
+    }));
+    return out;
   }
   /**
    * 標了「有機會」的都放進盯時機（版本 583；使用者 2026/12/20「我有標有機會的客戶都幫我放入盯時機中」）。
@@ -4936,7 +5009,7 @@
     if (!views.some((v) => v.chance === 'yes' && !v.chanceFrom)) return 0;
     let n = 0;
     for (const v of views.filter((x) => x.chance === 'yes' && !x.chanceFrom && !x.watch && !offLimits(x))) {
-      try { await setWatch(v.id, true, { keepDate: true }); n += 1; } catch (err) { console.error('有機會放進盯時機', err); }
+      try { await setWatch(v.id, true, { keepDate: true, own: true }); n += 1; } catch (err) { console.error('有機會放進盯時機', err); }
     }
     registryPref('chance-watch-rev', '583');
     if (n) { render(); toast(`標「有機會」的 ${n} 家放進盯時機了：下次聯絡日照舊，有新事件會提前跳到今天要打`); }
@@ -7841,7 +7914,7 @@
       ...(r.refs || []).map((s) => el('span', { className: 'badge badge-suit badge-ref', textContent: `${/^得標/.test(s) ? '📊' : '🏗'} ${s}`, title: /^得標/.test(s) ? '政府標案：今年它自己得標的新合約（不算預約／開口契約、變更設計）是前兩年平均的 2 倍以上，要先墊材料和保證金。只是參考。' : '營造業的資本額門檻：甲等 22,500 仟、乙等 12,000 仟。近兩年增資跨過門檻，多半是在準備升等、接更大的案子。只是推測。' })),
       (r.opp || []).includes('renew') ? el('span', { className: 'badge badge-opp', textContent: '🔁 換約時機', title: `跟同業的動保 ${oppText(r, 'renew')}，30 天內沒聯絡過` }) : '',
       (r.opp || []).includes('fresh') ? el('span', { className: 'badge badge-opp', textContent: `📈 ${oppText(r, 'fresh')}`, title: r.oppFresh && r.oppFresh.pub ? '上次聯絡之後，公開名單上又有新動靜' : r.chance === 'no' ? '標了無機會之後，商工登記又有變更' : '很久沒聯絡，這段時間商工登記有變更' }) : '',
-      r.watch ? el('span', { className: `badge ${r.watchHits.length ? 'badge-opp' : 'badge-long'} badge-watch`, textContent: r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? ` 等 ${r.watchHits.length} 件` : ''}` : '👁 盯時機', title: r.watchHits.length ? `盯時機的新事件：\n${r.watchHits.slice(0, 8).map(watchHitText).join('\n')}` : `${dateLabel(r.watch.since)} 放進盯時機：平常不排，公開資料上有新事件才跳到今天要打` }) : '',
+      r.watch ? el('span', { className: `badge ${r.watchHits.length ? 'badge-opp' : 'badge-long'} badge-watch`, textContent: r.watchHits.length ? `👁 ${watchHitText(r.watchHits[0])}${r.watchHits.length > 1 ? ` 等 ${r.watchHits.length} 件` : ''}` : '👁 盯時機', title: r.watchHits.length ? `盯時機的新事件：\n${r.watchHits.slice(0, 8).map(watchHitText).join('\n')}` : `${dateLabel(r.watch.since)} ${watchFromText(r)}放進盯時機：平常不排，公開資料上有新事件才跳到今天要打` }) : '',
       r.referredBy ? el('span', { className: 'badge badge-opp badge-referred', textContent: `🤝 ${r.referredBy.company}介紹`, title: '轉介紹來的：有人背書，先打' }) : '',
       r.longTrack ? el('span', { className: 'badge badge-long', textContent: `⏳ ${LONG_REASONS[r.longTrack.reason][0]}`, title: `${r.longTrack.since ? `${dateLabel(r.longTrack.since)} ` : ''}記的沒成原因，長期追蹤中：照下次聯絡日排回來，有增資、遷址、得標等新動靜會提早提醒` }) : '',
       (r.opp || []).includes('referral') ? el('span', { className: 'badge badge-opp', textContent: '🤝 成交回訪', title: `${oppText(r, 'referral')}，滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游` }) : '',
@@ -10050,12 +10123,14 @@
      */
     // 盯時機（版本 572）：再按一次就不盯了
     const watchBtn = r.blocked ? '' : el('button', { className: `btn btn-tiny watch-btn${r.watch ? ' is-on' : ''}`, type: 'button', textContent: r.watch ? '👁 盯時機中' : '👁 盯時機',
-      title: r.watch ? '再按一次就不盯了' : '現在還不缺、之後可能缺：平常不排、不吵，公開資料上有新事件（得標、買或租廠房辦公室、增資、訴訟、新的動保…）才跳到今天要打' });
+      title: r.watch && r.watch.from ? '跟著同老闆的公司放進來的，再按一次只拿出這一家' : r.watch ? '再按一次就不盯了' : '現在還不缺、之後可能缺：平常不排、不吵，公開資料上有新事件（得標、買或租廠房辦公室、增資、訴訟、新的動保…）才跳到今天要打' });
     if (watchBtn) watchBtn.onclick = async () => {
       const on = !r.watch;
       try { await setWatch(r.id, on); } catch (err) { console.error('盯時機存不進去', err); toast(`存不進去：${err && err.message ? err.message : err}`); return; }
       render(); openDetail(r.id);
-      toast(on ? '放進盯時機了：平常不排，有新事件才跳到今天要打' : '不盯了');
+      const mates = allViews().filter((v) => r.group && v.group === r.group && v.id !== r.id && v.watch).length;
+      toast(on ? `放進盯時機了：平常不排，有新事件才跳到今天要打${mates ? `；同老闆的 ${mates} 家也在盯，各自的聯絡日照舊` : ''}`
+        : r.watch.from ? '只把這一家拿出來，同老闆的其他家照盯' : `不盯了${r.groupSize > 1 && !mates ? '，跟著進來的關係企業也一起拿出來' : ''}`);
     };
     const chanceBtn = (value) => {
       // 亮不亮看自己這家標了沒：跟著同老闆帶過來的值不算自己標的，按了才是
@@ -10070,8 +10145,8 @@
       b.onclick = async () => {
         await saveState(r.id, { chance: on ? '' : value, chanceAt: Date.now() });
         // 版本 583：標有機會＝順便放進盯時機（下次聯絡日照舊）；取消有機會不會拿出來
-        const alsoWatch = !on && value === 'yes' && !r.watch && !offLimits(r);
-        if (alsoWatch) { try { await setWatch(r.id, true, { keepDate: true }); } catch (err) { console.error('有機會放進盯時機', err); } }
+        const alsoWatch = !on && value === 'yes' && !watchOwn(r) && !offLimits(r);   // 版本 710：跟著關係企業進來的，自己標了就算自己的
+        if (alsoWatch) { try { await setWatch(r.id, true, { keepDate: true, own: true }); } catch (err) { console.error('有機會放進盯時機', err); } }
         scheduleSync();
         render();
         openDetail(r.id);
@@ -10109,7 +10184,7 @@
       ].filter(Boolean)),
       detailBrief(r, { whyShown: poster.why }),
       r.watch ? el('div', { className: 'muted watch-note' }, [
-        el('p', { textContent: `👁 ${dateLabel(r.watch.since)} 放進盯時機：${r.nextDate ? `下次聯絡日 ${dateLabel(r.nextDate)} 照舊，公開資料上有新事件會提前跳到「今天要打」。` : '平常不排、不提醒，公開資料上有新事件才跳到「今天要打」。'}${watchParentsOf(r).length ? `同董事長的上市櫃公司（用姓名對，可能同名）：${watchParentsOf(r).map((x) => `${x.name}（${x.market}）`).join('、')}，它們的重大訊息也一起看${watchParentsOf(r).some((x) => x.market === '興櫃') ? '；興櫃沒有公開的重大訊息，只看得到基本資料異動' : ''}。` : ''}` }),
+        el('p', { textContent: `👁 ${dateLabel(r.watch.since)} ${watchFromText(r)}放進盯時機：${r.nextDate ? `下次聯絡日 ${dateLabel(r.nextDate)} 照舊，公開資料上有新事件會提前跳到「今天要打」。` : '平常不排、不提醒，公開資料上有新事件才跳到「今天要打」。'}${watchParentsOf(r).length ? `同董事長的上市櫃公司（用姓名對，可能同名）：${watchParentsOf(r).map((x) => `${x.name}（${x.market}）`).join('、')}，它們的重大訊息也一起看${watchParentsOf(r).some((x) => x.market === '興櫃') ? '；興櫃沒有公開的重大訊息，只看得到基本資料異動' : ''}。` : ''}` }),
         ...r.watchHits.slice(0, 6).map((e) => el('p', { className: 'watch-hit', textContent: `🔔 新事件：${watchHitText(e)}` })),
       ]) : '',
       r.chanceFrom ? el('p', { className: 'muted', textContent: `${r.chance === 'yes' ? '有機會' : '無機會'} 是跟著同老闆的「${r.chanceFrom}」，整組一起算。在這裡按也可以，會以最後按的為準。` }) : '',
@@ -11218,6 +11293,7 @@
         render();
         return;
       }
+      try { await watchGroupSeen(r.id); } catch (e) { console.error('關係企業的新事件', e); }   // 版本 710
       save.disabled = false; save.textContent = wasLabel;
       const extra = members.length ? `（同老闆的 ${members.length} 家一起看得到）` : '';
       const autoNote = auto
@@ -14237,6 +14313,7 @@ export default {
       await reload();
       render();
       await chanceWatchRev583().catch((e) => console.error('有機會放進盯時機', e));   // 版本 583：一次性，同步完名單是最新的才跑
+      await watchGroupAfterSync().catch((e) => console.error('關係企業放進盯時機', e));   // 版本 710
       await visitFixRev585().catch((e) => console.error('拿掉不算拜訪的約到拜訪', e));   // 版本 585：一次性，同上
       await timeHintRev693().catch((e) => console.error('時間點排回撥日', e));   // 版本 693：一次性，同上
       // 同步途中本機又有變動（例如剛刪掉一家）：那些還沒上雲端，接著再推一次
