@@ -10,5 +10,5 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
-      - run: node probe_reg/k.mjs
+      - run: node probe_reg/b.mjs
         env: { OPENFUN_TOKEN: '${{ secrets.OPENFUN_TOKEN }}' }
