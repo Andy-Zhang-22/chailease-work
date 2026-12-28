@@ -43,7 +43,7 @@ const DEADLINE = Date.now() + MINUTES * 60000;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36';
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const fetchLikeBrowser = (url, init = {}) => fetch(url, { ...init, headers: { ...(init.headers || {}), 'User-Agent': UA }, signal: init.signal || AbortSignal.timeout(45000) });
-const ofFetch = openfunFetch(fetchLikeBrowser);   // 版本 713：先用歐噴的金鑰查，額度用完退回官方在前
+const ofFetch = openfunFetch(fetchLikeBrowser);   // 版本 714：先用歐噴的金鑰查，額度用完退回官方在前
 const { Registry } = loadModules(['registry'], { fetch: ofFetch });
 
 const SOURCES = [

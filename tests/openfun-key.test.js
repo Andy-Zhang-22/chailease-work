@@ -1,5 +1,5 @@
 'use strict';
-/* 版本 713：先用歐噴的金鑰查公司資料（tools/openfun-key.mjs），以及後台商工登記「先歐噴、再跟官方核對」的判斷。全部假資料，不連網。 */
+/* 版本 714：先用歐噴的金鑰查公司資料（tools/openfun-key.mjs），以及後台商工登記「先歐噴、再跟官方核對」的判斷。全部假資料，不連網。 */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');

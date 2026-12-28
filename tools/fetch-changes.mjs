@@ -38,7 +38,7 @@ const RECHECK_DAYS = 30;
 export const BD_SINCE = '2026-12-25';   // 版本 663 起才看營造牌：上次查的日期比這天早的，還沒看過
 const DEADLINE = Date.now() + MINUTES * 60000;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36';
-// 版本 713：帶金鑰、額度用完換匿名慢慢查，都在 openfun-key.mjs（以前額度一用完就整個收工）
+// 版本 714：帶金鑰、額度用完換匿名慢慢查，都在 openfun-key.mjs（以前額度一用完就整個收工）
 const ofFetch = openfunFetch((u, i) => fetch(u, i), { keyGap: GAP, anonGap: Math.max(GAP, 1300) });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

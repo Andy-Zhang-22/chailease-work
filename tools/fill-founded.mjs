@@ -70,7 +70,7 @@ const fetchLikeBrowser = (url, init = {}) => fetch(url, {
   headers: { ...(init.headers || {}), 'User-Agent': UA },
   signal: init.signal || AbortSignal.timeout(30000),
 });
-// 版本 713：先用歐噴的金鑰查（使用者 2026/12/28）。這種工作一次好幾千家，金鑰最多用 40 批（2,000 家），額度留給標案；後面換匿名查
+// 版本 714：先用歐噴的金鑰查（使用者 2026/12/28）。這種工作一次好幾千家，金鑰最多用 40 批（2,000 家），額度留給標案；後面換匿名查
 const ofFetch = openfunFetch(fetchLikeBrowser, { maxWithKey: 40 });
 const { Registry } = loadModules(['registry'], { fetch: ofFetch });
 
@@ -191,7 +191,7 @@ const planned = todo.length;
 if (DRY) console.log(`先查這幾家：${todo.slice(0, 5).map(([t]) => `${t}（${need.get(t).order || '－'}）`).join('、')}`);
 let done = 0; let hit = 0; let miss = 0; let fail = 0; let stopped = '';
 const started = Date.now();
-// 先用歐噴一次查 50 家（版本 713）：成立日（要補資本額的也要有資本額）查到就用，沒有的照舊一家一家問官方
+// 先用歐噴一次查 50 家（版本 714）：成立日（要補資本額的也要有資本額）查到就用，沒有的照舊一家一家問官方
 if (!DRY && todo.length) {
   const bulk = await openfunBulk(ofFetch, todo.map(([t]) => t), { until: DEADLINE });
   const rest = [];

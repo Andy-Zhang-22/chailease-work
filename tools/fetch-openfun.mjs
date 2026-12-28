@@ -27,7 +27,7 @@ const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 && args[
 const OUT = opt('out', 'leads');
 const DRY = args.includes('--dry');
 const FILE = path.join(OUT, 'openfun', 'index.json');
-const ofFetch = openfunFetch((u, i) => fetch(u, i));   // 版本 713：對統編的那一步以前沒帶金鑰
+const ofFetch = openfunFetch((u, i) => fetch(u, i));   // 版本 714：對統編的那一步以前沒帶金鑰
 const BASE = 'https://data.openfun.tw/api/v1/datasets/';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
