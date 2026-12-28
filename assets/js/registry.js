@@ -448,6 +448,28 @@
   }
 
   /*
+   * 歐噴（g0v 鏡像）那條路的重試（版本 717；使用者 2026/12/28 加一家公司跳「商工登記查不到，明天自動更新會再試」問「為甚麼會這樣」）：
+   * 不帶金鑰的訪客幾秒內查十幾次就回 429，而且 429 不帶 CORS 標頭，瀏覽器只看得到「連不上」。實測（Actions）停 3 秒就恢復。
+   * 所以被擋時等 3 秒換歐噴自己的網址（twcompany.openfun.app，同一份資料、同一組介面，使用者的公司電腦打得開）再問，再不行等 6 秒問最後一次。
+   * 重試也失敗的，一分鐘內不再等，直接換下一個來源（整批查的時候不會每家都卡 9 秒）。金鑰不能放在網頁，這裡一律不帶。
+   */
+  const OPENFUN_TWIN = (url) => url.replace('https://company.g0v.ronny.tw/', 'https://twcompany.openfun.app/');
+  const OPENFUN_WAITS = [3000, 6000];
+  let openfunDownAt = 0;
+  async function requestOpenfun(url) {
+    const tries = [url, OPENFUN_TWIN(url), url];
+    for (let i = 0; ; i++) {
+      try { const rows = await request(tries[i]); openfunDownAt = 0; return rows; } catch (err) {
+        const limited = err instanceof TypeError || /^HTTP 429/.test(err.message || '');
+        if (!limited) throw err;
+        if (i >= OPENFUN_WAITS.length) { openfunDownAt = Date.now(); throw err; }
+        if (Date.now() - openfunDownAt < 60000) throw err;
+        await new Promise((done) => setTimeout(done, OPENFUN_WAITS[i]));
+      }
+    }
+  }
+
+  /*
    * 拿一家一定存在的公司來探路：台灣積體電路製造（統編 22099131）。
    *
    * 這支 API 沒有 $filter 就回空白，所以「不帶條件要一筆」永遠是空的，
@@ -589,7 +611,7 @@
       for (let i = 0; i < urls.length; i++) {
         const tag = urls.length > 1 ? `${src.label}（寫法 ${i + 1}）` : src.label;
         try {
-          const rows = await request(urls[i]);
+          const rows = await (key === 'g0v' ? requestOpenfun(urls[i]) : request(urls[i]));
           if (!rows.length) {
             attempts.push({ source: key, label: tag, reason: '查無資料', body: rows.info, url: urls[i], upstream: upstreamOf(urls[i]) });
             continue;   // 同一個來源的其他寫法還有機會
