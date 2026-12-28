@@ -54,8 +54,9 @@ const STANDIN=`(()=>{ const S=3, W=110*S, H=150*S; const src=document.createElem
  await pg.waitForTimeout(700);
  const after=await pg.evaluate(()=>{ const v=localStorage.getItem('mascot-photo')||''; const i=document.querySelector('.isle-me img'); const hd=document.querySelector('#mascot img'); return { stored:v.slice(0,16), isle:i?i.src.slice(0,16):'', round:i?i.parentElement.classList.contains('is-round'):null, head:hd?hd.src.slice(0,16):'' }; });
  chk(/^data:image\/jpeg/.test(after.stored) && /^data:image\/jpeg/.test(after.isle) && after.round && /^data:image\/jpeg/.test(after.head), `放了照片：頁首、跳島當下都是新的那張：${JSON.stringify(after)}`);
+ // 版本 712：頁首放的是修過邊的那張照螢幕點數縮好的，所以比寬高比、確定不是沒修的那張
  // 再換成去背的那張（直接存設定再走同一個重畫）：跳島跟頁首用同一張修過邊的
- const cut=await pg.evaluate(async(raw)=>{ localStorage.setItem('mascot-photo',raw); window.renderMascot(); const url=await window.mascotShownUrl(raw); await new Promise(r=>setTimeout(r,200)); return { same:document.querySelector('#mascot img').src===url }; },png);
+ const cut=await pg.evaluate(async(raw)=>{ localStorage.setItem('mascot-photo',raw); window.renderMascot(); const url=await window.mascotShownUrl(raw); await new Promise(r=>setTimeout(r,200)); const i=document.querySelector('#mascot img'); const u=new Image(); u.src=url; await u.decode(); return { same:i.src!==raw && url!==raw && Math.abs(i.naturalWidth/i.naturalHeight-u.naturalWidth/u.naturalHeight)<0.03, w:i.naturalWidth, h:i.naturalHeight }; },png);
  chk(cut.same, `去背貼紙：頁首顯示修過邊的那張：${JSON.stringify(cut)}`);
 
  // ── 2. 冷、熱、下雨：吉祥物身上沒有配件 ──
