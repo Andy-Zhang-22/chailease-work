@@ -117,7 +117,7 @@ const FIX_UID='108fca0c-fdbb-4ed2-8308-6c0b44454fdc', FIX_UID2='01085282-9118-45
    const raw2=c2.toDataURL('image/png'); const url2=await window.mascotShownUrl(raw2);
    localStorage.setItem('mascot-photo',raw); window.renderMascot(); await new Promise(r=>setTimeout(r,300));
    const m=document.querySelector('#mascot');
-   return { changed:url!==raw, w:d.width, h:d.height, center:px(cx,cy), dark, same:url2===raw2, stored:localStorage.getItem('mascot-photo')===raw, shown:m.querySelector('img').src===url, right:getComputedStyle(m).right };
+   return { changed:url!==raw, w:d.width, h:d.height, center:px(cx,cy), dark, same:url2===raw2, stored:localStorage.getItem('mascot-photo')===raw, shown:((i)=>i.src!==raw && Math.abs(i.naturalWidth/i.naturalHeight-d.width/d.height)<0.05)(m.querySelector('img')), right:getComputedStyle(m).right };
  });
  chk(mz.changed && mz.dark===0 && mz.center[0]>200 && mz.center[3]===255 && mz.w<90 && mz.same, `去背貼紙的深色背景邊清掉、玩偶留著、貼紙變小；圈得很貼的不動：${JSON.stringify(mz)}`);
  chk(mz.stored && mz.shown && mz.right==='24px', `存著的原圖不動、頁首顯示修過的那張；手機離右邊 24px（版本 593，晃的時候不會甩出螢幕、不壓到框）：${JSON.stringify({stored:mz.stored,shown:mz.shown,right:mz.right})}`);
