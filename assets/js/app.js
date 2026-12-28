@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261228-712';
+  const APP_VERSION = '20261228-713';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -10456,6 +10456,8 @@
         body.append(box);
       }
     }
+    // 版本 713（使用者 2026/12/28 圈 Google／地圖／104／1111 那排：「這個別收在公司資料裡面，做在外頭」）：直接放在電話下面，不用展開。沒電話的那排（後面多一格貼電話）本來就在外面，照舊
+    if (r.phones.length || r.blocked) body.append(phoneSearchRow(r, { detail: true }));
     /*
      * 版本 670（使用者 2026/12/26 貼了最下面收著的四列：「我想要這些排在詳細頁的上方位置」「這我常在看」）：
      * 公司資料、附近可以順訪的、回撥提醒、往來情形這四列從最底下搬到電話下面，照舊各收成一行、點了才展開、開過會記著。只動位置。
@@ -10655,9 +10657,8 @@
     /*
      * 詳細頁重排（版本 666；使用者 2026/12/25「我這樣詳細頁好像會有點多東西」「你看能不能調整一下」，看了對照圖選「照調整後這樣排」）：
      * 打電話時用的留在上面——電話、能不能做、被拒絕時、記錄這通電話；
-     * 查資料用的收進底下一行「公司資料」（點了才展開）：統編地址那張表、更多資料、還沒連結時的同老闆、Google／地圖／104／1111。往來情形也收成一行。功能都在。
+     * 查資料用的收進底下一行「公司資料」（點了才展開）：統編地址那張表、更多資料、還沒連結時的同老闆（Google／地圖／104／1111 那排版本 713 搬到電話下面）。往來情形也收成一行。功能都在。
      */
-    const lateSearch = (!r.phones.length && !r.blocked) ? null : phoneSearchRow(r, { detail: true });   // 卡片上拿掉的 Google／地圖／104／1111
     const logSlot = el('div', { hidden: true });   // 記錄這通電話做好後放回這個位置
     body.append(logSlot);
 
@@ -10907,7 +10908,6 @@
       det.append(el('summary', {}, [el('h3', { textContent: '公司資料（統編、地址、同老闆、變更登記…）' })]), dl);
       if (more.childElementCount) det.append(more);
       if (lateGroup) det.append(lateGroup);
-      if (lateSearch) det.append(lateSearch);
       body.append(det);
     }
     {
