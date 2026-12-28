@@ -12,6 +12,7 @@ bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, -.9)); under = bpy.cont
 for o in bpy.data.objects:   # 海浪 60 公尺重複一次：往後、往兩側多接幾段，最後一格還是原本那一片
     d = o.modifiers.get('o') if o.type == 'MESH' else None
     if d and d.type == 'OCEAN': n = 13 - d.repeat_x; n += n % 2; d.repeat_x += n; d.repeat_y += 7; o.location.x -= 30 * n; o.location.y -= 420
+HAZE = [(n, n.inputs[0].default_value) for m in bpy.data.materials if m.name.startswith('hill') for n in m.node_tree.nodes if n.type == 'MIX_SHADER']   # 遠山的霧：從雲上面看薄一點，山才有明暗，降下來再回到平常那麼濃
 SUN2 = None
 if DAY:   # 白天太陽在海面上的反光，從高處看會被去雜訊抹成一塊一塊：高的時候換成不照出反光的那顆，快落地再換回來
     SUN1 = bpy.data.objects['sun']; SUN2 = SUN1.copy(); SUN2.data = SUN1.data.copy(); SUN2.visible_glossy = False; S.collection.objects.link(SUN2); SUNP = SUN1.data.energy
@@ -31,4 +32,5 @@ for f in range(int(E('FROM', '0')), N, int(E('STEP', '1'))):
     if os.path.exists(p): continue
     C.location, C.rotation_euler = cam(f / (N - 1)); S.cycles.seed = f; S.render.filepath = p; [setattr(o, 'hide_render', C.location.z > 22) for o in SIDE]; t = time.time()
     if SUN2: k = min(1, max(0, (C.location.z - 6) / 22)); SUN1.data.energy, SUN2.data.energy = SUNP * (1 - k), SUNP * k
+    for n, v in HAZE: n.inputs[0].default_value = v * (1 - .5 * min(1, max(0, (C.location.z - 25) / 180)))
     bpy.ops.render.render(write_still=True); print('RENDER', f, round(time.time() - t, 1), flush=True)

@@ -150,13 +150,13 @@ def sc_drive():   # 海岸公路：順著路往前看，路一路彎向海與城
         vs = [(cv(y) + s, y, z) for y in ys for z in (-.1, .15)]; mesh('curb', vs, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(N)], pv)
     gm = mat('grass', (.10, .19, .045) if DAY else (.06, .085, .03), .95); t = NT(gm.node_tree); gm.node_tree.links.new(t.bump(t.noise(t.pos(), 9, 8, .75), 1, .12), gm.node_tree.nodes['Principled BSDF'].inputs['Normal'])
     # 左邊是沙灘與海，右邊是草坡與山
-    land(lambda x, y: -.05 + (x + 5.5 - cv(y)) * .085 if x < cv(y) - 5.4 else -.4, -42, 6, -9, 150, 160, 160, sandmat())
-    slope = lambda x, y: (.12 + max(0, x - cv(y) - 6.2) ** 1.25 * .10 + .5 * noise.noise(Vector((x * .13, y * .13, 4))) * min(1, max(0, x - cv(y) - 6) / 4)) if x > cv(y) + 5.5 else -.4
+    land(lambda x, y: -.05 + (x + 5.5 - cv(y)) * .085 if x < cv(y) - 5.4 else -.4, -42, 6 + (22 if FLY else 0), -9, 226 if FLY else 150, 160, 160 + (80 if FLY else 0), sandmat())
+    slope = lambda x, y: (.12 + max(0, x - cv(y) - 6.2) ** 1.25 * .10 + .5 * noise.noise(Vector((x * .13, y * .13, 4))) * min(1, max(0, x - cv(y) - 6) / 4)) if x > cv(y) + 5.5 else -3 if FLY and y > 130 else -.4
     g = t.noise(t.pos(), .7, 8, .7); gm.node_tree.links.new(t.MX(t.rng(g, .35, .65), (.05, .10, .025) if DAY else (.03, .045, .018), (.17, .24, .07) if DAY else (.075, .095, .035)), gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
     land(slope, 2, 190, -9, 260, 260, 200, gm); R = random.Random(5); pts = []
     for i in range(900): y = -4 + 150 * R.random() ** 1.5; x = cv(y) + 8.6 + 60 * R.random() ** 1.6; pts.append((x, y, slope(x, y), R.uniform(.35, 1.1) * (1 + (x - cv(y) - 8) * .035)))
     if FLY:
-        wave = lambda x, y: noise.noise(Vector((y * .06, 3, x * .02))) * 1.0 * min(1, max(0, (cv(y) - 8 - x) / 5))
+        wave = lambda x, y: noise.noise(Vector((y * .06, 3, x * .02))) * min(1, max(0, (cv(y) - 8 - x) / 5)) * min(1, (-9 - y) / 30)
         land(lambda x, y: max(-3, -.05 + (x + 5.5 - cv(y)) * .085 + wave(x, y)) if x < cv(y) - 5.4 else -.4, -42, 6, -300, -9, 80, 240, sandmat()); land(slope, 2, 190, -300, -9, 180, 200, gm)
         for i in range(1100): y = -4 - 200 * R.random(); x = cv(y) + 8.6 + 90 * R.random() ** 1.4; pts.append((x, y, slope(x, y), R.uniform(.45, 1.1) * (1 + (x - cv(y) - 8) * .03)))
     bushes(pts)

@@ -43,6 +43,8 @@ def march(G, W, H, o, R, tn, sd, Z0, Z1, C, sun, amb, haze):
                     for k in range(5): u = 7. * 1.7 ** k; s += dens(G, x + sd[0] * u, y + sd[1] * u, z + sd[2] * u, Z0, Z1, C, 1) * u * .9
                     e = q * .34 * st; l = .10 + (math.exp(-s * .20) * .72 + math.exp(-s * .03) * .36) * ph * (1 - .35 * math.exp(-q * 22)); v = .82 + .18 * (z - Z0) / (Z1 - Z0); w = T * (1 - math.exp(-e)); hz = 1 - math.exp(-t / 1500); L0 += w * ((sun[0] * l * 1.05 + amb[0] * v * .98) * (1 - hz) + haze[0] * hz); L1 += w * ((sun[1] * l * 1.05 + amb[1] * v * .98) * (1 - hz) + haze[1] * hz); L2 += w * ((sun[2] * l * 1.05 + amb[2] * v * .98) * (1 - hz) + haze[2] * hz); T *= math.exp(-e)
                 t += st if q > .002 else st * 1.6
+            if o[2] < Z0 + 50:   # 快穿出雲底：雲從下面往上散開，不然遠山、遠方的樓會被雲底切成一直線
+                g = min(1., (Z0 + 50 - o[2]) / 42); g = g * g * (3 - 2 * g); v = min(1., max(0., (d[2] + .10) / .42)); g = 1 - g * (1 - v * v * (3 - 2 * v)); L0 *= g; L1 *= g; L2 *= g; T = 1 - (1 - T) * g
             out[j, i, 0] = L0; out[j, i, 1] = L1; out[j, i, 2] = L2; out[j, i, 3] = 1 - T
     return out
 
