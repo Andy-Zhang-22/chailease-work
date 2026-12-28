@@ -357,11 +357,11 @@ h1, h2, h3, .card-name, .remind-name, .tab, #drawerBody h2 { font-family: var(--
 .trip-f.is-now { flex: 0 0 clamp(200px, 21vw, 330px); box-shadow: 0 0 0 2px #fff, 0 0 0 4px #e86aa0, 0 6px 14px -4px rgba(40, 20, 60, .6); }
 .trip-f.is-now.is-end, .trip-f.is-now.is-extra { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #e8c36a, 0 0 16px 2px rgba(255, 214, 120, .85); }
 .trip-f.is-start { background: linear-gradient(135deg, rgba(255, 255, 255, .85), rgba(240, 226, 244, .8)); }
-.trip-plate { position: absolute; left: 8px; bottom: 7px; max-width: calc(100% - 70px); padding: 4px 9px 5px; border-radius: 6px; background: rgba(40, 26, 64, .62); color: #fff; }
+.trip-plate { position: absolute; left: 8px; bottom: 7px; max-width: calc(100% - 82px); padding: 4px 9px 5px; border-radius: 6px; background: rgba(40, 26, 64, .62); color: #fff; }
 .trip-plate b { display: block; font: 700 12.5px/1.25 "Noto Serif TC", serif; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .trip-plate small { display: block; font: 500 10.5px/1.25 system-ui, sans-serif; opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.trip-f .isle-me { left: auto; right: 12px; bottom: 6px; width: 40px; height: 50px; z-index: 2; }
-.trip-f .isle-me img { max-width: 40px; max-height: 50px; filter: drop-shadow(0 2px 3px rgba(40, 20, 60, .5)); }
+.trip-f .isle-me { left: auto; right: 12px; bottom: 6px; width: 56px; height: 92px; z-index: 2; }
+.trip-f .isle-me img { max-width: 56px; max-height: 92px; filter: drop-shadow(0 2px 3px rgba(40, 20, 60, .5)); }
 .trip-f .isle-me.is-round img { width: 38px; height: 38px; border: 2px solid #fff; }
 .trip-fw { position: absolute; inset: 0; pointer-events: none; }
 .trip-fw i { position: absolute; inset: 0; background: url("../img/real/trip-fw.webp") center / cover no-repeat; animation: trip-fw 2.6s ease-in-out infinite alternate; }
