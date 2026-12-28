@@ -75,7 +75,7 @@ export function packetOf(dump, id, prev) {
   const logs = (dump.logs || []).filter((l) => l && l.recordId === id && !l.ghost)
     .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (a.createdAt || 0) - (b.createdAt || 0))
     .slice(-30)
-    .map((l) => ({ ...pick(l, ['date', 'outcome', 'who', 'result', 'meeting', 'meetingDate', 'errand']), ...(isNote(l) ? { note: true } : {}), ...(l.text ? { text: maskPhones(l.text).slice(0, 600) } : {}) }));
+    .map((l) => ({ ...pick(l, ['date', 'outcome', 'who', 'result', 'meeting', 'meetingDate', 'errand']), ...(isNote(l) ? { note: true } : {}), ...(l.meeting && l.noShow ? { noShow: true } : {}), ...(l.text ? { text: maskPhones(l.text).slice(0, 600) } : {}) }));
   const notes = (Array.isArray(e.timeline) ? e.timeline : []).filter((t) => t && t.text).slice(-10).map((t) => ({ ...pick(t, ['date']), text: maskPhones(t.text).slice(0, 400) }));
   const owner = String(e.owner || '').trim();
   return {

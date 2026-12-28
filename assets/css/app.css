@@ -1140,6 +1140,11 @@ input.revenue-wan.is-auto { border-style: dashed; }
 .cal-kinds { gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; }
 .cal-kinds .btn.is-on { background: var(--primary); color: #fff; border-color: var(--primary); }
 .vg-errand { color: var(--muted); }
+/* 放鳥：到了沒見到，不算拜訪；字用灰的、不畫刪除線，跟去過的分得出來 */
+.cal-ev.is-stood { text-decoration: none; }
+.cal-row.is-stood .link-btn { color: var(--muted); font-weight: 600; }
+.stood-next-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+.stood-next { font: inherit; font-size: 14px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--ink); width: auto; }
 .cal-cnt { display: none; }
 .cal-agenda { margin-top: 18px; }
 .cal-agenda h3 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
@@ -1926,6 +1931,9 @@ html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cub
 .jr-card { --c: #b3206f; position: relative; flex: 0 0 150px; scroll-snap-align: start; display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; font: inherit; color: inherit; background: #fff; border: 1px solid rgba(80, 50, 90, .12); border-radius: 14px; box-shadow: 0 6px 16px rgba(80, 50, 90, .16), 0 1px 2px rgba(80, 50, 90, .18); cursor: pointer; transition: transform .15s; }
 .jr-card.is-errand { --c: #4a6078; }
 .jr-card.is-card { --c: #9a6a14; }
+.jr-card.is-stood { --c: #2f5fa8; }
+.jr-card.is-stood .jr-stamp { border-color: #6b7488; color: #6b7488; }
+.jr-card.is-stood .jr-stamp b { font-size: 14px; }
 .jr-card:hover { transform: translateY(-2px); }
 .jr-photo { position: relative; display: block; height: 92px; background: #e9dfe8 center / cover no-repeat; }
 .jr-kind { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, .92); color: var(--c); font-size: 12px; font-weight: 800; box-shadow: 0 1px 3px rgba(40, 20, 50, .25); }
