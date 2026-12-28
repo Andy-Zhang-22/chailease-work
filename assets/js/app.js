@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261228-722';
+  const APP_VERSION = '20261228-725';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3051,6 +3051,8 @@
     out.remindNote = (mine && mine.remindNote) || '';
     // 成交日（版本 475）：詳細頁「往來情形」自己填；3 個月後提醒回訪、請客戶介紹（oppOf 的 referral）
     out.dealWon = (mine && mine.dealWon) || '';
+    // 之前成交過的日期（版本 725）：同一家又成交一筆時，上一筆的日期收在這裡，覆盤照樣算得到
+    out.dealPast = (mine && Array.isArray(mine.dealPast)) ? mine.dealPast : [];
     // 從找名單合併頁加入時勾著的籤（版本 533）：{ date, chips }
     out.addChips = (mine && mine.addChips && Array.isArray(mine.addChips.chips)) ? mine.addChips : null;
     // 從找名單加入時，這家是因為哪一類被挑進來的（版本 547）：{ date, layer, layers, line }
@@ -7217,6 +7219,87 @@
     };
     return inp;
   }
+  /*
+   * 成交日（版本 725；使用者 2026/12/28 問「系統能判斷我有無成交嗎」→「好」）：往來情形那一格、記錄欄的「🎉 成交」、存完紀錄的「這家成交了嗎？」都走這裡。
+   * 存法照舊是 dealWon 一個日期。同一家又成交一筆（again）時，上一筆收進 dealPast，不會蓋掉；按「復原」就退回上一筆。
+   * 存成功發 'deal-won'（detail：id、company、date、prev、amountText 紀錄寫的金額原字、amountK 仟元、fix＝只是改日期），清掉發 'deal-undone'：成交大場面接這個。
+   * 後台整批寫入（markDeals）與同步進來的不走這裡，不會發。
+   */
+  const DEAL_SAME_DAYS = 60;   // 記了成交日之後這幾天內的紀錄又寫到撥款，當成同一筆，不再問
+  const dealDates = (v) => [v.dealWon, ...(v.dealPast || [])].filter(Boolean);
+  const dealTell = (name, detail) => { try { window.dispatchEvent(new CustomEvent(name, { detail })); } catch (e) { console.error(name, e); } };
+  /** 畫面上開著的這一家：成交日那一格與「🎉 成交」按鈕跟著換 */
+  function paintDeal(id) {
+    const v = viewById(id); if (!v) return;
+    document.querySelectorAll('.deal-won, .deal-btn, .deal-past').forEach((n) => {
+      if (n.dataset.id !== id) return;
+      if (n.classList.contains('deal-won')) n.value = v.dealWon || '';
+      else if (n.classList.contains('deal-past')) n.textContent = v.dealPast.length ? `之前成交：${v.dealPast.map(dShort).join('、')}` : '';
+      else { const on = v.dealWon === todayISO(); n.classList.toggle('is-on', on); n.textContent = on ? '🎉 今天成交' : '🎉 成交'; }
+    });
+  }
+  async function setDeal(id, date, { again = false, amountText = '', amountK = 0 } = {}) {
+    const v = viewById(id);
+    if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > todayISO()) return false;
+    const prev = v.dealWon || '';
+    if (date === prev) return true;
+    try { await saveState(id, { dealWon: date, ...(again && prev ? { dealPast: [prev, ...v.dealPast] } : {}) }); } catch (err) { console.error('成交日存不進去', err); toast(`成交日存不進去：${err && err.message ? err.message : err}`); return false; }
+    render(); paintDeal(id); scheduleSync();
+    dealTell('deal-won', { id, company: v.company, date, prev, amountText, amountK, fix: !!prev && !again });
+    return true;
+  }
+  /** 清掉這一筆；之前成交過的退回上一筆 */
+  async function undoDeal(id) {
+    const v = viewById(id); if (!v || !v.dealWon) return false;
+    const [back = '', ...rest] = v.dealPast;
+    try { await saveState(id, { dealWon: back, ...(v.dealPast.length ? { dealPast: rest } : {}) }); } catch (err) { console.error('成交日清不掉', err); toast(`成交日沒改成：${err && err.message ? err.message : err}`); return false; }
+    render(); paintDeal(id); scheduleSync();
+    dealTell('deal-undone', { id, date: v.dealWon });
+    return true;
+  }
+  /** 「🎉 成交」：填今天；以前成交過的先問是不是又一筆 */
+  async function pressDeal(id) {
+    const v = viewById(id); if (!v) return;
+    const today = todayISO();
+    if (v.dealWon !== today) {
+      if (v.dealWon && !(await askConfirm(`這家 ${dateLabel(v.dealWon)} 已經記過成交。\n\n今天又成交一筆嗎？（上一筆的日期會留著）`, { okText: '又成交一筆', cancelText: '取消' }))) return;
+      if (!(await setDeal(id, today, { again: true }))) return;
+    }
+    showReadCard(id, { date: today, dealDone: true });
+  }
+  /** 卡片上那一列：還沒記＝問「這家成交了嗎？」；記好了＝日期、改日期、復原。say 是他紀錄的原話 */
+  function dealRow(id, deal) {
+    const row = el('div', { className: 'read-row read-deal' });
+    const btn = (cls, textContent, onclick) => el('button', { className: `btn btn-tiny ${cls}`, type: 'button', textContent, onclick });
+    const done = () => {
+      const v = viewById(id); if (!v) return;
+      const inp = el('input', { type: 'date', className: 'read-date', value: v.dealWon, max: todayISO() });
+      inp.onchange = async () => { if (inp.value && await setDeal(id, inp.value)) done(); else inp.value = (viewById(id) || v).dealWon; };
+      const no = btn('read-no', '復原', async () => {
+        no.disabled = true;
+        if (!(await undoDeal(id))) { no.disabled = false; return; }
+        const b = viewById(id);
+        row.replaceChildren(el('span', { className: 'read-what', textContent: b && b.dealWon ? `已復原，成交日改回 ${dateLabel(b.dealWon)}` : '已復原，沒有記成交' }));
+      });
+      row.replaceChildren(el('span', { className: 'read-what' }, [el('b', { textContent: '🎉 成交日記好了 ' }), document.createTextNode(dateLabel(v.dealWon))]),
+        el('label', { className: 'read-date-wrap' }, [document.createTextNode('改日期'), inp]), no);
+    };
+    if (!deal) { done(); return row; }
+    const v = viewById(id);
+    const yes = btn('btn-primary read-deal-yes', v.dealWon ? '又成交了' : '成交了', async () => {
+      yes.disabled = true;
+      if (await setDeal(id, todayISO(), { again: true, amountText: deal.amount, amountK: deal.amountK })) done(); else yes.disabled = false;
+    });
+    const no = btn('read-no', '不是', () => { row.remove(); if (!$('#readCard .read-row')) hideReadCard(); });
+    row.append(el('span', { className: 'read-what' }, [el('b', { textContent: v.dealWon ? '🎉 這家又成交了嗎？' : '🎉 這家成交了嗎？' }),
+      el('span', { className: 'muted', textContent: `　你寫「${deal.say}」${v.dealWon ? `，上一筆是 ${dateLabel(v.dealWon)}` : ''}` })]), yes, no);
+    return row;
+  }
+  /** 這則紀錄要不要問成交：剛記過成交日的不問（同一筆） */
+  function dealAsk(r, text) {
+    if (!text || !window.Deal || (r.dealWon && -dayDiff(r.dealWon) <= DEAL_SAME_DAYS)) return null;
+    return window.Deal.read(text);
+  }
   function showReadCard(id, o) {
     const card = $('#readCard');
     const r = viewById(id);
@@ -7263,6 +7346,9 @@
     }
     // 版本 698：剛約到拜訪 → 那天那一帶還沒約的有幾家，趁現在補滿同一趟（按了到行事曆那一列底下看名單與可以照念的話）
     const readN = rows.length;
+    // 版本 725：寫到成交了 → 最上面問一句，按了才填成交日
+    const deal = o.dealDone ? null : dealAsk(r, o.dealText);
+    if (deal || o.dealDone) rows.unshift(dealRow(id, deal));
     if (o.fill) {
       try {
         const fv = viewById(o.fill.id);
@@ -7279,12 +7365,12 @@
     close.onclick = hideReadCard;
     const all = el('button', { className: 'read-all', type: 'button', textContent: '看最近自動讀到的 ›' });
     all.onclick = () => { hideReadCard(); openReads(); };
-    card.append(el('div', { className: 'read-head' }, [el('strong', { textContent: readN ? '📖 這則我讀到' : '🚗 約到了' }), el('span', { className: 'read-co', textContent: shortCo(r.company) }), close]), ...rows,
+    card.append(el('div', { className: 'read-head' }, [el('strong', { textContent: readN ? '📖 這則我讀到' : o.dealDone ? '🎉 成交' : deal ? '📖 這則紀錄' : '🚗 約到了' }), el('span', { className: 'read-co', textContent: shortCo(r.company) }), close]), ...rows,
       readN ? el('div', { className: 'read-foot' }, [el('span', { className: 'muted', textContent: '照字讀的，讀錯按「不對」' }), all]) : '');
     card.hidden = false;
     const stay = () => { clearTimeout(readCardTimer); card.removeEventListener('pointerdown', stay); };
     card.addEventListener('pointerdown', stay);
-    readCardTimer = setTimeout(hideReadCard, rows.length > readN ? 30000 : 15000);
+    if (!deal) readCardTimer = setTimeout(hideReadCard, rows.length > readN ? 30000 : 15000);   // 在問成交的不自己收
   }
   window.showReadCard = showReadCard;   // 測試用
   function openReads() {
@@ -10985,7 +11071,8 @@
     }
 
     // 通話紀錄表單
-    const section = el('div', { className: 'detail-section log-section' }, [el('h3', { textContent: '記錄這通電話' })]);
+    const section = el('div', { className: 'detail-section log-section' }, [el('div', { className: 'log-title' }, [el('h3', { textContent: '記錄這通電話' }),
+      el('button', { className: `btn btn-tiny deal-btn${r.dealWon === todayISO() ? ' is-on' : ''}`, type: 'button', textContent: r.dealWon === todayISO() ? '🎉 今天成交' : '🎉 成交', title: '這家成交了：成交日填今天（按錯可以復原）', 'data-id': r.id, onclick: () => pressDeal(r.id) })])]);
     const form = el('div', { className: 'logform' });
     const memo = el('textarea', { placeholder: '這通電話聊了什麼？（例如：總機轉接財務長，約下週三拜訪）' });
     const outcomeSel = el('select');
@@ -11570,7 +11657,7 @@
       // 版本 693：這則我讀到——存完馬上列出照字讀到的東西，讀錯當場按「不對」或改日期
       // 版本 698：這通約到拜訪（不是庶務、留名片）→ 同一張卡多一列「補滿這一趟」
       const fillFor = meet.checked && picked && picked >= today ? { iso: picked, id: logTarget } : null;
-      try { if ((!noteOnly && text) || fillFor) showReadCard(r.id, { text: noteOnly ? '' : text, date: today, hint: noteOnly ? null : hint, hinted, hintWhy, due: hinted ? picked : '', fill: fillFor }); } catch (e) { console.error('這則我讀到', e); }
+      try { if (text || fillFor) showReadCard(r.id, { text: noteOnly ? '' : text, dealText: blocking ? '' : text, date: today, hint: noteOnly ? null : hint, hinted, hintWhy, due: hinted ? picked : '', fill: fillFor }); } catch (e) { console.error('這則我讀到', e); }
     };
     /*
      * 用講的記（版本 608；使用者 12/22「拜訪後講話就記好」→「其他做」）：🎤 按了開始聽、再按停，講的話接在訪談內容後面；
@@ -11726,13 +11813,21 @@
       }
       // 成交日（版本 475）：填了，3 個月後名單上方跳「🤝 成交回訪」，提醒回訪、請客戶介紹同業或上下游
       {
-        const won = el('input', { type: 'date', className: 'deal-won', value: r.dealWon || '', max: todayISO() });
+        const won = el('input', { type: 'date', className: 'deal-won', value: r.dealWon || '', max: todayISO(), 'data-id': r.id });
         won.onchange = async () => {
-          const v = won.value || '';
-          if (v === (r.dealWon || '')) return;
-          try { await saveState(r.id, { dealWon: v }); } catch (err) { console.error('成交日存不進去', err); toast(`成交日存不進去：${err && err.message ? err.message : err}`); return; }
-          toast(v ? `已記成交日 ${dateLabel(v)}，${dateLabel(addMonths(v, 3))} 起提醒回訪、請他介紹` : '已清掉成交日');
-          render(); scheduleSync();
+          const v = won.value || ''; const cur = viewById(r.id) || r; const old = cur.dealWon || '';
+          if (v === old) return;
+          if (!v) {
+            if (await undoDeal(r.id)) { const back = (viewById(r.id) || {}).dealWon; toast(back ? `已清掉，成交日改回上一筆 ${dateLabel(back)}` : '已清掉成交日'); } else won.value = old;
+            return;
+          }
+          // 版本 725：比原本那筆晚一個月以上，多半是又成交一筆，問一句，不要默默蓋掉
+          const again = !!old && v > addMonths(old, 1);
+          if (again && !(await askConfirm(`這家 ${dateLabel(old)} 已經記過成交。\n\n${dateLabel(v)} 又成交一筆嗎？（上一筆的日期會留著）`, { okText: '又成交一筆', cancelText: '取消' }))) {
+            won.value = old; toast('成交日沒改。要改原本那筆的日期，先清掉再填'); return;
+          }
+          if (await setDeal(r.id, v, { again })) toast(`已記成交日 ${dateLabel(v)}，${dateLabel(addMonths(v, 3))} 起提醒回訪、請他介紹`);
+          else won.value = old;
         };
         // 營業額（版本 479）：電話上問到的年營業額；額度約營業額 1/10，80,000～300,000 仟＝給得起 8,000～30,000 仟。
         // 版本 530（使用者 12/08「系統內的單位都換成仟元」）：畫面上打、看都是仟元，存的照舊是萬（revenueWan），舊資料不用轉、不會差一千倍。
@@ -11768,7 +11863,8 @@
           syncHint(); scheduleSync();
         };
         sec.append(el('p', { className: 'row deal-won-row' }, [el('span', { className: 'muted', textContent: '成交日' }), won,
-          el('span', { className: 'muted', textContent: '（填了，3 個月後提醒回訪、請他介紹）' })]),
+          el('span', { className: 'muted', textContent: '（填了，3 個月後提醒回訪、請他介紹）' }),
+          el('span', { className: 'muted deal-past', 'data-id': r.id, textContent: r.dealPast && r.dealPast.length ? `之前成交：${r.dealPast.map(dShort).join('、')}` : '' })]),
           el('p', { className: 'row revenue-row' }, [el('span', { className: 'muted', textContent: '營業額' }), rev, revHint]));
       }
       /*
@@ -14248,7 +14344,7 @@ export default {
     const stood = visitTally('stood').filter((x) => inMonth(x.date));
     const visitsOn = (d) => visits.filter((x) => x.date === d);
     const all = callStats(logs);
-    const deals = allViews().filter((v) => inMonth(v.dealWon)).length;
+    const deals = allViews().filter((v) => dealDates(v).some(inMonth)).length;
     const W = ['日', '一', '二', '三', '四', '五', '六'];
     const out = [];
     out.push(csvLine([`電話推廣月報 ${y} 年 ${m} 月`, '', `產生時間 ${new Date().toLocaleString('zh-TW')}`]));
@@ -14946,7 +15042,7 @@ export default {
       { const ch = CHANNEL_LABEL[v.channel] || '未填'; deals.byChannel[ch] = (deals.byChannel[ch] || 0) + 1; }
       const m = String(v.notesRaw || '').match(/符合：([^；\n]+)/);
       if (m) [...new Set(m[1].split('、').map(sigName).filter(Boolean))].forEach((sg) => { deals.bySignal[sg] = (deals.bySignal[sg] || 0) + 1; });
-      const mo = month(v.dealWon); if (mo) deals.byMonth[mo] = (deals.byMonth[mo] || 0) + 1;
+      dealDates(v).forEach((d) => { const mo = month(d); if (mo) deals.byMonth[mo] = (deals.byMonth[mo] || 0) + 1; });
       publicTagsOf(v).forEach((t) => { deals.byPublic[t] = (deals.byPublic[t] || 0) + 1; });
       if (!publicTagsOf(v).length) deals.noPublic += 1;
     });
