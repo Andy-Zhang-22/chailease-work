@@ -63,5 +63,5 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   chk(clip.ok && clip.n === 1 && clip.src.startsWith(`booked-${clip.tod === 'night' ? 'night' : 'dusk'}.mp4`), `約到拜訪放的是現在天色那一支：${JSON.stringify(clip)}`);
   chk(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '手機不撐寬');
   chk(!pg.errs.length, `沒有錯誤 ${pg.errs.join(' | ')}`);
-  await ctx.close(); await br.close(); srv.close(); process.exit(fail ? 1 : 0);
+  await ctx.close(); await br.close(); srv.close(); console.log(fail ? `${fail} 項沒過` : '全部通過'); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
