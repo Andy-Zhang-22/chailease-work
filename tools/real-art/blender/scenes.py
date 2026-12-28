@@ -131,7 +131,11 @@ def sc_road():   # 海濱大道：隔著馬路看海，椰子樹一排、欄杆�
         land(lambda x, y: .1 + min(1.5, (-16.6 - y) * .06) + .3 * noise.noise(Vector((x * .06, y * .06, 5))), -200, 200, -300, -16.5, 200, 140, gr); R = random.Random(8); bushes([(x, y, .5, R.uniform(.5, 1.6)) for x, y in ((R.uniform(-150, 150), -21 - 150 * R.random() ** 1.3) for i in range(1500))])
         for i in range(26): palm(-110 + i * 8.8, -19.5 - (i * 5 % 3) * 3, 6 + (i * 7 % 4) * .5, .6 - (i % 3) * .5, 200 + i % 6, .3)
     vs, fs = [], []; box(0, -2.3, 400, .22, -.5, .17, vs, fs); mesh('curb', vs, fs, plain('curb', (.6, .57, .52), (.42, .37, .34)))
-    land(lambda x, y: .0 - (y - 10.8) * .055 + .06 * noise.noise(Vector((x * .5, y * .5, 1))), -90, 90, 10.6, 24, 300, 60, sandmat()); edge = lambda x: 17.4 + .8 * math.sin(x * .2); foam(edge, lambda x, y: -(y - 10.8) * .055, -.6, 1.6, .02, 5.5, .9, -60, 60, -.45)
+    edge = lambda x: 17.4 + .8 * math.sin(x * .2)
+    if FLY:   # 空拍：岸線陡一點、平整一點，浪花浮在水面上，沙灘往兩側鋪遠，才不會有鋸齒、水窪和切齊的一邊
+        bh = lambda x, y: -.45 + min(.28 * (edge(x) - y), .36 + .025 * (edge(x) - y)) + .025 * noise.noise(Vector((x * 1.2, y * 1.2, 3))); land(bh, -210, 210, 10.6, 24, 700, 60, sandmat())
+        for i, x0 in enumerate(range(-210, 210, 60)): foam(edge, bh, -1.15, 1.5, .012, 5.5 + i, .95, x0, x0 + 60, -.15); foam(edge, bh, .9, 1.3, .03, 25.5 + i, .7, x0, x0 + 60, -.15)
+    else: land(lambda x, y: .0 - (y - 10.8) * .055 + .06 * noise.noise(Vector((x * .5, y * .5, 1))), -90, 90, 10.6, 24, 300, 60, sandmat()); foam(edge, lambda x, y: -(y - 10.8) * .055, -.6, 1.6, .02, 5.5, .9, -60, 60, -.45)
     rm = mat('rail', (.75, .74, .72) if DAY else (.5, .46, .44), .35, Metallic=.3); vs, fs = [], []
     for z in (.62, .95, 1.28): box(0, 10.6, 400, .05, z - .025, z + .025, vs, fs)
     for i in range(-60, 61): box(i * 1.9, 10.6, .07, .07, .3, 1.32, vs, fs)
