@@ -37,6 +37,8 @@ jobs:
           node-version: '22'
 
       - name: 查董監事的境外法人
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}   # 版本 714：先用歐噴的金鑰查公司資料，額度用完自動換別的查法
         run: |
           node tools/fetch-fx.mjs --minutes 200 | tee fetch-fx.log
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-fx.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"

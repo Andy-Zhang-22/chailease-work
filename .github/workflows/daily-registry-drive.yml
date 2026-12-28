@@ -66,5 +66,6 @@ jobs:
           GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
           GDRIVE_SERVICE_ACCOUNT: ${{ secrets.GDRIVE_SERVICE_ACCOUNT }}
           MODE: ${{ inputs.mode || vars.REGISTRY_DRIVE_MODE || 'report' }}
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}   # 版本 714：先用歐噴的金鑰查公司資料，額度用完自動換別的查法
           LIMIT: ${{ inputs.limit || '0' }}
         run: node tools/registry-drive.mjs --mode "$MODE" --limit "$LIMIT"

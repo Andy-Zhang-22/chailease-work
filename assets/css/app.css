@@ -1456,6 +1456,8 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 @media (max-width: 600px) { .tabs { background: var(--art-island) right 4px bottom / auto 34px no-repeat, var(--bg); } }
 /* 「今天要打」標題右邊：每天換一張貼紙（週日～週六各一張） */
 .remind-head { background: var(--art-day) right 4px center / auto 46px no-repeat; min-height: 46px; }
+.remind-quiet { margin-right: 58px; text-align: right; }   /* 版本 714：那句提醒讓開右邊的太陽，不要疊字 */
+@media (max-width: 600px) { .remind-head:has(.remind-quiet) { flex-wrap: wrap; background-position: right 4px top; } .remind-quiet { flex-basis: 100%; margin: 0 0 6px; text-align: left; font-size: 14px; letter-spacing: 0; } }
 /* 新名單那一行：前面一張小圖 */
 .feed-bar { padding-left: 40px; min-height: 34px; background: var(--art-rest) left 2px center / 32px 32px no-repeat; }
 /* 行事曆：月份旁、今天那一格的太陽、放假那一格的海灘傘 */
