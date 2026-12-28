@@ -7,7 +7,7 @@
  * 只有畫面，不寫資料、沒有聲音。測試：window.__season = 'newyear'｜'rain'｜''。
  */
 (() => {
-  const WET = ['road'];   // 下雨版算好的場景
+  const WET = ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'];   // 下雨版算好的場景
   const on = (d, w) => {   // 這一天、這個天氣要用哪一套
     const m = d.getMonth() + 1; const day = d.getDate();
     if ((m === 12 && day === 31) || (m === 1 && day === 1)) return 'newyear';

@@ -39,14 +39,16 @@
    * 空拍開場（使用者 2026/12/28 選「做」）：鏡頭從雲上面穿下來，停在三格今天那個場景平常的鏡位；最後縮進三格的框裡，跟底下那張圖對齊再淡掉。
    * 有這個場景、時段、直橫的短片才播（FLY），沒有、播不動、載太慢（1.2 秒還沒開始）就照原本那張平面片頭。點一下照樣跳過。
    */
-  const FLY = { 'isles-day-m': [640, 1388] };   // 短片檔名 fly-<場景>-<時段>-<m 直｜d 橫>.mp4：寬、高
+  const FLY = {};   // 短片檔名 fly-<場景>-<時段>-<m 直｜d 橫>.mp4：寬、高
+  ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'].forEach((s) => ['day', 'dusk', 'night'].forEach((t) => { FLY[`${s}-${t}-m`] = [640, 1388]; FLY[`${s}-${t}-d`] = [1280, 720]; }));
   const LAND = 0.62;   // 最後這幾秒邊飛邊縮進框裡
   function flight() {
     const F = document.querySelector('#hudBar > .sfilm'); const s = F && F.dataset.scene; if (!s || document.documentElement.scrollTop > 40) return null;
-    const k = `${s}-${tod()}-${innerWidth < 700 ? 'm' : 'd'}`; return FLY[k] ? { k, size: FLY[k], root: F } : null;
+    const src = F.dataset.src || ''; const t = (src.match(/-(day|dusk|night)-/) || [])[1] || tod(); const f = (src.match(/-([md])(-rain)?$/) || [])[1];   // 照底下那張圖的時段（跨年整天是夜景）與直橫，落地才對得上
+    const k = `${s}-${t}-${f}`; return FLY[k] ? { k, size: FLY[k], root: F, wet: /-rain$/.test(src) } : null;
   }
   function takeoff(d, film, close, plain) {
-    const v = document.createElement('video'); v.className = 'ep-fly'; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
+    const v = document.createElement('video'); v.className = `ep-fly${film.wet ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
     const [w, hh] = film.size; let on = false; let land = false;
     const cover = () => { const c = Math.max(innerWidth / w, innerHeight / hh); return { x: (innerWidth - w * c) / 2, y: (innerHeight - hh * c) / 2, c }; };
     const put = (p) => { v.style.transform = `translate3d(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px,0) scale(${p.c.toFixed(5)})`; };

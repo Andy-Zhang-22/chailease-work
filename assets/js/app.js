@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261228-716';
+  const APP_VERSION = '20261228-718';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -8521,7 +8521,8 @@
     } else if (tab === 'biz') {
       if (window.Biz) window.Biz.show();
     } else if (tab === 'trade') {
-      } else if (tab === 'nhi') {
+      if (window.Trade) window.Trade.show();
+    } else if (tab === 'nhi') {
       if (window.Nhi) window.Nhi.show();
     } else if (tab === 'factory') {
       if (window.Factory) window.Factory.show();
@@ -12455,7 +12456,7 @@ export default {
 
   // 這幾個設定要跟著雲端同步：在電腦上設定好，手機打開也要能用
   const SYNCED_PREFS = new Set(['registry-proxy-url', 'registry-dataset-url', 'registry-dataset-taxid-url',
-    'registry-mirror', 'registry-auto', 'registry-auto-last', 'registry-auto-summary', 'registry-backend-last', 'feed-backend-last',
+    'registry-mirror', 'registry-new-fail', 'registry-auto', 'registry-auto-last', 'registry-auto-summary', 'registry-backend-last', 'feed-backend-last',
     // 商工登記查到一半的那一輪：另一台打開也接著查剩下的
     'registry-round',
     // 欄位改版的記號也同步：某台已經重查完、資料也同步過來了，另一台就不用再查一次
@@ -12497,7 +12498,7 @@ export default {
   };
 
   /** 一批客戶逐一查商工登記，回傳差異與失敗清單；不寫入。 */
-  async function registryBatch(targets, { useMirror, onProgress, isCancelled, onEach, delay = 300 }) {
+  async function registryBatch(targets, { useMirror, mirrorFirst = false, onProgress, isCancelled, onEach, delay = 300 }) {
     // 外國公司（泰國、越南台商名錄…）在台灣的商工登記查不到，不查，免得每天記一筆「查不到」
     targets = targets.filter(({ r }) => !r.country || /^(臺灣|台灣|中華民國|taiwan|tw|roc)$/i.test(String(r.country).trim()));
     const diffs = [];
@@ -12508,7 +12509,7 @@ export default {
       if (isCancelled && isCancelled()) break;
       const { rec, r } = targets[i];
       if (onProgress) onProgress(i + 1, targets.length, r);
-      const opts = { useMirror };
+      const opts = { useMirror, mirrorFirst };
       // 統編查不齊（資料集只回一半）會自動再用名稱補，所以統編、名稱一起給
       const res = await window.Registry.lookupCompany({ taxId: r.taxId, name: r.company }, opts);
       if (!res.ok) { failures.push({ rec, company: r.company, reason: res.reason }); }
@@ -12646,18 +12647,40 @@ export default {
     if (panel) panel.scrollTop = top;
   }
 
+  /*
+   * 查不到（來源連不上）的自己再查（版本 717）：1、3、10、30 分鐘後各一次，網站開著就會查；之後交給後台（registry-new.yml，上班時間每兩小時查一次還沒查過的）。
+   * 提示只跳第一次，後面安靜地查，查到了照舊提示。
+   */
+  const REG_RETRY_MIN = [1, 3, 10, 30];
+  const regRetry = new Map();   // 客戶 id → { n: 失敗幾次, at: 下次幾點可以再查 }
+  const regRetryDue = (id) => { const x = regRetry.get(id); return !x || Date.now() >= x.at; };
+  function retryLater(failures) {
+    failures.forEach(({ rec }) => {
+      const n = ((regRetry.get(rec.id) || {}).n || 0) + 1;
+      regRetry.set(rec.id, { n, at: n > REG_RETRY_MIN.length ? Infinity : Date.now() + REG_RETRY_MIN[n - 1] * 60000 });
+    });
+    // 只記每條路失敗的原因，不記公司（下次要查為什麼失敗才有得看）
+    registryPref('registry-new-fail', `${new Date().toISOString()} ${String(failures[0].reason || '').replace(/\s+/g, ' ').slice(0, 300)}`);
+  }
   async function checkNewRecords(ids) {
     if (!registryAutoOn() || !ids.length) return;
     const targets = state.records.filter((r) => ids.includes(r.id)).map((rec) => ({ rec, r: view(rec) }));
     if (!targets.length) return;
     try {
-      const { diffs, failures, checked } = await registryBatch(targets, { useMirror: registryPref('registry-mirror') === '1', delay: 300 });
+      const { diffs, failures, checked } = await registryBatch(targets, { useMirror: registryPref('registry-mirror') === '1', mirrorFirst: registryPref('registry-mirror') === '1', delay: 300 });   // 版本 717：先查歐噴，被限速或沒有才換原本的方式
       if (!checked.length && failures.length === targets.length && !failures.some((f) => lookedUpButMissing(f.reason))) {
-        // 來源掛了（連一個「查無資料」都沒有，全是連不上）就不記成查不到，明天自動更新再試
-        toast('商工登記查不到，明天自動更新會再試（細節在選單「從商工登記更新公司資料」）');
+        // 來源掛了（連一個「查無資料」都沒有，全是連不上）就不記成查不到，等一下自己再查
+        const first = targets.some(({ rec }) => !regRetry.has(rec.id));
+        retryLater(failures);
+        if (first) toast('商工登記暫時連不上，等一下會自動再查，不用重按');
         return;
       }
-      await recordRegistryChecks(checked, failures);
+      // 一批裡只有幾家連不上的，也排進等一下再查，不要記成「查不到」
+      const missing = failures.filter((f) => lookedUpButMissing(f.reason));
+      const cut = failures.filter((f) => !lookedUpButMissing(f.reason));
+      targets.forEach(({ rec }) => { if (!cut.some((f) => f.rec === rec)) regRetry.delete(rec.id); });
+      if (cut.length) retryLater(cut);
+      await recordRegistryChecks(checked, missing);
       if (diffs.length) await applyRegistryDiffs(diffs);
       /*
        * 版本 596（使用者 2026/12/21「為甚麼加入名單後都會卡卡的」）：saveState 已經改了記憶體那份，不用整份名單從資料庫重讀（reload）；
@@ -12667,7 +12690,7 @@ export default {
       const shown = detailShownId();
       if (shown && ids.includes(shown)) refreshDetailKeepScroll(shown);
       scheduleSync();
-      toast(diffs.length ? `已依商工登記更新 ${diffs.length} 筆新客戶的資料` : `新客戶已查核商工登記${failures.length ? `（${failures.length} 筆查不到）` : ''}`);
+      toast(diffs.length ? `已依商工登記更新 ${diffs.length} 筆新客戶的資料` : `新客戶已查核商工登記${missing.length ? `（${missing.length} 筆查不到）` : ''}${cut.length ? `（${cut.length} 筆暫時連不上，等一下自動再查）` : ''}`);
     } catch (err) { console.error('新客戶查核失敗', err); }
   }
 
@@ -12752,7 +12775,7 @@ export default {
   let addedBacklogBusy = false;
   function checkAddedBacklog(extra) {
     if (BACKEND_RUN || addedBacklogBusy || !registryAutoOn()) return Promise.resolve();
-    const ids = [...new Set([...(extra || []), ...addedUnchecked()])].slice(0, ADDED_BACKLOG);
+    const ids = [...new Set([...(extra || []), ...addedUnchecked().filter(regRetryDue), ...[...regRetry.keys()].filter(regRetryDue)])].slice(0, ADDED_BACKLOG);
     if (!ids.length) return Promise.resolve();
     addedBacklogBusy = true;
     return checkNewRecords(ids).catch((err) => console.error('加入後查商工登記失敗', err)).finally(() => { addedBacklogBusy = false; });
