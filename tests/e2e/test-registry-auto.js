@@ -25,7 +25,7 @@ const REG={ '11111111':{Business_Accounting_NO:'11111111',Company_Name:'甲公�
  chk(/已更新 2 筆/.test(toast), `第一次開站自動跑並套用：${toast}`);
  await pg.waitForTimeout(500);
  const st=await pg.evaluate(async()=>{const s=await window.Store.allStates(); return Object.fromEntries(s.map(x=>[x.recordId,x.edits||{}]));});
- chk(st['1']&&st['1'].owner==='新負責人'&&st['1'].address==='新北市新莊區中正路1號'&&st['1'].capital==='8,000'&&st['1'].founded==='2016', `甲：負責人、地址、資本額（元→仟元）、成立日都依登記更新：${JSON.stringify(st['1'])}`);
+ chk(st['1']&&st['1'].owner==='新負責人'&&st['1'].address==='新北市新莊區中正路1號'&&st['1'].capital==='8,000'&&st['1'].founded==='2016/03/01', `甲：負責人、地址、資本額（元→仟元）、成立日都依登記更新：${JSON.stringify(st['1'])}`);
  chk(!st['2']||!Object.keys(st['2']).length, '乙跟登記一致，不動');
  chk(st['3']&&st['3'].taxId==='33333333'&&/大安區/.test(st['3'].address), `丙沒統編用名稱查，補上統編與地址：${JSON.stringify(st['3'])}`);
  const last=await pg.evaluate(()=>localStorage.getItem('registry-auto-last')+'|'+localStorage.getItem('registry-auto-summary'));
