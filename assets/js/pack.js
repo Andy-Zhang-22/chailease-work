@@ -20,7 +20,7 @@
   'use strict';
   const s = (x) => String(x == null ? '' : x).replace(/[ \t\u3000]+/g, ' ').trim();
   const one = (x) => s(x).replace(/\s*[\r\n]+\s*/g, ' ');
-  const KIND = { visit: '拜訪', errand: '庶務／收件', note: '備註', call: '電話' };
+  const KIND = { visit: '拜訪', errand: '庶務／收件', stood: '約了拜訪但沒見到（放鳥）', note: '備註', call: '電話' };
   const NUM = ['一', '二', '三', '四', '五', '六', '七', '八'];
 
   function build(f0) {
