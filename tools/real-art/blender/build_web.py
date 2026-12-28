@@ -72,10 +72,10 @@ def soft(im, v):
     w, h = im.size; a = np.asarray(im).astype('f4').copy(); a[..., 3] = np.clip((a[..., 3] - 36) * 255 / 219, 0, 255)
     if v == 'side':
         q = (w // 2, h // 2); H = Image.new('L', (q[0] + 2, q[1] + 2), 255); H.paste(im.getchannel('A').resize(q, Image.BOX).point(lambda k: 0 if k > 200 else 255), (1, 1)); ImageDraw.floodfill(H, (0, 0), 128)
-        hole = np.asarray(H.crop((1, 1, q[0] + 1, q[1] + 1)).point(lambda k: 255 * (k == 255)).filter(ImageFilter.MaxFilter(3)).resize((w, h), Image.BILINEAR)).astype('f4')[..., None] / 255
+        hole = np.asarray(H.crop((1, 1, q[0] + 1, q[1] + 1)).point(lambda k: 255 * (k == 255)).filter(ImageFilter.MaxFilter(3)).resize((w, h), Image.BILINEAR)).astype('f4')[..., None] / 255; hole[:int(h * .42)] = 0   # 尾翼底下本來就看得穿
         a = a * (1 - hole) + np.array([9, 9, 11, 255], 'f4') * hole
     y = np.arange(h)[:, None] / h; x = np.arange(w)[None, :] / w; ease = lambda k: np.clip(k, 0, 1) ** 2 * (3 - 2 * np.clip(k, 0, 1))
-    if v == 'side': a[..., 3] *= np.maximum(ease(np.minimum(x, 1 - x) / .13), ease((.86 - y) / .03)) * ease((1 - y) / .065)
+    if v == 'side': a[..., 3] *= np.maximum(ease(np.minimum(x, 1 - x) / .13), ease((.86 - y) / .03) * ease((a[..., 3] - 190) / 45)) * ease((1 - y) / .065)
     else: solid = ease((a[..., 3] - 215) / 30); a[..., 3] *= np.maximum(solid * (y < .93), ease(np.minimum(x, 1 - x) / .2) * ease((1 - y) / .16))
     return Image.fromarray(np.clip(a, 0, 255).astype('u1'))
 

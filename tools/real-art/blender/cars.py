@@ -73,9 +73,14 @@ def car(kind='super', col=(.75, .05, .02), at=(0, 0, 0), yaw=0, spin=0, lights=N
         decal('hl', 1.62, 2.10, .60, .68, hl, .006, fx=lambda u: (.655 - .06 * u, .675 - .035 * u)); decal('hlb', 1.56, 2.13, .56, .70, blk, .003, fx=lambda u: (.625 - .07 * u, .705 - .03 * u))
         decal('nose', 1.98, 2.30, .20, .44, blk, .004, fx=lambda u: (.215, .40 - .03 * u)); decal('vent', 1.15, 1.50, .86, .93, blk, .003); decal('split', 1.35, 2.25, .12, .205, blk, .010)
         vs, fs = [], []   # 尾翼
-        for i in range(25): u = i / 24 * 2 - 1; y = u * .90; z = 1.10 - .03 * u * u; vs += [(-2.02 - .06 * u * u, y, z), (-2.34 + .10 * u * u, y, z + .045), (-2.34 + .10 * u * u, y, z + .028), (-2.02 - .06 * u * u, y, z - .022)]
+        for i in range(25): u = i / 24 * 2 - 1; y = u * .82; z = 1.04; vs += [(-1.96, y, z), (-2.31, y, z + .055), (-2.31, y, z + .035), (-1.96, y, z - .022)]
         for i in range(24): a = i * 4; fs += [(a + q, a + (q + 1) % 4, a + 4 + (q + 1) % 4, a + 4 + q) for q in range(4)]
-        fs += [(0, 1, 2, 3), (96, 97, 98, 99)]; mesh('wing', vs, fs, paint); vs, fs = [], []; [box(-2.13, s * .52, .16, .02, .92, 1.09, vs, fs) for s in (1, -1)]; mesh('wingleg', vs, fs, blk)
+        fs += [(0, 1, 2, 3), (96, 97, 98, 99)]; mesh('wing', vs, fs, paint); vs, fs = [], []
+        for s in (1, -1):   # 兩片側板跟車身同色，從翼尾直接接進後葉子板：從旁邊看尾翼才不會像浮著
+            k = len(vs); P = [(-1.62, .80), (-1.98, 1.03), (-2.30, 1.09), (-2.31, 1.03), (-2.12, .92), (-2.20, .70), (-1.7, .66)]
+            for d in (-.018, .018): vs += [(px, s * (.80 if pz > .95 else .80) + d, pz) for px, pz in P]
+            n = len(P); fs += [tuple(range(k, k + n)), tuple(range(k + 2 * n - 1, k + n - 1, -1))] + [(k + q, k + (q + 1) % n, k + n + (q + 1) % n, k + n + q) for q in range(n)]
+        mesh('wingfin', vs, fs, paint)
     else:
         decal('line', -1.05, .86, .60, .6025, blk, .002)
         for x in (-1.04, -.36, .84): decal('line', x, x + .007, .26, .80, blk, .002)
@@ -91,9 +96,12 @@ def car(kind='super', col=(.75, .05, .02), at=(0, 0, 0), yaw=0, spin=0, lights=N
     else: rear(.72, .82, .78, tl, .006); rear(.34, .50, .76, blk, .006)
     for s in (1, -1):   # 後照鏡
         bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=14, location=(c1 - (.42 if kind == 'super' else .36), s * (F['w'](.6) + .045), F['sh'](.6) + .13)); o = bpy.context.object; o.scale = (.075, .115, .058); o.data.materials.append(paint); bpy.ops.object.shade_smooth()
+        mx, my, mz = o.location; vs = [(mx + dx * k, y, z + dz * k) for y, z, k in ((s * (F['w'](.6) - .16), F['sh'](.6) - .04, 1.5), (my, mz - .01, 1)) for dx, dz in ((-.030, -.014), (.030, -.014), (.030, .014), (-.030, .014))]   # 鏡座：接回車身，後照鏡才不會浮在旁邊
+        mesh('mirleg', vs, [(q, (q + 1) % 4, 4 + (q + 1) % 4, 4 + q) for q in range(4)], paint)
     R = sp['R']; wheels = []
     for ax in sp['ax']:
         for s in (1, -1):
+            K = 40; vs = [(ax + (R + .13) * math.cos(math.pi * k / K), s * (sp['y'] - .04), R + (R + .13) * math.sin(math.pi * k / K)) for k in range(K + 1)]; mesh('well', vs, [tuple(range(K + 1))], blk)   # 輪拱裡面：不要從縫看穿過去，也擋住車尾燈照進來的紅光
             vs, fs = [], []; prof = [(-.5, .60), (-.5, .90), (-.44, .975), (-.30, 1), (.30, 1), (.44, .975), (.5, .90), (.495, .70), (.42, .685), (.38, .66), (-.1, .60)]; K = 72; n = len(prof)   # 輪胎
             for a, r in prof:
                 for k in range(K): g = 2 * math.pi * k / K; vs.append((R * r * math.cos(g), a * sp['wide'], R * r * math.sin(g)))

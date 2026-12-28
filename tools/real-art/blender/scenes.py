@@ -72,19 +72,25 @@ def plain(name, col, dk=None, rough=.75):
     return mat(name, col if DAY or dk is None else dk, rough)
 
 
-def lamp(x, y, z=.15, h=6.2, d=-1):   # 路燈：桿、彎臂、燈頭；黃昏與晚上亮
-    pm = bpy.data.materials.get('pole') or mat('pole', (.05, .055, .07), .35, Metallic=.8); pts = [(0, 0)] + [(0, h * .2 * i) for i in range(1, 5)] + [(d * 1.5 * math.sin(a), h * .8 + h * .2 * (1 - math.cos(a)) * .9 + .4 * math.sin(a)) for a in [math.pi / 2 * i / 7 for i in range(1, 8)]]
-    vs, fs, K = [], [], 8
-    for i, (a, c) in enumerate(pts):
-        r = .085 - .04 * i / len(pts)
-        for k in range(K): g = 2 * math.pi * k / K; vs.append((x + r * math.cos(g), y + a + r * math.sin(g), z + c))
-    for i in range(len(pts) - 1):
-        for k in range(K): fs.append((i * K + k, i * K + (k + 1) % K, (i + 1) * K + (k + 1) % K, (i + 1) * K + k))
-    mesh('pole', vs, fs, pm, True); vs, fs = [], []; ex, ez = y + pts[-1][0], z + pts[-1][1]; box(x, ex, .3, .75, ez - .06, ez + .06, vs, fs); mesh('head', vs, fs, pm)
+def lamp(x, y, z=.15, h=6.2, twin=False):   # 路燈：直直的桿子，頂端往外彎的燈臂。單臂伸向 -x（公路用 lampx 轉到路上），twin 左右各一支（大道從正面看才不會像歪掉）
+    pm = bpy.data.materials.get('pole') or mat('pole', (.05, .055, .07), .35, Metallic=.8); K = 14; vs, fs = [], []
+    def pipe(P, r0, r1):   # P：一串 (x, z)，都在 y 這個平面上
+        b = len(vs); n = len(P)
+        for i, (a, c) in enumerate(P):
+            q, u = P[min(n - 1, i + 1)], P[max(0, i - 1)]; dx, dz = q[0] - u[0], q[1] - u[1]; m = math.hypot(dx, dz) or 1; r = r0 + (r1 - r0) * i / (n - 1)
+            for k in range(K): g = 2 * math.pi * k / K; vs.append((x + a + r * math.cos(g) * dz / m, y + r * math.sin(g), z + c - r * math.cos(g) * dx / m))
+        for i in range(n - 1):
+            for k in range(K): fs.append((b + i * K + k, b + i * K + (k + 1) % K, b + (i + 1) * K + (k + 1) % K, b + (i + 1) * K + k))
+    R_, up = (1.05, .52) if twin else (1.55, .75); R_, up = R_ * h / 6, up * h / 6; top = h; k0 = top - up; pipe([(0, 0), (0, .5), (0, k0 * .5), (0, k0 + (.12 if twin else 0))], .095, .06); pipe([(0, 0), (0, .42)], .15, .13); ends = []
+    for s in ((-1, 1) if twin else (-1,)): pipe([(s * R_ * (1 - math.cos(a)), k0 + up * math.sin(a)) for a in [math.pi / 2 * i / 12 for i in range(13)]], .05, .038); ends.append((x + s * (R_ + .22), z + top))
+    mesh('pole', vs, fs, pm, True)
+    for ex, ez in ends: vs, fs = [], []; box(ex, y, .72, .26, ez - .05, ez + .06, vs, fs); mesh('head', vs, fs, pm)
     if DAY: return
-    em = bpy.data.materials.get('lampglow') or mat('lampglow', (0, 0, 0)); b = em.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (1, .70, .38, 1); b.inputs['Emission Strength'].default_value = 22 if NIGHT else 9; vs, fs = [], []; box(x, ex, .22, .6, ez - .1, ez - .065, vs, fs); fs.append((0, 3, 2, 1)); mesh('bulb', vs, fs, em)
-    l = bpy.data.lights.new('l', 'SPOT'); l.energy = 1500 if NIGHT else 260; l.color = (1, .68, .36); l.spot_size = math.radians(135); l.spot_blend = .8; l.shadow_soft_size = .3; o = bpy.data.objects.new('l', l); S.collection.objects.link(o); o.location = (x, ex, ez - .15)
-    if NIGHT: q = bpy.data.lights.new('u', 'POINT'); q.energy = 420; q.color = (1, .72, .40); q.shadow_soft_size = .25; o = bpy.data.objects.new('u', q); S.collection.objects.link(o); o.location = (x, ex, ez - .2)   # 樹葉被路燈照亮
+    em = bpy.data.materials.get('lampglow') or mat('lampglow', (0, 0, 0)); b = em.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (1, .70, .38, 1); b.inputs['Emission Strength'].default_value = 22 if NIGHT else 9
+    for ex, ez in ends:
+        vs, fs = [], []; box(ex, y, .58, .2, ez - .085, ez - .052, vs, fs); fs.append((0, 3, 2, 1)); mesh('bulb', vs, fs, em); w = 1 / len(ends)
+        l = bpy.data.lights.new('l', 'SPOT'); l.energy = (1500 if NIGHT else 260) * w; l.color = (1, .68, .36); l.spot_size = math.radians(120); l.spot_blend = .8; l.shadow_soft_size = .2; o = bpy.data.objects.new('l', l); S.collection.objects.link(o); o.location = (ex, y, ez - .32)
+        if NIGHT: q = bpy.data.lights.new('u', 'POINT'); q.energy = 420 * w; q.color = (1, .72, .40); q.shadow_soft_size = .25; o = bpy.data.objects.new('u', q); S.collection.objects.link(o); o.location = (ex, y - .5, ez - .5)   # 樹葉被路燈照亮
 
 
 def sc_road():   # 海濱大道：隔著馬路看海，椰子樹一排、欄杆、路燈
@@ -103,7 +109,7 @@ def sc_road():   # 海濱大道：隔著馬路看海，椰子樹一排、欄杆�
     for i in range(-60, 61): box(i * 1.9, 10.6, .07, .07, .3, 1.32, vs, fs)
     mesh('rail', vs, fs, rm)
     for q, (x, y, h, l) in enumerate(pick([(-3.6, 9.0, 7.0, .7), (3.9, 8.8, 7.6, -.8), (8.6, 9.2, 6.6, .5), (-8.6, 9.2, 7.2, -.4)], [(-11.5, 9, 5.9, .6), (-5.2, 9.2, 5.4, -.5), (7.6, 8.9, 6.0, -.9), (13.2, 9.1, 5.5, .7), (-17.5, 9, 6, .3), (19, 9, 6, -.4)], [(-19, 9, 4.3, .6), (-11, 9.2, 4.0, -.5), (4.5, 8.9, 4.5, -.7), (11.5, 9.1, 4.1, .7), (19.5, 9, 4.4, -.6), (27, 9.2, 4.0, .5), (-27, 9.1, 4.4, .4)])): palm(x, y, h, l, 31 + q, .15, pick(.95, .9, .72))
-    for x in pick([.2, -13, 13], [1.2, -14.5, 16.5], [-15, -3.2, 15.5, 31]): lamp(x, 7.0, .15, pick(6.2, 5.2, 3.7), 1)
+    for x in pick([.2, -15, 15], [1.2, -16.5, 17.5], [-17, -3.2, 17, 31]): lamp(x, 7.0, .15, pick(6.2, 5.2, 3.25), True)
     city(*pick((-560, 760, 2300, 60, 1.05), (-900, 1300, 2600, 70, 1.1), (-1500, 1900, 3000, 80, 1)))
     fog(FOGD * .9); cam3(((0, -7.6, 1.75), 25, 7.5), ((0, -8.2, 1.7), 23, 3.2), ((0, -8.2, 1.6), 21, 1.6))
 
@@ -138,7 +144,7 @@ def sc_drive():   # 海岸公路：順著路往前看，路一路彎向海與城
 
 
 def lampx(x, y, h):   # 公路用：燈臂伸向路中間
-    n0 = set(bpy.data.objects); lamp(0, 0, .15, h, 1); bpy.context.view_layer.update(); T = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.pi / 2, 4, 'Z')
+    n0 = set(bpy.data.objects); lamp(0, 0, .15, h); bpy.context.view_layer.update(); T = Matrix.Translation((x, y, 0))
     for o in set(bpy.data.objects) - n0: o.matrix_world = T @ o.matrix_world
 
 
