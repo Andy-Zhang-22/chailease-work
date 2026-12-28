@@ -11,6 +11,7 @@ else
   if [ $K = look ]; then T="day dusk night"; F=$B; else T=$B; F=$C; fi; [ $F = m ] && S=640x1388 || S=1280x720
   for t in $T; do o=/tmp/o/$A-$t-$F; mkdir -p $o /tmp/p/$A-$t-$F
     if [ $K = look ]; then [ $F = m ] && S=240x520 || S=480x270; export STEP=6 SPP=6; else export SPP=10; fi; export SC=$A; [ $A = isles ] && export KEEP='[[-9.3,32.7,12.3],[17.4,45.7,14.5],[3.7,15.7,11.3]]' || true
+    case $A in palms|drive|road) export PATH3=140,-45,-50 CS=.3;; esac
     try env SC=$A TOD=$t FMT=$F SIZE=$S FRAMES=72 OUT=$o python $H/intro.py | grep -E 'RENDER|Error'
     python $H/intro_post.py $o /tmp/p/$A-$t-$F $t; cp $o/cam.json farm-out/cam-$A-$t-$F.json
     if [ $K = look ]; then python - $A-$t-$F <<'P'
