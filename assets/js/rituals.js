@@ -73,9 +73,9 @@
   const prevYm = (ym) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 2, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 
   // ── 共用的全畫面：點任何地方、按 Esc 或按鈕就關；按鈕一開就能按（不延後） ──
-  function sheet(kind, build, onClose) {
+  function sheet(kind, build, onClose, above) {
     if (!document.body) return null;
-    const wrap = h('div', `rt-sheet is-${kind}${calm() ? ' is-calm' : ''}`);
+    const wrap = h('div', `rt-sheet is-${kind}${calm() ? ' is-calm' : ''}${above ? ' is-above' : ''}`);
     wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
     const card = h('div', 'rt-card');
     const close = () => {
@@ -91,7 +91,7 @@
     build(card, close);
     wrap.append(card);
     if (kind === 'open') wrap.append(h('div', 'rt-curtain is-l'), h('div', 'rt-curtain is-r'));   // 海報布幕：蓋在最上面，往兩邊拉開
-    if (window.Cinema) try { window.Cinema.dress.sheet(wrap, kind); } catch (e) { console.error('電影感', e); }   // 版本 600：上下黑邊、鏡頭光、漏光，像電影開場／片尾
+    if (window.Cinema && !above) try { window.Cinema.dress.sheet(wrap, kind); } catch (e) { console.error('電影感', e); }   // 版本 600：上下黑邊、鏡頭光、漏光，像電影開場／片尾
     document.body.append(wrap);
     const btn = card.querySelector('.rt-go');
     if (btn) try { btn.focus({ preventScroll: true }); } catch (e) { /* 舊瀏覽器 */ }
@@ -237,12 +237,14 @@
     if (!d) return;
     const today = d.today;
     const card = (force && force.card) || lastWorkdayOfWeek(today, d.wTo);
+    const again = closedToday(today) || !!force;
     put('ritual-close', today);
     // 版本 645：三格裡的 3D 大道整條街點燈、鏡頭慢慢升高俯看今天的街
     try { if (window.Street3D) { window.Street3D.lights(true); window.Street3D.crane(true); } } catch (e) { console.error('3D 大道', e); }
     document.documentElement.dataset.sky = 'sunset';
     bar();
-    sheet(card ? 'card' : 'close', (box, close) => {
+    let air = null;   // 空拍升空停在雲上面的那一層
+    const open = () => sheet(card ? 'card' : 'close', (box, close) => {
       const sky = h('div', 'rt-sky is-dusk');
       sky.append(h('i', 'rt-sun is-down'), h('i', 'rt-sea'), mascotImg('rt-me is-wave'));
       const tCalls = (d.calls || {})[today] || 0; const tBoss = (d.boss || {})[today] || 0; const tMeet = (d.meets || {})[today] || 0;
@@ -278,7 +280,9 @@
       go.type = 'button';
       box.append(go);
       go.onclick = (e) => { e.stopPropagation(); close(); };
-    });
+    }, () => { if (air) { air.classList.add('is-out'); setTimeout(() => air.remove(), 520); } }, !!air);
+    if (again || !window.Epic || !window.Epic.ascend) { open(); return; }   // 今天收過工了再點：直接看總結，不再飛一次
+    window.Epic.ascend((d) => { air = d; open(); });
   }
 
   // 三格海報下面那顆「收工」：今天有打過或下午三點以後才出現；收工後變成「已收工」（點了再看一次總結）

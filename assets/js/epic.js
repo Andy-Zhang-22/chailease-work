@@ -45,8 +45,9 @@
   const LAND = 0.62;   // 最後這幾秒邊飛邊縮進框裡
   function flight() {
     const F = document.querySelector('#hudBar > .sfilm'); const s = F && F.dataset.scene; if (!s || document.documentElement.scrollTop > 40) return null;
-    const src = F.dataset.src || ''; const t = (src.match(/-(day|dusk|night)-/) || [])[1] || tod(); const f = (src.match(/-([mdw])(-rain)?$/) || [])[1];   // 照底下那張圖的時段（跨年整天是夜景）與直橫，落地才對得上
-    const soft = f === 'w'; const k = `${s}-${t}-${soft ? 'd' : f}`; return FLY[k] ? { k, size: FLY[k], root: F, soft, wet: /-rain$/.test(src) } : null;   // soft：三格是整條長的（今天沒有要打的），構圖不一樣，不縮進去，直接淡到首頁
+    const src = F.dataset.src || ''; const t = (src.match(/-(day|dusk|night)-/) || [])[1] || tod(); const f = (src.match(/-([mdw])(-[a-z]+)?$/) || [])[1];   // 照底下那張圖的時段（跨年整天是夜景）與直橫，落地才對得上
+    const soft = f === 'w'; const k = `${s}-${t}-${soft ? 'd' : f}`; const fe = (src.match(/-[mdw]-(?!rain)([a-z]+)$/) || [])[1] || (F.dataset.season === 'newyear' && s === 'city' ? 'newyear' : '');   // 節慶有自己那一支
+    return FLY[k] ? { k: fe ? `${k}-${fe}` : k, size: FLY[k], root: F, soft, wet: /-rain$/.test(src) } : null;   // soft：三格是整條長的（今天沒有要打的），構圖不一樣，不縮進去，直接淡到首頁
   }
   function takeoff(d, film, close, plain) {
     const v = document.createElement('video'); v.className = `ep-fly${film.wet ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
@@ -64,6 +65,70 @@
     v.addEventListener('playing', () => { if (on || shown !== d) return; on = true; clearTimeout(plain); d.classList.add('is-fly'); setTimeout(settle, Math.max(0, (v.duration || 3) - LAND) * 1000 + 40); setTimeout(close, 6000); }, { once: true });
     v.addEventListener('ended', settle); v.addEventListener('error', () => v.remove()); setTimeout(() => { if (!on) v.remove(); }, 1200);
     d.prepend(v); v.src = `assets/img/real/cg/fly-${film.k}.mp4`; const p = v.play(); if (p && p.catch) p.catch(() => v.remove());
+  }
+  /*
+   * 收工升空（使用者 2026/12/28 對「收工升空」等四項回「都做」）：按收工，鏡頭從三格今天那個場景往上拉、穿進雲裡，停在雲上面，收工那張卡浮在上面。
+   * 空拍開場倒過來的短片（rise-*.mp4，只有黃昏、晚上；下午早早收工也用黃昏，收工本來就是天色轉成夕陽）。載不到、太慢、減少動態就直接出那張卡。
+   * done(層)：可以放卡片了；沒播成就給 null。點一下、按任何鍵直接跳到卡片。
+   */
+  function ascend(done) {
+    const F = document.querySelector('#hudBar > .sfilm'); const box = F && F.querySelector('.sf-box'); const src = (F && F.dataset.src) || ''; const m = src.match(/^(\w+)-(day|dusk|night)-([mdw])(-[a-z]+)?$/); const r = F && F.getBoundingClientRect();
+    if (!m || !box || calm() || shown || r.bottom < 60 || r.top > innerHeight * .8) { done(null); return; }
+    const soft = m[3] === 'w'; if (soft) m[3] = 'd';   // 三格是整條長的時候構圖不一樣：不從框裡拉出來，直接淡進來
+    const [w, hh] = m[3] === 'm' ? [640, 1388] : [1280, 720]; const d = h('div', 'ep-rise'); const v = document.createElement('video'); let on = false; let ok = false;
+    v.className = `ep-fly${m[4] === '-rain' ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
+    v.style.width = `${w}px`; v.style.height = `${hh}px`; d.append(v, h('i')); document.body.append(d);
+    const finish = (play) => { if (ok) return; ok = true; document.removeEventListener('keydown', skip, true); d.removeEventListener('click', skip); if (!play) { d.remove(); done(null); return; } d.classList.add('is-top'); done(d); };
+    const skip = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } if (on && v.duration) { try { v.currentTime = Math.max(0, v.duration - .05); } catch (x) { /* 還沒載完 */ } } finish(on); };
+    const late = setTimeout(() => { if (!on) finish(false); }, 1200);
+    v.addEventListener('playing', () => {
+      if (on || ok) return; on = true; clearTimeout(late);
+      const b = box.getBoundingClientRect(); const c0 = b.width / w; const c = Math.max(innerWidth / w, innerHeight / hh); const a = `translate3d(${b.left}px,${b.top + b.height / 2 - hh * c0 / 2}px,0) scale(${c0})`; const z = `translate3d(${(innerWidth - w * c) / 2}px,${(innerHeight - hh * c) / 2}px,0) scale(${c})`;
+      const clip = `inset(${Math.max(0, r.top)}px ${innerWidth - r.right}px ${Math.max(0, innerHeight - r.bottom)}px ${r.left}px round ${getComputedStyle(F).borderRadius || '0px'})`; const o = { duration: 850, easing: 'cubic-bezier(.5, 0, .2, 1)', fill: 'both' };
+      d.classList.add('is-on'); v.style.transform = z; if (soft) d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: 'ease-out' }); else { v.animate([{ transform: a }, { transform: z }], o); d.animate([{ clipPath: clip }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], o); }
+      setTimeout(() => finish(true), Math.max(600, (v.duration || 3) * 1000 - 750));   // 最後一段還在往上時，卡片就浮出來
+    }, { once: true });
+    v.addEventListener('error', () => { clearTimeout(late); if (!on) finish(false); }); d.addEventListener('click', skip); document.addEventListener('keydown', skip, true);
+    v.src = `assets/img/real/cg/rise-${m[1]}-${m[4] && m[4] !== '-rain' ? `${m[2]}-${m[3]}${m[4]}` : `${m[2] === 'night' ? 'night' : 'dusk'}-${m[3]}`}.mp4`; const p = v.play(); if (p && p.catch) p.catch(() => { clearTimeout(late); if (!on) finish(false); });
+  }
+  /*
+   * 成交大場面（使用者 2026/12/28 對四項新外觀回「都做」）：夜晚的海灣，遊艇靠過來，煙火照亮海面，下面寫公司名稱和金額。
+   * o：{ key, name, date（YYYY-MM-DD）, amount（仟元，沒填就是 0）, onAmount(仟元), onClose }。回傳有沒有播。
+   * 同一筆（公司＋成交日）在這台裝置只播一次；補登以前的（超過 7 天）不播。短片 3 秒內放不出來、或關了動畫的，換成一張不會動的。
+   */
+  const DEAL_KEY = 'epic-deals';
+  function dealSeen(key, date) { try { return (JSON.parse(localStorage.getItem(DEAL_KEY)) || []).some((x) => { const [k, d] = String(x).split('|'); return k === key && Math.abs(new Date(date) - new Date(d)) < 15 * 864e5; }); } catch (e) { return false; } }   // 兩個日期差不到 15 天＝同一筆改日期
+  function deal(o) {
+    const id = `${o.key}|${o.date}`;   // 同一家之後再成交第二筆，照播
+    if (window.__noDeal) return false;   // 給別的測試用：不播
+    const age = (Date.now() - new Date(`${o.date}T00:00:00`).getTime()) / 864e5;
+    if (!(age >= 0 && age < 8) || dealSeen(String(o.key), o.date) || document.querySelector('.ep-deal')) return false;
+    try { const a = JSON.parse(localStorage.getItem(DEAL_KEY)) || []; a.push(id); localStorage.setItem(DEAL_KEY, JSON.stringify(a.slice(-200))); } catch (e) { /* 存不進去就算了 */ }
+    const f = innerWidth / innerHeight > 1 ? 'd' : 'm'; const base = `assets/img/real/cg/deal-${f}`;
+    const d = h('div', `ep-deal is-${f}`); d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', `成交：${o.name}`);
+    const tx = h('div', 'ep-deal-tx'); const nm = h('b', '', o.name); const n = [...o.name].length; if (n > 9) nm.classList.add(n > 16 ? 'is-xl' : 'is-long');
+    const amt = h('div', 'ep-deal-amt'); const x = h('button', 'ep-deal-x', '關閉'); x.type = 'button';
+    const show = (k) => { amt.replaceChildren(h('strong', '', k.toLocaleString('en-US')), document.createTextNode(' 仟元')); };
+    if (o.amount) show(o.amount); else if (o.onAmount) {   // 沒填過金額：可以順手填，不填也沒關係
+      const i = h('input', 'money-input'); i.type = 'text'; i.inputMode = 'numeric'; i.autocomplete = 'off'; i.placeholder = '可不填'; i.setAttribute('aria-label', '成交金額（仟元）');
+      const ok = () => { const k = window.MoneyInput ? window.MoneyInput.num(i) : Number(i.value.replace(/\D/g, '')); if (k > 0) { show(k); o.onAmount(k); } };
+      i.addEventListener('change', ok); i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } });
+      amt.append(document.createTextNode('金額 '), i, document.createTextNode(' 仟元'));
+    }
+    const [, mo, da] = o.date.split('-').map(Number);
+    tx.append(h('small', '', `${mo} 月 ${da} 日　成交`), nm, amt, x); d.append(tx); document.body.append(d);
+    let v = null; let set = false;
+    const go = () => { if (set) return; set = true; d.classList.add('is-on'); };
+    const still = () => { if (set) return; if (v) v.remove(); v = null; const im = new Image(); im.alt = ''; im.onload = go; im.onerror = go; im.src = `${base}.webp`; d.prepend(im); };
+    const close = () => { if (d.classList.contains('is-out')) return; document.removeEventListener('keydown', key, true); d.classList.add('is-out'); setTimeout(() => { d.remove(); if (v) v.removeAttribute('src'); }, 520); if (o.onClose) o.onClose(); };
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+    document.addEventListener('keydown', key, true); x.addEventListener('click', close);
+    d.addEventListener('click', (e) => { if (!e.target.closest('.ep-deal-tx')) { const i = d.querySelector('input'); if (i && document.activeElement === i) i.blur(); else close(); } });
+    if (calm()) { still(); return true; }
+    v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((k) => v.setAttribute(k, ''));
+    v.addEventListener('playing', go, { once: true }); v.addEventListener('error', still); setTimeout(still, 3000);
+    v.src = `${base}.mp4`; d.prepend(v); const p = v.play(); if (p && p.catch) p.catch(still);
+    return true;
   }
   let shown = null;
   function play(o) {
@@ -167,7 +232,7 @@
     };
     window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !ok()) return; tx = (e.clientX / innerWidth - 0.5) * 2; ty = (e.clientY / innerHeight - 0.5) * 2; if (!raf) raf = requestAnimationFrame(step); }, { passive: true });
   }());
-  window.Epic = { FLY, play, mark, counts, paintHero, get showing() { return !!shown; } };
+  window.Epic = { FLY, play, ascend, deal, mark, counts, paintHero, get showing() { return !!shown; } };
   const start = () => { watchTabs(); boot(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 }());

@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261228-726';
+  const APP_VERSION = '20261229-727';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3051,6 +3051,7 @@
     out.remindNote = (mine && mine.remindNote) || '';
     // 成交日（版本 475）：詳細頁「往來情形」自己填；3 個月後提醒回訪、請客戶介紹（oppOf 的 referral）
     out.dealWon = (mine && mine.dealWon) || '';
+    out.dealAmt = Number(mine && mine.dealAmt) || 0;   // 成交金額（仟元），可不填
     // 之前成交過的日期（版本 725）：同一家又成交一筆時，上一筆的日期收在這裡，覆盤照樣算得到
     out.dealPast = (mine && Array.isArray(mine.dealPast)) ? mine.dealPast : [];
     // 從找名單合併頁加入時勾著的籤（版本 533）：{ date, chips }
@@ -7231,9 +7232,10 @@
   /** 畫面上開著的這一家：成交日那一格與「🎉 成交」按鈕跟著換 */
   function paintDeal(id) {
     const v = viewById(id); if (!v) return;
-    document.querySelectorAll('.deal-won, .deal-btn, .deal-past').forEach((n) => {
+    document.querySelectorAll('.deal-won, .deal-btn, .deal-past, .deal-amt-wrap').forEach((n) => {
       if (n.dataset.id !== id) return;
       if (n.classList.contains('deal-won')) n.value = v.dealWon || '';
+      else if (n.classList.contains('deal-amt-wrap')) { n.hidden = !v.dealWon; n.querySelector('input').value = v.dealAmt ? MoneyInput.fmt(v.dealAmt) : ''; }
       else if (n.classList.contains('deal-past')) n.textContent = v.dealPast.length ? `之前成交：${v.dealPast.map(dShort).join('、')}` : '';
       else { const on = v.dealWon === todayISO(); n.classList.toggle('is-on', on); n.textContent = on ? '🎉 今天成交' : '🎉 成交'; }
     });
@@ -7257,6 +7259,18 @@
     dealTell('deal-undone', { id, date: v.dealWon });
     return true;
   }
+  /** 成交金額（仟元），可不填 */
+  async function saveDealAmt(id, k) {
+    try { await saveState(id, { dealAmt: k || 0 }); } catch (err) { console.error('成交金額存不進去', err); toast(`成交金額存不進去：${err && err.message ? err.message : err}`); return; }
+    render(); paintDeal(id); scheduleSync();
+  }
+  // 成交大場面（使用者 2026/12/28「都做」）：他自己剛記的成交、7 天內的才播；改日期、整批寫入、同步進來的不播。又成交一筆的，上一筆的金額不沿用
+  window.addEventListener('deal-won', async (e) => {
+    const d = e.detail || {}; if (d.fix) return;
+    const v = viewById(d.id); if (!v) return;
+    if ((d.amountK || 0) !== (v.dealAmt || 0) && (d.amountK || d.prev)) await saveDealAmt(d.id, d.amountK || 0);
+    if (window.Epic && window.Epic.deal) window.Epic.deal({ key: d.id, name: d.company, date: d.date, amount: d.amountK || (d.prev ? 0 : v.dealAmt) || 0, onAmount: (k) => saveDealAmt(d.id, k) });
+  });
   /** 「🎉 成交」：填今天；以前成交過的先問是不是又一筆 */
   async function pressDeal(id) {
     const v = viewById(id); if (!v) return;
@@ -11829,6 +11843,10 @@
           if (await setDeal(r.id, v, { again })) toast(`已記成交日 ${dateLabel(v)}，${dateLabel(addMonths(v, 3))} 起提醒回訪、請他介紹`);
           else won.value = old;
         };
+        // 成交金額（仟元）：有成交日才出現，可不填
+        const amt = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input deal-amt', placeholder: '仟元', value: r.dealAmt ? MoneyInput.fmt(r.dealAmt) : '', style: 'width:7em' });
+        const amtWrap = el('label', { className: 'deal-amt-wrap', 'data-id': r.id, hidden: !r.dealWon }, ['　金額：', amt, ' 仟元']);
+        amt.onchange = () => saveDealAmt(r.id, MoneyInput.num(amt));
         // 營業額（版本 479）：電話上問到的年營業額；額度約營業額 1/10，80,000～300,000 仟＝給得起 8,000～30,000 仟。
         // 版本 530（使用者 12/08「系統內的單位都換成仟元」）：畫面上打、看都是仟元，存的照舊是萬（revenueWan），舊資料不用轉、不會差一千倍。
         const fmtK = (k) => Number(k).toLocaleString('en-US', { maximumFractionDigits: 0 });
@@ -11862,7 +11880,7 @@
           else toast(was.src === 'note' ? '已清掉，這個數字不會再自動帶' : '已清掉營業額');
           syncHint(); scheduleSync();
         };
-        sec.append(el('p', { className: 'row deal-won-row' }, [el('span', { className: 'muted', textContent: '成交日' }), won,
+        sec.append(el('p', { className: 'row deal-won-row' }, [el('span', { className: 'muted', textContent: '成交日' }), won, amtWrap,
           el('span', { className: 'muted', textContent: '（填了，3 個月後提醒回訪、請他介紹）' }),
           el('span', { className: 'muted deal-past', 'data-id': r.id, textContent: r.dealPast && r.dealPast.length ? `之前成交：${r.dealPast.map(dShort).join('、')}` : '' })]),
           el('p', { className: 'row revenue-row' }, [el('span', { className: 'muted', textContent: '營業額' }), rev, revHint]));

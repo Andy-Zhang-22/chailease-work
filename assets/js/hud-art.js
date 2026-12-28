@@ -240,11 +240,11 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
   function seasonOf(d) {
     const m = d.getMonth() + 1; const day = d.getDate();
     if (m === 12 && day >= 10 && day <= 26) return 'xmas';
-    if ((m === 12 && day >= 27) || (m === 1 && day <= 3)) return 'newyear';
+    if ((m === 12 && day >= 27) || (m === 1 && day <= 8)) return 'newyear';
     const t = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     for (const x of LNY) {
       const n = Math.round((t - new Date(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10)).getTime()) / 86400000);
-      if (n >= -10 && n <= 5) return 'lunar';
+      if (n >= -10 && n <= 11) return 'lunar';   // 初五後再留一週（使用者 2026/12/28）
     }
     return '';
   }

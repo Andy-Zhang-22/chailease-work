@@ -118,8 +118,8 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  chk(bk.n===9 && bk.imgs===9 && bk.got>=2 && bk.got<9 && bk.hidden && bk.open && bk.menu && bk.inList==='paneList' && bk.chip===`貼紙簿 ${bk.got}/9`, `貼紙簿九格，拿到的亮、沒拿到的蓋住名字；小牌子寫張數：${JSON.stringify({...bk,t:undefined})}`);
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
  // 節日佈景：照日期決定；到了才在頁首下緣掛一排
- const sn=await pg.evaluate(()=>{ const f=window.HudArt.seasonOf; return [f(new Date(2026,11,9)),f(new Date(2026,11,10)),f(new Date(2026,11,26)),f(new Date(2026,11,27)),f(new Date(2027,0,3)),f(new Date(2027,0,4)),f(new Date(2027,0,27)),f(new Date(2027,1,11)),f(new Date(2027,1,12)),f(new Date(2027,5,1))].join(','); });
- chk(sn===',xmas,xmas,newyear,newyear,,lunar,lunar,,', `聖誕 12/10～26、跨年 12/27～1/3、農曆年前 10 天到初六：${sn}`);
+ const sn=await pg.evaluate(()=>{ const f=window.HudArt.seasonOf; return [f(new Date(2026,11,9)),f(new Date(2026,11,10)),f(new Date(2026,11,26)),f(new Date(2026,11,27)),f(new Date(2027,0,8)),f(new Date(2027,0,9)),f(new Date(2027,0,27)),f(new Date(2027,1,17)),f(new Date(2027,1,18)),f(new Date(2027,5,1))].join(','); });
+ chk(sn===',xmas,xmas,newyear,newyear,,lunar,lunar,,', `聖誕 12/10～26、跨年 12/27～1/8、農曆年前 10 天到初五後一週：${sn}`);
  { const cx=await br.newContext(); await cx.addInitScript('window.__season="lunar";'); const p3=await cx.newPage(); await p3.goto('http://localhost:9787/index.html'); await p3.waitForSelector('#dropzone');
    const se=await p3.evaluate(()=>{ const cs=getComputedStyle(document.querySelector('.topbar'),'::after'); return { key:document.documentElement.dataset.season, bg:/season-lunar\.webp/.test(getComputedStyle(document.querySelector('.topbar'),'::after').backgroundImage), disp:cs.display, pe:cs.pointerEvents, page:document.documentElement.classList.contains('fx-page') }; });
    chk(se.key==='lunar' && se.bg && se.disp!=='none' && se.pe==='none' && !se.page, `節日到了頁首下緣掛一排垂飾，不擋點擊；自動化的瀏覽器不放過場：${JSON.stringify(se)}`); await cx.close(); }

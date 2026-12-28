@@ -12,7 +12,8 @@ const RECS=[mk('1','晴川精密有限公司'),mk('2','海風貿易有限公司'
  const br=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
  const [w,h]=(process.env.VP||'1200x1000').split('x').map(Number);
  const ctx=await br.newContext({viewport:{width:w,height:h},deviceScaleFactor:w<600?2:1});
- await ctx.addInitScript(`{ const real=Date; const t0=real.now(); const base=new real('${TODAY}T10:00:00').getTime();
+ await ctx.addInitScript('window.__noDeal=1;');   // 成交大場面另外測（test-deal-party.js）
+  await ctx.addInitScript(`{ const real=Date; const t0=real.now(); const base=new real('${TODAY}T10:00:00').getTime();
    class D extends real { constructor(...a){ if(!a.length) super(D.now()); else super(...a); } static now(){ return base+(real.now()-t0); } } Date=D;
    window.__ev=[]; ['deal-won','deal-undone'].forEach((n)=>addEventListener(n,(e)=>window.__ev.push([n,e.detail]))); }`);
  await ctx.route('**/leads/**',r=>r.fulfill({status:404,body:''}));

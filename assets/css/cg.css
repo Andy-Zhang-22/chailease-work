@@ -32,6 +32,17 @@
 .sf-ev.gulls > i { position: absolute; inset: 0; background: 0 0 / 1200% 100% no-repeat; animation: sf-flap 1.15s steps(12) infinite; }
 @keyframes sf-flap { to { background-position: 109.0909% 0; } }
 .sf-ev.shoot { border-radius: 2px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff); }
+/* 清晨薄霧：兩層霧反方向慢慢平移（圖左右會接）、一束斜射的光慢慢變亮變暗；只動 transform／opacity */
+.sf-mist { inset: 0; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity 1.6s ease, visibility 0s 1.6s; -webkit-mask: center / 100% 100% no-repeat; mask: center / 100% 100% no-repeat; background: linear-gradient(rgba(255, 236, 214, .10), rgba(255, 219, 178, .34) calc(var(--hz, 55%) - 4%), rgba(255, 226, 196, .16) calc(var(--hz, 55%) + 9%), rgba(255, 226, 196, 0) calc(var(--hz, 55%) + 30%)); }
+.sf-mist.is-on { opacity: var(--mist, 0); visibility: visible; transition: opacity 1.6s ease; }
+.sf-mist > i { position: absolute; display: block; left: 0; width: 400%; height: 30%; top: calc(var(--hz, 55%) - 19%); background: 0 0 / 50% 100% repeat-x; }
+.sf-mist > i:nth-child(1) { animation: sf-mist 150s linear infinite; }
+.sf-mist > i:nth-child(2) { top: calc(var(--hz, 55%) - 9%); height: 34%; opacity: .7; animation: sf-mist 230s linear infinite reverse; }
+.sf-mist > i:nth-child(3) { left: auto; right: 0; top: 0; width: 80%; height: 100%; background: right top / 100% 100% no-repeat; animation: sf-beam 13s ease-in-out infinite alternate; }
+.sfilm[data-scene="sea"] .sf-mist > i:nth-child(3), .sfilm[data-scene="isles"] .sf-mist > i:nth-child(3) { width: 62%; }
+.sf-mist:not(.is-on) > i { animation: none; }
+@keyframes sf-mist { to { transform: translateX(-50%); } }
+@keyframes sf-beam { from { opacity: .55; } to { opacity: 1; } }
 /* 車 */
 .sf-lane { position: absolute; inset: 0; visibility: hidden; }
 .sf-lane.go { visibility: visible; }
@@ -72,7 +83,7 @@ html.no-motion .sf-ev, html.no-motion .sf-lane { display: none; }
 .sfilm[data-season="rain"][data-scene="road"] .sf-car { -webkit-box-reflect: below -13.4% linear-gradient(transparent 45%, rgba(0, 0, 0, .34)); }
 /* 跨年的頁首（版本 716，使用者 2026/12/28「頁首的圖會變嗎？」）：夜空＋城市，煙火在大樓後面放。遮罩跟底圖同一種鋪法，對得準；只動 transform／opacity */
 .sf-still-sky.is-newyear::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(16, 14, 74, .5), rgba(34, 18, 84, .3)); }
-.sf-still-sky.is-newyear::after { display: none; }   /* 那天就算下雨也放煙火，不疊雨絲 */
+.sf-still-sky.is-newyear::after, .sf-still-sky.is-fest::after { display: none; }   /* 那天就算下雨也放煙火，不疊雨絲 */
 .sky-fw { position: absolute; inset: 0; -webkit-mask: url("../img/real/cg/sky-fw.webp") 50% 50% / cover no-repeat; mask: url("../img/real/cg/sky-fw.webp") 50% 50% / cover no-repeat; }
 .sky-fw > b { position: absolute; left: var(--x); top: var(--y); width: 116px; height: 116px; margin: -58px 0 0 -58px; background: url("../img/real/cg/fw-1.webp") center / contain no-repeat; opacity: 0; animation: sky-fw 5.4s linear var(--l) infinite; }
 .sky-fw > b:nth-child(1) { --x: 44%; --y: 30%; --l: 0s; }
