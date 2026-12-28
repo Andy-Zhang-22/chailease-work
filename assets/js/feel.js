@@ -46,10 +46,9 @@
   const CAR = '<svg viewBox="0 0 46 22" aria-hidden="true"><path d="M4 15h38v-4l-7-1-5-6H16l-5 6-7 2z" fill="#ff5fa2" stroke="#2b1457" stroke-width="1.6" stroke-linejoin="round"/><path d="M17.5 6h5.5v4h-8.5zM25.5 6h4l3.4 4h-7.400z" fill="#bff3ff" stroke="#2b1457" stroke-width="1.2"/><circle cx="13" cy="16" r="3.6" fill="#2b1457"/><circle cx="13" cy="16" r="1.4" fill="#ffd23c"/><circle cx="33" cy="16" r="3.6" fill="#2b1457"/><circle cx="33" cy="16" r="1.4" fill="#ffd23c"/></svg>';
   // 版本 636：寫實的超跑（real-art.js）
   const CAR_REAL = window.Film && window.Film.real ? `<svg viewBox="0 0 46 22" aria-hidden="true">${window.Film.car(46, 22)}</svg>` : '';
-  const FLAG = '<svg viewBox="0 0 14 20" aria-hidden="true"><path d="M2 1v18" stroke="#2b1457" stroke-width="1.8" stroke-linecap="round"/><path d="M3 2h9l-2.5 3.500L12 9H3z" fill="currentColor" stroke="#2b1457" stroke-width="1.2" stroke-linejoin="round"/></svg>';
   // 版本 635：劇場版畫法（film-art.js 的 ink：粗細會變的墨線＋亮暗上色），換一次就記著
   const INKED = {};
-  const inked = (k) => INKED[k] || (INKED[k] = (window.Film ? window.Film.ink({ CAR, FLAG, BEACH }[k].replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')) : { CAR, FLAG, BEACH }[k]));
+  const inked = (k) => INKED[k] || (INKED[k] = (window.Film ? window.Film.ink({ CAR }[k].replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')) : { CAR }[k]));
   const seen = { day: '', pct: 0 };
   /** o：{ left 還剩幾家, done 今天處理掉幾家, today 'YYYY-MM-DD' }。回傳要放進今天要打那塊的元素。 */
   function road(o) {
@@ -58,7 +57,7 @@
     if (seen.day !== o.today) { seen.day = o.today; seen.pct = pct; }
     const from = seen.pct; seen.pct = pct;
     const fill = h('i', 'road-fill'); const car = h('i', 'road-car'); const half = h('i', 'road-flag road-half'); const end = h('i', 'road-flag road-end');
-    car.innerHTML = CAR_REAL || inked('CAR'); half.innerHTML = inked('FLAG'); end.innerHTML = inked('FLAG');   // 自己寫死的向量圖
+    car.innerHTML = CAR_REAL || inked('CAR');   // 自己寫死的向量圖
     half.classList.toggle('is-hit', pct >= 0.5); end.classList.toggle('is-hit', pct >= 1);
     const lane = h('div', 'road-lane', [fill, half, end, car]);
     const set = (p) => { fill.style.transform = `scaleX(${p})`; car.style.transform = `translateX(${(p * 100).toFixed(2)}%)`; };
@@ -74,11 +73,10 @@
   }
 
   /* ── 三、今天要打清空了的小海報 ── */
-  const BEACH = '<svg viewBox="0 0 360 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="fcSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7b3fc4"/><stop offset=".5" stop-color="#ef5d8f"/><stop offset="1" stop-color="#ffb347"/></linearGradient></defs><rect width="360" height="120" fill="url(#fcSky)"/><circle cx="250" cy="84" r="34" fill="#ffe27a"/><circle cx="250" cy="84" r="46" fill="#ffe27a" opacity=".22"/><path d="M0 84h360v36H0z" fill="#1aa5a0"/><path d="M196 92h108M210 100h80M226 108h48" stroke="#ffe27a" stroke-width="3" stroke-linecap="round" opacity=".8"/><path d="M0 102q60-16 130-4t110 10 120-8v20H0z" fill="#ffe0a8"/><path d="M54 104c2-28 6-44 16-58" stroke="#2b1457" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M70 46c-16-8-30-4-38 6 14-4 26-2 38-6zm0 0c-6-16-20-22-32-20 12 4 22 10 32 20zm0 0c8-14 22-18 34-14-12 2-24 6-34 14zm0 0c16-4 28 2 34 12-10-6-22-10-34-12z" fill="#2b1457"/><path d="M300 104l10-22 10 22z" fill="#fff" stroke="#2b1457" stroke-width="2" stroke-linejoin="round"/><path d="M296 104h28" stroke="#2b1457" stroke-width="3" stroke-linecap="round"/><path d="M20 30q6-6 12 0M40 22q6-6 12 0" stroke="#2b1457" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
   let cheered = '';
   /** o：{ done, today, mascot 吉祥物照片網址（沒有就空）, onFind 去找名單 }。 */
   function clear(o) {
-    const art = h('div', 'clear-art'); art.innerHTML = inked('BEACH');
+    const art = h('div', 'clear-art');   // 收工海灘：assets/css/parts.css 照天色換
     if (o.mascot) { const im = h('img', 'clear-me'); im.alt = ''; im.src = o.mascot; art.append(im); }
     const t = h('strong', 'clear-title'); t.textContent = '今天的名單清空了';
     const s = h('span', 'clear-sub'); s.textContent = `今天處理了 ${o.done} 家，辛苦了。還有時間的話，去名單池挑幾家明天打。`;

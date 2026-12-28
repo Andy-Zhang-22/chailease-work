@@ -33,26 +33,49 @@ def tile():   # 一段路：柏油、標線、人行道、沙灘、欄杆、椰�
 
 def firework(x, y, z, R, col, t, seed):   # 一朵煙火：每顆火星一條往外的光，先快後慢、往下墜、越來越暗；海面真的會反光
     if t <= 0 or t > 2.6: return None
-    Q = random.Random(seed); vs, fs = [], []; p = lambda d, q: Vector((x, y, z)) + d * (R * (1 - math.exp(-2.6 * q))) - Vector((0, 0, 26 * q * q)); w = 1.25; NS = 9; tr = .16 + .34 * min(1, t)
+    Q = random.Random(seed); vs, fs = [], []; p = lambda d, q: Vector((x, y, z)) + d * (R * (1 - math.exp(-2.6 * q))) - Vector((0, 0, 26 * q * q)); w = 2.3 if DAY else 1.25; NS = 9; tr = .16 + .34 * min(1, t)
     for i in range(230):
         d = Vector((Q.gauss(0, 1), Q.gauss(0, 1), Q.gauss(0, 1))).normalized() * Q.uniform(.86, 1.04)
         for s in range(NS):
             a, b = p(d, max(0, t - tr * (1 - s / NS))), p(d, max(0, t - tr * (1 - (s + 1) / NS))); u = Vector((-(b - a).z, 0, (b - a).x)); u = u.normalized() * w * (.16 + .84 * ((s + 1) / NS) ** 1.6) if u.length > 1e-6 else Vector((w, 0, 0)); k = len(vs); vs += [tuple(a - u), tuple(a + u), tuple(b + u), tuple(b - u)]; fs.append((k, k + 1, k + 2, k + 3))
     m = bpy.data.materials.new('fw'); m.use_nodes = True; tr_ = m.node_tree; tr_.nodes.clear(); em = tr_.nodes.new('ShaderNodeEmission'); em.inputs[0].default_value = (*col, 1); em.inputs[1].default_value = float(E('FWE', '3.2')) * min(1, t * 8) * max(0, 1 - t / 2.6) ** 1.3
-    ad = tr_.nodes.new('ShaderNodeAddShader'); tr_.links.new(em.outputs[0], ad.inputs[0]); tr_.links.new(tr_.nodes.new('ShaderNodeBsdfTransparent').outputs[0], ad.inputs[1]); tr_.links.new(ad.outputs[0], tr_.nodes.new('ShaderNodeOutputMaterial').inputs[0])   # 只加光、不擋後面：暗掉的火星不會變成黑線
+    if DAY:   # 白天的天空亮，加光只會變白：改成有顏色、擋得住天空的火星
+        em.inputs[0].default_value = (*[c ** 1.7 for c in col], 1); em.inputs[1].default_value = 2.1; mx = tr_.nodes.new('ShaderNodeMixShader'); mx.inputs[0].default_value = min(1, t * 8) * max(0, 1 - t / 2.6) ** .4
+        tr_.links.new(tr_.nodes.new('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[1]); tr_.links.new(em.outputs[0], mx.inputs[2]); tr_.links.new(mx.outputs[0], tr_.nodes.new('ShaderNodeOutputMaterial').inputs[0])
+    else:
+        ad = tr_.nodes.new('ShaderNodeAddShader'); tr_.links.new(em.outputs[0], ad.inputs[0]); tr_.links.new(tr_.nodes.new('ShaderNodeBsdfTransparent').outputs[0], ad.inputs[1]); tr_.links.new(ad.outputs[0], tr_.nodes.new('ShaderNodeOutputMaterial').inputs[0])   # 只加光、不擋後面：暗掉的火星不會變成黑線
     o = mesh('fw', vs, fs, m); l = bpy.data.lights.new('fw', 'POINT'); l.energy = 3e7 * math.exp(-t * 2.2); l.color = col; l.shadow_soft_size = 30; q = bpy.data.objects.new('fwl', l); S.collection.objects.link(q); q.location = (x, y - 60, z); return [o, q]
 
 
+if SHOT == 'burst':   # 約到拜訪滿版煙火的一朵：白色、黑底，十六格；網頁照顏色染（fxpack.py 疊成一張）
+    camera((0, 0, 0), 30, 0); S.world = bpy.data.worlds.new('k'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs['Color'].default_value = (0, 0, 0, 1); S.view_settings.exposure = 0; c = S.camera.data; c.type = 'ORTHO'; c.ortho_scale = 500; S.camera.location.z = -18
+    for i in range(16):
+        o = firework(0, 800, 0, 190, (1, 1, 1), .07 + i * .155, 21); S.frame_set(1); S.render.filepath = os.path.join(OUT, '%04d.png' % i); bpy.ops.render.render(write_still=True); [bpy.data.objects.remove(q, do_unlink=True) for q in o or []]
+    sys.exit()
 if SHOT == 'fw':   # 本月旅程終點的煙火：黑底上三層，之後把黑當透明
     camera((0, 0, 0), 30, 11); S.world = bpy.data.worlds.new('k'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs['Color'].default_value = (0, 0, 0, 1); S.view_settings.exposure = 0
     for q in ((-560, 1500, 330, 190, (1, .55, .16), .95, 3), (-260, 1500, 420, 130, (1, .16, .12), .70, 5), (60, 1500, 300, 170, (1, .80, .42), 1.1, 8), (330, 1500, 450, 140, (.25, .72, 1), .80, 11), (620, 1500, 330, 170, (1, .30, .60), 1.0, 14)): firework(*q)
     [setattr(o, 'hide_render', True) for o in bpy.data.objects if o.type == 'LIGHT']; S.render.filepath = os.path.join(OUT, 'fw.png'); bpy.ops.render.render(write_still=True); sys.exit()
 world(); root = tile(); n1 = set(bpy.data.objects); sea(13, scale=.5, z=-.45); oc = [o for o in set(bpy.data.objects) - n1 if o.modifiers][0]; oc.location.x += L / 2
-oc0 = oc.location.x; city(-900 if LOOP else -350, 1500, 2600, 74, 1.1); citystage(3); fog(FOGD * .9)
+oc0 = oc.location.x; city(-900 if LOOP else -350, 1500, 2600, 74, 1.1); citystage(3); fog(FOGD * (.9 if LOOP else .45 if NIGHT else .3 if DAY else .9))
 CAR = car('super', COL['red'] if 'COL' in globals() else (.62, .025, .015), at=(0, 2.0 if LOOP else 3.1, 0), spin=math.degrees(V / FPS / .352) * .5); S.render.use_motion_blur = True; S.render.motion_blur_shutter = .5; S.frame_set(1)
 if LOOP: camera((0, -17, 1.75), 31, -2.7)
 else: camera((0, -9, 1.7), 24, 2)
 al = bpy.data.lights.new('fill', 'AREA'); al.energy = 420; al.size = 7; al.color = (1, .78, .60); fo = bpy.data.objects.new('fill', al); S.collection.objects.link(fo); fo.location = (1, -8, 5.5); fo.rotation_euler = (math.radians(52), 0, 0); fo.visible_glossy = False; fo.visible_camera = False   # 朝鏡頭這一側補一點光，車子才看得清楚
+if NIGHT:   # 路燈照樹葉那顆小光會把燈臂照成一片白
+    for o in bpy.data.objects:
+        if o.type == 'LIGHT' and o.data.name.startswith('u'): o.data.energy = 25
+        if o.type == 'LIGHT' and o.data.type == 'SPOT': o.data.spot_size = math.radians(88)
+    for m in bpy.data.materials:   # 隔著霧：月亮與樓的窗燈要再亮一點才看得出來
+        k = 2.6 if m.name.startswith('moon') else 3 if m.name.startswith('city') else 0
+        if not k or not m.use_nodes: continue
+        b = m.node_tree.nodes.get('Principled BSDF')
+        if not b: continue
+        z = b.inputs['Emission Strength']; t = m.node_tree
+        if z.links: q = t.nodes.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; q.inputs[1].default_value = k; t.links.new(z.links[0].from_socket, q.inputs[0]); t.links.new(q.outputs[0], z)
+        else: z.default_value *= k
+    S.view_settings.exposure += .1
+    fo.data.energy = 1100
 cam = S.camera; ease = lambda u: u * u * (3 - 2 * u); mixv = lambda a, b, u: [p + (q - p) * u for p, q in zip(a, b)]
 FW = [(-330, 1500, 430, 215, (1, .55, .16), 1.55, 3), (300, 1600, 520, 250, (1, .16, .10), 2.0, 5), (-20, 1450, 400, 190, (.25, .75, 1), 2.5, 8), (620, 1550, 400, 200, (1, .78, .30), 2.85, 11), (-680, 1600, 500, 215, (1, .30, .55), 3.2, 14)]
 

@@ -22,7 +22,7 @@
 #hudBar:has(> .sfilm[data-tod="night"])::after { background: linear-gradient(180deg, transparent 38%, rgba(20, 14, 56, .26) 64%, rgba(18, 12, 50, .62) 100%); }
 /* 字：壓在左下，數字放大 */
 #hudBar .hud-txt { top: auto; bottom: 20px; align-content: flex-end; text-shadow: 0 1px 2px rgba(20, 8, 40, .6), 0 6px 22px rgba(20, 8, 40, .55); }
-#hudBar .hud-txt small { font-family: "Noto Sans TC", "PingFang TC", sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .34em; color: #ffd58a; text-transform: none; white-space: nowrap; text-shadow: 0 1px 6px rgba(14, 8, 34, .7); }
+#hudBar .hud-txt small { font-family: Icon3D, "Noto Sans TC", "PingFang TC", sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .34em; color: #ffd58a; text-transform: none; white-space: nowrap; text-shadow: 0 1px 6px rgba(14, 8, 34, .7); }
 #hudBar:has(> .sfilm[data-tod="day"]) .hud-txt small { color: #ffe9a8; }
 #hudBar:has(> .sfilm[data-tod="night"]) .hud-txt small { color: #8fe3ff; }
 #hudBar .hud-txt b { font-size: 64px; line-height: .95; font-weight: 900; }
@@ -129,17 +129,17 @@ html:not(.no-motion) .ep-hero.is-in > div { animation: ep-rise .5s ease-out both
 /* 字卡上不畫橫線（使用者 12/27「那個劃線不要」）：大字下面那條、引言兩旁的短線都拿掉 */
 .cine-card .cine-kicker::before, .cine-card .cine-kicker::after { display: none; }
 .cine-kicker { font: 800 12px/1 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .5em; color: #ffe2a8; text-shadow: 0 2px 12px rgba(30, 10, 50, .8); }
-.cine-title { font-family: "Noto Serif TC", "Songti TC", serif; font-weight: 800; font-style: normal; font-size: clamp(40px, 11vw, 92px); letter-spacing: .14em; text-indent: .14em; color: #fff; -webkit-text-stroke: 0; text-shadow: 0 2px 18px rgba(40, 10, 60, .7), 0 0 34px rgba(255, 214, 150, .4); }
+.cine-title { font-family: Icon3D, "Noto Serif TC", "Songti TC", serif; font-weight: 800; font-style: normal; font-size: clamp(40px, 11vw, 92px); letter-spacing: .14em; text-indent: .14em; color: #fff; -webkit-text-stroke: 0; text-shadow: 0 2px 18px rgba(40, 10, 60, .7), 0 0 34px rgba(255, 214, 150, .4); }
 .cine-sub { padding: 0; border: 0; background: none; font: 600 15px/1.6 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .26em; text-indent: .26em; color: #fff; text-shadow: 0 2px 12px rgba(30, 10, 50, .85); }
 /* 小提示三兄弟（底下的提示、新貼紙、左下字幕條）：同一種深紫霧面＋金線，各走各的位置，不再疊在一起 */
 .toast { border-radius: 14px; padding: 12px 20px 12px 18px; background: rgba(42, 20, 69, .94); border-left: 3px solid #ffd58a; box-shadow: 0 22px 44px -18px rgba(30, 10, 50, .7); letter-spacing: .04em; }
 @media (max-width: 600px) { .toast { border-radius: 14px; } }
 .fx-newsticker { border: 0; border-left: 3px solid #ffd58a; border-radius: 14px; background: rgba(42, 20, 69, .94); box-shadow: 0 22px 44px -18px rgba(30, 10, 50, .7); }
-.fx-newsticker b { font-family: "Noto Serif TC", "Songti TC", serif; font-style: normal; font-weight: 800; letter-spacing: .16em; color: #ffe2a8; }
+.fx-newsticker b { font-family: Icon3D, "Noto Serif TC", "Songti TC", serif; font-style: normal; font-weight: 800; letter-spacing: .16em; color: #ffe2a8; }
 .fx-newsticker i { color: #fff; font-weight: 600; letter-spacing: .06em; }
 @media (max-width: 900px) { .fx-newsticker { bottom: auto; top: calc(236px + env(safe-area-inset-top, 0px)); } }
 .cine-lt small { padding: 4px 12px; background: #ffd58a; color: #2a1445; font: 800 11px/1.4 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .3em; border-radius: 6px 6px 0 0; }
-.cine-lt b { padding: 8px 16px 9px; background: rgba(42, 20, 69, .94); border-left: 3px solid #ffd58a; border-radius: 0 10px 10px 10px; font-family: "Noto Serif TC", "Songti TC", serif; font-weight: 700; letter-spacing: .1em; box-shadow: 0 22px 44px -18px rgba(30, 10, 50, .7); }
+.cine-lt b { padding: 8px 16px 9px; background: rgba(42, 20, 69, .94); border-left: 3px solid #ffd58a; border-radius: 0 10px 10px 10px; font-family: Icon3D, "Noto Serif TC", "Songti TC", serif; font-weight: 700; letter-spacing: .1em; box-shadow: 0 22px 44px -18px rgba(30, 10, 50, .7); }
 .cine-lt .cine-cheer { border-radius: 0 10px 10px 10px; }
 /* 底下的提示在的時候，左下字幕條往上讓（.cine-lt 是後來才加進 body 的，排在 #toast 後面） */
 .cine-lt { transition: transform .25s ease; }
@@ -177,7 +177,7 @@ html:not(.no-motion) .ep-hero.is-in > div { animation: ep-rise .5s ease-out both
 /* 這幾句話（第一通、票根收好、被拒絕時的打氣）跟字幕條同一種 */
 .rt-rise-say, .rt-print-say, .fx-tide span { padding: 9px 18px; border: 0; border-left: 3px solid #ffd58a; border-radius: 12px; background: rgba(42, 20, 69, .94); color: #fff; font: 700 15px/1.5 "Noto Serif TC", "Songti TC", serif; letter-spacing: .1em; box-shadow: 0 22px 44px -18px rgba(30, 10, 50, .7); }
 /* 任務完成：片名的字 */
-.rt-done-band b { font-family: "Noto Serif TC", "Songti TC", serif; font-weight: 800; letter-spacing: .16em; }
+.rt-done-band b { font-family: Icon3D, "Noto Serif TC", "Songti TC", serif; font-weight: 800; letter-spacing: .16em; }
 
 /* ---------- 9. 詳細頁海報右上角的小圓圖：有放自己的照片就換成照片（版本 699，app.js posterPhoto 給 --dp-pic） ---------- */
 html.has-card-photo .detail-poster { background-image: var(--dp-pic, var(--art-day)), linear-gradient(135deg, #fff4d6 0%, #ffe1ec 55%, #dff6f3 100%); background-size: 54px 54px, auto; background-position: right 8px top 8px, 0 0; }

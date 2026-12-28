@@ -28,7 +28,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  },SEED);
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(900);
  const s=await pg.evaluate(()=>{ const r=document.documentElement; const b=document.querySelector('#hudBar .hud-a .fx-streak'); const F=window.Effects; const at=(h,m)=>F.skyOf(new Date(2026,9,7,h,m||0));
-   return { sky:r.dataset.sky, sun:r.style.getPropertyValue('--sun'), streak:r.dataset.streak, badge:b?b.textContent:'', flame:b?b.querySelectorAll('svg').length:0,
+   return { sky:r.dataset.sky, sun:r.style.getPropertyValue('--sun'), streak:r.dataset.streak, badge:b?b.textContent:'', flame:b?b.querySelectorAll('.fx-fire').length:0,
      skies:[at(6),at(10,59),at(11),at(14,59),at(15),at(17,29),at(17,30),at(23),at(3)].join(','), bg:getComputedStyle(document.querySelector('.topbar')).backgroundImage,
      film:[...document.querySelectorAll('#hudBar .hud-art image')].filter(i=>/cg\/back-/.test(i.getAttribute('href')||'')).length }; });
  chk(s.sky==='morning' && s.skies==='morning,morning,noon,noon,sunset,sunset,dusk,night,night', `早上 9 點是早晨的天色；各時段（版本 588：晚上 7 點後是夜色）：${s.sky}／${s.skies}`);
@@ -121,7 +121,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  const sn=await pg.evaluate(()=>{ const f=window.HudArt.seasonOf; return [f(new Date(2026,11,9)),f(new Date(2026,11,10)),f(new Date(2026,11,26)),f(new Date(2026,11,27)),f(new Date(2027,0,3)),f(new Date(2027,0,4)),f(new Date(2027,0,27)),f(new Date(2027,1,11)),f(new Date(2027,1,12)),f(new Date(2027,5,1))].join(','); });
  chk(sn===',xmas,xmas,newyear,newyear,,lunar,lunar,,', `聖誕 12/10～26、跨年 12/27～1/3、農曆年前 10 天到初六：${sn}`);
  { const cx=await br.newContext(); await cx.addInitScript('window.__season="lunar";'); const p3=await cx.newPage(); await p3.goto('http://localhost:9787/index.html'); await p3.waitForSelector('#dropzone');
-   const se=await p3.evaluate(()=>{ const cs=getComputedStyle(document.querySelector('.topbar'),'::after'); return { key:document.documentElement.dataset.season, bg:/svg/.test(cs.backgroundImage), disp:cs.display, pe:cs.pointerEvents, page:document.documentElement.classList.contains('fx-page') }; });
+   const se=await p3.evaluate(()=>{ const cs=getComputedStyle(document.querySelector('.topbar'),'::after'); return { key:document.documentElement.dataset.season, bg:/season-lunar\.webp/.test(getComputedStyle(document.querySelector('.topbar'),'::after').backgroundImage), disp:cs.display, pe:cs.pointerEvents, page:document.documentElement.classList.contains('fx-page') }; });
    chk(se.key==='lunar' && se.bg && se.disp!=='none' && se.pe==='none' && !se.page, `節日到了頁首下緣掛一排垂飾，不擋點擊；自動化的瀏覽器不放過場：${JSON.stringify(se)}`); await cx.close(); }
  chk(await pg.evaluate(()=>!document.documentElement.dataset.season || !!window.HudArt.season), '平常日子沒有節日佈景');
  // ── 版本 582：出門小幫手 ──

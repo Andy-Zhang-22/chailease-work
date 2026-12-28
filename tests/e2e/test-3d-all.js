@@ -43,7 +43,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   await pg.goto(`http://localhost:${PORT}/index.html`).catch(() => {});
   await pg.waitForSelector('#dropzone');
   const garland = await pg.evaluate(() => { const v2 = getComputedStyle(document.documentElement).getPropertyValue('--art-season'); return decodeURIComponent(v2); });
-  chk(!garland || (!/stroke-width="1\.4"/.test(garland) && /radialGradient|linearGradient/.test(garland)), '節日垂飾是有明暗的玻璃／金屬（沒有粗黑框線）');
+  chk(!garland || /cg\/fx\/season-(xmas|newyear|lunar)\.webp/.test(garland), `節日垂飾是算好的立體燈串（沒有粗黑框線）：${garland}`);
   // 票根：紙票（沒有粗框）、存根燙金
   await pg.click('#importer .drawer-close').catch(() => {});
   await pg.evaluate(() => window.Rituals.ticket({ company: '範例企業', date: '2026-12-28', time: '14:30' }));

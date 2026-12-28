@@ -423,7 +423,8 @@
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && v.paused && !v.ended) { const p = v.play(); if (p && p.catch) p.catch(() => { if (v.error) end(true); }); } });
     const late = setTimeout(() => { if (!v.currentTime) end(false); }, 90000);
     v.addEventListener('playing', () => v.classList.add('is-in'), { once: true }); v.addEventListener('ended', () => end(false)); v.addEventListener('error', () => end(true));
-    v.src = url('booked', 'mp4'); put(bar); io.observe(v);
+    v.src = url(tod() === 'night' ? 'booked-night' : 'booked-dusk', 'mp4');   // 白天那支算好、他看過再接上
+    put(bar); io.observe(v);
     return true;
   }
   const put = (bar) => { const f = bar.querySelector(':scope > .sfilm'); if (f) f.after(clip); else bar.prepend(clip); };
