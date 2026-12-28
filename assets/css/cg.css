@@ -67,7 +67,7 @@ html.no-motion .sf-ev, html.no-motion .sf-lane { display: none; }
 .sfilm > .sf-pic { z-index: 2; }
 .sf-pic.is-boat { animation: sf-sail 80s ease-in-out infinite alternate; }
 .sf-pic.is-balloon { animation: sf-float 46s ease-in-out infinite alternate; }
-/* 下雨版（版本 715）：路燈白天也亮著；濕的路面映出車子 */
+/* 下雨版（版本 716）：路燈白天也亮著；濕的路面映出車子 */
 .sfilm[data-season="rain"] .sf-glow { opacity: .8; }
 .sfilm[data-season="rain"][data-scene="road"] .sf-car { -webkit-box-reflect: below -13.4% linear-gradient(transparent 45%, rgba(0, 0, 0, .34)); }
 /* 跨年的頁首（版本 716，使用者 2026/12/28「頁首的圖會變嗎？」）：夜空＋城市，煙火在大樓後面放。遮罩跟底圖同一種鋪法，對得準；只動 transform／opacity */

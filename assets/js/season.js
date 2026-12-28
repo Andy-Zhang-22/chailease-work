@@ -1,5 +1,5 @@
 /*
- * 風景跟著天氣和日期換（版本 715；使用者 2026/12/28 對「四季、天氣、節慶版風景」回「做」）。
+ * 風景跟著天氣和日期換（版本 716；使用者 2026/12/28 對「四季、天氣、節慶版風景」回「做」）。
  *
  * 跨年（12/31、1/1）：整天都是煙火夜景（他白天上班才看得到），城市長滿；三個煙火位置，水面倒影與樓面被照亮的那一層是 Blender 算的
  *   （scene.py ONLY=fw：天空與燈全關、只留煙火的光），這裡照每一朵的顏色與亮度疊上去；火花是顯示卡即時畫的，每一朵都不一樣，偶爾排出年份。
@@ -26,7 +26,7 @@
   }
 
   /* 三個煙火的位置（佔整張圖的比例：左右、上下、半徑），跟算倒影時同一個攝影機投影出來的（fw.json） */
-  const POS = {"city":{"d":[[0.1921,0.2029,0.056],[0.4627,0.1374,0.0559],[0.7428,0.2264,0.0561]],"m":[[0.2402,0.2612,0.0883],[0.5166,0.1856,0.0875],[0.7357,0.294,0.0887]],"w":[[0.1863,0.2346,0.0258],[0.519,0.1562,0.0257],[0.7947,0.2444,0.0258]]},"palms":{"d":[[0.1926,0.2102,0.0559],[0.4628,0.1449,0.0558],[0.7424,0.2336,0.056]],"m":[[0.2415,0.2749,0.0878],[0.5165,0.2002,0.0869],[0.7346,0.3074,0.0883]],"w":[[0.1861,0.2053,0.0258],[0.519,0.1267,0.0258],[0.7949,0.2151,0.0258]]},"road":{"d":[[0.194,0.2251,0.0557],[0.463,0.1603,0.0555],[0.7413,0.2484,0.0557]],"m":[[0.2624,0.306,0.0808],[0.5151,0.2378,0.0797],[0.7158,0.3357,0.0812]],"w":[[0.187,0.2291,0.0257],[0.519,0.1509,0.0257],[0.794,0.2389,0.0257]]},"sea":{"m":[[0.2209,0.2426,0.0948],[0.5178,0.1614,0.0939],[0.7531,0.2778,0.0952]]}};
+  const POS = {"city":{"d":[[0.1921,0.2029,0.056],[0.4627,0.1374,0.0559],[0.7428,0.2264,0.0561]],"m":[[0.2402,0.2612,0.0883],[0.5166,0.1856,0.0875],[0.7357,0.294,0.0887]],"w":[[0.1863,0.2346,0.0258],[0.519,0.1562,0.0257],[0.7947,0.2444,0.0258]]},"drive":{"d":[[0.2195,0.2317,0.051],[0.4659,0.1721,0.0509],[0.7208,0.2531,0.0511]],"m":[[0.2598,0.2785,0.0815],[0.515,0.2088,0.0808],[0.7173,0.3088,0.0819]],"w":[[0.2017,0.231,0.0245],[0.518,0.1564,0.0245],[0.7801,0.2403,0.0245]]},"hills":{"d":[[0.1926,0.2113,0.056],[0.4628,0.146,0.0558],[0.7424,0.2347,0.056]],"m":[[0.2415,0.2755,0.0879],[0.5165,0.2009,0.0869],[0.7346,0.3081,0.0883]],"w":[[0.1863,0.2317,0.0258],[0.519,0.1533,0.0257],[0.7947,0.2415,0.0258]]},"isles":{"d":[[0.1913,0.1875,0.0562],[0.4626,0.1216,0.0561],[0.7433,0.2111,0.0562]],"m":[[0.2388,0.2456,0.0888],[0.5167,0.1691,0.0881],[0.7368,0.2788,0.0891]],"w":[[0.1859,0.1842,0.0258],[0.519,0.1055,0.0258],[0.7951,0.194,0.0258]]},"palms":{"d":[[0.1926,0.2102,0.0559],[0.4628,0.1449,0.0558],[0.7424,0.2336,0.056]],"m":[[0.2415,0.2749,0.0878],[0.5165,0.2002,0.0869],[0.7346,0.3074,0.0883]],"w":[[0.1861,0.2053,0.0258],[0.519,0.1267,0.0258],[0.7949,0.2151,0.0258]]},"road":{"d":[[0.194,0.2251,0.0557],[0.463,0.1603,0.0555],[0.7413,0.2484,0.0557]],"m":[[0.2624,0.306,0.0808],[0.5151,0.2378,0.0797],[0.7158,0.3357,0.0812]],"w":[[0.187,0.2291,0.0257],[0.519,0.1509,0.0257],[0.794,0.2389,0.0257]]},"sea":{"d":[[0.1787,0.1884,0.0585],[0.4611,0.12,0.0584],[0.7533,0.2129,0.0585]],"m":[[0.2209,0.2426,0.0948],[0.5178,0.1614,0.0939],[0.7531,0.2778,0.0952]],"w":[[0.186,0.1955,0.0258],[0.519,0.1169,0.0258],[0.795,0.2053,0.0258]]}};
 
   const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
   const COL = [[[1, .55, .12], [1, .30, .05]], [[1, .10, .16], [1, .60, .18]], [[.12, .45, 1], [.60, .85, 1]], [[1, .70, .30], [1, .48, .10]], [[1, .16, .50], [1, .66, .36]], [[.14, .95, .42], [1, .84, .36]], [[.50, .24, 1], [.28, .72, 1]]];
@@ -87,17 +87,17 @@
     }
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(A), gl.STATIC_DRAW); const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     const tex = (unit) => { const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, x); [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(([a, b]) => gl.texParameteri(gl.TEXTURE_2D, a, b)); return x; };
-    const L = tex(2); const M = tex(3); let hasM = 0; let P = null;
+    const L = tex(2); const M = tex(3); let hasM = 0; let plain = false; let P = null;
     return {
-      load(light, front, pos, fmt) { P = pos && pos.map((p, i) => [p[0], p[1] + LOW[fmt][i], p[2]]); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, L); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, light); hasM = front ? 1 : 0; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, M); if (front) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, front); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255])); },
+      load(light, front, pos, fmt, trees) { plain = trees; P = pos && pos.map((p, i) => [p[0], p[1] + LOW[fmt][i], p[2]]); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, L); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, light); hasM = front ? 1 : 0; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, M); if (front) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, front); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255])); },
       draw(t, hor, asp, dpx) {
-        if (!P) return; const W = [0, 1, 2].map((i) => show(t, i, hasM)); const at = (i) => [P[i][0] + W[i].dx * P[i][2], P[i][1] + W[i].dy * P[i][2] * asp, P[i][2] * W[i].k];
+        if (!P) return; const W = [0, 1, 2].map((i) => show(t, i, plain)); const at = (i) => [P[i][0] + W[i].dx * P[i][2], P[i][1] + W[i].dy * P[i][2] * asp, P[i][2] * W[i].k];
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
         gl.useProgram(Q.p); gl.bindBuffer(gl.ARRAY_BUFFER, quad); for (let i = 1; i < 4; i += 1) gl.disableVertexAttribArray(i); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
         gl.uniform1i(Q.u.K, 1); gl.uniform1i(Q.u.L, 2); gl.uniform1i(Q.u.M, 3); gl.uniform1f(Q.u.hasM, hasM); gl.uniform1f(Q.u.t, t); gl.uniform1f(Q.u.hor, hor); gl.uniform1f(Q.u.asp, asp);
         W.forEach((w, i) => { const f = Math.min(1, Math.max(0, w.age / w.life) * 2.2); gl.uniform4f(Q.u[`g${i}`], ...w.c[0].map((v, k) => v + (w.c[1][k] - v) * f), w.glow); gl.uniform3f(Q.u[`p${i}`], ...at(i)); }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         gl.useProgram(S.p); gl.bindBuffer(gl.ARRAY_BUFFER, buf); [3, 4, 3, 2].reduce((o, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 48, o); return o + n * 4; }, 0);
-        gl.uniform1i(S.u.M, 3); gl.uniform1f(S.u.hasM, hasM); gl.uniform1f(S.u.asp, asp); 
+        gl.uniform1i(S.u.M, 3); gl.uniform1f(S.u.hasM, hasM); gl.uniform1f(S.u.asp, asp);
         W.forEach((w, i) => {
           const p = at(i); gl.uniform1f(S.u.seed, w.seed); gl.uniform3f(S.u.c1, ...w.c[0]); gl.uniform3f(S.u.c2, ...w.c[1]);
           if (w.age < 0) {   // 升空：一小撮火花拖著尾巴往上

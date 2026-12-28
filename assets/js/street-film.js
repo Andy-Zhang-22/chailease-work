@@ -118,7 +118,7 @@
       if (kind === 'fw' && fw) fw.draw(t, hor, cv.width / cv.height, Math.max(1.6, cv.height / 330) / cv.width);
     },
     /* 天氣與節慶：rain＋積水的位置、fw＋煙火的倒影；空的＝平常 */
-    season: (k, a, front, pos, fmt) => { kind = k; if (k === 'rain') { rain = rain || mk('#define RAIN\n'); if (a) put(2, a); else kind = ''; } else if (k === 'fw') { fw = fw || window.Season.fireworks(gl); if (fw && a) fw.load(a, front, pos, fmt); else kind = ''; } } };
+    season: (k, a, front, pos, fmt, trees) => { kind = k; if (k === 'rain') { rain = rain || mk('#define RAIN\n'); if (a) put(2, a); else kind = ''; } else if (k === 'fw') { fw = fw || window.Season.fireworks(gl); if (fw && a) fw.load(a, front, pos, fmt, trees); else kind = ''; } } };
     cv.addEventListener('webglcontextlost', () => { o.dead = true; cv.classList.remove('is-on'); });
     return o;
   }
@@ -195,10 +195,13 @@
         const x = cv.getContext('2d'); x.globalAlpha = 1; x.drawImage(base, 0, 0, J.w, J.h);
         const at = (im, q) => x.drawImage(im, q[0] * J.w, q[1] * J.h, (q[2] - q[0]) * J.w, (q[3] - q[1]) * J.h);
         if (c) at(c, J.cb); if (g) { x.globalAlpha = 0.18; at(g, J.cb); x.globalAlpha = 1; }
-        if (b) { const [bx, by, bx1, by1] = J.bb; const sx = b.naturalWidth / (bx1 - bx); const sy = b.naturalHeight / (by1 - by); J.boats.slice(0, n).forEach(([p, r, p1, r1]) => { x.drawImage(b, (p - bx) * sx, (r - by) * sy, (p1 - p) * sx, (r1 - r) * sy, p * J.w, r * J.h, (p1 - p) * J.w, (r1 - r) * J.h); }); }
+        const boats = (c2) => { const [bx, by, bx1, by1] = J.bb; const sx = b.naturalWidth / (bx1 - bx); const sy = b.naturalHeight / (by1 - by); J.boats.slice(0, n).forEach(([p, r, p1, r1]) => { c2.drawImage(b, (p - bx) * sx, (r - by) * sy, (p1 - p) * sx, (r1 - r) * sy, p * J.w, r * J.h, (p1 - p) * J.w, (r1 - r) * J.h); }); };
+        if (b) boats(x);
         F.root.dataset.stage = String(st); F.root.dataset.ghost = gh ? String(gh) : ''; F.root.dataset.moor = String(b ? n : 0);
         if (mask && !F.m && !RM && !root.classList.contains('no-motion')) F.m = motion(F.gl);
-        if (F.m && mask) { F.m.mask(mask); F.m.picture(cv); const e = F.im.extra; if (e && F.se.fw) { x.fillStyle = 'rgba(14,16,58,.24)'; x.fillRect(0, 0, J.w, J.h); F.m.picture(cv); } F.m.season(e && F.se.wet ? 'rain' : e && F.se.fw ? 'fw' : '', e, F.im.front, e && F.se.fw ? window.Season.POS[F.sc][F.fmt] : null, F.fmt); F.m.draw(clock(), J.hor); F.gl.classList.add('is-on'); } else F.gl.classList.remove('is-on');
+        if (F.m && mask) { F.m.mask(mask); F.m.picture(cv); const e = F.im.extra; let front = F.im.front;
+          if (e && F.se.fw && b) { front = document.createElement('canvas'); front.width = J.w; front.height = J.h; const y = front.getContext('2d'); if (F.im.front) y.drawImage(F.im.front, 0, 0, J.w, J.h); else y.fillRect(0, 0, J.w, J.h); y.globalCompositeOperation = 'destination-out'; boats(y); }   // 停著的船也要擋住後面的煙火（這張不透明的地方才看得到煙火）
+          if (e && F.se.fw) { x.fillStyle = 'rgba(14,16,58,.24)'; x.fillRect(0, 0, J.w, J.h); F.m.picture(cv); } F.m.season(e && F.se.wet ? 'rain' : e && F.se.fw ? 'fw' : '', e, front, e && F.se.fw ? window.Season.POS[F.sc][F.fmt] : null, F.fmt, TREES.includes(F.sc)); F.m.draw(clock(), J.hor); F.gl.classList.add('is-on'); } else F.gl.classList.remove('is-on');
         dots(); kick();
       });
     }
