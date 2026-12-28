@@ -95,7 +95,32 @@
 .ep-rise.is-top > i { opacity: 1; }
 .ep-rise.is-out { opacity: 0; pointer-events: none; transition-duration: .5s; }
 .rt-sheet.is-above { background-color: transparent; background-image: none; }
-@media print { .ep-title, .ep-rise { display: none; } }
+/* 成交大場面：短片鋪滿，字放在船下面的海面上 */
+.ep-deal { position: fixed; inset: 0; z-index: 2095; overflow: hidden; background: #1b2350; opacity: 0; pointer-events: none; transition: opacity .7s ease; }
+.ep-deal.is-on { opacity: 1; pointer-events: auto; }
+.ep-deal.is-out { opacity: 0; pointer-events: none; transition-duration: .5s; }
+.ep-deal > video, .ep-deal > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
+.ep-deal::after { content: ''; position: absolute; inset: 56% 0 0; background: linear-gradient(transparent, rgba(22, 24, 66, .5) 45%); pointer-events: none; }
+.ep-deal-tx { position: absolute; z-index: 1; left: 24px; right: 24px; top: 60%; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: #fff; text-shadow: 0 2px 14px rgba(14, 16, 48, .75); }
+.ep-deal-tx small { font-size: 15px; letter-spacing: .14em; color: #ffd9a0; }
+.ep-deal-tx b { max-width: 100%; font-size: 36px; line-height: 1.25; font-weight: 900; overflow-wrap: anywhere; }
+.ep-deal-tx b.is-long { font-size: 28px; }
+.ep-deal-tx b.is-xl { font-size: 22px; }
+.ep-deal-amt { font-size: 16px; min-height: 1.4em; }
+.ep-deal-amt strong { font-size: 40px; font-weight: 900; color: #ffd37a; font-variant-numeric: tabular-nums; }
+.ep-deal-amt input { width: 7.5em; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 12px; background: rgba(255, 255, 255, .16); color: #fff; font-size: 16px; text-align: center; }
+.ep-deal-amt input::placeholder { color: rgba(255, 255, 255, .72); }
+.ep-deal-x { margin-top: 6px; padding: 9px 26px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 999px; background: rgba(255, 255, 255, .14); color: #fff; font-size: 15px; cursor: pointer; }
+.ep-deal.is-on:not(.is-out) .ep-deal-tx > * { animation: ep-rise .8s .9s ease-out both; }
+.ep-deal.is-on:not(.is-out) .ep-deal-tx > b { animation-delay: 1.15s; }
+.ep-deal.is-on:not(.is-out) .ep-deal-tx > div { animation-delay: 1.5s; }
+.ep-deal.is-on:not(.is-out) .ep-deal-tx > button { animation-delay: 1.9s; }
+.no-motion .ep-deal.is-on .ep-deal-tx > * { animation: none !important; }
+.ep-deal.is-d .ep-deal-tx { top: 70%; gap: 6px; }
+.ep-deal.is-d b { font-size: clamp(34px, 3vw, 76px); } .ep-deal.is-d b.is-long { font-size: clamp(30px, 2.6vw, 66px); } .ep-deal.is-d b.is-xl { font-size: clamp(26px, 2.1vw, 54px); }
+.ep-deal.is-d small, .ep-deal.is-d .ep-deal-amt, .ep-deal.is-d .ep-deal-amt input, .ep-deal.is-d .ep-deal-x { font-size: clamp(15px, 1vw, 24px); }
+.ep-deal.is-d .ep-deal-amt strong { font-size: clamp(34px, 2.8vw, 70px); }
+@media print { .ep-title, .ep-rise, .ep-deal { display: none; } }
 
 /* ---------- 3. 景深聚光 ---------- */
 .drawer:not([hidden]) > .drawer-backdrop { background: radial-gradient(90% 120% at 100% 50%, rgba(40, 14, 60, .16), rgba(40, 14, 60, .56)); }

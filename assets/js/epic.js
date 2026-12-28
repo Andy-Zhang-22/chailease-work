@@ -89,6 +89,43 @@
     v.addEventListener('error', () => { clearTimeout(late); if (!on) finish(false); }); d.addEventListener('click', skip); document.addEventListener('keydown', skip, true);
     v.src = `assets/img/real/cg/rise-${m[1]}-${m[2] === 'night' ? 'night' : 'dusk'}-${m[3]}.mp4`; const p = v.play(); if (p && p.catch) p.catch(() => { clearTimeout(late); if (!on) finish(false); });
   }
+  /*
+   * 成交大場面（使用者 2026/12/28 對四項新外觀回「都做」）：夜晚的海灣，遊艇靠過來，煙火照亮海面，下面寫公司名稱和金額。
+   * o：{ key, name, date（YYYY-MM-DD）, amount（仟元，沒填就是 0）, onAmount(仟元), onClose }。回傳有沒有播。
+   * 同一家在這台裝置只播一次；補登以前的（超過 7 天）不播。短片 3 秒內放不出來、或關了動畫的，換成一張不會動的。
+   */
+  const DEAL_KEY = 'epic-deals';
+  function dealSeen(key) { try { return (JSON.parse(localStorage.getItem(DEAL_KEY)) || []).includes(key); } catch (e) { return false; } }
+  function deal(o) {
+    const age = (Date.now() - new Date(`${o.date}T00:00:00`).getTime()) / 864e5;
+    if (!(age >= 0 && age < 8) || dealSeen(o.key) || document.querySelector('.ep-deal')) return false;
+    try { const a = JSON.parse(localStorage.getItem(DEAL_KEY)) || []; a.push(o.key); localStorage.setItem(DEAL_KEY, JSON.stringify(a.slice(-200))); } catch (e) { /* 存不進去就算了 */ }
+    const f = innerWidth / innerHeight > 1 ? 'd' : 'm'; const base = `assets/img/real/cg/deal-${f}`;
+    const d = h('div', `ep-deal is-${f}`); d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', `成交：${o.name}`);
+    const tx = h('div', 'ep-deal-tx'); const nm = h('b', '', o.name); const n = [...o.name].length; if (n > 9) nm.classList.add(n > 16 ? 'is-xl' : 'is-long');
+    const amt = h('div', 'ep-deal-amt'); const x = h('button', 'ep-deal-x', '關閉'); x.type = 'button';
+    const show = (k) => { amt.replaceChildren(h('strong', '', k.toLocaleString('en-US')), document.createTextNode(' 仟元')); };
+    if (o.amount) show(o.amount); else if (o.onAmount) {   // 沒填過金額：可以順手填，不填也沒關係
+      const i = h('input', 'money-input'); i.type = 'text'; i.inputMode = 'numeric'; i.autocomplete = 'off'; i.placeholder = '可不填'; i.setAttribute('aria-label', '成交金額（仟元）');
+      const ok = () => { const k = window.MoneyInput ? window.MoneyInput.num(i) : Number(i.value.replace(/\D/g, '')); if (k > 0) { show(k); o.onAmount(k); } };
+      i.addEventListener('change', ok); i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } });
+      amt.append(document.createTextNode('金額 '), i, document.createTextNode(' 仟元'));
+    }
+    const [, mo, da] = o.date.split('-').map(Number);
+    tx.append(h('small', '', `${mo} 月 ${da} 日　成交`), nm, amt, x); d.append(tx); document.body.append(d);
+    let v = null; let set = false;
+    const go = () => { if (set) return; set = true; d.classList.add('is-on'); };
+    const still = () => { if (set) return; if (v) v.remove(); v = null; const im = new Image(); im.alt = ''; im.onload = go; im.onerror = go; im.src = `${base}.webp`; d.prepend(im); };
+    const close = () => { if (d.classList.contains('is-out')) return; document.removeEventListener('keydown', key, true); d.classList.add('is-out'); setTimeout(() => { d.remove(); if (v) v.removeAttribute('src'); }, 520); if (o.onClose) o.onClose(); };
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+    document.addEventListener('keydown', key, true); x.addEventListener('click', close);
+    d.addEventListener('click', (e) => { if (!e.target.closest('.ep-deal-tx')) { const i = d.querySelector('input'); if (i && document.activeElement === i) i.blur(); else close(); } });
+    if (calm()) { still(); return true; }
+    v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((k) => v.setAttribute(k, ''));
+    v.addEventListener('playing', go, { once: true }); v.addEventListener('error', still); setTimeout(still, 3000);
+    v.src = `${base}.mp4`; d.prepend(v); const p = v.play(); if (p && p.catch) p.catch(still);
+    return true;
+  }
   let shown = null;
   function play(o) {
     const opt = o || {};
@@ -191,7 +228,7 @@
     };
     window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !ok()) return; tx = (e.clientX / innerWidth - 0.5) * 2; ty = (e.clientY / innerHeight - 0.5) * 2; if (!raf) raf = requestAnimationFrame(step); }, { passive: true });
   }());
-  window.Epic = { FLY, play, ascend, mark, counts, paintHero, get showing() { return !!shown; } };
+  window.Epic = { FLY, play, ascend, deal, mark, counts, paintHero, get showing() { return !!shown; } };
   const start = () => { watchTabs(); boot(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 }());

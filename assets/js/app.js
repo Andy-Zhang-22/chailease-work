@@ -3026,6 +3026,7 @@
     out.remindNote = (mine && mine.remindNote) || '';
     // 成交日（版本 475）：詳細頁「往來情形」自己填；3 個月後提醒回訪、請客戶介紹（oppOf 的 referral）
     out.dealWon = (mine && mine.dealWon) || '';
+    out.dealAmt = Number(mine && mine.dealAmt) || 0;   // 成交金額（仟元），可不填
     // 從找名單合併頁加入時勾著的籤（版本 533）：{ date, chips }
     out.addChips = (mine && mine.addChips && Array.isArray(mine.addChips.chips)) ? mine.addChips : null;
     // 從找名單加入時，這家是因為哪一類被挑進來的（版本 547）：{ date, layer, layers, line }
@@ -11672,9 +11673,18 @@
           const v = won.value || '';
           if (v === (r.dealWon || '')) return;
           try { await saveState(r.id, { dealWon: v }); } catch (err) { console.error('成交日存不進去', err); toast(`成交日存不進去：${err && err.message ? err.message : err}`); return; }
-          toast(v ? `已記成交日 ${dateLabel(v)}，${dateLabel(addMonths(v, 3))} 起提醒回訪、請他介紹` : '已清掉成交日');
+          const told = () => toast(v ? `已記成交日 ${dateLabel(v)}，${dateLabel(addMonths(v, 3))} 起提醒回訪、請他介紹` : '已清掉成交日');
           render(); scheduleSync();
+          amtWrap.hidden = !v;
+          // 成交大場面：只有自己剛在這裡記的、7 天內的才播；同步進來的、補登以前的不播
+          const party = v && window.Epic && window.Epic.deal && window.Epic.deal({ key: r.id, name: r.company, date: v, amount: r.dealAmt || 0, onAmount: saveAmt, onClose: told });
+          if (!party) told();
         };
+        // 成交金額（仟元）：有成交日才出現，可不填
+        const amt = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', className: 'money-input deal-amt', placeholder: '仟元', value: r.dealAmt ? MoneyInput.fmt(r.dealAmt) : '', style: 'width:7em' });
+        const amtWrap = el('label', { hidden: !r.dealWon }, ['　金額：', amt, ' 仟元']);
+        const saveAmt = async (k) => { try { await saveState(r.id, { dealAmt: k || 0 }); r.dealAmt = k || 0; amt.value = k ? MoneyInput.fmt(k) : ''; scheduleSync(); } catch (err) { console.error('成交金額存不進去', err); toast(`成交金額存不進去：${err && err.message ? err.message : err}`); } };
+        amt.onchange = () => saveAmt(MoneyInput.num(amt));
         // 營業額（版本 479）：電話上問到的年營業額；額度約營業額 1/10，80,000～300,000 仟＝給得起 8,000～30,000 仟。
         // 版本 530（使用者 12/08「系統內的單位都換成仟元」）：畫面上打、看都是仟元，存的照舊是萬（revenueWan），舊資料不用轉、不會差一千倍。
         const fmtK = (k) => Number(k).toLocaleString('en-US', { maximumFractionDigits: 0 });
@@ -11708,7 +11718,7 @@
           else toast(was.src === 'note' ? '已清掉，這個數字不會再自動帶' : '已清掉營業額');
           syncHint(); scheduleSync();
         };
-        sec.append(el('p', { className: 'row deal-won-row' }, [el('span', { className: 'muted', textContent: '成交日' }), won,
+        sec.append(el('p', { className: 'row deal-won-row' }, [el('span', { className: 'muted', textContent: '成交日' }), won, amtWrap,
           el('span', { className: 'muted', textContent: '（填了，3 個月後提醒回訪、請他介紹）' })]),
           el('p', { className: 'row revenue-row' }, [el('span', { className: 'muted', textContent: '營業額' }), rev, revHint]));
       }
