@@ -67,3 +67,22 @@ html.no-motion .sf-ev, html.no-motion .sf-lane { display: none; }
 .sfilm > .sf-pic { z-index: 2; }
 .sf-pic.is-boat { animation: sf-sail 80s ease-in-out infinite alternate; }
 .sf-pic.is-balloon { animation: sf-float 46s ease-in-out infinite alternate; }
+/* 下雨版（版本 716）：路燈白天也亮著；濕的路面映出車子 */
+.sfilm[data-season="rain"] .sf-glow { opacity: .8; }
+.sfilm[data-season="rain"][data-scene="road"] .sf-car { -webkit-box-reflect: below -13.4% linear-gradient(transparent 45%, rgba(0, 0, 0, .34)); }
+/* 跨年的頁首（版本 716，使用者 2026/12/28「頁首的圖會變嗎？」）：夜空＋城市，煙火在大樓後面放。遮罩跟底圖同一種鋪法，對得準；只動 transform／opacity */
+.sf-still-sky.is-newyear::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(16, 14, 74, .5), rgba(34, 18, 84, .3)); }
+.sf-still-sky.is-newyear::after { display: none; }   /* 那天就算下雨也放煙火，不疊雨絲 */
+.sky-fw { position: absolute; inset: 0; -webkit-mask: url("../img/real/cg/sky-fw.webp") 50% 50% / cover no-repeat; mask: url("../img/real/cg/sky-fw.webp") 50% 50% / cover no-repeat; }
+.sky-fw > b { position: absolute; left: var(--x); top: var(--y); width: 116px; height: 116px; margin: -58px 0 0 -58px; background: url("../img/real/cg/fw-1.webp") center / contain no-repeat; opacity: 0; animation: sky-fw 5.4s linear var(--l) infinite; }
+.sky-fw > b:nth-child(1) { --x: 44%; --y: 30%; --l: 0s; }
+.sky-fw > b:nth-child(2) { --x: 71%; --y: 36%; --l: 1.7s; background-image: url("../img/real/cg/fw-2.webp"); }
+.sky-fw > b:nth-child(3) { --x: 58%; --y: 26%; --l: 3.3s; background-image: url("../img/real/cg/fw-3.webp"); }
+.sky-fw > b:nth-child(4) { --x: 84%; --y: 34%; --l: .9s; background-image: url("../img/real/cg/fw-3.webp"); }
+.sky-fw > b:nth-child(5) { --x: 51%; --y: 40%; --l: 2.5s; background-image: url("../img/real/cg/fw-2.webp"); }
+.sky-fw > b:nth-child(6) { --x: 77%; --y: 24%; --l: 4.2s; }
+@keyframes sky-fw { 0% { transform: scale(.06); opacity: 0; animation-timing-function: cubic-bezier(.1, .8, .3, 1); } 2% { opacity: 1; } 16% { transform: scale(1); opacity: 1; animation-timing-function: ease-in; } 34%, 100% { transform: translateY(8px) scale(1.06); opacity: 0; } }
+@media (max-width: 700px) { .sky-fw > b { width: 92px; height: 92px; margin: -46px 0 0 -46px; } .sky-fw > b:nth-child(1) { --x: 50%; --y: 26%; } .sky-fw > b:nth-child(2) { --x: 62%; --y: 20%; } .sky-fw > b:nth-child(3) { --x: 40%; --y: 30%; } .sky-fw > b:nth-child(4) { --x: 92%; --y: 44%; } .sky-fw > b:nth-child(5) { --x: 8%; --y: 46%; } .sky-fw > b:nth-child(6) { --x: 56%; --y: 34%; } }
+html.is-still .sky-fw > b { animation-play-state: paused; }
+html.no-motion .sky-fw > b:nth-child(-n+2) { animation: none; opacity: .9; }
+@media (prefers-reduced-motion: reduce) { .sky-fw > b { animation: none; } .sky-fw > b:nth-child(-n+2) { opacity: .9; } }
