@@ -89,6 +89,18 @@ const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index
    chk(r.k==='CWA-FAKE-0000' && r.gone===null && r.box && /opendata\.cwa\.gov\.tw/.test(r.u) && !/latitude|lat=/.test(r.u), `授權碼只存這台、網址不帶位置、設定裡有貼的地方：${r.u.replace(/Authorization=[^&]+/,'Authorization=…')}`); }
  await B.ctx.close();
 
+ // 版本 709：電腦用網路猜的位置誤差太大（人在新莊、猜成臺北市中山區）就不採用；準的照用；手機照舊
+ { const far={ latitude:25.069, longitude:121.538, accuracy:8000 };
+   const look=(pg,tap)=>pg.evaluate(async(tap)=>{ const W=window.Weather; const p=await W.placeNow(tap); W.chip('cloud',18); const t=document.querySelector('.brand-wx').textContent; return { p, area: p ? await W.townOf(25.069,121.538) : '', t }; }, !!tap);
+   const D=await open({ viewport:{width:1280,height:800}, geolocation:far, permissions:['geolocation'] });
+   const d1=await look(D.pg);
+   const box=await D.pg.evaluate(()=>{ window.Weather.setup(); const e=document.querySelector('.wx-setup'); const t=e.textContent; e.remove(); return t; });
+   await D.ctx.setGeolocation({ ...far, accuracy:100 }); const d2=await look(D.pg,true);
+   chk(d1.p===null && /定位不準・用新莊/.test(d1.t) && /誤差約 8 公里/.test(box) && /自己選一區/.test(box), `電腦誤差 8 公里：不寫中山區、用新莊，設定寫誤差多大：${JSON.stringify(d1)}`);
+   chk(d2.p && d2.area==='臺北市中山區', `電腦誤差 100 公尺：照用：${JSON.stringify(d2)}`);
+   chk(D.errs.length===0, `電腦沒有錯誤：${D.errs.join('|')}`); await D.ctx.close();
+   const P=await open({ userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', geolocation:far, permissions:['geolocation'] });
+   const m=await look(P.pg); chk(!!m.p && !/定位不準/.test(m.t), `手機誤差大照舊採用：${JSON.stringify(m)}`); await P.ctx.close(); }
  console.log(bad?`失敗 ${bad} 項`:'全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);
 })();
