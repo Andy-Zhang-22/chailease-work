@@ -86,3 +86,14 @@ html.no-motion .sf-ev, html.no-motion .sf-lane { display: none; }
 html.is-still .sky-fw > b { animation-play-state: paused; }
 html.no-motion .sky-fw > b:nth-child(-n+2) { animation: none; opacity: .9; }
 @media (prefers-reduced-motion: reduce) { .sky-fw > b { animation: none; } .sky-fw > b:nth-child(-n+2) { opacity: .9; } }
+
+/* 公司卡片的行業小場景（trade.js）：電腦放最左邊一欄，手機放右上角；他的照片留在右下角不動 */
+.card[data-trade]::after { content: ""; position: absolute; left: 24px; top: 50%; width: 76px; height: 57px; transform: translateY(-50%); background: center / contain no-repeat; pointer-events: none; }
+.card[data-trade="factory"]::after { background-image: url("../img/real/cg/tr-factory.webp"); }
+.card[data-trade="site"]::after { background-image: url("../img/real/cg/tr-site.webp"); }
+.card[data-trade="warehouse"]::after { background-image: url("../img/real/cg/tr-warehouse.webp"); }
+.card[data-trade="shop"]::after { background-image: url("../img/real/cg/tr-shop.webp"); }
+.card[data-trade="office"]::after { background-image: url("../img/real/cg/tr-office.webp"); }
+@media (min-width: 701px) { .card[data-trade] { padding-left: 114px; } }
+@media (max-width: 700px) { .card[data-trade]::after { left: auto; right: 8px; top: 8px; width: 76px; height: 57px; transform: none; } .card[data-trade] > .card-top, .card[data-trade] > .card-tags { padding-right: 64px; } }
+@media print { .card[data-trade]::after { display: none; } .card[data-trade] { padding-left: 18px; } }

@@ -8064,6 +8064,7 @@
       className: `card${bucket === 'today' ? ' is-due' : ''}${bucket === 'overdue' ? ' is-overdue' : ''}`,
       tabIndex: 0,
     });
+    if (window.Trade) node.dataset.trade = window.Trade.of(r);   // 行業小場景（trade.js、cg.css）
     node.dataset.rid = r.id;   // 版本 699：詳細頁要找回這張卡片上的那張照片
     /*
      * 卡片變短（使用者：「你能夠幫我把系統畫面簡化嗎」→ 卡片只留重點，「能再多顯示中租往來及變更登記的事項嗎」
