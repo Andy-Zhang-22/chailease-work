@@ -93,6 +93,11 @@
     if (!best || bd > 30) return '';
     return bd <= 12 ? best : best.slice(0, 3);
   }
+  // 版本 709：電腦沒有 GPS，瀏覽器用網路或 Wi-Fi 猜位置，誤差可能好幾公里，區名就會寫錯。電腦上誤差超過 1 公里就不採用（用新莊；Wi-Fi 定得準的多半在 100 公尺內）；手機照舊
+  const ROUGH_M = 1000;
+  const isPhone = () => /iPhone|iPad|iPod|Android|Mobile/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let acc = null;   // 最近一次定位的誤差（公尺），只放記憶體，設定裡寫給他看
+  const accText = () => (!Number.isFinite(acc) ? '' : acc >= 1000 ? `誤差約 ${Math.round(acc / 1000)} 公里` : `誤差約 ${Math.max(10, Math.round(acc / 10) * 10)} 公尺`);
   function placeNow(fromTap) {
     const geo = typeof navigator !== 'undefined' && navigator.geolocation;
     if (!geo) { why = 'none'; return Promise.resolve(null); }
@@ -107,12 +112,14 @@
             clearTimeout(t);
             if (!p || !p.coords) { why = 'fail'; ok(null); return; }
             const r1 = (x) => Math.round(x * 10) / 10;
+            acc = Number.isFinite(p.coords.accuracy) ? p.coords.accuracy : null;
+            if (!isPhone() && acc > ROUGH_M) { why = 'rough'; spot = null; ok(null); return; }
             why = '';
             const la = p.coords.latitude; const lo = p.coords.longitude;
             spot = { lat: la, lon: lo };   // 只放記憶體：在裝置上找最近的雨量站用，不存、不送
             townOf(la, lo).catch(() => '').then((n) => { area = n || areaOf(la, lo); ok({ lat: r1(la), lon: r1(lo) }); });
           }, (e) => { clearTimeout(t); why = e && e.code === 1 ? 'denied' : e && e.code === 3 ? 'timeout' : 'fail'; ok(null); },
-          { enableHighAccuracy: false, maximumAge: 10 * 60 * 1000, timeout: 20000 });
+          { enableHighAccuracy: false, maximumAge: fromTap ? 0 : 10 * 60 * 1000, timeout: 20000 });
         } catch (e) { clearTimeout(t); why = 'fail'; ok(null); }
       });
     });
@@ -302,7 +309,7 @@
     let sp = b.firstElementChild;
     if (!sp) { sp = document.createElement('span'); b.textContent = ''; b.append(sp); }
     const tail = ` ${ICON[kind] || ''}${deg}`;
-    const full = `📍${ask ? '沒定位・用新莊' : where()}`;
+    const full = `📍${ask ? (why === 'rough' ? '定位不準・用新莊' : '沒定位・用新莊') : where()}`;
     sp.textContent = full + tail;
     const fit = () => {
       const act = document.querySelector('.topbar-actions');
@@ -314,13 +321,14 @@
     fit();
     if (!b.dataset.fit) { b.dataset.fit = '1'; window.addEventListener('resize', () => { const f = b._fit; if (f) f(); }); }
     b._fit = fit;
-    b.setAttribute('aria-label', `天氣地點：${where()}${ask ? '（沒拿到手機的位置）' : ''}，現在${LABEL[kind]}${deg ? ` ${t} 度` : ''}，點這裡設定`);
+    b.setAttribute('aria-label', `天氣地點：${where()}${ask ? (why === 'rough' ? '（定位不準）' : '（沒拿到位置）') : ''}，現在${LABEL[kind]}${deg ? ` ${t} 度` : ''}，點這裡設定`);
   }
   function setup() {
     const old = document.querySelector('.wx-help'); if (old) old.remove();
     const d = document.createElement('div'); d.className = 'wx-help wx-setup'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', '天氣要看哪裡');
-    const p = document.createElement('p'); p.textContent = `天氣要看哪裡？現在是「${where()}」${picked() ? '（你自己選的）' : nearMe ? '（手機定位）' : '（沒拿到手機的位置）'}`;
-    const g = document.createElement('button'); g.type = 'button'; g.className = 'wx-geo'; g.textContent = '📍 用手機定位';
+    const dev = isPhone() ? '手機' : '電腦';
+    const p = document.createElement('p'); p.textContent = `天氣要看哪裡？現在是「${where()}」${picked() ? '（你自己選的）' : nearMe ? `（${dev}定位${accText() ? `，${accText()}` : ''}）` : why === 'rough' ? `（${dev}猜的位置不準，${accText() || '誤差太大'}，所以沒採用）` : `（沒拿到${dev}的位置）`}${!isPhone() && !picked() ? '。電腦沒有衛星定位，常會猜錯區；不對就在下面自己選一區，這台會記住' : ''}`;
+    const g = document.createElement('button'); g.type = 'button'; g.className = 'wx-geo'; g.textContent = `📍 用${dev}定位`;
     g.addEventListener('click', () => { pick(''); d.remove(); askHere(); });
     const sel = document.createElement('select'); sel.setAttribute('aria-label', '自己選一區');
     const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '或自己選一區…'; sel.append(o0);
@@ -400,7 +408,7 @@
   let offered = false;
   const AUTO_B = () => typeof navigator !== 'undefined' && navigator.webdriver && !window.__forceMotion;
   function offer() {
-    if (offered || nearMe || why === 'none' || AUTO_B() || !document.body) return;
+    if (offered || nearMe || why === 'none' || why === 'rough' || AUTO_B() || !document.body) return;
     offered = true;
     setTimeout(() => {
       if (nearMe || document.querySelector('.wx-here')) return;
@@ -425,6 +433,7 @@
     : '瀏覽器沒讓系統拿位置。點網址列左邊的小圖示 →「位置」改成「允許」，再重新整理。電腦的話也要在 Windows「設定」→「隱私權與安全性」→「位置」打開。');
   async function askHere() {
     const p = await placeNow(true);
+    if (!p && why === 'rough') { told = ''; try { localStorage.removeItem(KEY); } catch (e) { /* 無痕 */ } await refresh(); setup(); return; }
     if (!p) { help(why === 'denied' ? HOW() : '等不到手機給的位置（室內收訊差時常這樣），過一下再點一次，或走到窗邊試試。'); return; }
     try { localStorage.removeItem(KEY); } catch (e) { /* 無痕 */ }
     told = '';
