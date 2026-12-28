@@ -8835,7 +8835,7 @@
       // 版本 606：寫進 Google 日曆的入口（還沒接上才顯示「📅 放進手機日曆」，接上了顯示小勾）
       window.GCal ? el('button', { className: `btn btn-tiny gcal-btn${window.GCal.isOn() ? ' is-on' : ''}`, type: 'button', textContent: window.GCal.isOn() ? (gcalErr ? '📅 手機日曆 ⚠ 沒寫進去' : '📅 手機日曆 ✓') : (window.GCal.notHere() === '2' ? '📅 手機日曆 ⚠ 這台還沒接上' : '📅 放進手機日曆'),
         title: '約到拜訪自動寫進 Google 日曆', onclick: () => { $('#clientId').value = window.DriveSync.clientId(); $('#placesKeyInput').value = placesKey(); $('#syncSetup').hidden = false; renderGcalBox(); const b = $('#gcalBox'); if (b) { b.open = true; b.scrollIntoView({ block: 'center' }); } } }) : '',
-      el('span', { className: 'cal-legend' }, ['🚗 拜訪　', el('span', { className: 'cal-ico is-folder', textContent: '📋' }), ' 庶務處理　', el('span', { className: 'cal-ico is-card', textContent: '🪪' }), ' 留名片　', calIconEl({ kind: 'stood' }), ' 放鳥　✓ 去過了']),   // 版本 600：小圖
+      el('span', { className: 'cal-legend' }, ['🚗 拜訪　', el('span', { className: 'cal-ico is-folder', textContent: '📋' }), ' 庶務處理　', el('span', { className: 'cal-ico is-card', textContent: '🪪' }), ' 留名片　', calIconEl({ kind: 'stood' }), ' 放鳥　✓ 去過']),   // 版本 600：小圖
     ]);
     host.append(head);
     show3dView(head, 'cove');   // 版本 645：行事曆標題右邊一扇海景小窗

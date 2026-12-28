@@ -1144,7 +1144,7 @@ input.revenue-wan.is-auto { border-style: dashed; }
 .cal-ev.is-stood { text-decoration: none; }
 .cal-row.is-stood .link-btn { color: var(--muted); font-weight: 600; }
 .stood-next-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
-.stood-next { font-size: 14px; padding: 3px 6px; border-radius: 8px; width: auto; }
+.stood-next { font: inherit; font-size: 14px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--ink); width: auto; }
 .cal-cnt { display: none; }
 .cal-agenda { margin-top: 18px; }
 .cal-agenda h3 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
