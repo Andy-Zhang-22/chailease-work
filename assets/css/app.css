@@ -1436,6 +1436,10 @@ h2, .cal-agenda h3, .remind-head .remind-title { font-family: var(--hud-font); f
 .watch-note p { margin: .2rem 0; }
 .watch-note .watch-hit { color: var(--text); font-weight: 600; }
 .watch-btn.is-on { border-color: var(--ok); color: #fff; background: var(--ok); }
+/* 版本 710：按下去的「盯時機」等按鈕原本是白字配淡粉底，看不清楚 */
+#oppBar .opp-btn.is-on { color: #8a0f63; }
+/* 版本 710：今天要打那一列的新事件最多三行，手機上看得完（原本一行就切掉，看不到是什麼事） */
+.remind-row .remind-meta.is-hit { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 
 /* ===================================================== * 多放一些圖（版本 575，使用者 2026/12/19「有圖案的地方怎麼只有上面有，能多放一些圖，讓我的系統快樂一點」）
  * 圖都是 hud-art.js 自己畫的，經 --art-* 變數當背景：不加任何元素、不改版面高度、不擋字與按鈕。
