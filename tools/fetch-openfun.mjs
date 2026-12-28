@@ -20,12 +20,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { namesIn, qualifies, g0v } from './fetch-govnews.mjs';
+import { openfunFetch } from './openfun-key.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
 const OUT = opt('out', 'leads');
 const DRY = args.includes('--dry');
 const FILE = path.join(OUT, 'openfun', 'index.json');
+const ofFetch = openfunFetch((u, i) => fetch(u, i));   // 版本 713：對統編的那一步以前沒帶金鑰
 const BASE = 'https://data.openfun.tw/api/v1/datasets/';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -106,7 +108,7 @@ async function lookupIds(ids) {
     const batch = ids.slice(i, i + 50);
     for (let k = 0; k < 3; k++) {
       try {
-        const r = await fetch(`https://company.g0v.ronny.tw/api/bulkquery?ids=${batch.join(';')}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) });
+        const r = await ofFetch(`https://company.g0v.ronny.tw/api/bulkquery?ids=${batch.join(';')}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) });
         if (r.ok) { const j = await r.json(); Object.entries(j || {}).forEach(([t, v]) => { if (v) out[t] = v.data || v; }); break; }
       } catch (e) { /* 重試 */ }
       await sleep(1500 * (k + 1));

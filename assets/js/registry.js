@@ -242,7 +242,7 @@
     // g0v 鏡像的搜尋結果混著公司、商號、分公司，欄位名稱各不相同——少列一個就變「（無名稱）」
     name: ['Company_Name', 'Business_Name', 'Company_Name_Chinese', 'Branch_Name',
       '公司名稱', '商業名稱', '分公司名稱', '名稱'],
-    status: ['Company_Status_Desc', 'Company_Status', 'Business_Current_Status_Desc', 'Business_Status_Desc', '公司狀況', '狀態'],
+    status: ['Company_Status_Desc', 'Company_Status', 'Business_Current_Status_Desc', 'Business_Status_Desc', '公司狀況', '登記現況', '狀態'],
     owner: ['Responsible_Name', 'Company_Responsible_Name', 'Business_Responsible_Name',
       '代表人姓名', '負責人姓名', '負責人'],
     address: ['Company_Location', 'Business_Address', 'Company_Address', 'Business_Location',

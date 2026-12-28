@@ -22,6 +22,7 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { openfunFetch } from './openfun-key.mjs';
 
 const require = createRequire(import.meta.url);
 const { loadModules } = require('../tests/load.js');
@@ -39,7 +40,7 @@ const DEADLINE = Date.now() + MINUTES * 60000;
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36';
 const fetchLikeBrowser = (url, init = {}) => fetch(url, { ...init, headers: { ...(init.headers || {}), 'User-Agent': UA }, signal: init.signal || AbortSignal.timeout(30000) });
-const { Registry } = loadModules(['registry'], { fetch: fetchLikeBrowser });
+const { Registry } = loadModules(['registry'], { fetch: openfunFetch(fetchLikeBrowser, { maxWithKey: 2000 }) });   // 版本 713：先帶歐噴的金鑰，最多 2,000 次（額度留給標案）
 
 /* ---------------- 規則（純函式，tests/fx.test.js 測） ---------------- */
 

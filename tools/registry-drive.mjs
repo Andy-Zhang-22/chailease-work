@@ -25,11 +25,21 @@
  *   使用者 2026/12/07：「為甚麼每天挑進來的名單沒有一起確認?」「變成我都要自己去看他負責人是誰」。
  *   全名單那支排在清晨 05:17，但 GitHub 的排程常晚好幾個小時（12/06 上午 10:24 才跑、12/07 到上午 10 點還沒跑），
  *   當天挑進來的公司早上打電話時還沒有負責人。所以挑完名單、匯完名單的同一個工作裡接著跑這個，十幾家一兩分鐘查完。
+ *   （版本 713 註：下面「先查歐噴」這個模式也一樣，只是每一家都再跟官方核對一次。）
  *   這個模式不動 registry-auto-last／registry-backend-last／摘要（那是全名單那支的「今天跑過了」記號，
  *   這裡寫了會把全名單那支沒跑的事蓋掉），報告接在上一份全名單報告的前面，不取代它。
+ *
+ * 先查歐噴，再跟官方核對（版本 713；使用者 2026/12/28「商工登記很慢的話為甚麼不用歐噴的金鑰去做」「之後要查資料都先用歐噴的金鑰去查」）：
+ *   以前一家一家問政府官網，一家四次、每次 1～2 秒（12/28 中午官網特別慢，45 分鐘只查了 220 家）。
+ *   歐噴一次可以查 50 家，970 家 34 秒（Actions 實測，匿名也一樣）。抽 120 家跟官方比：資本額、實收、負責人、成立日全部一樣，
+ *   地址 1 家寫法不同，但約 4% 剛辦過變更的歐噴晚幾天到幾週才更新。所以：
+ *     1. 整份名單先用歐噴查（帶金鑰，額度用完換匿名；tools/openfun-key.mjs）。
+ *     2. 歐噴沒有的、比名單舊的、說有變更的、說停業解散的，一定再問官方，以官方為準；官方連不上就只補空白欄位，不改原本有的。
+ *     3. 剩下的輪流跟官方核對，最多 OFFICIAL 分鐘，每天從不同的地方接著輪，歐噴晚更新的也追得到。
  */
 import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
+import { openfunFetch, openfunBulk } from './openfun-key.mjs';
 import { FILE_NAME, resolveAuth, findFile, download, modifiedTimeOf, pinCurrentRevision, upload } from './drive-lib.mjs';
 
 const require = createRequire(import.meta.url);
@@ -45,6 +55,9 @@ const DELAY = Number(opt('delay', '300')) || 300;
 // 時間預算（版本 427）：Google 的存取權杖一小時過期，11/10、11/11 查了 110、71 分鐘才寫回，雲端硬碟回 401。
 // 預設 45 分鐘內查得完多少算多少，最久沒查的先；剩下的明天接著查
 const BUDGET = Number(opt('budget', '45')) || 45;
+
+const OFFICIAL = Number(opt('official-minutes', '10'));   // 沒有疑點的輪流跟官方核對，最多幾分鐘（版本 713）
+const LANES = 3;   // 官方同時問幾家
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36';
 const fetchLikeBrowser = (url, init = {}) => fetch(url, { ...init, headers: { ...(init.headers || {}), 'User-Agent': UA }, signal: init.signal || AbortSignal.timeout(45000) });
@@ -96,6 +109,56 @@ function diffFields(r, data) {
     if (next && next !== now) changes[key] = { from: now, to: next };
   });
   return changes;
+}
+
+/** 只補上去、不會蓋掉名單原本內容的：原本空白，或成立時間同一年補上月日 */
+const isFill = (key, ch) => !String(ch.from || '').trim() || (key === 'founded' && sameFoundedYear(ch.from, ch.to));
+
+/**
+ * 歐噴查到的一筆（registry.js mapRow 過）→ { sure, changes }（版本 713）。
+ * sure＝可以直接用：欄位齊、不比名單舊、登記現況正常、跟名單只差在補空白。其他的都要再問官方。
+ */
+function judgeOpenfun(view, raw) {
+  const data = { ...raw };
+  if (!regDateMs(data.regChanged)) data.regChanged = '';   // 「1911年0月0日」＝登記上沒變更過，不要拿去蓋名單上的日期
+  const all = diffFields(view, data);
+  const changes = Object.fromEntries(Object.entries(all).filter(([k, ch]) => isFill(k, ch)));
+  const full = !!(data.capital && data.owner && data.address && data.founded);
+  const mine = regDateMs(listValue('regChanged', view)); const got = regDateMs(data.regChanged);
+  const old = !!mine && got < mine;
+  const sure = full && !old && !CLOSED_RE.test(String(data.status || '')) && Object.keys(all).length === Object.keys(changes).length;
+  return { sure, changes, data };
+}
+
+/** 輪流核對的順序：照 id 排好，每天往後挪 step 家開始（不用另外記查到哪） */
+function rotate(list, dayNo, step) {
+  if (!list.length) return [];
+  const sorted = [...list].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const at = (dayNo * step) % sorted.length;
+  return [...sorted.slice(at), ...sorted.slice(0, at)];
+}
+
+/**
+ * 官方用統編查公司要試好幾個資料集，其中兩個從 Actions 查一直是空的（12/28 實測 40 家 80 次全空），白等一半時間。
+ * 同一種問法連續 15 次都空、一次都沒中過，這次執行就不再真的去問，直接當成空的（下次執行會重新試）。
+ */
+function skipEmpty(base, need = 15) {
+  const seen = new Map();
+  return async (url, init) => {
+    const m = String(url).match(/^https:\/\/data\.gcis\.nat\.gov\.tw\/od\/data\/api\/([\w-]+)\?.*filter=([^&]+)/);
+    const filter = m ? decodeURIComponent(m[2]) : '';
+    if (!m || !/^Business_Accounting_NO eq \d{8}/.test(filter)) return base(url, init);
+    const key = `${m[1]} ${filter.replace(/\d{8}/, '#')}`;
+    const s = seen.get(key) || { empty: 0, hit: false };
+    seen.set(key, s);
+    const blank = () => new Response('', { status: 200, headers: { 'content-type': 'application/json' } });
+    if (!s.hit && s.empty >= need) return blank();
+    const r = await base(url, init);
+    if (!r.ok) return r;
+    const text = await r.text();
+    if (text.trim()) s.hit = true; else s.empty += 1;
+    return new Response(text, { status: r.status, headers: { 'content-type': r.headers.get('content-type') || 'application/json' } });
+  };
 }
 
 /** 分類成變更登記：增資／減資、地址、負責人、其他；原本空白的不算變更（app.js classifyRegistryChanges） */
@@ -196,7 +259,8 @@ async function main() {
   if (!auth) { out(SETUP); await writeSummary(summary); if (process.env.GITHUB_ACTIONS && MODE === 'write') process.exitCode = 1; return; }
   const { token, saEmail } = auth;
 
-  const w = loadModules(['normalize', 'registry', 'sync'], { fetch: fetchLikeBrowser });
+  const ofFetch = openfunFetch(skipEmpty(fetchLikeBrowser));   // 歐噴帶金鑰、限速；官方跳過一直是空的問法
+  const w = loadModules(['normalize', 'registry', 'sync'], { fetch: ofFetch });
   const { Registry, DriveSync } = w;
   const file = await findFile(token);
   if (!file) throw new Error(`雲端硬碟裡找不到「${FILE_NAME}」，或還沒分享給服務帳號 ${saEmail || '（見設定）'}（要給「編輯者」權限）`);
@@ -211,21 +275,54 @@ async function main() {
   const targets = orderTargets(records, states, { onlyNew: ONLY_NEW });
   if (ONLY_NEW && !targets.length) { out('沒有從沒查過商工登記的，這次不用查。'); await writeSummary(summary); return; }
   const list = LIMIT ? targets.slice(0, LIMIT) : targets;
-  const results = [];
-  let fails = 0;
   const started = Date.now();
-  for (let i = 0; i < list.length; i += 1) {
-    if (Date.now() - started > BUDGET * 60000) { out(`⏱ 時間預算 ${BUDGET} 分鐘到了：查了 ${i}／${list.length} 筆，其餘明天接著查（最久沒查的先）。`); break; }
-    const rec = list[i];
-    const view = viewOf(rec, states.get(rec.id));
-    const res = await Registry.lookupCompany({ taxId: String(view.taxId || '').replace(/\D/g, ''), name: view.company }, { useMirror });
-    if (!res.ok) { results.push({ recordId: rec.id, company: view.company, ok: false, reason: res.reason }); fails += 1; }
-    else { results.push({ recordId: rec.id, company: view.company, ok: true, changes: diffFields(view, res.data), view, label: res.label, regChanged: registryValue('regChanged', res.data), status: String((res.data && res.data.status) || '').trim() }); fails = 0; }
-    if ((i + 1) % 50 === 0) console.log(`  …${i + 1}/${list.length}`);
-    // 連續查不到太多筆就是被擋了，別再耗
-    if (fails >= 8 && results.every((r) => !r.ok)) { out(`✗ 前 ${fails} 筆全部連不上（${String(res.reason || '').split('\n')[0]}），來源被擋住，這次停止。`); await writeSummary(summary); process.exitCode = 1; return; }
-    if (DELAY) await nap(DELAY);
-  }
+  const hardStop = started + BUDGET * 60000;
+  const byId = new Map();   // recordId → 結果
+  const viewById = new Map(list.map((r) => [r.id, viewOf(r, states.get(r.id))]));
+  const taxOf = (r) => String(viewById.get(r.id).taxId || '').replace(/\D/g, '');
+  const okResult = (rec, data, changes, label) => ({ recordId: rec.id, company: viewById.get(rec.id).company, ok: true, changes, view: viewById.get(rec.id), label, regChanged: registryValue('regChanged', data), status: String((data && data.status) || '').trim() });
+
+  // 1. 整份先查歐噴（一次 50 家）
+  const bulk = await openfunBulk(ofFetch, list.map(taxOf), { until: hardStop });
+  const ask = []; const sure = [];
+  list.forEach((rec) => {
+    const raw = bulk.get(taxOf(rec));
+    const got = raw ? judgeOpenfun(viewById.get(rec.id), Registry.mapRow(raw)) : null;
+    // 歐噴查到的先記著（只補空白的）；要再問官方的，官方回了就換成官方的
+    if (got) byId.set(rec.id, okResult(rec, { ...got.data, status: got.sure ? got.data.status : '' }, got.changes, '歐噴'));
+    if (got && got.sure && !ONLY_NEW) sure.push(rec); else ask.push(rec);
+  });
+  out(`先查歐噴：${list.length} 家裡查到 ${bulk.size} 家（${Math.round((Date.now() - started) / 1000)} 秒）；${ask.length} 家要再問官方。${ofFetch.note()}`);
+
+  // 2. 要再問的全部問官方；3. 剩下的輪流核對，最多 OFFICIAL 分鐘
+  let fails = 0; let asked = 0; let down = ''; let official = 0;
+  const lane = async (queue, until) => {
+    while (queue.length && !down && Date.now() < until) {
+      const rec = queue.shift();
+      const view = viewById.get(rec.id);
+      asked += 1;
+      const res = await Registry.lookupCompany({ taxId: taxOf(rec), name: view.company }, { useMirror });
+      if (res.ok) { fails = 0; official += 1; byId.set(rec.id, okResult(rec, res.data, diffFields(view, res.data), res.label)); }
+      else {
+        fails += 1;
+        if (!byId.has(rec.id)) byId.set(rec.id, { recordId: rec.id, company: view.company, ok: false, reason: res.reason });
+        // 連續查不到太多筆就是被擋了，別再耗
+        if (fails >= 8 && !official) down = String(res.reason || '').split('\n')[0];
+      }
+      if (asked % 100 === 0) console.log(`  …官方問了 ${asked} 家`);
+      if (DELAY) await nap(DELAY);
+    }
+  };
+  const runLanes = (queue, until) => Promise.all(Array.from({ length: LANES }, () => lane(queue, until)));
+  await runLanes(ask, hardStop);
+  const missed = ask.length;
+  if (missed && !down) out(`⏱ 時間預算 ${BUDGET} 分鐘到了：還有 ${missed} 家沒問到官方，明天接著查（最久沒查的先）。`);
+  const dayNo = Math.floor((started + 8 * 3600000) / 86400000);
+  if (!down) await runLanes(rotate(sure, dayNo, 300), Math.min(hardStop, Date.now() + OFFICIAL * 60000));
+  if (down) out(`官方連不上（${down}）：這次只用歐噴的結果，只補空白欄位，原本有的不改。`);
+  if (down && !bulk.size) { out(`✗ 前 ${fails} 筆全部連不上，來源被擋住，這次停止。`); await writeSummary(summary); process.exitCode = 1; return; }
+  out(`官方核對了 ${official} 家。`);
+  const results = list.map((r) => byId.get(r.id)).filter(Boolean);
   const okList = results.filter((r) => r.ok);
   const diffs = okList.filter((r) => Object.keys(r.changes).length);
   const failed = results.filter((r) => !r.ok);
@@ -293,7 +390,7 @@ async function writeSummary(lines) {
   if (process.env.GITHUB_STEP_SUMMARY) await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
 }
 
-export { diffFields, classify, applyResults, viewOf, buildReport, stackReport, staleRegistry, regDateMs, orderTargets, REGISTRY_FIELDS, CLOSED_RE };
+export { judgeOpenfun, rotate, skipEmpty, diffFields, classify, applyResults, viewOf, buildReport, stackReport, staleRegistry, regDateMs, orderTargets, REGISTRY_FIELDS, CLOSED_RE };
 
 if (process.argv[1] && /registry-drive\.mjs$/.test(process.argv[1])) {
   main().catch((err) => { console.error(`✗ ${err.message}`); process.exit(1); });

@@ -39,6 +39,8 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { openfunFetch, openfunBulk } from './openfun-key.mjs';
+
 const require = createRequire(import.meta.url);
 const { loadModules } = require('../tests/load.js');
 
@@ -68,7 +70,9 @@ const fetchLikeBrowser = (url, init = {}) => fetch(url, {
   headers: { ...(init.headers || {}), 'User-Agent': UA },
   signal: init.signal || AbortSignal.timeout(30000),
 });
-const { Registry } = loadModules(['registry'], { fetch: fetchLikeBrowser });
+// 版本 713：先用歐噴的金鑰查（使用者 2026/12/28）。這種工作一次好幾千家，金鑰最多用 40 批（2,000 家），額度留給標案；後面換匿名查
+const ofFetch = openfunFetch(fetchLikeBrowser, { maxWithKey: 40 });
+const { Registry } = loadModules(['registry'], { fetch: ofFetch });
 
 /* ---------------- CSV ---------------- */
 
@@ -183,9 +187,25 @@ console.log(`${COLS.label}共 ${rowsTotal.toLocaleString()} 列；快取已有 $
 const today = new Date().toISOString().slice(0, 10).replace(/-/g, '/');
 const rank = (o) => (!o ? '' : o < today ? `z${o}` : o);
 const todo = [...need.entries()].sort((a, b) => rank(a[1].order).localeCompare(rank(b[1].order))).map(([tax, v]) => [tax, v.name]).slice(0, LIMIT || undefined);
+const planned = todo.length;
 if (DRY) console.log(`先查這幾家：${todo.slice(0, 5).map(([t]) => `${t}（${need.get(t).order || '－'}）`).join('、')}`);
 let done = 0; let hit = 0; let miss = 0; let fail = 0; let stopped = '';
 const started = Date.now();
+// 先用歐噴一次查 50 家（版本 713）：成立日（要補資本額的也要有資本額）查到就用，沒有的照舊一家一家問官方
+if (!DRY && todo.length) {
+  const bulk = await openfunBulk(ofFetch, todo.map(([t]) => t), { until: DEADLINE });
+  const rest = [];
+  todo.forEach(([tax, name]) => {
+    const d = bulk.has(tax) ? Registry.mapRow(bulk.get(tax)) : null;
+    const roc = toRoc(d && d.founded);
+    const cap = Number(String((d && d.capitalRaw) || '').replace(/\D/g, '')) || 0;
+    if (!roc || (CAP_CACHE && !cap)) { rest.push([tax, name]); return; }
+    cache[tax] = roc; if (CAP_CACHE) capCache[tax] = cap;
+    hit += 1; done += 1;
+  });
+  todo.splice(0, todo.length, ...rest);
+  console.log(`先查歐噴：查到 ${done.toLocaleString()} 家（${Math.round((Date.now() - started) / 1000)} 秒），剩 ${rest.length.toLocaleString()} 家問官方。${ofFetch.note()}`);
+}
 if (!DRY && todo.length) {
   let next = 0;
   const worker = async () => {
@@ -220,8 +240,8 @@ if (!DRY && todo.length) {
       done += 1;
       if (done % 500 === 0) {
         const rate = done / ((Date.now() - started) / 1000);
-        const left = todo.length - done;
-        console.log(`  ${done.toLocaleString()} / ${todo.length.toLocaleString()}　查到 ${hit.toLocaleString()}　登記上沒有 ${miss.toLocaleString()}　${rate.toFixed(1)} 家/秒　估計還要 ${(left / rate / 60).toFixed(0)} 分鐘`);
+        const left = planned - done;
+        console.log(`  ${done.toLocaleString()} / ${planned.toLocaleString()}　查到 ${hit.toLocaleString()}　登記上沒有 ${miss.toLocaleString()}　${rate.toFixed(1)} 家/秒　估計還要 ${(left / rate / 60).toFixed(0)} 分鐘`);
         if (!DRY) { await fs.writeFile(CACHE, `${JSON.stringify(cache)}\n`, 'utf8'); if (CAP_CACHE) await fs.writeFile(CAP_CACHE, `${JSON.stringify(capCache)}\n`, 'utf8'); }   // 中途被砍掉也不白跑
       }
     }
@@ -232,7 +252,7 @@ console.log(`\n查完 ${done.toLocaleString()} 家：查到 ${hit.toLocaleString
 
 /* ---------------- 填回 CSV ---------------- */
 
-const remaining = todo.length - done;
+const remaining = planned - done;
 // 給 workflow 看：時間到還有剩，就自己再排一輪
 if (process.env.GITHUB_OUTPUT) {
   await fs.appendFile(process.env.GITHUB_OUTPUT, `remaining=${remaining}\ntimeout=${/^時間到/.test(stopped) && remaining > 0}\nreason=${stopped.replace(/\n/g, ' ')}\n`);

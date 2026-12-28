@@ -29,6 +29,7 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { openfunFetch } from './openfun-key.mjs';
 
 const require = createRequire(import.meta.url);
 const { loadModules } = require('../tests/load.js');
@@ -42,7 +43,8 @@ const DEADLINE = Date.now() + MINUTES * 60000;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36';
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const fetchLikeBrowser = (url, init = {}) => fetch(url, { ...init, headers: { ...(init.headers || {}), 'User-Agent': UA }, signal: init.signal || AbortSignal.timeout(45000) });
-const { Registry } = loadModules(['registry'], { fetch: fetchLikeBrowser });
+const ofFetch = openfunFetch(fetchLikeBrowser);   // 版本 713：先用歐噴的金鑰查，額度用完退回官方在前
+const { Registry } = loadModules(['registry'], { fetch: ofFetch });
 
 const SOURCES = [
   { market: '上市', url: 'https://openapi.twse.com.tw/v1/opendata/t187ap03_L', zh: true },
@@ -189,7 +191,7 @@ async function regOf(taxId, name) {
   const hit = cache.reg[taxId];
   if (hit && daysOld(hit.at) < 180) return hit;
   let res;
-  try { res = await Registry.lookupCompany({ taxId, name }, { useMirror: true }); }
+  try { res = await Registry.lookupCompany({ taxId, name }, { useMirror: true, mirrorFirst: ofFetch.keyOk() }); }
   catch (err) { res = { ok: false, reason: String((err && err.message) || err) }; }
   if (res.ok && res.data) {
     const d = res.data;

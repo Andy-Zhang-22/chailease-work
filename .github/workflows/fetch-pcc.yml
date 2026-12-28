@@ -105,6 +105,8 @@ jobs:
       - name: 補上公司成立日與資本額
         if: steps.list.outputs.changed == 'yes'
         continue-on-error: true
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}   # 版本 713：先用歐噴的金鑰查公司資料，額度用完自動換別的查法
         run: node tools/fill-founded.mjs --source pcc --minutes 30 --concurrency 4
 
       # 版本 508：每家近年每年得標金額（只算自己得標的），沒算完的明天接著算

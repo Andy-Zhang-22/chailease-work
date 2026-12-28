@@ -16,6 +16,7 @@
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { openfunFetch } from './openfun-key.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
@@ -26,6 +27,7 @@ const FILE = path.join(OUT, 'govnews', 'index.json');
 const KEEP_DAYS = 180;
 
 const ES = 'https://elastic-govnews.api.openfun.dev/gov-news_announcements/_search';
+const ofFetch = openfunFetch((u, i) => fetch(u, i));   // 版本 713：公司資料先帶金鑰查，額度用完換匿名
 const G0V = 'https://company.g0v.ronny.tw/api/search';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -92,7 +94,7 @@ async function es(body, token) {
 export async function g0v(name) {
   for (let i = 0; i < 3; i++) {
     try {
-      const r = await fetch(`${G0V}?q=${encodeURIComponent(name)}&alive_only=true&page=1`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+      const r = await ofFetch(`${G0V}?q=${encodeURIComponent(name)}&alive_only=true&page=1`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
       if (r.ok) {
         const j = await r.json();
         const arr = Array.isArray(j.data) ? j.data : Object.values(j.data || {});
