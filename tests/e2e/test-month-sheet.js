@@ -69,7 +69,7 @@ const mk=(id,company)=>({id,source:'A.csv',company,aliases:[],taxId:'1000000'+id
  if (process.env.SHEET_SHOT) require('fs').writeFileSync(process.env.SHEET_SHOT, nov);
  const lines=nov.split('\n');
  const tot=lines[lines.indexOf('本月合計')+2];
- chk(/^電話推廣月報 2026 年 11 月/.test(lines[0]) && tot==='3,2,2,1,1,1,0,0,1', `本月合計：撥出 3（沒接＋老闆兩通）、有人接 2、老闆 2、約到 1、拜訪去過 1、含已排 1、成交 1：${tot}`);
+ chk(/^電話推廣月報 2026 年 11 月/.test(lines[0]) && tot==='3,2,2,1,1,1,0,0,1,0', `本月合計：撥出 3（沒接＋老闆兩通）、有人接 2、老闆 2、約到 1、拜訪去過 1、含已排 1、成交 1：${tot}`);
  chk(lines.includes('11/3,二,2,1,1,1,0') && lines.includes('11/5,四,1,1,1,0,1'), `每天：11/3 兩通約到一場、11/5 去過一場：${lines.filter(l=>/^11\/3,/.test(l))}`);
  chk(lines.some((l)=>/^11\/05,14:00,月報乙有限公司,拜訪,去過$/.test(l)), `拜訪明細：${lines.filter(l=>/月報乙/.test(l))}`);
  chk(!lines.some((l)=>/^11\/1,/.test(l)), '假日沒做事的不列（11/1 週日）');

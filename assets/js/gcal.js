@@ -7,7 +7,7 @@
  * 做法是「對帳」，不是一筆一筆記：
  *   - 想要的＝系統行事曆上今天以後的拜訪／庶務（app.js 從 calEvents() 組好丟進來）。
  *   - 現有的＝日曆上這個系統寫的事件（extendedProperties.private.cw＝'1'），今天以後的。
- *   - 少的新增、內容不一樣的更新、多的（改期、取消、拿掉）刪掉。過去的不動，留著當紀錄。
+ *   - 少的新增、內容不一樣的更新、多的（改期、取消、拿掉）刪掉。過去的不動，留著當紀錄（只有標了放鳥、改回來的會換標題）。
  * 事件 id 由通話紀錄的 logId 算出來（固定），手機、電腦各自對帳也不會重複寫兩筆。
  * 這支不改名單、不改紀錄；日曆上手動改的，下次對帳會被系統的內容蓋回去（以系統為準）。
  */
@@ -66,12 +66,12 @@
 
   /**
    * 一場拜訪 → 日曆事件內容。
-   * @param {{logId:string, date:string, kind:'visit'|'errand', card?:boolean, company:string, arrive?:string,
+   * @param {{logId:string, date:string, kind:'visit'|'errand'|'stood', card?:boolean, company:string, arrive?:string,
    *          depart?:string, travelMin?:number, travelHow?:string, address?:string, phones?:string[],
    *          person?:string, note?:string, link?:string}} it
    */
   function buildEvent(it) {
-    const icon = it.kind === 'errand' ? (it.card ? '🪪 留名片' : '📋 庶務') : '🚗 拜訪';
+    const icon = it.kind === 'errand' ? (it.card ? '🪪 留名片' : '📋 庶務') : it.kind === 'stood' ? '🐦 放鳥' : '🚗 拜訪';
     const start = toMin(it.arrive) != null ? toMin(it.arrive) : toMin(it.depart);
     const dep = toMin(it.depart);
     const lines = [];
@@ -106,6 +106,7 @@
       const overrides = lead ? [{ method: 'popup', minutes: lead + 15 }, { method: 'popup', minutes: lead }] : [{ method: 'popup', minutes: 45 }];
       ev.reminders = { useDefault: false, overrides };
     }
+    if (it.kind === 'stood') { ev.reminders = { useDefault: false, overrides: [] }; ev.extendedProperties.private.stood = '1'; }   // 去過了，不用再提醒
     ev.extendedProperties.private.h = hashOf(JSON.stringify([ev.summary, ev.location, ev.description, ev.start, ev.end, ev.reminders]));
     return ev;
   }
@@ -114,8 +115,10 @@
    * 對帳：要新增、更新、刪除哪些。
    * @param {object[]} want    buildEvent() 的結果
    * @param {object[]} have    日曆上這個系統寫的事件（今天以後）
+   * @param {object[]} [past]  今天以前的（buildEvent 的結果）：過去的不新增、不刪、內容變了也不動，只有「放鳥」標上去或改回來的才更新
+   * @param {object[]} [havePast]
    */
-  function plan(want, have) {
+  function plan(want, have, past, havePast) {
     const haveById = new Map((have || []).map((e) => [e.id, e]));
     const wantIds = new Set();
     const insert = []; const update = []; const remove = [];
@@ -129,6 +132,9 @@
       }
     });
     (have || []).forEach((e) => { if (!wantIds.has(e.id) && e.status !== 'cancelled') remove.push(e); });
+    const marked = (e) => !!(e && e.extendedProperties && e.extendedProperties.private && e.extendedProperties.private.stood);
+    const pastById = new Map((havePast || []).filter((e) => e.status !== 'cancelled').map((e) => [e.id, e]));
+    (past || []).forEach((ev) => { const cur = pastById.get(ev.id); if (cur && marked(cur) !== marked(ev)) update.push(ev); });
     return { insert, update, remove };
   }
 
@@ -159,7 +165,7 @@
     for (let i = 0; i < 10; i += 1) {
       const q = new URLSearchParams({
         privateExtendedProperty: 'cw=1', timeMin: `${fromIso}T00:00:00+08:00`, showDeleted: 'true',
-        singleEvents: 'true', maxResults: '250', fields: 'items(id,status,extendedProperties),nextPageToken',
+        singleEvents: 'true', maxResults: '250', fields: 'items(id,status,start,extendedProperties),nextPageToken',
       });
       if (pageToken) q.set('pageToken', pageToken);
       const res = await api('GET', `${API}?${q}`, token);
@@ -190,16 +196,21 @@
   let running = null;
   /**
    * 照系統行事曆把 Google 日曆對好。
-   * @param {object[]} items  app.js 組好的拜訪（今天以後）
+   * @param {object[]} items  app.js 組好的拜訪（今天以後，加上前兩週的：只為了放鳥標記）
    * @param {string} token    有 calendar.events 權限的 access token
    * @param {string} today    yyyy-mm-dd
    */
   function reconcile(items, token, today) {
     if (running) return running;
     running = (async () => {
-      const want = items.map(buildEvent);
-      const have = await listMine(token, today);
-      const p = plan(want, have);
+      const isPast = (it) => it.date < today;
+      const want = items.filter((it) => !isPast(it)).map(buildEvent);
+      const past = items.filter(isPast).map(buildEvent);
+      const from = items.reduce((a, it) => (it.date < a ? it.date : a), today);
+      const all = await listMine(token, from);
+      const dayOf = (e) => { const t = (e && e.start) || {}; return t.date || (t.dateTime ? new Date(Date.parse(t.dateTime) + 8 * 3600000).toISOString().slice(0, 10) : ''); };   // 日曆的時區不一定是臺北
+      const old = (e) => { const d = dayOf(e); return !!d && d < today; };
+      const p = plan(want, all.filter((e) => !old(e)), past, all.filter(old));
       for (const ev of p.insert) await insert(ev, token);
       for (const ev of p.update) await put(ev, token);
       for (const ev of p.remove) await remove(ev, token);
