@@ -29,6 +29,12 @@
     const d = new Date(); const hh = d.getHours() + d.getMinutes() / 60;
     if (hh >= 19 || hh < 5) return 'night'; if (hh >= 16.5) return 'dusk'; return 'day';
   };
+  /* 清晨薄霧（使用者 2026/12/28「都做」）：早上 5:00～8:30、沒下雨、不是節慶期間，水面和山腳有一層薄霧慢慢飄、斜斜照下來的光；7:30 以後慢慢散掉。回傳濃度 0～1 */
+  const dawn = () => {
+    if (typeof window.__dawn === 'number') return window.__dawn; if (navigator.webdriver) return 0;
+    const wx = root.dataset.weather; if (wx === 'rain' || wx === 'storm') return 0;
+    const d = new Date(); const hh = d.getHours() + d.getMinutes() / 60; return hh < 5 || hh >= 8.5 ? 0 : Math.min(1, (hh - 5) * 2 + 0.4, 8.5 - hh);
+  };
   const want = () => !AUTO && !!document.body && typeof window.IntersectionObserver === 'function';
   const rnd = (a, b) => a + Math.random() * (b - a);
   const el = (cls, kids) => { const e = document.createElement('div'); e.className = cls; (kids || []).forEach((k) => e.append(k)); return e; };
@@ -146,21 +152,30 @@
       const pic = document.createElement('img'); pic.alt = ''; pic.decoding = 'async';
       const bill = el('sf-bill is-empty', [pic, el('sf-frame')]);
       const signs = el('sf-signs'); const road = el('sf-road', [el('sf-lane a', [el('sf-car')]), el('sf-lane b', [el('sf-car')])]);
-      const box = el('sf-box', [cv, gl, glow, win, bcn, life, bill, signs, road]); const cam = el('sf-cam', [box]); r.append(cam);
-      return { root: r, cam, box, cv, gl, win, bcn, glow, life, bill, signs, road, t: '', sc: '', fmt: '', J: null, im: {}, photo: '', sign: '', look: 0, lookT: 0, raf: 0, visible: true, ask: 0, m: null, last: 0, t0: performance.now() };
+      const mist = el('sf-mist', ['a', 'b', 'l'].map((k) => document.createElement('i')));
+      const box = el('sf-box', [cv, gl, mist, glow, win, bcn, life, bill, signs, road]); const cam = el('sf-cam', [box]); r.append(cam);
+      return { root: r, cam, box, cv, gl, mist, win, bcn, glow, life, bill, signs, road, t: '', sc: '', fmt: '', J: null, im: {}, photo: '', sign: '', look: 0, lookT: 0, raf: 0, visible: true, ask: 0, m: null, last: 0, t0: performance.now() };
     }
     const running = () => !!F && !F.dead && F.visible && F.root.isConnected && !document.hidden && !root.classList.contains('is-still') && !root.classList.contains('no-motion') && !RM;
 
+    /* 薄霧：貼著海平線那一帶；樹、欄杆在霧前面 */
+    function misty() {
+      const sc = F.scene || 'road'; const k = window.Season && window.Season.of(sc).key ? 0 : dawn(); const m = F.mist; m.classList.toggle('is-on', k > 0 && !!F.J && F.on === sc); if (!(k > 0)) return;
+      const fmt = F.fmt || 'd'; const f = TREES.includes(sc) ? `url("${url(`${sc}-${fmt}-f`)}")` : 'none'; if (m.dataset.f !== f) { m.dataset.f = f; m.style.webkitMaskImage = m.style.maskImage = f; }
+      m.style.setProperty('--mist', k.toFixed(2)); if (F.J) m.style.setProperty('--hz', `${(F.J.hor * 100).toFixed(1)}%`);
+      if (!m.dataset.on) { m.dataset.on = '1'; ['mist-1', 'mist-2', 'beam'].forEach((n, i) => { m.children[i].style.backgroundImage = `url("${url(n)}")`; }); }
+    }
+
     /* 該畫哪一張：場景、時段、構圖變了才重讀；讀好之前留著原本那張，讀好再淡過去 */
     function paint() {
-      const sc = F.scene || 'road'; const se = window.Season ? window.Season.of(sc) : { key: '' }; const t = se.tod || tod(); const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150; const fmt = fmtOf(w, h);
+      misty(); const sc = F.scene || 'road'; const se = window.Season ? window.Season.of(sc) : { key: '' }; const t = se.tod || tod(); const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150; const fmt = fmtOf(w, h);
       F.root.dataset.tod = t; F.root.dataset.scene = sc; F.root.dataset.fmt = fmt; F.root.dataset.season = se.key; F.root.classList.toggle('is-drive', sc === 'drive');
       if (F.t === t && F.sc === sc && F.fmt === fmt && F.se && F.se.key === se.key) { layout(); return; }
       F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const key = `${sc}-${t}-${fmt}${se.wet ? '-rain' : se.fest ? `-${se.fest}` : ''}`; F.root.dataset.src = key;
       Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k${se.fest ? `-${se.fest}` : ''}`).catch(() => null), se.wet ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null]).then(([base, J, mask, extra, front]) => {
         if (!F || F.dead || ask !== F.ask) return;
         if (F.root.classList.contains('is-ready')) { const old = document.createElement('canvas'); old.className = 'sf-old'; old.width = F.cv.width; old.height = F.cv.height; old.getContext('2d').drawImage(F.cv, 0, 0); old.style.cssText = F.box.style.cssText; F.cam.append(old); setTimeout(() => old.remove(), 750); }
-        F.J = J; F.on = sc; F.im = { base, mask, key, extra, front }; stop();
+        F.J = J; F.on = sc; misty(); F.im = { base, mask, key, extra, front }; stop();
         F.life.style.webkitMaskImage = F.life.style.maskImage = TREES.includes(sc) ? `url("${url(`${sc}-${fmt}-f`)}")` : 'none';
         F.life.querySelectorAll('.sf-ev').forEach((e) => { if (e.classList.contains('boat') || e.classList.contains('balloon')) e.style.backgroundImage = `url("${url(`o-${e.classList.contains('boat') ? 'boat' : 'balloon'}-${t}`)}")`; else if (e.classList.contains('gulls')) e.firstChild.style.backgroundImage = `url("${url(`o-gulls-${t}`)}")`; });
         F.bill.lastChild.style.backgroundImage = `url("${url(`o-board-${t}`)}")`;
