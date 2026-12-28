@@ -2412,6 +2412,12 @@ a.credit-link { text-decoration: none; display: inline-flex; align-items: center
 .read-row .btn-tiny { flex: none; min-height: 32px; }
 .read-date-wrap { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); }
 .read-date { width: 9.2em; min-height: 32px; padding: 2px 4px; font: inherit; font-size: 13px; }
+/* 成交（版本 725）：記錄欄標題右邊的按鈕、小卡最上面那一句 */
+.log-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.log-title h3 { flex: 1 1 auto; min-width: 0; }
+.log-title .deal-btn { flex: none; min-height: 32px; }
+.log-title .deal-btn.is-on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.read-deal .read-what { flex-basis: 100%; }
 .read-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 12.5px; }
 .read-all, .reads-co { border: 0; background: transparent; padding: 4px 0; color: var(--primary); font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
 .reads-cap { margin: 18px 0 6px; font-size: 16px; }
