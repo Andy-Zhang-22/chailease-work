@@ -83,7 +83,8 @@
 .ep-title.is-fly .ep-gr { background: radial-gradient(90% 34% at 50% 36%, rgba(20, 40, 84, .42), transparent 72%), linear-gradient(transparent 62%, rgba(14, 32, 70, .5)); transition: opacity .35s ease; }
 .ep-title .ep-tx, .ep-title .ep-bt { transition: opacity .3s ease; }
 .ep-title.is-land .ep-gr, .ep-title.is-land .ep-tx, .ep-title.is-land .ep-bt { opacity: 0; }
-.ep-title.is-fly.is-out { transition-duration: .4s; }
+.ep-title.is-fly.is-out { transition-duration: .45s; }
+.ep-title.is-fly .ep-bt { bottom: 8%; }
 @media print { .ep-title { display: none; } }
 
 /* ---------- 3. 景深聚光 ---------- */

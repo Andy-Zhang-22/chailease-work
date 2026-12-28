@@ -27,7 +27,7 @@ button.tp-slot:focus-visible { outline: 3px solid #ff7a59; outline-offset: -2px;
 .tp-plate b { font-size: 34px; letter-spacing: .04em; } .tp-plate i { font-size: 28px; font-style: normal; }
 .tp-cap { display: grid; justify-items: center; gap: 2px; text-align: center; color: #4a1f2c; } .tp-cap b { font-size: 20px; } .tp-cap span { font-size: 14px; }
 .tp-cap .tp-live { font-weight: 800; color: #a8321e; }
-@media (max-width: 480px) { .rt-album .tp-box { margin-left: -14px; margin-right: -14px; } .rt-album .tp-head { padding: 0 14px; } }
+@media (max-width: 480px) { .rt-album .tp-box { margin-left: -14px; margin-right: -14px; } .rt-album .tp-head { padding: 0 14px; gap: 4px; } .tp-title { font-size: 13px; } .tp-year { padding: 4px 7px; min-width: 0; } }
 .rt-award { width: min(54vw, 210px, 30vh); margin: 0 auto 4px; }
 .tp-x { min-height: 44px; padding: 8px 22px; }
 @keyframes tp-in { from { opacity: 0; } }

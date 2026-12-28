@@ -56,7 +56,7 @@
       const b = box.getBoundingClientRect(); const c = b.width / w; const to = { x: b.left, y: b.top + b.height / 2 - hh * c / 2, c }; const rd = getComputedStyle(film.root).borderRadius || '0px'; const ms = LAND * 1000; const ease = 'cubic-bezier(.6, 0, .2, 1)';
       const a = cover(); put(to); v.animate([{ transform: `translate3d(${a.x}px,${a.y}px,0) scale(${a.c})` }, { transform: v.style.transform }], { duration: ms, easing: ease });
       const end = `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round ${rd})`; d.style.clipPath = end; d.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: end }], { duration: ms, easing: ease }); d.classList.add('is-land');
-      setTimeout(close, ms + 60);
+      setTimeout(close, ms * .72);   // 快到定位時開始淡出：椰子樹、海平線已經對齊，只看到雲慢慢換成首頁那片
     };
     v.addEventListener('playing', () => { if (on || shown !== d) return; on = true; clearTimeout(plain); d.classList.add('is-fly'); setTimeout(settle, Math.max(0, (v.duration || 3) - LAND) * 1000 + 40); setTimeout(close, 6000); }, { once: true });
     v.addEventListener('ended', settle); v.addEventListener('error', () => v.remove()); setTimeout(() => { if (!on) v.remove(); }, 1200);

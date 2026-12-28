@@ -35,8 +35,8 @@
     let y = yearOf(cur);
     const box = h('div', 'tp-box');
     const head = h('div', 'tp-head');
-    const prev = h('button', 'btn tp-year', '上一年度'); prev.type = 'button';
-    const next = h('button', 'btn tp-year', '下一年度'); next.type = 'button';
+    const prev = h('button', 'btn tp-year', '上年度'); prev.type = 'button';
+    const next = h('button', 'btn tp-year', '下年度'); next.type = 'button';
     const title = h('b', 'tp-title');
     head.append(prev, title, next);
     const cab = h('div', 'tp-case');
