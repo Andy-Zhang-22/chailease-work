@@ -117,6 +117,10 @@ def world():
     if not PSKY: c = np.load(f).astype(np.float32)
     else:
         import sys; sys.path.insert(0, HERE); import skies; q = skies.make(PHOTOS, PSKY, FMT); c = np.concatenate([q * PG / CLK / SKY, np.ones(q.shape[:2] + (1,), np.float32)], 2).astype(np.float32)
+    if WET and not PSKY:   # 下雨天不該看得到藍天和星星：雲的縫用旁邊雲的顏色補成薄薄一層
+        from PIL import Image
+        e = np.exp(-(np.arange(-42, 43) / 14.) ** 2 / 2); e /= e.sum(); k = 16; h_, w_ = c.shape[0] // k * k, c.shape[1] // k * k; q = c[:h_, :w_].reshape(h_ // k, k, w_ // k, k, 4).mean((1, 3)); g = np.clip((q[..., 3:] - .8) / .15, 0, 1) + 1e-4; cv = lambda v, ax: np.apply_along_axis(lambda x: np.convolve(np.pad(x, 42, 'edge'), e, 'valid'), ax, v); bl = lambda v: cv(cv(v, 0), 1)
+        v = bl((q[..., :3] * g).astype('f4')) / bl(g.astype('f4')); v = np.stack([np.asarray(Image.fromarray(v[..., i]).resize((c.shape[1], c.shape[0]), Image.BICUBIC)) for i in range(3)], -1); r = (1 - c[..., 3:]) * .93; c = np.concatenate([c[..., :3] + v * 1.12 * r, c[..., 3:] + r], 2).astype(np.float32)
     im = bpy.data.images.new('cl', c.shape[1], c.shape[0], alpha=True, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; im.alpha_mode = 'CHANNEL_PACKED'; im.pixels.foreach_set(c.ravel()); im.update()
     uv = n.nd('ShaderNodeCombineXYZ'); n.put(n.rng(n.M('ARCTAN2', sx, sy), -math.radians(80), math.radians(80)), uv.inputs[0]); n.put(n.M('DIVIDE', n.M('ARCSINE', n.M('MAXIMUM', sz, 0)), math.radians(62)), uv.inputs[1])
     tx = n.nd('ShaderNodeTexImage', extension='EXTEND', interpolation='Cubic'); tx.image = im; w.node_tree.links.new(uv.outputs[0], tx.inputs[0])
@@ -303,7 +307,7 @@ def fog(d=FOGD, top=44):
 
 def hills(x0, x1, y, h, seed, col, dep=900, fr=.0016, mask=(0, 0, 0)):
     m = mat('hill%s' % seed, col, .9, mask); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']; n1 = t.noise(t.pos(), .02, 10, .65); m.node_tree.links.new(t.MX(t.rng(n1, .35, .65), tuple(v * .55 for v in col), tuple(min(1, v * 1.25) for v in col)), b.inputs['Base Color'])
-    out = m.node_tree.nodes['Material Output']; em = t.nd('ShaderNodeEmission'); em.inputs[0].default_value = (*{'day': (.50, .68, .92), 'dusk': (.62, .34, .27), 'night': (.13, .10, .25)}[TOD], 1); mx = t.nd('ShaderNodeMixShader'); mx.inputs[0].default_value = 1 - math.exp(-((y + dep * .4) / {'day': 5200, 'dusk': 3800, 'night': 4200}[TOD]) ** 1.25); m.node_tree.links.new(b.outputs[0], mx.inputs[1]); m.node_tree.links.new(em.outputs[0], mx.inputs[2]); m.node_tree.links.new(mx.outputs[0], out.inputs[0])
+    out = m.node_tree.nodes['Material Output']; em = t.nd('ShaderNodeEmission'); em.inputs[1].default_value = {'day': 1, 'dusk': 1 / (1 + max(0, y - 1500) / 2200), 'night': 1 / (1 + max(0, y - 1500) / 1500)}[TOD] if WET else 1; em.inputs[0].default_value = (*({'day': (.46, .54, .60), 'dusk': (.30, .165, .13), 'night': (.075, .066, .095)} if WET else {'day': (.50, .68, .92), 'dusk': (.62, .34, .27), 'night': (.13, .10, .25)})[TOD], 1); mx = t.nd('ShaderNodeMixShader'); mx.inputs[0].default_value = 1 - math.exp(-((y + dep * .4) / {'day': 5200, 'dusk': 3800, 'night': 4200}[TOD]) ** 1.25); m.node_tree.links.new(b.outputs[0], mx.inputs[1]); m.node_tree.links.new(em.outputs[0], mx.inputs[2]); m.node_tree.links.new(mx.outputs[0], out.inputs[0])
     def f(x, yy):
         u = (x - x0) / (x1 - x0); v = (yy - y) / dep; e = max(0, min(1, u * 4, (1 - u) * 4)); e = e * e * (3 - 2 * e); p = Vector((x * fr + seed, yy * fr, seed)); w = p + Vector((noise.noise(p * 1.7), noise.noise(p * 1.7 + Vector((5, 1, 2))), 0)) * .35
         r = noise.ridged_multi_fractal(w, .95, 2.1, 9, 1.0, 2.0) / 2.4; big = .5 + .5 * noise.noise(p * .55 + Vector((3, 0, 0))); v = min(1, max(0, v)); return h * e * (math.sin(math.pi * v ** .8) ** .9) * (.12 + 1.0 * r * (.3 + big)) - 6
