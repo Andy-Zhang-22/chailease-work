@@ -75,6 +75,17 @@
 @keyframes ep-line { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes ep-rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (min-width: 901px) { .ep-title .ep-tx small { font-size: 14px; } .ep-title .ep-bt { font-size: 17px; } .ep-title .ep-bt b { font-size: 76px; } }
+/* 空拍開場：短片鋪滿，字在上面；降落時字先淡掉，整層縮進三格的框（epic.js takeoff） */
+.ep-title .ep-fly { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; opacity: 0; }
+.ep-title .ep-fly.is-wet { filter: saturate(.55) brightness(.8); }
+.ep-title.is-fly { background: transparent; }
+.ep-title.is-fly .ep-fly { opacity: 1; }
+.ep-title.is-fly .ep-bg, .ep-title.is-fly .ep-bar { display: none; }
+.ep-title.is-fly .ep-gr { background: radial-gradient(90% 34% at 50% 36%, rgba(20, 40, 84, .42), transparent 72%), linear-gradient(transparent 62%, rgba(14, 32, 70, .5)); transition: opacity .35s ease; }
+.ep-title .ep-tx, .ep-title .ep-bt { transition: opacity .3s ease; }
+.ep-title.is-land .ep-gr, .ep-title.is-land .ep-tx, .ep-title.is-land .ep-bt { opacity: 0; }
+.ep-title.is-fly.is-out { transition-duration: .45s; }
+.ep-title.is-fly .ep-bt { bottom: 8%; }
 @media print { .ep-title { display: none; } }
 
 /* ---------- 3. 景深聚光 ---------- */

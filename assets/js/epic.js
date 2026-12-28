@@ -1,8 +1,9 @@
 /*
  * 好萊塢等級的開場片頭（版本 694；使用者 2026/12/27 看了樣張選「三個都做」；海報與景深在 epic.css）。
  *
- * 每天第一次打開：全螢幕的海面（跟著天色：白天／黃昏／晚上）＋日期＋系統名字＋「今天幾家等你打、本週拜訪幾場」，
- * 約 1.5 秒自己淡掉、上下遮幅往外收；點一下或按任何鍵馬上跳過。一天只出一次（這台裝置記 localStorage epic-title）。
+ * 每個時段第一次打開：全螢幕的海面（跟著天色：白天／黃昏／晚上）＋日期＋系統名字＋「今天幾家等你打、本週拜訪幾場」，
+ * 約 1.5 秒自己淡掉、上下遮幅往外收；點一下或按任何鍵馬上跳過。
+ * 白天（5:00～16:30）、黃昏（～19:00）、晚上（～隔天 5:00）各出一次，跟三格換天色的時間一樣（使用者 2026/12/28 問每次都播會如何，說明後對「早上、下午、晚上各播一次」回「好啊」）；這台裝置記 localStorage epic-title。
  * 鎖畫面還沒解開時不出，解開了才播。數字是從三格海報讀的（名單還沒畫出來就先不寫那一行，不等它）。
  * 只是畫面：不寫資料。只動 transform／opacity，播完整層拿掉。裝置設了減少動態效果就不動、照樣淡出。
  * 自動化的瀏覽器（測試、後台）不出；測試要看就設 window.__forceEpic。
@@ -35,6 +36,35 @@
     const wk = c && /本週拜訪\s*(\d+)\s*\/\s*(\d+)\s*場/.exec(c.getAttribute('aria-label') || '');
     return due ? { due: +due[1], week: wk ? `${wk[1]} / ${wk[2]}` : '' } : null;
   }
+  /*
+   * 空拍開場（使用者 2026/12/28 選「做」）：鏡頭從雲上面穿下來，停在三格今天那個場景平常的鏡位；最後縮進三格的框裡，跟底下那張圖對齊再淡掉。
+   * 有這個場景、時段、直橫的短片才播（FLY），沒有、播不動、載太慢（1.2 秒還沒開始）就照原本那張平面片頭。點一下照樣跳過。
+   */
+  const FLY = {};   // 短片檔名 fly-<場景>-<時段>-<m 直｜d 橫>.mp4：寬、高
+  ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'].forEach((s) => ['day', 'dusk', 'night'].forEach((t) => { FLY[`${s}-${t}-m`] = [640, 1388]; FLY[`${s}-${t}-d`] = [1280, 720]; }));
+  const LAND = 0.62;   // 最後這幾秒邊飛邊縮進框裡
+  function flight() {
+    const F = document.querySelector('#hudBar > .sfilm'); const s = F && F.dataset.scene; if (!s || document.documentElement.scrollTop > 40) return null;
+    const src = F.dataset.src || ''; const t = (src.match(/-(day|dusk|night)-/) || [])[1] || tod(); const f = (src.match(/-([mdw])(-rain)?$/) || [])[1];   // 照底下那張圖的時段（跨年整天是夜景）與直橫，落地才對得上
+    const soft = f === 'w'; const k = `${s}-${t}-${soft ? 'd' : f}`; return FLY[k] ? { k, size: FLY[k], root: F, soft, wet: /-rain$/.test(src) } : null;   // soft：三格是整條長的（今天沒有要打的），構圖不一樣，不縮進去，直接淡到首頁
+  }
+  function takeoff(d, film, close, plain) {
+    const v = document.createElement('video'); v.className = `ep-fly${film.wet ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
+    const [w, hh] = film.size; let on = false; let land = false;
+    const cover = () => { const c = Math.max(innerWidth / w, innerHeight / hh); return { x: (innerWidth - w * c) / 2, y: (innerHeight - hh * c) / 2, c }; };
+    const put = (p) => { v.style.transform = `translate3d(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px,0) scale(${p.c.toFixed(5)})`; };
+    v.style.width = `${w}px`; v.style.height = `${hh}px`; put(cover());
+    const settle = () => {   // 對齊三格：左右視角跟原圖一樣，所以寬度照原圖擺、上下以原圖的中間對齊
+      if (land || shown !== d) return; land = true; if (film.soft) { d.classList.add('is-land'); setTimeout(close, 120); return; } const box = film.root.querySelector('.sf-box'); const r = film.root.getBoundingClientRect(); if (!box || !r.height) { close(); return; }
+      const b = box.getBoundingClientRect(); const c = b.width / w; const to = { x: b.left, y: b.top + b.height / 2 - hh * c / 2, c }; const rd = getComputedStyle(film.root).borderRadius || '0px'; const ms = LAND * 1000; const ease = 'cubic-bezier(.6, 0, .2, 1)';
+      const a = cover(); put(to); v.animate([{ transform: `translate3d(${a.x}px,${a.y}px,0) scale(${a.c})` }, { transform: v.style.transform }], { duration: ms, easing: ease });
+      const end = `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round ${rd})`; d.style.clipPath = end; d.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: end }], { duration: ms, easing: ease }); d.classList.add('is-land');
+      setTimeout(close, ms * .72);   // 快到定位時開始淡出：椰子樹、海平線已經對齊，只看到雲慢慢換成首頁那片
+    };
+    v.addEventListener('playing', () => { if (on || shown !== d) return; on = true; clearTimeout(plain); d.classList.add('is-fly'); setTimeout(settle, Math.max(0, (v.duration || 3) - LAND) * 1000 + 40); setTimeout(close, 6000); }, { once: true });
+    v.addEventListener('ended', settle); v.addEventListener('error', () => v.remove()); setTimeout(() => { if (!on) v.remove(); }, 1200);
+    d.prepend(v); v.src = `assets/img/real/cg/fly-${film.k}.mp4`; const p = v.play(); if (p && p.catch) p.catch(() => v.remove());
+  }
   let shown = null;
   function play(o) {
     const opt = o || {};
@@ -65,17 +95,21 @@
     };
     d.addEventListener('click', close);
     document.addEventListener('keydown', close, true);
-    setTimeout(close, opt.ms || 1700);
+    const plain = setTimeout(close, opt.ms || 1700);
+    let n = 0; const seek = () => { if (shown !== d || calm()) return; const f = flight(); if (f) takeoff(d, f, close, plain); else if ((n += 1) < 9) setTimeout(seek, 100); }; seek();   // 三格的風景還沒掛上去就等一下
     return d;
+  }
+  function mark(now) {   // 哪一天的哪一段；半夜 12 點到 5 點還算前一晚，不再播一次
+    const d = now || new Date(); const m = d.getHours() * 60 + d.getMinutes(); const s = m >= 1140 || m < 300 ? 'night' : m >= 990 ? 'dusk' : 'day';
+    return `${iso(m < 300 ? new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1) : d)} ${s}`;
   }
   function boot() {
     if (AUTO()) return;
-    const today = iso(new Date());
-    if (get('epic-title') === today && !window.__forceEpic) return;
+    if (get('epic-title') === mark() && !window.__forceEpic) return;
     let waited = 0;
     const go = () => {
       if (locked()) { waited += 1; if (waited < 600) setTimeout(go, 500); return; }   // 鎖著就等解開（最多等五分鐘）
-      put('epic-title', today);
+      put('epic-title', mark());
       play();
     };
     go();
@@ -133,7 +167,7 @@
     };
     window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !ok()) return; tx = (e.clientX / innerWidth - 0.5) * 2; ty = (e.clientY / innerHeight - 0.5) * 2; if (!raf) raf = requestAnimationFrame(step); }, { passive: true });
   }());
-  window.Epic = { play, counts, paintHero, get showing() { return !!shown; } };
+  window.Epic = { FLY, play, mark, counts, paintHero, get showing() { return !!shown; } };
   const start = () => { watchTabs(); boot(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 }());

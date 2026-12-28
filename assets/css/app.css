@@ -1796,23 +1796,9 @@ html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cub
 .rt-go:hover { background: var(--primary); }
 .rt-go { display: block; width: calc(100% - 36px); margin: 14px 18px 18px; padding: 11px 0; font-size: 18px; font-weight: 900; }
 /* 月份大章 */
-.rt-mstamp { position: relative; flex: 0 0 auto; width: 118px; height: 118px; margin: 4px auto 6px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
   --c: #1593a8; color: var(--c); border: 5px double var(--c); background: #fff; transform: rotate(-8deg); text-align: center; }
-.rt-mstamp small { font-size: 11px; font-weight: 800; letter-spacing: .1em; }
-.rt-mstamp b { font-family: var(--hud-font); font-size: 30px; font-weight: 900; font-style: italic; }
-.rt-mstamp em { font-style: normal; font-size: 13px; font-weight: 900; padding: 0 8px; color: #fff; background: var(--c); margin: 2px 0; }
-.rt-mstamp span { font-size: 10.5px; font-weight: 800; }
-.rt-mstamp.is-gold { --c: #c98a00; }
-.rt-mstamp.is-silver { --c: #d4246e; }
-.rt-mstamp.is-live { opacity: .6; border-style: dashed; }
-.rt-mstamp.is-drop { animation: rt-drop .55s cubic-bezier(.3, 1.4, .5, 1) 1.2s both; }
-@keyframes rt-drop { 0% { opacity: 0; transform: rotate(-8deg) scale(2.6); } 60% { opacity: 1; transform: rotate(-8deg) scale(.92); } 100% { opacity: 1; transform: rotate(-8deg) scale(1); } }
 .rt-album { margin: 12px 0; }
 .rt-album h3 { margin: 0 0 4px; font-size: 15px; font-style: italic; color: var(--ink); }
-.rt-mrow { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px; scrollbar-width: none; }
-.rt-mrow .rt-mstamp { width: 100px; height: 100px; margin: 4px; }
-.rt-mrow .rt-mstamp b { font-size: 24px; }
-.rt-mrow .rt-mstamp span { font-size: 9.5px; }
 .rt-note { font-size: 12px; margin: 2px 0 0; }
 .rt-drow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; max-width: 320px; }
 .rt-dstamp { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: 50%; border: 2px dashed var(--border-strong); font-style: normal; font-size: 12px; font-weight: 800; color: var(--border-strong); }

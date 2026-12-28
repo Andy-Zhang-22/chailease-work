@@ -1,21 +1,21 @@
 /*
  * 風景跟著天氣和日期換（版本 716；使用者 2026/12/28 對「四季、天氣、節慶版風景」回「做」）。
  *
- * 跨年（12/31、1/1）：整天都是煙火夜景（他白天上班才看得到），城市長滿；三個煙火位置，水面倒影與樓面被照亮的那一層是 Blender 算的
+ * 跨年（12/24～1/8，12/31、1/1 前後各一週）：整天都是煙火夜景（他白天上班才看得到），城市長滿；三個煙火位置，水面倒影與樓面被照亮的那一層是 Blender 算的
  *   （scene.py ONLY=fw：天空與燈全關、只留煙火的光），這裡照每一朵的顏色與亮度疊上去；火花是顯示卡即時畫的，每一朵都不一樣，偶爾排出年份。
  * 下雨（天氣是下雨、雷雨）：路面積水反光的那一套底圖（檔名多 -rain），雨絲與水面的漣漪在 street-film.js 的顯示卡程式裡畫。
  * 只有畫面，不寫資料、沒有聲音。測試：window.__season = 'newyear'｜'rain'｜''。
  */
 (() => {
-  const WET = [];   // 下雨版算好、給他看過的場景（還沒上）
+  const WET = ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'];   // 下雨版算好的場景
   const on = (d, w) => {   // 這一天、這個天氣要用哪一套
     const m = d.getMonth() + 1; const day = d.getDate();
-    if ((m === 12 && day === 31) || (m === 1 && day === 1)) return 'newyear';
+    if ((m === 12 && day >= 24) || (m === 1 && day <= 8)) return 'newyear';   // 前後各一週（使用者 2026/12/28「並且前後一週都保留那個風格」）；這段期間下雨也照放
     return w === 'rain' || w === 'storm' ? 'rain' : '';
   };
   const pick = () => {
     if (typeof window.__season === 'string') return window.__season;
-    return navigator.webdriver ? '' : on(new Date(), document.documentElement.dataset.weather);   // 自動化瀏覽器預設不換，別的測試才不會到了 12/31 就看到夜景
+    return navigator.webdriver ? '' : on(new Date(), document.documentElement.dataset.weather);   // 自動化瀏覽器預設不換，別的測試才不會到了那幾天就看到夜景
   };
   const year = () => { const d = new Date(); return String(d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)); };
   /* 這個場景現在用哪一套：tod 要不要換時段、wet 底圖加 -rain、fw 有沒有煙火 */

@@ -1,5 +1,6 @@
 # 七個場景的擺設（scene.py 讀進去）。每景三種構圖：m 手機（直一點、字在下面三分之一）、d 電腦三格（2:1）、w 長條（其他分頁開頭與最下面，字在左邊）
 def cam3(m, d, w): camera(*pick(m, d, w))
+FLY = False   # 空拍開場（intro.py）打開：鏡頭後面和兩側看得到的地方也鋪滿
 def pick(m, d, w): return {'m': m, 'd': d, 'w': w, 'h': w}[FMT]
 BR = {   # 停的帆船（本週拜訪幾場就幾艘）：（畫面上的左右、多遠）；彼此不重疊，網站才能一艘一艘加
     'm': [(-.03, 70), (.13, 100), (-.19, 95), (.24, 130), (-.32, 75), (-.42, 120), (.33, 90)],
@@ -19,7 +20,35 @@ def boats():
 def sc_palms():   # 逆光棕櫚：沙灘、浪花、兩棵椰子
     edge = pick(lambda x: 3.2 + 1.5 * math.sin(x * .16) + x * .30, lambda x: 1.2 + .7 * math.sin(x * .3) + 15 * max(0, (x - 5.2) / 7) ** 1.15, lambda x: 1.0 + .6 * math.sin(x * .3) + 13 * max(0, (x - 8) / 8) ** 1.15)
     bh = lambda x, y: (edge(x) - y) * .075 + .10 * noise.noise(Vector((x * .35, y * .35, 0))) + .025 * noise.noise(Vector((x * 2, y * 2, 3))) + .05
-    land(bh, -36, 40, -6, 44, 300, 240, sandmat()); sea(-29); foam(edge, bh, -1.15, 1.5, .012, 2.3, .95, -30, 34); foam(edge, bh, .9, 1.3, .03, 7.7, .7, -30, 34)
+    if FLY and FMT == 'm':   # 空拍：落地後看不到的那一段（左邊）沙灘岸線陡一點、平整一點，浪花浮在水面上，才不會被海浪蓋掉一截、沙灘上冒出水窪
+        far = lambda x: min(1, max(0, (-4 - x) / 5)); bh0 = bh; up = lambda x: .30 * far(x)
+        def bh(x, y): q = edge(x) - y; h = min(.28 * q, .45 + .07 * q) + .03 * noise.noise(Vector((x * 1.2, y * 1.2, 3))); return bh0(x, y) + (h - bh0(x, y)) * far(x)
+    elif FLY and FMT == 'd':   # 電腦版：右邊往海裡伸出去的那段岸線幾乎跟鏡頭同方向，照離岸的距離算坡度，浪花另外沿著岸鋪
+        up = 0; bh0 = bh; xe = lambda y: 5.2 + 7 * (max(0, y - 1.2) / 15) ** .87 + .5 * math.sin(y * .22) * min(1, max(0, (y - 14) / 10))
+        hi = lambda y: min(1, max(0, (y - 28) / 12))   # 遠一點那段有一道比較高的浪，沙灘和浪花墊高
+        def bh(x, y): f = min(1, max(0, (y - 9) / 8)); q = (x - xe(y)) / 1.08; h = min((.28 + .3 * hi(y)) * q, .45 + .5 * hi(y) + .07 * q) + .03 * noise.noise(Vector((x * 1.2, y * 1.2, 3))); return bh0(x, y) + (h - bh0(x, y)) * f
+        for i, (o, w, a) in enumerate(((-1.15, 1.5, .95), (.9, 1.3, .7), (-1.15, 1.5, .95), (.9, 1.3, .7))):
+            foam(lambda u: -xe(u), lambda u, v: bh(-v, u), o, w, .012 + i % 2 * .018, 60 + i, a, 13 + i // 2 * 43, 59 + i // 2 * 43, lambda u: .30 + .45 * hi(u)); next(b for b in reversed(bpy.context.scene.objects[:]) if b.name.startswith('foam') and b.data.materials[0].name.startswith('foam%d' % (60 + i))).rotation_euler[2] = math.pi / 2
+    else: up = 0
+    land(bh, -36, 40, -6, 44, 300, 240, sandmat()); sea(-29)
+    xr = 11.5 if FLY and FMT == 'd' else 34; foam(edge, bh, -1.15, 1.5, .012, 2.3, .95, -30, xr, up); foam(edge, bh, .9, 1.3, .03, 7.7, .7, -30, xr, up)
+    if FLY:   # 沙灘往兩側、往後接著鋪，再過去是草地和椰子樹
+        def low(x, y):
+            q = min(1, max(0, max(-36 - x, x - 40, -6 - y, y - 44) / 30)); h = bh(x, y); n = noise.noise(Vector((x * .03, y * .03, 7))); c = 1.8 + .5 * n; h = h + (min(h, c) - h) * q
+            return min(h, (105 + 30 * noise.noise(Vector((x * .013, 1, 4))) + 8 * noise.noise(Vector((x * .06, 2, 4))) - y - max(0, x - 60) * .25) * .06)   # 右邊的地到遠一點也有自己的岸線
+        gr = plain('lawn', (.10, .17, .045), (.05, .075, .028), .95); t = NT(gr.node_tree); b = gr.node_tree.nodes['Principled BSDF']; g = t.noise(t.pos(), .25, 9, .7); gr.node_tree.links.new(t.MX(t.rng(g, .35, .65), (.06, .11, .03) if DAY else (.03, .045, .018), (.17, .23, .08) if DAY else (.07, .09, .034)), b.inputs['Base Color']); gr.node_tree.links.new(t.bump(t.noise(t.pos(), 9, 8, .75), 1, .12), b.inputs['Normal'])
+        for a, c, d, e, i, j in ((-260, -36, -300, 60, 220, 360), (40, 420, -300, 200, 380, 500), (-36, 40, -300, -6, 80, 294), (-36, 40, 44, 200, 80, 156)): land(low, a, c, d, e, i, j, sandmat())
+        lawn = lambda x, y: low(x, y) + min(.5, (edge(x) - y - 45 + 7 * noise.noise(Vector((x * .05, y * .05, 2)))) * .05); land(lawn, -260, 420, -300, 130, 560, 340, gr); R = random.Random(8); pts = []
+        for x0 in range(-240, 250, 60):
+            if x0 not in (-0, -60, 60) or x0 == -60: foam(edge, low, -1.15, 1.5, .012, 20 + x0 / 60, .95, x0, x0 + 60, .30 if FMT == 'm' and (x0 < 0 or x0 > 30) else 0)
+            if x0 < 0 and FMT == 'm': foam(edge, low, .9, 1.3, .03, 40 + x0 / 60, .7, x0, x0 + 60, .30)
+        for i in range(1500):
+            x, y = R.uniform(-150, 200), R.uniform(-190, 60)
+            if edge(x) - y > 55 and low(x, y) > 1: pts.append((x, y, low(x, y) + .3, R.uniform(.5, 1.6)))
+        bushes(pts)
+        for i in range(400):
+            x, y = R.uniform(-90, 130), R.uniform(-130, 40); q = edge(x) - y
+            if q > 40 and (y < -30 or x > 45) and i % 5 == 0: palm(x, y, R.uniform(5.5, 8), R.uniform(-1.3, 1.3), 200 + i % 6, low(x, y))
     for p in pick([(4.3, 8.2, 7.4, -.9, 1), (7.0, 10.0, 6.6, -1.2, 4)], [(11.6, 11.8, 5.6, -1.5, 1), (15.2, 14.6, 6.2, -1.3, 4)], [(14.2, 11, 4.4, -1.7, 1), (19, 12, 5.0, -1.2, 4), (23.5, 12, 4.4, 1.0, 6)]): palm(*p)
     city(*pick((-640, 1000, 1950), (-1000, 1450, 2500), (-900, 1500, 3000, 74, .8)))
     boats()
@@ -102,8 +131,17 @@ def sc_road():   # 海濱大道：隔著馬路看海，椰子樹一排、欄杆�
     for i, k in (('Color1', 1), ('Color2', .70), ('Mortar', .5)): br.inputs[i].default_value = (*[v * k for v in c], 1)
     pm.node_tree.links.new(t.pos(), br.inputs['Vector']); g = t.noise(t.pos(), .5, 7, .65); pm.node_tree.links.new(t.bump(br.outputs[1], -.5, .01), pm.node_tree.nodes['Principled BSDF'].inputs['Normal']); pm.node_tree.links.new(t.MX(1.0, br.outputs[0], t.MX(t.rng(g, .3, .7), (.62, .62, .64), (1.08, 1.06, 1.02)), 'MULTIPLY'), pm.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
     wet(pm, .55); vs, fs = [], []; box(0, 8.3, 400, 4.2, -1, .15, vs, fs); mesh('pave', vs, fs, pm); vs, fs = [], []; box(0, 6.12, 400, .2, -.5, .17, vs, fs); box(0, 10.6, 400, .4, -3, .32, vs, fs); mesh('curb', vs, fs, plain('curb', (.6, .57, .52), (.42, .37, .34)))
-    vs, fs = [], []; box(0, -9.4, 400, 14.4, -1, .14, vs, fs); mesh('pave', vs, fs, pm); vs, fs = [], []; box(0, -2.3, 400, .22, -.5, .17, vs, fs); mesh('curb', vs, fs, plain('curb', (.6, .57, .52), (.42, .37, .34)))
-    land(lambda x, y: .0 - (y - 10.8) * .055 + .06 * noise.noise(Vector((x * .5, y * .5, 1))), -90, 90, 10.6, 24, 300, 60, sandmat()); edge = lambda x: 17.4 + .8 * math.sin(x * .2); foam(edge, lambda x, y: -(y - 10.8) * .055, -.6, 1.6, .02, 5.5, .9, -60, 60, -.45)
+    vs, fs = [], []; box(0, -9.4, 400, 14.4, -1, .14, vs, fs); mesh('pave', vs, fs, pm)
+    if FLY:   # 大道後面：草地、灌木和椰子樹
+        gr = plain('lawn', (.10, .17, .045), (.05, .075, .028), .95); t = NT(gr.node_tree); b = gr.node_tree.nodes['Principled BSDF']; g = t.noise(t.pos(), .25, 9, .7); gr.node_tree.links.new(t.MX(t.rng(g, .35, .65), (.06, .11, .03) if DAY else (.03, .045, .018), (.17, .23, .08) if DAY else (.07, .09, .034)), b.inputs['Base Color']); gr.node_tree.links.new(t.bump(t.noise(t.pos(), 9, 8, .75), 1, .12), b.inputs['Normal'])
+        land(lambda x, y: .1 + min(1.5, (-16.6 - y) * .06) + .3 * noise.noise(Vector((x * .06, y * .06, 5))), -200, 200, -300, -16.5, 200, 140, gr); R = random.Random(8); bushes([(x, y, .5, R.uniform(.5, 1.6)) for x, y in ((R.uniform(-150, 150), -21 - 150 * R.random() ** 1.3) for i in range(1500))])
+        for i in range(26): palm(-110 + i * 8.8, -19.5 - (i * 5 % 3) * 3, 6 + (i * 7 % 4) * .5, .6 - (i % 3) * .5, 200 + i % 6, .3)
+    vs, fs = [], []; box(0, -2.3, 400, .22, -.5, .17, vs, fs); mesh('curb', vs, fs, plain('curb', (.6, .57, .52), (.42, .37, .34)))
+    edge = lambda x: 17.4 + .8 * math.sin(x * .2)
+    if FLY:   # 空拍：岸線陡一點、平整一點，浪花浮在水面上，沙灘往兩側鋪遠，才不會有鋸齒、水窪和切齊的一邊
+        bh = lambda x, y: -.45 + min(.28 * (edge(x) - y), .36 + .025 * (edge(x) - y)) + .025 * noise.noise(Vector((x * 1.2, y * 1.2, 3))); land(bh, -210, 210, 10.6, 24, 700, 60, sandmat())
+        for i, x0 in enumerate(range(-210, 210, 60)): foam(edge, bh, -1.15, 1.5, .012, 5.5 + i, .95, x0, x0 + 60, -.15); foam(edge, bh, .9, 1.3, .03, 25.5 + i, .7, x0, x0 + 60, -.15)
+    else: land(lambda x, y: .0 - (y - 10.8) * .055 + .06 * noise.noise(Vector((x * .5, y * .5, 1))), -90, 90, 10.6, 24, 300, 60, sandmat()); foam(edge, lambda x, y: -(y - 10.8) * .055, -.6, 1.6, .02, 5.5, .9, -60, 60, -.45)
     rm = mat('rail', (.75, .74, .72) if DAY else (.5, .46, .44), .35, Metallic=.3); vs, fs = [], []
     for z in (.62, .95, 1.28): box(0, 10.6, 400, .05, z - .025, z + .025, vs, fs)
     for i in range(-60, 61): box(i * 1.9, 10.6, .07, .07, .3, 1.32, vs, fs)
@@ -116,28 +154,34 @@ def sc_road():   # 海濱大道：隔著馬路看海，椰子樹一排、欄杆�
 
 def sc_drive():   # 海岸公路：順著路往前看，路一路彎向海與城市
     cv = lambda y: .0022 * max(0, y - 14) ** 1.75; am = asphalt(); N = 160; ys = [-9 + 230 * (i / N) ** 1.6 for i in range(N + 1)]
+    if FLY: ys = [-9 - 5 * i for i in range(60, 0, -1)] + ys; N += 60
     def strip(a, b, z, m, zf=None, name='s'):
         vs = [(cv(y) + o, y, z + (zf(y) if zf else 0)) for y in ys for o in (a, b)]; mesh(name, vs, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(N)], m)
     strip(-3.7, 3.7, 0, am); w = plain('paint', (.78, .78, .74), (.66, .63, .58), .6); strip(-3.45, -3.32, .012, w); strip(3.32, 3.45, .012, w); yl = plain('ypaint', (.80, .56, .10), (.66, .42, .10), .6)
     vs, fs = [], []
-    for i in range(46):
+    for i in range(-60 if FLY else 0, 46):
         y = -8 + i * 4.6; a, b = cv(y), cv(y + 2.2); k = len(vs); vs += [(a - .07, y, .014), (a + .07, y, .014), (b + .07, y + 2.2, .014), (b - .07, y + 2.2, .014)]; fs.append((k, k + 1, k + 2, k + 3))
     mesh('dash', vs, fs, yl); pv = wet(plain('pave', (.55, .49, .42), (.34, .29, .26)), .55); strip(3.7, 5.6, .15, pv); strip(-5.6, -3.7, .15, pv)
     for s in (3.7, -3.7):
         vs = [(cv(y) + s, y, z) for y in ys for z in (-.1, .15)]; mesh('curb', vs, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(N)], pv)
     gm = mat('grass', (.10, .19, .045) if DAY else (.06, .085, .03), .95); t = NT(gm.node_tree); gm.node_tree.links.new(t.bump(t.noise(t.pos(), 9, 8, .75), 1, .12), gm.node_tree.nodes['Principled BSDF'].inputs['Normal'])
     # 左邊是沙灘與海，右邊是草坡與山
-    land(lambda x, y: -.05 + (x + 5.5 - cv(y)) * .085 if x < cv(y) - 5.4 else -.4, -42, 6, -9, 150, 160, 160, sandmat())
-    slope = lambda x, y: (.12 + max(0, x - cv(y) - 6.2) ** 1.25 * .10 + .5 * noise.noise(Vector((x * .13, y * .13, 4))) * min(1, max(0, x - cv(y) - 6) / 4)) if x > cv(y) + 5.5 else -.4
+    land(lambda x, y: -.05 + (x + 5.5 - cv(y)) * .085 if x < cv(y) - 5.4 else -.4, -42, 6 + (22 if FLY else 0), -9, 226 if FLY else 150, 160, 160 + (80 if FLY else 0), sandmat())
+    slope = lambda x, y: (.12 + max(0, x - cv(y) - 6.2) ** 1.25 * .10 + .5 * noise.noise(Vector((x * .13, y * .13, 4))) * min(1, max(0, x - cv(y) - 6) / 4)) if x > cv(y) + 5.5 else -3 if FLY and y > 130 else -.4
     g = t.noise(t.pos(), .7, 8, .7); gm.node_tree.links.new(t.MX(t.rng(g, .35, .65), (.05, .10, .025) if DAY else (.03, .045, .018), (.17, .24, .07) if DAY else (.075, .095, .035)), gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
     land(slope, 2, 190, -9, 260, 260, 200, gm); R = random.Random(5); pts = []
     for i in range(900): y = -4 + 150 * R.random() ** 1.5; x = cv(y) + 8.6 + 60 * R.random() ** 1.6; pts.append((x, y, slope(x, y), R.uniform(.35, 1.1) * (1 + (x - cv(y) - 8) * .035)))
+    if FLY:
+        wave = lambda x, y: noise.noise(Vector((y * .06, 3, x * .02))) * min(1, max(0, (cv(y) - 8 - x) / 5)) * min(1, (-9 - y) / 30)
+        land(lambda x, y: max(-3, -.05 + (x + 5.5 - cv(y)) * .085 + wave(x, y)) if x < cv(y) - 5.4 else -.4, -42, 6, -300, -9, 80, 240, sandmat()); land(slope, 2, 190, -300, -9, 180, 200, gm)
+        for i in range(1100): y = -4 - 200 * R.random(); x = cv(y) + 8.6 + 90 * R.random() ** 1.4; pts.append((x, y, slope(x, y), R.uniform(.45, 1.1) * (1 + (x - cv(y) - 8) * .03)))
     bushes(pts)
     sea(-12, wind=6, scale=.4, z=-1.1); hills(70, 2600, 420, 330, 5.2, (.10, .18, .08) if DAY else (.06, .08, .055), 900, .003)
     k = pick(1, .88, .7)
     for i in range(9):
         y = pick(5.5, 6, 7) + i * 8.5 + i * i * .4; palm(cv(y) - 6.6, y, (6.6 + (i * 7 % 3) * .5) * k, .9, 51 + i, .0, .95 * k); palm(cv(y) + 6.7, y + 2, (6.4 + (i * 5 % 3) * .5) * k, -.8, 71 + i, .15, .95 * k)
-    for i in range(5):
+    for i in range(18 if FLY else 0): y = -34 - i * 9.5; palm(-6.6, y, 6.2 + (i * 7 % 3) * .5, .9, 91 + i % 4, .0, .95); palm(6.7, y + 2, 6.0 + (i * 5 % 3) * .5, -.8, 95 + i % 4, .15, .95)
+    for i in range(-6 if FLY else 0, 5):
         y = 11 + i * 17; lampx(cv(y) + 5.2, y, 5.6 * k)
     city(*pick((-40, 760, 2100, 64, 1.05), (-160, 1300, 2300, 74, 1.1), (-500, 1900, 2600, 84, 1)))
     fog(FOGD * .9); cam3(((.6, -8, 1.9), 25, 5.5), ((.4, -8, 1.8), 21, 2.4), ((.2, -8, 1.7), 20, 1.4))
