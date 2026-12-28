@@ -1,0 +1,57 @@
+# 一次性探路：自己加的公司，母公司提醒為什麼漏掉（只印編號、件數、年份；看完就刪）
+name: 探路：母公司提醒
+on:
+  push:
+    branches: [claude/probe-parent]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive
+          create_credentials_file: false
+      - env:
+          GDRIVE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
+        run: |
+          cat > tools/_p.mjs <<'JS'
+          import fs from 'node:fs';
+          import { findFile, download } from './drive-lib.mjs';
+          import { openfunFetch, openfunBulk } from './openfun-key.mjs';
+          const token = process.env.GDRIVE_ACCESS_TOKEN;
+          const d = await download(token, (await findFile(token)).id);
+          const S = new Map(d.states.map((s) => [s.recordId, s]));
+          const tid = (x) => String(x || '').replace(/\D/g, '');
+          const list = d.records.filter((r) => /-1家(-\d+)?\.csv$/.test(String(r.source || '')) && /^\d{8}$/.test(tid(r.taxId))).sort((a, b) => a.importedAt - b.importedAt)
+            .map((r, i) => ({ k: `#${i}`, id: tid(r.taxId), c: (S.get(r.id) || {}).corps }));
+          Object.values(d.tombstones.companies).filter((t) => t.reason === 'own' && /母公司/.test(t.note || '') && t.at > 1798400000000 && tid(t.taxId)).forEach((t) => { if (!list.some((x) => x.id === tid(t.taxId))) list.push({ k: '刪掉那家', id: tid(t.taxId), c: null }); });
+          const f = openfunFetch(fetch);
+          const m = await openfunBulk(f, list.map((x) => x.id));
+          console.log('公司', list.length, '查到', m.size, f.note());
+          const hs = (o) => (Array.isArray(o['董監事名單']) ? o['董監事名單'] : []).map((x) => x && x['所代表法人']).filter(Array.isArray);
+          const all = [...m.values()].flatMap(hs).map((x) => tid(x[0]).padStart(8, '0')).filter((x) => /^\d{8}$/.test(x) && x !== '00000000');
+          const p = await openfunBulk(f, all);
+          console.log('母公司', new Set(all).size, '查到', p.size, f.note());
+          const listed = new Set(fs.readFileSync('leads/listed/companies.csv', 'utf8').match(/\b\d{8}\b/g));
+          const yr = (o) => { const r = o && o['核准設立日期']; return r && typeof r === 'object' ? r.year : r ? String(r) : null; };
+          for (const x of list) {
+            const o = m.get(x.id); if (!o) { console.log(x.k, '歐噴沒有'); continue; }
+            const h = hs(o); const raw = (o['董監事名單'] || []);
+            const uniq = [...new Map(h.map((y) => [String(y[0]) + y[1], y])).values()];
+            if (!uniq.length && x.k !== '刪掉那家') continue;
+            console.log(x.k, '董監', raw.length, '法人代表', uniq.length, uniq.map((y) => { const i = tid(y[0]); const i8 = i.padStart(8, '0'); return `${i.length === 8 ? '有統編' : i === '0' || !i ? '沒統編' : `統編${i.length}碼`}/${listed.has(i8) ? '上市櫃' : ''}${yr(p.get(i8)) || '無年份'}${i8 === x.id ? '/自己' : ''}`; }).join(' '), '記錄', x.c ? `n${x.c.n} ${x.c.parent ? x.c.parent.kind : '沒標'} ${new Date(x.c.at + 288e5).toISOString().slice(5, 16)}` : '沒查過');
+          }
+          JS
+          node tools/_p.mjs
