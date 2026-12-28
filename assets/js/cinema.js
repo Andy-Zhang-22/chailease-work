@@ -254,6 +254,7 @@
       d.append(b);
     }
     top.prepend(d);
+    try { if (window.Depth) window.Depth.layer(d, 'fw'); } catch (e) { console.error('分層', e); }
     setTimeout(() => d.remove(), ms);
   }
   // 達標那天：傍晚以後每 15 分鐘再放一小段（頁面開著才放；同一天一開頁也放一次）

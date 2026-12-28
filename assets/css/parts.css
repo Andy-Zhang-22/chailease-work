@@ -69,5 +69,7 @@
 .hud-stars { font-family: Star3D, var(--hud-font); letter-spacing: -.12em; margin-left: -.1em; }
 .hud-stars > .is-done, .hud-stars > .is-booked, .hud-stars > .is-extra:not(.is-more) { color: #fff; text-shadow: none; -webkit-text-stroke: 0; }
 .hud-stars > .is-booked, .hud-stars > .is-extra.is-booked { color: rgba(255, 255, 255, .62); }
+.hud-stars > .is-extra.is-booked { color: rgba(255, 255, 255, .8); }
+.hud-stars > .is-extra:not(.is-more) { filter: brightness(1.12) drop-shadow(0 0 5px rgba(255, 236, 170, .95)); }   /* 超過目標的那幾顆：更亮、有一圈光 */
 .hud-stars > .is-left { color: rgba(255, 255, 255, .42); filter: grayscale(1) brightness(1.25); }
 @media (max-width: 360px) { .hud-stars { font-size: 14px; } }
