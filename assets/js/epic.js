@@ -45,9 +45,9 @@
   const LAND = 0.62;   // 最後這幾秒邊飛邊縮進框裡
   function flight() {
     const F = document.querySelector('#hudBar > .sfilm'); const s = F && F.dataset.scene; if (!s || document.documentElement.scrollTop > 40) return null;
-    const src = F.dataset.src || ''; const t = (src.match(/-(day|dusk|night)-/) || [])[1] || tod(); const f = (src.match(/-([md])(-[a-z]+)?$/) || [])[1];   // 照底下那張圖的時段（跨年整天是夜景）與直橫，落地才對得上
-    const k = `${s}-${t}-${f}`; const fe = (src.match(/-[md]-(?!rain)([a-z]+)$/) || [])[1] || (F.dataset.season === 'newyear' && s === 'city' ? 'newyear' : '');   // 節慶有自己那一支
-    return FLY[k] ? { k: fe ? `${k}-${fe}` : k, size: FLY[k], root: F, wet: /-rain$/.test(src) } : null;
+    const src = F.dataset.src || ''; const t = (src.match(/-(day|dusk|night)-/) || [])[1] || tod(); const f = (src.match(/-([mdw])(-[a-z]+)?$/) || [])[1];   // 照底下那張圖的時段（跨年整天是夜景）與直橫，落地才對得上
+    const soft = f === 'w'; const k = `${s}-${t}-${soft ? 'd' : f}`; const fe = (src.match(/-[mdw]-(?!rain)([a-z]+)$/) || [])[1] || (F.dataset.season === 'newyear' && s === 'city' ? 'newyear' : '');   // 節慶有自己那一支
+    return FLY[k] ? { k: fe ? `${k}-${fe}` : k, size: FLY[k], root: F, soft, wet: /-rain$/.test(src) } : null;   // soft：三格是整條長的（今天沒有要打的），構圖不一樣，不縮進去，直接淡到首頁
   }
   function takeoff(d, film, close, plain) {
     const v = document.createElement('video'); v.className = `ep-fly${film.wet ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
@@ -56,7 +56,7 @@
     const put = (p) => { v.style.transform = `translate3d(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px,0) scale(${p.c.toFixed(5)})`; };
     v.style.width = `${w}px`; v.style.height = `${hh}px`; put(cover());
     const settle = () => {   // 對齊三格：左右視角跟原圖一樣，所以寬度照原圖擺、上下以原圖的中間對齊
-      if (land || shown !== d) return; land = true; const box = film.root.querySelector('.sf-box'); const r = film.root.getBoundingClientRect(); if (!box || !r.height) { close(); return; }
+      if (land || shown !== d) return; land = true; if (film.soft) { d.classList.add('is-land'); setTimeout(close, 120); return; } const box = film.root.querySelector('.sf-box'); const r = film.root.getBoundingClientRect(); if (!box || !r.height) { close(); return; }
       const b = box.getBoundingClientRect(); const c = b.width / w; const to = { x: b.left, y: b.top + b.height / 2 - hh * c / 2, c }; const rd = getComputedStyle(film.root).borderRadius || '0px'; const ms = LAND * 1000; const ease = 'cubic-bezier(.6, 0, .2, 1)';
       const a = cover(); put(to); v.animate([{ transform: `translate3d(${a.x}px,${a.y}px,0) scale(${a.c})` }, { transform: v.style.transform }], { duration: ms, easing: ease });
       const end = `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round ${rd})`; d.style.clipPath = end; d.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: end }], { duration: ms, easing: ease }); d.classList.add('is-land');
@@ -72,8 +72,9 @@
    * done(層)：可以放卡片了；沒播成就給 null。點一下、按任何鍵直接跳到卡片。
    */
   function ascend(done) {
-    const F = document.querySelector('#hudBar > .sfilm'); const box = F && F.querySelector('.sf-box'); const src = (F && F.dataset.src) || ''; const m = src.match(/^(\w+)-(day|dusk|night)-([md])(-[a-z]+)?$/); const r = F && F.getBoundingClientRect();
+    const F = document.querySelector('#hudBar > .sfilm'); const box = F && F.querySelector('.sf-box'); const src = (F && F.dataset.src) || ''; const m = src.match(/^(\w+)-(day|dusk|night)-([mdw])(-[a-z]+)?$/); const r = F && F.getBoundingClientRect();
     if (!m || !box || calm() || shown || r.bottom < 60 || r.top > innerHeight * .8) { done(null); return; }
+    const soft = m[3] === 'w'; if (soft) m[3] = 'd';   // 三格是整條長的時候構圖不一樣：不從框裡拉出來，直接淡進來
     const [w, hh] = m[3] === 'm' ? [640, 1388] : [1280, 720]; const d = h('div', 'ep-rise'); const v = document.createElement('video'); let on = false; let ok = false;
     v.className = `ep-fly${m[4] === '-rain' ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
     v.style.width = `${w}px`; v.style.height = `${hh}px`; d.append(v, h('i')); document.body.append(d);
@@ -84,7 +85,7 @@
       if (on || ok) return; on = true; clearTimeout(late);
       const b = box.getBoundingClientRect(); const c0 = b.width / w; const c = Math.max(innerWidth / w, innerHeight / hh); const a = `translate3d(${b.left}px,${b.top + b.height / 2 - hh * c0 / 2}px,0) scale(${c0})`; const z = `translate3d(${(innerWidth - w * c) / 2}px,${(innerHeight - hh * c) / 2}px,0) scale(${c})`;
       const clip = `inset(${Math.max(0, r.top)}px ${innerWidth - r.right}px ${Math.max(0, innerHeight - r.bottom)}px ${r.left}px round ${getComputedStyle(F).borderRadius || '0px'})`; const o = { duration: 850, easing: 'cubic-bezier(.5, 0, .2, 1)', fill: 'both' };
-      d.classList.add('is-on'); v.style.transform = z; v.animate([{ transform: a }, { transform: z }], o); d.animate([{ clipPath: clip }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], o);
+      d.classList.add('is-on'); v.style.transform = z; if (soft) d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: 'ease-out' }); else { v.animate([{ transform: a }, { transform: z }], o); d.animate([{ clipPath: clip }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], o); }
       setTimeout(() => finish(true), Math.max(600, (v.duration || 3) * 1000 - 750));   // 最後一段還在往上時，卡片就浮出來
     }, { once: true });
     v.addEventListener('error', () => { clearTimeout(late); if (!on) finish(false); }); d.addEventListener('click', skip); document.addEventListener('keydown', skip, true);
