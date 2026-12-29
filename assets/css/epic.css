@@ -105,7 +105,7 @@
 .ep-deal > video, .ep-deal > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
 .ep-deal::after { content: ''; position: absolute; inset: 56% 0 0; background: linear-gradient(transparent, rgba(22, 24, 66, .5) 45%); pointer-events: none; }
 .ep-deal-tx { position: absolute; z-index: 1; left: 24px; right: 24px; top: 60%; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: #fff; text-shadow: 0 2px 14px rgba(14, 16, 48, .75); }
-.ep-deal-tx small { font-size: 15px; letter-spacing: .14em; color: #ffd9a0; }
+.ep-deal-tx small { font-size: 15px; letter-spacing: .14em; color: #ffe6bd; font-weight: 700; text-shadow: 0 0 3px rgba(14, 16, 48, .85), 0 1px 10px rgba(14, 16, 48, .9); }
 .ep-deal-tx b { max-width: 100%; font-size: 36px; line-height: 1.25; font-weight: 900; overflow-wrap: anywhere; }
 .ep-deal-tx b.is-long { font-size: 28px; }
 .ep-deal-tx b.is-xl { font-size: 22px; }
