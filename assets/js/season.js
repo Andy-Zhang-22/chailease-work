@@ -4,7 +4,7 @@
  * 跨年（12/24～1/8，12/31、1/1 前後各一週）：晚上（19:00～5:00）是煙火夜景、城市長滿，白天和黃昏照平常（版本 736；使用者 2026/12/29「白天別看到夜景吧」「這樣感覺很怪」，之前是整天）；三個煙火位置，水面倒影與樓面被照亮的那一層是 Blender 算的
  *   （scene.py ONLY=fw：天空與燈全關、只留煙火的光），這裡照每一朵的顏色與亮度疊上去；火花是顯示卡即時畫的，每一朵都不一樣，偶爾排出年份。
  * 下雨（天氣是下雨、雷雨）：路面積水反光的那一套底圖（檔名多 -rain），雨絲與水面的漣漪在 street-film.js 的顯示卡程式裡畫。
- * 只有畫面，不寫資料、沒有聲音。測試：window.__season = 'newyear'｜'rain'｜''。
+ * 只有畫面，不寫資料、沒有聲音。測試：window.__season = 'newyear'｜'newday'（跨年的白天、黃昏）｜'rain'｜''。
  */
 (() => {
   const WET = ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'];   // 下雨版算好的場景
@@ -43,7 +43,7 @@
   /* 這個場景現在用哪一套：tod 要不要換時段、wet 底圖加 -rain、fw 有沒有煙火 */
   function of(scene) {
     const k = pick(); const s = { key: '', tod: '', wet: false, fw: false, fest: '', calm: false };   // fest 底圖換節慶版、calm 海上已經有船或水燈，不停帆船也不開車船過去
-    if (!k && !navigator.webdriver && typeof window.__season !== 'string' && POS[scene] && near(new Date()) === 'newyear') s.key = 'newyear';   // 跨年的白天、黃昏：底圖照平常，只留個記號（之後要在白天疊跨年裝飾時用）
+    if (POS[scene] && (k === 'newday' || (!k && !navigator.webdriver && typeof window.__season !== 'string' && near(new Date()) === 'newyear'))) s.key = 'newyear';   // 跨年的白天、黃昏：底圖照平常，上面疊跨年裝飾（street-film.js 的 festoon）；測試用 window.__season = 'newday'
     if (k === 'newyear' && POS[scene]) { s.key = k; s.tod = 'night'; s.fw = true; } else if (k === 'rain' && WET.includes(scene)) { s.key = k; s.wet = true; } else if (FEST[k] && FEST[k][0] === scene) { s.key = k; s.tod = FEST[k][1]; s.fest = k; s.fw = k === 'guoqing'; s.calm = ['mazu', 'duanwu', 'zhongyuan'].includes(k); }
     return s;
   }
@@ -138,5 +138,5 @@
       },
     };
   }
-  window.Season = { on, near, pick, of, scene, first, FEST, READY, fireworks, POS, WET, show };
+  window.Season = { year, on, near, pick, of, scene, first, FEST, READY, fireworks, POS, WET, show };
 })();

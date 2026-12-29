@@ -373,6 +373,7 @@ def proj(p):
     v = world_to_camera_view(S, S.camera, Vector(p)); return v.x, 1 - v.y, v.z
 
 
+if ONLY == 'deco': exec(open(os.path.join(HERE, 'deco.py'), encoding='utf8').read()); sys.exit()   # 白天、黃昏的跨年裝飾：只算裝飾，去背
 if ONLY == 'fg':   # 前景（樹、欄杆、路燈、沙灘、馬路、草坡）剪影＋車道、路燈、看板的位置：只跟構圖有關，三個時段共用
     S.view_settings.view_transform = 'Raw'; S.view_settings.look = 'None'; S.view_settings.exposure = 0; S.cycles.samples = 12; S.cycles.use_denoising = False
     if 'fog' in bpy.data.objects: bpy.data.objects['fog'].hide_render = True

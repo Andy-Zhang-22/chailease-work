@@ -61,6 +61,7 @@
    * 城市前面的工地（版本 731；使用者 2026/12/29「趕快做塔吊」）：兩支動臂式塔吊在蓋一棟樓，這個月每多一場拜訪多一層，到月目標蓋滿 18 層。
    * [左緣、寬（佔圖寬）、水線比海平線低多少（佔圖高）]；放右邊：左邊是海報的字，中間是煙火跟停的船
    */
+  const DECO_YEAR = '2027';
   const SITE = { m: [0.625, 0.36, 0.014], d: [0.8, 0.19, 0.014], w: [0.872, 0.072, 0.018] }; const FLOORS = 18;
   const floors = (n, goal) => (!(n > 0) ? 0 : !(goal > 0) ? Math.min(FLOORS, n) : n >= goal ? FLOORS : Math.max(1, Math.min(FLOORS - 1, Math.round(n / goal * FLOORS))));
   const films = [];
@@ -159,9 +160,9 @@
       const pic = document.createElement('img'); pic.alt = ''; pic.decoding = 'async';
       const bill = el('sf-bill is-empty', [pic, el('sf-frame')]);
       const road = el('sf-road', [el('sf-lane a', [el('sf-car')]), el('sf-lane b', [el('sf-car')])]);
-      const site = el('sf-site', [document.createElement('img'), ...['a', 'b'].map((k) => el(`sf-hook ${k}`, [document.createElement('i')])), el('sf-red')]); site.firstChild.alt = ''; const mist = el('sf-mist', ['a', 'b', 'l'].map((k) => document.createElement('i')));
-      const box = el('sf-box', [cv, gl, site, mist, glow, win, bcn, life, bill, road]); const cam = el('sf-cam', [box]); r.append(cam);
-      return { root: r, cam, box, cv, gl, site, mist, win, bcn, glow, life, bill, road, t: '', sc: '', fmt: '', J: null, im: {}, photo: '', look: 0, lookT: 0, raf: 0, visible: true, ask: 0, m: null, last: 0, t0: performance.now() };
+      const site = el('sf-site', [document.createElement('img'), ...['a', 'b'].map((k) => el(`sf-hook ${k}`, [document.createElement('i')])), el('sf-red')]); site.firstChild.alt = ''; const deco = document.createElement('img'); deco.className = 'sf-deco'; deco.alt = ''; const mist = el('sf-mist', ['a', 'b', 'l'].map((k) => document.createElement('i')));
+      const box = el('sf-box', [cv, gl, site, deco, mist, glow, win, bcn, life, bill, road]); const cam = el('sf-cam', [box]); r.append(cam);
+      return { root: r, cam, box, cv, gl, site, deco, mist, win, bcn, glow, life, bill, road, t: '', sc: '', fmt: '', J: null, im: {}, photo: '', look: 0, lookT: 0, raf: 0, visible: true, ask: 0, m: null, last: 0, t0: performance.now() };
     }
     const running = () => !!F && !F.dead && F.visible && F.root.isConnected && !document.hidden && !root.classList.contains('is-still') && !root.classList.contains('no-motion') && !RM && (!R || (R.live && F.much));
 
@@ -186,7 +187,7 @@
         F.life.style.webkitMaskImage = F.life.style.maskImage = TREES.includes(sc) ? `url("${url(`${sc}-${fmt}-f`)}")` : 'none';
         F.life.querySelectorAll('.sf-ev').forEach((e) => { if (e.classList.contains('boat') || e.classList.contains('balloon')) e.style.backgroundImage = `url("${url(`o-${e.classList.contains('boat') ? 'boat' : 'balloon'}-${t}`)}")`; else if (e.classList.contains('gulls')) e.firstChild.style.backgroundImage = `url("${url(`o-gulls-${t}`)}")`; });
         F.bill.lastChild.style.backgroundImage = `url("${url(`o-board-${t}`)}")`;
-        layout(); compose(); F.root.classList.add('is-ready'); if (!F.moved) { F.moved = true; setTimeout(() => drive('a'), 900); setTimeout(() => drive('b'), rnd(4000, 9000)); setTimeout(life, rnd(1500, 3500)); } kick();
+        layout(); compose(); festoon(ask); F.root.classList.add('is-ready'); if (!F.moved) { F.moved = true; setTimeout(() => drive('a'), 900); setTimeout(() => drive('b'), rnd(4000, 9000)); setTimeout(life, rnd(1500, 3500)); } kick();
       }).catch((e) => { if (F && ask === F.ask && !F.root.classList.contains('is-ready')) { console.error('場景的圖', e); F.miss = (F.miss || 0) + 1; F.sc = ''; if (F.miss > 2) fail(); else setTimeout(() => { if (F && !F.dead) { F.scene = FOOTS.find((x) => x !== sc && x !== 'road') || 'sea'; paint(); } }, 1500); } });
     }
     function fail() {
@@ -234,6 +235,14 @@
       if (!F || F.waking || !F.gear || !running()) return; F.waking = true;
       const next = (fn) => setTimeout(() => { if (!F || F.dead || !F.gear || !running()) { if (F) F.waking = false; return; } fn(); }, 60);
       next(() => { if (F.canGl && !F.m) F.m = motion(F.gl); next(() => { F.waking = false; F.gear(); kick(); }); });
+    }
+    /*
+     * 白天、黃昏的跨年裝飾（使用者 2026/12/29「還是白天也有跨年版的?」）：金色氣球排的年份、氣球、彩旗，一張去背的圖疊在一般風景上，底圖不用重算。
+     * 晚上照舊是煙火夜景。海、遠山、沙洲前面沒有樹擋著，共用一張。圖上寫 2027，過了這次跨年要重算（deco.py 的 YEAR）才會再出現。
+     */
+    function festoon(ask) {
+      const e = F.deco; const on = F.se.key === 'newyear' && !F.se.fw && F.t !== 'night' && window.Season.year() === DECO_YEAR; const f = on ? `${{ hills: 'sea', isles: 'sea' }[F.sc] || F.sc}-${F.t}-${F.fmt}-ny` : ''; if (e.dataset.src !== f) { e.dataset.src = f; e.classList.remove('is-on'); } if (!on) return;   // 換場景先收掉，前一張的樹影不會留在新的風景上
+      img(f).then((i) => { if (F && !F.dead && ask === F.ask) { e.src = i.src; e.classList.add('is-on'); } }).catch(() => e.classList.remove('is-on'));   // 載不到就是一般的白天
     }
     /* 工地：圖疊在海上面（不會被雲、浪的動態拉歪），倒影畫進底圖，跟著水波晃 */
     function site(x, im, sj) {
