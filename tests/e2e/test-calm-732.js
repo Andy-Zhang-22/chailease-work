@@ -1,4 +1,4 @@
-// 版本 732（使用者 2026/12/29「現在在使用系統上會卡卡的」）：公司電腦（Windows）畫面預設靜止；Mac、手機照舊會動；⋯ →「畫面動態」可以換，記在這台
+// 版本 732（使用者 2026/12/29「現在在使用系統上會卡卡的」）：公司電腦（Windows）畫面預設靜止；Mac、手機照舊會動；⋯ → 進階 →「畫面動態」可以換，記在這台
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.resolve(__dirname, '../..'); const PORT = 9932;

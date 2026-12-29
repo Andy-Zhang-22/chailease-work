@@ -33,7 +33,7 @@
 <link rel="stylesheet" href="assets/css/parts.css?v=20261229-732">
 <!-- 密碼鎖要在畫面畫出來之前就生效，不然會先閃一下內容 -->
 <style>html[data-locked] body > *:not(.lock-gate) { display: none !important; }</style>
-<!-- 版本 732：公司電腦（Windows）畫面預設靜止，不然背景風景一直算會把電腦吃滿；⋯ →「畫面動態」可以自己換（記在這台） -->
+<!-- 版本 732：公司電腦（Windows）畫面預設靜止，不然背景風景一直算會把電腦吃滿；⋯ → 進階 →「畫面動態」可以自己換（記在這台） -->
 <script>(() => { let v = ''; try { v = localStorage.getItem('motion-mode') || ''; } catch (e) { /* 讀不到就照預設 */ }
   if (v === 'still' || (v !== 'move' && /Windows/.test(navigator.userAgent))) document.documentElement.classList.add('no-motion', 'is-lite'); })();</script>
 <script src="assets/js/lock.js?v=20261229-732"></script>
@@ -69,7 +69,6 @@
         <div class="menu-cap">常用</div>
         <button data-act="export-xlsx">匯出 Excel</button>
         <button data-act="reads">📖 最近自動讀到的</button>
-        <button data-act="motion">畫面動態</button>
         <button data-act="spread-undo" hidden>復原剛才的重排</button>
       </div>
       <button data-act="menu-more" class="menu-more-toggle" aria-expanded="false">進階 ▸</button>
@@ -87,6 +86,7 @@
           <button data-act="month-sheet">📊 月報（存成 Google 試算表）</button>
           <button data-act="backups">備份（找回某天、下載／還原）</button>
           <button data-act="mascot">吉祥物（放自己的照片）</button>
+          <button data-act="motion">畫面動態</button>
           <button data-act="stickers">貼紙簿（達標解鎖的貼紙）</button>
           <button data-act="wipe" class="danger">清除所有資料</button>
         </div>
