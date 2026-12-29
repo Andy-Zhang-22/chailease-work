@@ -27,7 +27,8 @@ CLK = {'day': 1.0, 'dusk': .62, 'night': .30}[TOD]
 PG = {'day': 1.05, 'dusk': .62, 'night': 1}[TOD]
 NIGHT = TOD == 'night'; DAY = TOD == 'day'
 FEST = E('FEST', '')   # 節慶版：fest.py 在場景擺好之後加東西
-WET = E('WX', '') == 'rain'   # 下雨版：雨層雲、路面積水反光、路燈全天亮著、沒有月亮
+GALE = E('WX', '') == 'gale'   # 颱風天：下雨版再加大浪、白頭浪、往同一邊吹彎的椰子樹
+WET = E('WX', '') in ('rain', 'gale')   # 下雨版：雨層雲、路面積水反光、路燈全天亮著、沒有月亮
 # 太陽（晚上＝月亮）：高度、方位（0＝正前方）、色溫、強度、天空強度、曝光
 EL, AZ, SUNC, SUNE, SKY, EXP, FOGD = {
     'day': (38, 52, (1, .92, .80), 5.4, .13, -.40, .00016),
@@ -40,7 +41,7 @@ AZ += {'road': 2, 'drive': 3, 'hills': -4, 'isles': 4}.get(SC, 0) if not DAY els
 if FMT != 'm' and not DAY: AZ += 3
 if DAY and SC == 'city': AZ = -98   # 白天的城市：太陽在鏡頭後面，樓的正面才亮
 if NIGHT and FMT != 'm': EL = 11 if FMT == 'd' else 6.5
-if WET: SUNE *= {'day': .30, 'dusk': .5, 'night': .5}[TOD]; EXP += {'day': .12, 'dusk': 1.0, 'night': .35}[TOD]; FOGD *= {'day': 3, 'dusk': 1.3, 'night': 1.8}[TOD]
+if WET: SUNE *= {'day': .30, 'dusk': .5, 'night': .5}[TOD]; EXP += {'day': .12, 'dusk': 1.0, 'night': .35}[TOD]; EXP += .45 * (GALE and NIGHT); FOGD *= {'day': 3, 'dusk': 1.3, 'night': 1.8}[TOD]
 EL, AZ = math.radians(EL), math.radians(AZ); S.view_settings.exposure = EXP
 SD = Vector((math.sin(AZ) * math.cos(EL), math.cos(AZ) * math.cos(EL), math.sin(EL)))
 MASK = {}   # 材質 → 遮罩顏色
@@ -153,11 +154,14 @@ WATER = {'day': (.004, .05, .075), 'dusk': (.004, .018, .03), 'night': (.006, .0
 
 
 def sea(y0=-6, shallow=None, wind=7, scale=.55, z=0, x0=0):
+    if GALE: wind, scale, z = 17, min(1.5, scale * (1.15 if SC == 'palms' else 1.6 if shallow else 2.7)), z + (.2 if SC == 'palms' else 0)
     m = mat('water', WATER, .045, (1, 0, 0), IOR=1.333); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']
     m.node_tree.links.new(t.bump(t.noise(t.pos(), WB[0], WB[1], WB[2]), WB[3], WB[4]), b.inputs['Normal'])
     if shallow: px, py, _ = t.xyz(t.pos())[:3]; shallow(t, b, px, py)
     bpy.ops.mesh.primitive_plane_add(); o = bpy.context.object; d = o.modifiers.new('o', 'OCEAN'); d.geometry_mode = 'GENERATE'; nx = {'m': 3, 'd': 5}.get(FMT, 6); d.repeat_x = nx; d.repeat_y = 3; d.resolution = 16; d.viewport_resolution = 16; d.spatial_size = 60
     d.wind_velocity = wind; d.wave_scale = scale; d.choppiness = 1.1; d.wave_scale_min = .01; d.wave_alignment = .35; d.wave_direction = math.radians(80); d.random_seed = 3; d.time = 4; d.use_normals = True
+    if GALE:   # 浪頭翻白
+        d.use_foam = True; d.foam_layer_name = 'foam'; d.foam_coverage = .62 if SC == 'palms' or shallow else .42; at = t.nd('ShaderNodeVertexColor', layer_name='foam'); sc_ = t.nd('ShaderNodeSeparateColor'); t.t.links.new(at.outputs[0], sc_.inputs[0]); f_ = t.M('MULTIPLY', t.rng(sc_.outputs[0], .05, .75), t.rng(t.noise(t.pos(), 2.6, 9, .75), .38, .62)); m.node_tree.links.new(t.MX(f_, (*WATER, 1), (.62, .66, .68)), b.inputs['Base Color']); m.node_tree.links.new(t.rng(f_, 0, 1, .06, .85), b.inputs['Roughness'])
     o.location = (x0 + 30 - 30 * nx, y0 + 30, z); o.data.materials.append(m)
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 4000 + y0 + 6, z - .05)); f = bpy.context.object; f.scale = (14000, 7700, 1); f.data.materials.append(m)
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 92, z - .38)); f = bpy.context.object; f.scale = (3000, 150, 1); f.data.materials.append(m)   # 兩側海浪蓋不到的地方
@@ -215,6 +219,7 @@ def leafmats():
 
 
 def palm(x, y, h, lean, seed, z0=0, big=1):
+    if GALE: lean = -abs(lean) * .4 - h * .34
     leaf, bark, coco = leafmats(); R = random.Random(seed); vs, fs = [], []; N = int(h * 16); K = 14; ang = R.uniform(-.5, .5)
     tp = lambda t: Vector((x + lean * t * t + .25 * math.sin(t * 3 + seed), y + .3 * math.sin(ang + t * 2), z0 - .2 + h * t))
     for i in range(N + 1):
@@ -224,7 +229,9 @@ def palm(x, y, h, lean, seed, z0=0, big=1):
         for k in range(K): fs.append((i * K + k, i * K + (k + 1) % K, (i + 1) * K + (k + 1) % K, (i + 1) * K + k))
     mesh('trunk', vs, fs, bark); top = tp(1); vs, fs = [], []; M = 26
     for q in range(M):
-        az = q * 2.39996 + R.uniform(-.2, .2); age = q / M; el = 1.2 - 1.75 * age + R.uniform(-.15, .15); L = big * R.uniform(3.4, 4.3) * (1 - .25 * abs(age - .5)) * (.8 + h * .025); d = Vector((math.cos(az), math.sin(az), 0)); side = Vector((-d.y, d.x, 0)); P = top.copy(); seg = 46; e = el
+        az = q * 2.39996 + R.uniform(-.2, .2); age = q / M; el = 1.2 - 1.75 * age + R.uniform(-.15, .15); L = big * R.uniform(3.4, 4.3) * (1 - .25 * abs(age - .5)) * (.8 + h * .025); d = Vector((math.cos(az), math.sin(az), 0))
+        if GALE: d = Vector((math.cos(az) * .55 - .95, math.sin(az) * .62, 0)).normalized(); el = .75 * math.cos(az * 1.7) * (.4 + .6 * R.random()) + .12   # 葉子全部被吹到下風那一邊
+        side = Vector((-d.y, d.x, 0)); P = top.copy(); seg = 46; e = el
         for s in range(seg):
             t = s / seg; T = d * math.cos(e) + Vector((0, 0, 1)) * math.sin(e); P2 = P + T * (L / seg); e -= (1.25 + .55 * age) / seg * (.3 + 1.6 * t); up = side.cross(T).normalized(); wd = .028 * (1 - t) + .004; i0 = len(vs)
             vs += [tuple(P - side * wd), tuple(P + side * wd), tuple(P2 + side * wd), tuple(P2 - side * wd)]; fs.append((i0, i0 + 1, i0 + 2, i0 + 3))
@@ -232,7 +239,7 @@ def palm(x, y, h, lean, seed, z0=0, big=1):
                 ll = .95 * math.sin(math.pi * min(1, (t - .02) ** .62)) ** .7 * (L / 3.4) + .08
                 for sg in (-1, 1):
                     for hh in (0, .5):
-                        b0 = P.lerp(P2, hh); dr = (side * sg * (.86 - .35 * t) + T * (.45 + .5 * t) - up * R.uniform(-.12, .10) + Vector((0, 0, -1)) * R.uniform(.05, .38)).normalized(); l = ll * R.uniform(.85, 1.08); wv = (T * .9 + up * .45 * sg).normalized() * .026
+                        b0 = P.lerp(P2, hh); dr = (side * sg * (.86 - .35 * t) + T * (.45 + .5 * t) - up * R.uniform(-.12, .10) + Vector((0, 0, -1)) * R.uniform(.05, .38) + (Vector((-1.0, 0, 0)) if GALE else Vector((0, 0, 0)))).normalized(); l = ll * R.uniform(.85, 1.08); wv = (T * .9 + up * .45 * sg).normalized() * .026
                         mid = b0 + dr * l * .55; tip = b0 + dr * l + Vector((0, 0, -1)) * l * R.uniform(.12, .34); i0 = len(vs); vs += [tuple(b0 - wv * .6), tuple(b0 + wv * .6), tuple(mid + wv), tuple(mid - wv), tuple(tip)]; fs += [(i0, i0 + 1, i0 + 2, i0 + 3), (i0 + 3, i0 + 2, i0 + 4)]
             P = P2
     mesh('leaf', vs, fs, leaf)
