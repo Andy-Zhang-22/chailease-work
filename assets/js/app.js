@@ -2092,6 +2092,37 @@
     };
   }
   window.briefOf = (id) => { const v = allViews().find((r) => r.id === id); return v ? briefOf(v, null) : null; };   // 測試用
+  /* 公司介紹與消息（版本 738，assets/js/company-info.js）：詳細頁的小卡、出門前小卡都用這幾個 */
+  const infoLink = (u, text) => (u ? el('span', {}, [document.createTextNode(' '), el('a', { className: 'co-info-link', href: u, target: '_blank', rel: 'noopener noreferrer', textContent: text })]) : '');
+  const infoDay = (d) => `${+d.slice(0, 4) === +todayISO().slice(0, 4) ? '' : `${d.slice(0, 4)}/`}${+d.slice(5, 7)}${d.length > 7 ? `/${+d.slice(8, 10)}` : ' 月'}`;
+  const infoNews = (n) => el('p', {}, [el('span', { className: 'co-info-day', textContent: infoDay(n.d) }), document.createTextNode(`　${n.t}`), infoLink(n.u, '看新聞')]);
+  const infoTalk = (t) => el('li', {}, [document.createTextNode(t.t), infoLink(t.u, '來源')]);
+  function companyInfoCard(info) {
+    const box = el('div', { className: 'co-info' });
+    const cap = (t) => el('span', { className: 'co-info-cap', textContent: t });
+    const day = info.at ? dateLabel(isoOfMs(info.at)) : '';
+    if (!info.ok) box.append(el('p', { className: 'muted', textContent: `🔎 網路上查不到這家在做什麼${day ? `（${day} 查的）` : ''}` }));
+    else {
+      box.append(el('p', {}, [cap('🔎 在做：'), document.createTextNode(info.what), ...info.src.map((u, i) => infoLink(u, `來源${info.src.length > 1 ? ` ${i + 1}` : ''}`))]));
+      if (info.cust) box.append(el('p', {}, [cap('🤝 客戶：'), document.createTextNode(info.cust)]));
+      if (info.news.length) {
+        const first = infoNews(info.news[0]); first.prepend(cap('📰 消息：'));
+        box.append(first);
+        if (info.news.length > 1) box.append(el('details', { className: 'co-info-more' }, [el('summary', { textContent: `再看 ${info.news.length - 1} 則` }), ...info.news.slice(1).map(infoNews)]));
+      }
+    }
+    if (info.deep) {
+      const d = info.deep;
+      const det = el('details', { className: 'co-info-more co-info-visit' }, [el('summary', { textContent: `🧳 ${infoDay(d.for)} 拜訪可以聊的` })]);
+      const list = (t, items) => { if (items.length) det.append(el('p', { className: 'co-info-cap', textContent: t }), el('ul', {}, items)); };
+      list('可以聊', d.talk.map(infoTalk));
+      list('可以問', d.ask.map((t) => el('li', { textContent: `「${t}」` })));
+      list('要注意', d.care.map((t) => el('li', { textContent: t })));
+      box.append(det);
+    }
+    if (info.ok && day) box.append(el('p', { className: 'muted co-info-foot', textContent: `${day} 上網查的，只供參考` }));
+    return box;
+  }
   function openBrief(v, x) {
     const host = $('#editorBody');
     const b = briefOf(v, x);
@@ -2107,15 +2138,25 @@
     if (leg) card.append(row('車程', [p(legText(leg))]));
     const base = [v.capital ? `資本額 ${v.capital}` : '', v.founded ? `${v.founded}${/^\d{4}$/.test(v.founded) ? ' 年' : ' '}成立` : '', v.owner ? `負責人 ${v.owner}` : '', v.keyman ? `窗口 ${v.keyman}` : ''].filter(Boolean);
     if (base.length) card.append(row('這家', [p(base.join('・'))]));
+    const info = window.CompanyInfo ? window.CompanyInfo.of(v.taxId, todayISO()) : null;   // 版本 738
+    if (info && info.ok) card.append(row('在做', [p(info.what), info.cust ? p(`客戶：${info.cust}`) : ''].filter(Boolean)));
     card.append(row('誰接過', [p(b.who.length ? b.who.join('、') : b.calls ? `打過 ${b.calls} 通，沒記誰接的` : '還沒有通話紀錄')]));
     if (b.last) card.append(row('上次', [p(`${calMd(b.last.date)}${b.last.line ? `　${b.last.line}` : ''}`, 'muted'), p(b.last.text, 'brief-last')]));
     if (b.notes.length) card.append(row('講過什麼', b.notes.map((n) => p(`${calMd(n.date)}　${n.text}`))));
     if (b.objs.length) card.append(row('他說過', [p(b.objs.join('、'))]));
+    if (info && info.news.length) card.append(row('消息', info.news.slice(0, info.deep ? 1 : 3).map(infoNews)));   // 有拜訪內容的只留最新一則，出門前看得完
+    if (info && info.deep) {
+      const d = info.deep;
+      if (d.talk.length) card.append(row('可以聊', [el('ul', { className: 'brief-list' }, d.talk.map(infoTalk))]));
+      if (d.ask.length) card.append(row('可以問', d.ask.map((t) => p(`「${t}」`, 'brief-ask'))));
+      if (d.care.length) card.append(row('要注意', d.care.map((t) => p(t))));
+    }
     card.append(el('div', { className: 'card-actions' }, [
       el('button', { className: 'btn btn-primary', type: 'button', textContent: '看完整紀錄', onclick: () => { closeOverlays(); openDetail(v.id); } }),
     ]));
     host.append(card);
     $('#editor').hidden = false;
+    for (let e = card; e && e.id !== 'editor'; e = e.parentElement) e.scrollTop = 0;   // 上一張捲到底的，這張從頭看
   }
   function renderHud() {
     const bar = $('#hudBar');
@@ -10798,10 +10839,13 @@
         ...(r.intel.sources || []).map((u, i) => el('a', { href: u, target: '_blank', rel: 'noopener', textContent: `　來源 ${i + 1}` })),
       ]));
     }
-    // 新名單上網查到在做什麼＋開場（版本 496）
+    // 公司介紹與消息（版本 738）：在做什麼、客戶是誰、最近消息；有約拜訪的多一行收著的「拜訪可以聊的」
+    const info = window.CompanyInfo ? window.CompanyInfo.of(r.taxId, todayISO()) : null;
+    if (info) body.append(companyInfoCard(info));
+    // 新名單上網查到在做什麼＋開場（版本 496）；上面那張有寫在做什麼就不重複
     if (r.web && (r.web.what || r.web.opener)) {
       const w = webCheckClean(r.web);
-      body.append(el('p', { className: 'web-line' }, [
+      if (!(info && info.ok)) body.append(el('p', { className: 'web-line' }, [
         document.createTextNode(`🔎 在做：${w.what || '（沒寫）'}`),
         ...w.src.map((u, i) => el('a', { href: u, target: '_blank', rel: 'noopener noreferrer', textContent: `　來源 ${i + 1}` })),
       ]));
