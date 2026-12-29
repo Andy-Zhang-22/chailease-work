@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261229-731';
+  const APP_VERSION = '20261229-732';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -15538,13 +15538,16 @@ export default {
       t.textContent = open ? '進階 ▾' : '進階 ▸';
       t.setAttribute('aria-expanded', String(open));
     };
-    $('#btnMenu').onclick = () => { menuMore(false); $('#menu').hidden = !$('#menu').hidden; };
+    // 版本 732：這台電腦的風景要不要動（index.html 開頭讀 motion-mode；Windows 沒選過＝靜止）
+    const lite = () => document.documentElement.classList.contains('is-lite');
+    $('#btnMenu').onclick = () => { menuMore(false); $('#menu [data-act="motion"]').textContent = lite() ? '畫面動態：關（比較順）' : '畫面動態：開'; $('#menu').hidden = !$('#menu').hidden; };
     $('#menu').onclick = async (e) => {
       const act = e.target.dataset && e.target.dataset.act;
       if (!act) return;
       if (act === 'menu-more') { menuMore($('#menuMore').hidden); return; }
       $('#menu').hidden = true;
       if (act === 'export-xlsx') exportMenu();
+      if (act === 'motion') { try { localStorage.setItem('motion-mode', lite() ? 'move' : 'still'); } catch (err) { /* 存不了就只換這一次 */ } window.location.reload(); return; }
       if (act === 'mascot') { openMascot(); return; }
       if (act === 'stickers') { if (window.Effects) window.Effects.book(); return; }
       if (act === 'month-sheet') { openMonthSheet(); return; }   // 版本 609
