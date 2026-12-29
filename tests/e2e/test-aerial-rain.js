@@ -24,7 +24,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
 
   { // 短片：每一支都在、夠小、大小跟程式寫的一樣
     const { ctx, pg } = await open({ width: 393, height: 852 }, true);
-    // 版本 738（使用者 2026/12/29「全做」）：每個場景 × 早中晚 × 有沒有下雨都有自己的一支，開場、收工各一；成交、約到拜訪、名單載入也是
+    // 版本 739（使用者 2026/12/29「全做」）：每個場景 × 早中晚 × 有沒有下雨都有自己的一支，開場、收工各一；成交、約到拜訪、名單載入也是
     const TT = ['day', 'dusk', 'night']; const F = await pg.evaluate(() => window.Epic.FLY); const L = F.flatMap((k) => TT.flatMap((t) => ['m', 'd'].flatMap((f) => ['', '-rain'].flatMap((w) => [`fly-${k}-${t}-${f}${w}`, `rise-${k}-${t}-${f}${w}`]))));
     TT.forEach((t) => ['m', 'd'].forEach((f) => ['', '-rain'].forEach((w) => { L.push(`fly-city-${t}-${f}${w}-newyear`, `rise-city-${t}-${f}${w}-newyear`, t === 'night' && !w ? `deal-${f}` : `deal-${t}${w}-${f}`); }))); TT.forEach((t) => { L.push(`booked-${t}`, `booked-${t}-rain`, `load-${t}-rain`); if (t !== 'dusk') L.push(`load-${t}`); });
     const bad = L.filter((k) => { const f = path.join(ROOT, `assets/img/real/cg/${k}.mp4`); return !fs.existsSync(f) || fs.statSync(f).size > (/^(deal|booked)/.test(k) ? 2.9e6 : 1.9e6); });
