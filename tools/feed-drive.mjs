@@ -40,7 +40,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FILE_NAME, resolveAuth, findFile, modifiedTimeOf, pinCurrentRevision, feedDayOf } from './drive-lib.mjs';
 import { researchCompanies, findPhones, emptyUsage, estimateUsd, pickModel } from './intel.mjs';
-import { pickTargets, packetOf, rewriteBriefs, budgetLeft, addSpend, settingJson, taipeiDay, SPEND_KEY, BRIEF_KEY as CB_KEY, DEFAULTS as CB_DEFAULTS } from './call-brief.mjs';
+import { pickTargets, packetOf, rewriteBriefs, budgetLeft, addSpend, cycleStart, cycleSpent, settingJson, taipeiDay, SPEND_KEY, BRIEF_KEY as CB_KEY, DEFAULTS as CB_DEFAULTS } from './call-brief.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -310,9 +310,9 @@ async function main() {
       const brief = settingJson(dump.settings, CB_KEY, { at: 0, by: {} });
       const briefBy = brief.by && typeof brief.by === 'object' ? brief.by : {};
       const spend = settingJson(dump.settings, SPEND_KEY, { total: 0, days: {} });
-      const budget = budgetLeft(spend, builtAt, { dailyUsd: Number(process.env.BRIEF_DAILY_USD) || CB_DEFAULTS.dailyUsd, totalUsd: Number(process.env.BRIEF_TOTAL_USD) || CB_DEFAULTS.totalUsd });
+      const budget = budgetLeft(spend, builtAt, { dailyUsd: Number(process.env.BRIEF_DAILY_USD) || CB_DEFAULTS.dailyUsd, cycleUsd: Number(process.env.BRIEF_CYCLE_USD) || CB_DEFAULTS.cycleUsd });
       const tg = pickTargets(dump, briefBy, { max: MODE === 'write' ? BRIEF_MAX : Math.min(BRIEF_MAX, 3) });   // report 也是真的問 Claude（會花錢、不記帳）：最多 3 家
-      out(`通話重點自動更新：整理後又記了通話 ${tg.changed} 家、還沒整理過 ${tg.fresh} 家，這次最多 ${tg.ids.length} 家；累計已估 US$${(Number(spend.total) || 0).toFixed(2)}、今天 US$${(Number((spend.days || {})[taipeiDay(builtAt)]) || 0).toFixed(2)}`);
+      out(`通話重點自動更新：整理後又記了通話 ${tg.changed} 家、還沒整理過 ${tg.fresh} 家，這次最多 ${tg.ids.length} 家；這一期（${cycleStart(builtAt)} 起）已估 US$${cycleSpent(spend, builtAt).toFixed(2)}、今天 US$${(Number((spend.days || {})[taipeiDay(builtAt)]) || 0).toFixed(2)}`);
       if (!tg.ids.length) { out('（沒有要重寫的，沒有寫回。）'); await writeSummary(summary); return; }
       if (!budget.usd) { out(`不跑：${budget.why}`); await writeSummary(summary); return; }
       const packets = tg.ids.map((id) => packetOf(dump, id, briefBy[id])).filter(Boolean);
@@ -329,7 +329,7 @@ async function main() {
         await window.Store.setSetting(spendKey, JSON.stringify(spendV));   // 花了就要記（寫好 0 家也一樣）
         return { set, n: Object.keys(by).length };
       }, { results: r.results, at: builtAt, spendV: nextSpend, briefKey: CB_KEY, spendKey: SPEND_KEY });
-      out(`寫進 ${res.set} 家（設定裡共 ${res.n} 家）；累計估 US$${nextSpend.total.toFixed(2)}`);
+      out(`寫進 ${res.set} 家（設定裡共 ${res.n} 家）；這一期估 US$${cycleSpent(nextSpend, builtAt).toFixed(2)}`);
       if (MODE === 'write' && (res.set || r.usd)) {
         const last = await page.evaluate(() => window.runSync({ quiet: true }).then((x) => !!x));
         if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);

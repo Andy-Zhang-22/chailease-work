@@ -6,10 +6,12 @@
  * 這支讓後台自己補：上次整理之後又記了通話（備註不算）的、還沒整理過的（新加進名單的），
  * 交給 Claude 照 12/24 同一套規則重寫那一家的「建議、何時、為什麼、上次卡在哪、開場白、老闆會不會接」。
  *
- * 錢（使用者 11/18：「請不用浪費我的點數」；這筆額度用完或到期要自動停，不能改扣他的錢）：
+ * 錢（使用者 11/18：「請不用浪費我的點數」；額度用完要自動停，不能改扣他的錢）：
+ *   - 額度是 Claude Max 方案附的，每個帳單週期給 US$100、沒用完不累積（版本 734，使用者 2026/12/29：「他那個免費額度是每個月都會再給」；
+ *     官方說明 support.claude.com 17154008）。到期不停，上限每期重算；
  *   - 只用專用的 Secrets CALL_BRIEF_API_KEY（使用者在有這筆額度的那個組織建的金鑰），沒設就不跑；
- *   - 每次照牌價估花費、累計記在同步檔的設定 call-brief-spend，每天上限 DAILY_USD、總共上限 TOTAL_USD（比額度少一截），
- *     到上限就停；STOP_AT（額度到期前）之後整支不跑。估價比實際略高（思考 token 照輸出價算）。
+ *   - 每次照牌價估花費、記在同步檔的設定 call-brief-spend，每天上限 dailyUsd、每期上限 cycleUsd（比額度少一截），到上限就停；
+ *     換期前後那半天不跑（舊的到期、新的還沒入帳）。估價比實際略高（思考 token 照輸出價算）。
  * 送給 Claude 的：公司名、統編、成立年、資本額、行業、地區、負責人的姓、洽談狀態與日期、他記的紀錄與備註；
  *   不送電話號碼（只說有沒有、是不是手機）、KEYMAN、負責人全名。網路搜尋只准用公司名、統編、地區、行業。
  * 這個 repo 的 Actions 紀錄是公開的：這裡只印家數與金額，不印公司。
@@ -21,12 +23,29 @@ export const VERDICTS = ['現在打', '等到期再打', '排後面', '先放掉
 export const BOSS = ['會', '可能', '不太會'];
 export const SPEND_KEY = 'call-brief-spend';
 export const BRIEF_KEY = 'call-brief';
-// 額度 2027/01/15 23:54（台灣）到期：前一天晚上就收手，留時間差
-export const STOP_AT = Date.parse('2027-01-15T00:00:00+08:00');
-export const DEFAULTS = { dailyUsd: 6, totalUsd: 90, maxPerRun: 40 };
+// 額度週期（版本 734）：主控台寫這期 2026/12/16 給、2027/01/15 23:54（台灣）到期，所以每期算「16 日～隔月 15 日」。
+// 新的一期在方案扣款之後才入帳：15 日 23:00～16 日 12:00 不跑，免得舊的到期、新的還沒來。方案換了扣款日就改 CYCLE_DAY
+export const CYCLE_DAY = 16;
+export const DEFAULTS = { dailyUsd: 6, cycleUsd: 90, maxPerRun: 40 };
 
 const DAY = 86400000;
 export const taipeiDay = (ms) => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
+/** 這一期從哪天開始（台灣日期 YYYY-MM-DD） */
+export function cycleStart(now) {
+  const d = new Date(now + 8 * 3600000);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - (d.getUTCDate() < CYCLE_DAY ? 1 : 0), CYCLE_DAY)).toISOString().slice(0, 10);
+}
+/** 換期前後不跑的那半天 */
+export function inCycleGap(now) {
+  const d = new Date(now + 8 * 3600000);
+  return (d.getUTCDate() === CYCLE_DAY - 1 && d.getUTCHours() >= 23) || (d.getUTCDate() === CYCLE_DAY && d.getUTCHours() < 12);
+}
+/** 這一期已經估花多少（每日明細加起來；換期自然從 0 開始） */
+export function cycleSpent(spend, now) {
+  const from = cycleStart(now);
+  const sum = Object.entries((spend && spend.days) || {}).reduce((n, [d, v]) => (d >= from ? n + (Number(v) || 0) : n), 0);
+  return Math.round(sum * 100) / 100;
+}
 const isNote = (l) => !!l && l.kind === 'note';
 
 /** 從設定（{ v, at } 或字串）讀出 JSON；讀不到回 fallback */
@@ -171,17 +190,17 @@ export function addUsage(total, u) {
 export const usdOf = (u) => { const P = MODEL.price; return Math.ceil(((u.input * P.input + u.output * P.output + u.cacheRead * P.cacheRead + u.cacheWrite * P.cacheWrite) / 1e6 + u.searches * P.search) * 100) / 100; };
 
 /**
- * 這次還能花多少：到期後、總額或今天到上限就是 0。spend＝設定 call-brief-spend { total, days: { 'YYYY-MM-DD': usd } }
+ * 這次還能花多少：換期那半天、這一期或今天到上限就是 0。spend＝設定 call-brief-spend { total, days: { 'YYYY-MM-DD': usd } }
  */
-export function budgetLeft(spend, now, { dailyUsd = DEFAULTS.dailyUsd, totalUsd = DEFAULTS.totalUsd } = {}) {
-  if (now >= STOP_AT) return { usd: 0, why: '額度到期前已停用' };
-  const total = Number(spend && spend.total) || 0;
+export function budgetLeft(spend, now, { dailyUsd = DEFAULTS.dailyUsd, cycleUsd = DEFAULTS.cycleUsd } = {}) {
+  if (inCycleGap(now)) return { usd: 0, why: '額度換期中（15 日 23:00～16 日 12:00），下一次再跑' };
+  const spent = cycleSpent(spend, now);
   const today = Number(spend && spend.days && spend.days[taipeiDay(now)]) || 0;
-  if (total >= totalUsd) return { usd: 0, why: `累計已估 US$${total.toFixed(2)}，到總上限 US$${totalUsd}` };
+  if (spent >= cycleUsd) return { usd: 0, why: `這一期已估 US$${spent.toFixed(2)}，到每期上限 US$${cycleUsd}，下一期再跑` };
   if (today >= dailyUsd) return { usd: 0, why: `今天已估 US$${today.toFixed(2)}，到每日上限 US$${dailyUsd}` };
-  return { usd: Math.min(totalUsd - total, dailyUsd - today), why: '' };
+  return { usd: Math.min(cycleUsd - spent, dailyUsd - today), why: '' };
 }
-/** 把這次花的加進 spend（只留 40 天的每日明細） */
+/** 把這次花的加進 spend（只留 40 天的每日明細，夠算一期；total 是從頭到現在的總和，只供參考） */
 export function addSpend(spend, now, usd) {
   const days = { ...((spend && spend.days) || {}) };
   const k = taipeiDay(now);
