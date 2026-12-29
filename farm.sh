@@ -10,7 +10,16 @@ P
   git status --short -uall assets | awk '{print $2}' | xargs -I{} cp {} farm-out/; ls -la farm-out; exit 0
 fi
 if [ $K = ffly ]; then export FEST=$A; IFS=_ read s t <<< "${FS[$A]}"; C=$B; B=$t; A=$s; K=fly; fi   # ffly_<節慶>_<構圖>：那支影片
-if [ $K = deal ]; then o=/tmp/o; mkdir -p $o; [ $A = m ] && S=640x1388 || S=1280x720   # deal_<m|d>_<第幾段，0～3>
+IFS=_ read K1 A1 B1 C1 D1 <<< "$1"
+if [ $K = v ]; then K=fly; A=$A1; B=$B1; C=$C1; for x in ${D1//-/ }; do [ $x = rain ] && export WX=rain CWX=cloud || export FEST=$x; done; fi   # v_<場景>_<時段>_<構圖>_<rain|newyear|rain-newyear>
+if [ $K = film ]; then export TOD=$B; [ $C = rain ] && export WX=rain CWX=cloud; o=/tmp/o; mkdir -p $o   # film_<booked|load>_<時段>_<rain|dry>
+  if [ $A = load ]; then G="SIZE=1280x144 FRAMES=72 SPP=36"; R=22; else G="SIZE=1120x560 FRAMES=100 SPP=20"; R=24; fi
+  try env SHOT=$A $G OUT=$o python $H/film.py | grep -E 'RENDER|Error'; n=$A-$TOD${WX:+-rain}; python $H/clip.py $o farm-out/$n.mp4 farm-out/$n.webp $R; ls -la farm-out; exit 0
+fi
+if [ $K = dv ]; then export TOD=$A; [ $B = rain ] && export WX=rain CWX=cloud; F=${C%%_*}; n=${C##*_}; o=/tmp/o; mkdir -p $o; [ $F = m ] && S=640x1388 || S=1280x720   # dv_<時段>_<rain|dry>_<構圖>_<第幾段>
+  try env FMT=$F SIZE=$S FROM=$((n * 39)) TO=$((n * 39 + 39)) SPP=14 OUT=$o python $H/deal.py | grep -E 'RENDER|Error'; python $H/deal.py post $o /tmp/p
+  for f in /tmp/p/*.png; do ffmpeg -y -loglevel error -i $f -q:v 1 farm-out/deal-$A-$B-$F-$(basename $f .png).jpg; done
+elif [ $K = deal ]; then o=/tmp/o; mkdir -p $o; [ $A = m ] && S=640x1388 || S=1280x720   # deal_<m|d>_<第幾段，0～3>
   try env FMT=$A SIZE=$S FROM=$((B * 39)) TO=$((B * 39 + 39)) SPP=28 OUT=$o python $H/deal.py | grep -E 'RENDER|Error'; python $H/deal.py post $o /tmp/p
   for f in /tmp/p/*.png; do ffmpeg -y -loglevel error -i $f -q:v 1 farm-out/deal-$A-$(basename $f .png).jpg; done
 elif [ $K = rain ]; then for t in day dusk night; do o=/tmp/o/$A-$t-$B-rain; mkdir -p $o
@@ -21,14 +30,14 @@ P
   done; git status --short -uall assets | awk '{print $2}' | xargs -I{} cp {} farm-out/
 else
   if [ $K = look ]; then T="day dusk night"; F=$B; else T=$B; F=$C; fi; [ $F = m ] && S=640x1388 || S=1280x720
-  for t in $T; do o=/tmp/o/$A-$t-$F; mkdir -p $o /tmp/p/$A-$t-$F
+  for t in $T; do X=${WX:+-rain}${FEST:+-$FEST}; o=/tmp/o/$A-$t-$F; mkdir -p $o /tmp/p/$A-$t-$F
     if [ $K = look ]; then [ $F = m ] && S=240x520 || S=480x270; export STEP=6 SPP=6; else export SPP=10; fi; export SC=$A; [ $A = isles ] && export KEEP='[[-9.3,32.7,12.3],[17.4,45.7,14.5],[3.7,15.7,11.3]]' || true
     case $A in palms|drive|road) export PATH3=140,-45,-50 CS=.3;; esac
-    try env SC=$A TOD=$t FMT=$F SIZE=$S FRAMES=72 OUT=$o python $H/intro.py | grep -E 'RENDER|Error'
-    python $H/intro_post.py $o /tmp/p/$A-$t-$F $t; cp $o/cam.json farm-out/cam-$A-$t-$F${FEST:+-$FEST}.json
+    try env SC=$A TOD=$t FMT=$F SIZE=$S FRAMES=${FR:-72} OUT=$o python $H/intro.py | grep -E 'RENDER|Error'
+    SC=$A TOD=$t python $H/intro_post.py $o /tmp/p/$A-$t-$F $t; cp $o/cam.json farm-out/cam-$A-$t-$F$X.json
     if [ $K = look ]; then python - $A-$t-$F <<'P'
 import sys, glob; from PIL import Image; k = sys.argv[1]; P = sorted(glob.glob(f'/tmp/p/{k}/*.png')); m = [Image.open(p).convert('RGB') for p in P]; w, h = m[0].size; n = 12 if h > w else 6; o = Image.new('RGB', (w * n, h * -(-len(m) // n))); [o.paste(x, (i % n * w, i // n * h)) for i, x in enumerate(m)]; o.save(f'farm-out/look-{k}.jpg', quality=88)
 P
-    else ffmpeg -y -loglevel error -framerate 24 -i /tmp/p/$A-$t-$F/%04d.png -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -movflags +faststart farm-out/fly-$A-$t-$F${FEST:+-$FEST}.mp4; fi
+    else ffmpeg -y -loglevel error -framerate 24 -i /tmp/p/$A-$t-$F/%04d.png -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -movflags +faststart farm-out/fly-$A-$t-$F$X.mp4; fi
   done
 fi; ls -la farm-out

@@ -1,14 +1,15 @@
 """
 成交大場面（使用者 2026/12/28 對「成交大場面」等四項回「都做」）：夜晚的海灣，遊艇慢慢靠過來停下，煙火一朵一朵照亮海面。字（公司名、金額）網頁上另外放。
+  TOD=day|dusk|night（晚上是煙火；白天、黃昏換成滿天氣球、彩帶和掛滿彩旗的遊艇）WX=rain CWX=cloud（下雨；白天的雨有彩虹）
   FMT=m|d SIZE=640x1388 FRAMES=156 FROM=0 TO=156 STEP=1 SPP=24 OUT=資料夾 python deal.py → 0000.png…；python deal.py post <算圖資料夾> <輸出資料夾> 調色
 """
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if len(sys.argv) > 1 and sys.argv[1] == 'post':
-    import glob; from PIL import Image; from post import tone; os.makedirs(sys.argv[3], exist_ok=True)
-    for p in sorted(glob.glob(sys.argv[2] + '/*.png')): tone(Image.open(p).convert('RGB'), lift=1.22).save(os.path.join(sys.argv[3], os.path.basename(p)), compress_level=1)
+    import glob; from PIL import Image; from post import tone; from rain import drops; T_ = os.environ.get('TOD', 'night'); W_ = os.environ.get('WX') == 'rain'; LIFT = 1.22 if T_ == 'night' else (.80 if W_ else .84) if T_ == 'day' else (.92 if W_ else 1); os.makedirs(sys.argv[3], exist_ok=True)
+    for p in sorted(glob.glob(sys.argv[2] + '/*.png')): im = tone(Image.open(p).convert('RGB'), lift=LIFT); (drops(im, int(os.path.basename(p)[:4]), .5 if T_ == 'day' else .8, T_) if W_ else im).save(os.path.join(sys.argv[3], os.path.basename(p)), compress_level=1)
     sys.exit()
-os.environ.update(SC='city', TOD='night', NOPH='1')
+os.environ.update(SC='city', NOPH='1'); os.environ.setdefault('TOD', 'night')
 exec(open(os.path.join(HERE, 'scene.py'), encoding='utf8').read().split('# ── 主程式 ──')[0]); exec(open(os.path.join(HERE, 'scenes.py'), encoding='utf8').read())
 N = int(E('FRAMES', '156')); W, H = [int(v) for v in E('SIZE', '640x1388').split('x')]; TALL = H > W; FPS = 24
 world(); sea(-6, scale=.42, wind=6); city(*((-60, 1500, 1500, 96, 1.05) if TALL else (0, 2600, 1700, 130, 1.1))); fog(FOGD * .4, 60); citystage(3)
@@ -75,6 +76,7 @@ def sail(t):   # 從右邊慢慢滑進來、轉一點側面、停下
 F = [(0.3, -.30, .55, 1.0, 0), (0.8, .34, .78, 1.15, 1), (1.3, -.12, .92, 1.35, 2), (1.8, .42, .45, .9, 3), (2.3, -.44, .80, 1.1, 4), (2.7, .08, .62, 1.6, 5), (3.1, .36, .88, 1.2, 0), (3.5, -.30, .62, 1.25, 1), (3.9, .10, .90, 1.3, 2)]   # 開始秒、左右、高低、大小、顏色
 DIS = 620; WX_ = DIS * math.tan(math.atan(18 / C.data.lens)); HX = (450, 170) if TALL else (128, 62); R0 = 128 if TALL else 88; LIFE = 2.6
 exec(open(os.path.join(HERE, 'fw.py'), encoding='utf8').read())
+if not NIGHT: exec(open(os.path.join(HERE, 'deal_day.py'), encoding='utf8').read())
 
 
 for f in range(int(E('FROM', '0')), min(N, int(E('TO', str(N)))), int(E('STEP', '1'))):

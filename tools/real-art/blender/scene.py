@@ -142,7 +142,7 @@ def world():
     else: s1 = n.MX(tx.outputs[1], base, (0, 0, 0)); s2 = n.MX(1.0, s1, n.MX(1.0, tx.outputs[0], (CLK, CLK, CLK), 'MULTIPLY'), 'ADD'); w.node_tree.links.new(s2, bg.inputs['Color'])
     sd = bpy.data.lights.new('sun', 'SUN'); sd.energy = SUNE; sd.color = SUNC; sd.angle = math.radians({'day': 1.2, 'dusk': 3.6, 'night': 4.2}[TOD]); so = bpy.data.objects.new('sun', sd); S.collection.objects.link(so); so.rotation_euler = SD.to_track_quat('Z', 'Y').to_euler(); so.visible_glossy = DAY   # 黃昏、晚上的海面反光由天空裡的太陽、月亮自己照，才會碎、不會糊成一片白
     if NIGHT and not WET and FEST != 'qixi':   # 月亮：大、暖金、低低貼著海（使用者給的夜景照片的氣氛）；月面是 NASA 公有領域的圖
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=9000 * math.tan(math.radians((2.1 if FMT == 'm' else 1.7) * (2.3 if FEST == 'zhongqiu' else 1))), location=SD * 9000); mo = bpy.context.object; mo.rotation_euler = (math.radians(8), math.radians(-14), math.radians(-90) - AZ); m = mat('moon', (0, 0, 0)); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']; b.inputs['Specular IOR Level'].default_value = 0
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=48, radius=9000 * math.tan(math.radians((2.1 if FMT == 'm' else 1.7) * ((1.6 if FMT == 'w' else 2.3) if FEST == 'zhongqiu' else 1))), location=SD * 9000); mo = bpy.context.object; mo.rotation_euler = (math.radians(8), math.radians(-14), math.radians(-90) - AZ); m = mat('moon', (0, 0, 0)); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']; b.inputs['Specular IOR Level'].default_value = 0
         tx = t.nd('ShaderNodeTexImage', interpolation='Cubic'); tx.image = bpy.data.images.load(MOON); m.node_tree.links.new(t.nd('ShaderNodeTexCoord').outputs['UV'], tx.inputs[0]); v = t.nd('ShaderNodeRGBToBW'); m.node_tree.links.new(tx.outputs[0], v.inputs[0]); lw = t.nd('ShaderNodeLayerWeight'); lw.inputs[0].default_value = .35
         m.node_tree.links.new(t.MX(t.M('POWER', t.rng(v.outputs[0], .12, .72), 1.15), (.34, .17, .05), (1, .66, .27)), b.inputs['Emission Color']); m.node_tree.links.new(t.M('MULTIPLY', t.rng(lw.outputs[1], 0, 1, .95, .6), t.M('ADD', 1.0, t.M('MULTIPLY', t.nd('ShaderNodeLightPath').outputs['Is Glossy Ray'], 3.2))), b.inputs['Emission Strength']); mo.data.materials.append(m); bpy.ops.object.shade_smooth(); mo.visible_diffuse = False
 
@@ -373,6 +373,7 @@ def proj(p):
     v = world_to_camera_view(S, S.camera, Vector(p)); return v.x, 1 - v.y, v.z
 
 
+if ONLY == 'deco': exec(open(os.path.join(HERE, 'deco.py'), encoding='utf8').read()); sys.exit()   # 白天、黃昏的跨年裝飾：只算裝飾，去背
 if ONLY == 'fg':   # 前景（樹、欄杆、路燈、沙灘、馬路、草坡）剪影＋車道、路燈、看板的位置：只跟構圖有關，三個時段共用
     S.view_settings.view_transform = 'Raw'; S.view_settings.look = 'None'; S.view_settings.exposure = 0; S.cycles.samples = 12; S.cycles.use_denoising = False
     if 'fog' in bpy.data.objects: bpy.data.objects['fog'].hide_render = True
