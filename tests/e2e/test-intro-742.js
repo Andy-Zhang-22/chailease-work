@@ -33,7 +33,11 @@ const REC = (i) => ({ id: String(i), source: 'A.csv', company: `假名第${i}有
     const b = await again(pg); chk(played(b) && !b.ev.some((x) => x.startsWith('開工')), `${name}：再打開，影片照播、開工那張不再出 ${b.ev}`);
     await pg.evaluate(() => window.scrollTo(0, 500)); await pg.waitForTimeout(300); const d = await again(pg); chk(played(d), `${name}：捲到下面再重新整理，一樣播 ${d.ev}`); await pg.evaluate(() => window.scrollTo(0, 0));
     if (name === '手機') {
-      await pg.reload(); await pg.waitForSelector('.ep-title'); await pg.mouse.click(200, 400); await pg.waitForTimeout(900); chk(!(await pg.evaluate(() => document.querySelector('.ep-title'))), '點一下馬上跳過');
+      // 量的是「點下去到開始讓開」，不是整層拿掉的時間：雲端機器慢，淡出那半秒會拖長
+      await pg.reload({ waitUntil: 'commit' }); await pg.waitForSelector('.ep-title');
+      await pg.evaluate(() => { document.addEventListener('click', () => { const t = performance.now(); setTimeout(() => { window.__skip = [!window.Epic.showing, !!document.querySelector('.ep-title.is-out'), !document.querySelector('.ep-title:not(.is-out)'), Math.round(performance.now() - t)]; }, 0); }, { capture: true, once: true }); });
+      const was = await pg.evaluate(() => window.Epic.showing); await pg.mouse.click(200, 400); await pg.waitForFunction(() => window.__skip, null, { timeout: 10000 }).catch(() => {}); const sk = await pg.evaluate(() => window.__skip);
+      chk(was && !!sk && sk[0] && sk[2] && await over(pg), `點一下馬上跳過 ${was}／${sk}`);
       const hide = (min) => pg.evaluate(async (m) => { window.__ev.length = 0; let h = true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); window.__shift(m * 6e4); await new Promise((q) => setTimeout(q, 300)); h = false; document.dispatchEvent(new Event('visibilitychange')); await new Promise((q) => setTimeout(q, 500)); return window.__ev.includes('片頭'); }, min);
       await pg.waitForSelector('#hudBar > .sfilm.is-ready', { timeout: 20000, state: 'attached' });
       chk(!(await hide(10)), '切到別的 App 10 分鐘再回來：不播'); chk(await hide(70), '離開超過一小時再回來：播'); await over(pg);
