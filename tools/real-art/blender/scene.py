@@ -319,12 +319,14 @@ def fog(d=FOGD, top=44):
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 2300, top / 2 - 2)); o = bpy.context.object; o.name = 'fog'; o.scale = (9000, 4640, top); m = bpy.data.materials.new('fog'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); a = t.nodes.new('ShaderNodeOutputMaterial'); v = t.nodes.new('ShaderNodeVolumeScatter'); v.inputs['Density'].default_value = d; v.inputs['Anisotropy'].default_value = .6 if not DAY else .2; v.inputs[0].default_value = (1, .92, .86, 1) if not NIGHT else (.75, .8, 1, 1); t.links.new(v.outputs[0], a.inputs['Volume']); o.data.materials.append(m)
 
 
-def hills(x0, x1, y, h, seed, col, dep=900, fr=.0016, mask=(0, 0, 0)):
+def hills(x0, x1, y, h, seed, col, dep=900, fr=.0016, mask=(0, 0, 0), prof=None):   # prof(u)：山的輪廓（0～1），觀音山用
     m = mat('hill%s' % seed, col, .9, mask); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']; n1 = t.noise(t.pos(), .02, 10, .65); m.node_tree.links.new(t.MX(t.rng(n1, .35, .65), tuple(v * .55 for v in col), tuple(min(1, v * 1.25) for v in col)), b.inputs['Base Color'])
     out = m.node_tree.nodes['Material Output']; em = t.nd('ShaderNodeEmission'); em.inputs[1].default_value = {'day': 1, 'dusk': 1 / (1 + max(0, y - 1500) / 2200), 'night': 1 / (1 + max(0, y - 1500) / 1500)}[TOD] if WET else 1; em.inputs[0].default_value = (*({'day': (.46, .54, .60), 'dusk': (.30, .165, .13), 'night': (.075, .066, .095)} if WET else {'day': (.50, .68, .92), 'dusk': (.62, .34, .27), 'night': (.13, .10, .25)})[TOD], 1); mx = t.nd('ShaderNodeMixShader'); mx.inputs[0].default_value = 1 - math.exp(-((y + dep * .4) / {'day': 5200, 'dusk': 3800, 'night': 4200}[TOD]) ** 1.25); m.node_tree.links.new(b.outputs[0], mx.inputs[1]); m.node_tree.links.new(em.outputs[0], mx.inputs[2]); m.node_tree.links.new(mx.outputs[0], out.inputs[0])
     def f(x, yy):
         u = (x - x0) / (x1 - x0); v = (yy - y) / dep; e = max(0, min(1, u * 4, (1 - u) * 4)); e = e * e * (3 - 2 * e); p = Vector((x * fr + seed, yy * fr, seed)); w = p + Vector((noise.noise(p * 1.7), noise.noise(p * 1.7 + Vector((5, 1, 2))), 0)) * .35
-        r = noise.ridged_multi_fractal(w, .95, 2.1, 9, 1.0, 2.0) / 2.4; big = .5 + .5 * noise.noise(p * .55 + Vector((3, 0, 0))); v = min(1, max(0, v)); return h * e * (math.sin(math.pi * v ** .8) ** .9) * (.12 + 1.0 * r * (.3 + big)) - 6
+        r = noise.ridged_multi_fractal(w, .95, 2.1, 9, 1.0, 2.0) / 2.4; big = .5 + .5 * noise.noise(p * .55 + Vector((3, 0, 0))); v = min(1, max(0, v))
+        if prof: return h * prof(u) * math.sin(math.pi * v ** .8) ** .9 * (.80 + .34 * r) - 6
+        return h * e * (math.sin(math.pi * v ** .8) ** .9) * (.12 + 1.0 * r * (.3 + big)) - 6
     land(f, x0, x1, y, y + dep, 520, 130, m, 'hill')
 
 
@@ -336,7 +338,7 @@ def camera(loc, lens, pitch, yaw=0):
 
 
 # ── 主程式 ──
-exec(open(os.path.join(HERE, 'scenes.py'), encoding='utf8').read())
+exec(open(os.path.join(HERE, 'scenes.py'), encoding='utf8').read()); exec(open(os.path.join(HERE, 'areas.py'), encoding='utf8').read())
 world(); globals()['sc_' + SC](); bpy.context.view_layer.update()
 if FEST: exec(open(os.path.join(HERE, 'fest.py'), encoding='utf8').read()); bpy.context.view_layer.update()
 
