@@ -258,6 +258,7 @@ body::before {
 .drawer .detail-grid > dt { color: var(--lx-ink-3); font-weight: 600; letter-spacing: .06em; }
 .drawer .detail-section h3::before { width: 4px; height: 14px; border-radius: 2px; transform: none; background: var(--lx-grad); vertical-align: -2px; }
 .call-brief { border-radius: var(--lx-r); border: 1px solid var(--lx-line); box-shadow: inset 4px 0 0 #ff8f4a, var(--lx-s1); border-left-width: 1px; }
+.co-info { border-radius: var(--lx-r); border: 1px solid var(--lx-line); box-shadow: inset 4px 0 0 #22bdb6, var(--lx-s1); border-left-width: 1px; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea {
   border-radius: var(--lx-r-sm);
 }
