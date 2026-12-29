@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261229-732';
+  const APP_VERSION = '20261229-733';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -6263,7 +6263,24 @@
   // 動保擔保金額太低的不算（版本 346；使用者刪動保名單的原因之一：「設備設定的金額太低」）：300 萬以下當沒動保
   const BUY_MIN = 3000000;
   const buyBig = (c) => (c.buy.amount || 0) >= BUY_MIN;
-  function mergeFeed(sources) {
+  function mergeFeed(sources) { const { out, enrich, sort } = mergeFeedParts(sources); out.forEach(enrich); return sort(); }
+  /*
+   * 合併頁用（版本 733）：好幾萬家一口氣算完，慢的電腦整個畫面會定住好幾秒；一次只算十幾毫秒就讓畫面動一下，結果跟 mergeFeed 一樣。
+   * 每日新名單照舊一口氣算（mergeFeed）。
+   */
+  const breathe = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+  /** 跟 list.map(fn) 一樣，只是中間會讓畫面動 */
+  async function mapSoft(list, fn) {
+    const r = []; let t = performance.now();
+    for (const c of list) { r.push(fn(c)); if (performance.now() - t > 12) { await breathe(); t = performance.now(); } }
+    return r;
+  }
+  window.mapSoft = mapSoft;   // mix.js 也用
+  async function mergeFeedSoft(sources) {
+    const { out, enrich, sort } = mergeFeedParts(sources); await mapSoft(out, enrich); await breathe();
+    const list = sort(); await breathe(); return list;
+  }
+  function mergeFeedParts(sources) {
     const byKey = new Map();
     sources.forEach((src) => {
       src.list.forEach((r, idx) => {
@@ -6288,7 +6305,7 @@
       });
     });
     const out = [...byKey.values()];
-    out.forEach((c) => {
+    const enrich = (c) => {
       // 上網查到的電話（版本 473）：公開資料沒電話、設定 found-phones 有這個統編的，算有電話
       const web = foundPhoneOf(c.key);
       if (web) { c.found = web; if (!c.phone) { c.phone = true; c.mobile = c.mobile || /^09\d{8}$/.test(String(web.tel).replace(/\D/g, '')); } }
@@ -6342,15 +6359,19 @@
         const sum = [...seen.values()].reduce((a, b) => a + b, 0);
         if (sum >= PCC_REV_MIN) { const s = `營收推估達標（半年得標 ${wanLabel(sum)}）`; c.signals.add(s); c.sigSrc[s] = 'pc'; }
       }
-    });
+    };
     /*
      * 排序（版本 437）：成立 15 年以上最後（每日新名單會剔除，合併頁還看得到）→ 需求證據 A～F → 同一層有手機的先 → 離新莊近 → 原本在各頁的名次。
      * 版本 428 是「有手機的先 → 需求證據」（使用者：「比較有幫助的反而是有手機的名單，可以直接對到老闆」）；結果有證據沒手機的排在沒證據有手機的後面：
      * 合格的 2,170 家裡有證據（A～D 層）的約 300 家只有 46 家有手機，其餘幾個月都輪不到。使用者 11/18「這麼多訊號還找不出我要的客戶目標嗎？」→ 建議證據優先、手機其次 →「好」。
      */
     // 版本 451：同一層裡成立 2～7 年的先（ageRank 0），再來才是有手機的
-    out.sort((a, b) => Number(a.ageRank === 4) - Number(b.ageRank === 4) || bankGapRank(a) - bankGapRank(b) || Number(isCombo(b)) - Number(isCombo(a)) || needTier(a) - needTier(b) || Number(b.ageRank === 0) - Number(a.ageRank === 0) || Number(!!b.mobile) - Number(!!a.mobile) || a.branchRank - b.branchRank || a.order - b.order);
-    return out;
+    // 排序要比的幾項先各算一次（版本 733）：以前每比一次就重算一次，幾萬家要算上百萬次
+    const sort = () => {
+      const K = new Map(out.map((c) => [c, [Number(c.ageRank === 4), bankGapRank(c), -Number(isCombo(c)), needTier(c), -Number(c.ageRank === 0), -Number(!!c.mobile), c.branchRank, c.order]]));
+      return out.sort((a, b) => { const x = K.get(a); const y = K.get(b); for (let i = 0; i < x.length; i += 1) { const d = x[i] - y[i]; if (d) return d; } return 0; });
+    };
+    return { out, enrich, sort };
   }
   /** 照總排名挑滿 n 家；srcKeys 給空陣列就是純照排名（版本 428 起每日新名單不保底，只有上網查訊號那條還用「明確訊號的先」） */
   function pickMerged(merged, n, srcKeys) {
@@ -6420,7 +6441,7 @@
     const srcs = MIX_SOURCES.filter((x) => x.mod() && x.mod().dailyCandidates);
     // 名單裡已經有的也列（使用者：「合併頁跟其他分頁不同，其他分頁我加入名單到重點名單後，在該分頁上還是留在上面」），卡片標「已在名單」
     const lists = await Promise.all(srcs.map((x) => x.mod().dailyCandidates({ withMine: true }).catch((e) => { console.error(e); return []; })));
-    const all = mergeFeed(srcs.map((x, i) => ({ key: x.key, mod: x.mod(), list: lists[i] })));
+    const all = await mergeFeedSoft(srcs.map((x, i) => ({ key: x.key, mod: x.mod(), list: lists[i] })));
     /*
      * 成立 15 年以上的不列（版本 452 定 10 年、版本 527 放寬到 15 年；使用者 11/29：「只要是成立年超過10年的公司都不要出現在找名單的分頁裡」）。
      * 原本是「排序不是門檻」、排在最後（版本 343）；每日新名單版本 428 起就不挑它們了，合併頁這裡也跟著不列。
@@ -6431,7 +6452,7 @@
     const isOld = (c) => c.ageRank === 4 && ![...c.signals].some((x) => /^剛買廠房/.test(x));
     window.mixOldHidden = all.filter(isOld).length;   // 合併頁底下寫「成立 15 年以上的 N 家不列」
     const mineOf = mixMineOf();
-    return all.map((c) => ({
+    return mapSoft(all, (c) => ({
       old: isOld(c), key: c.key, name: c.name, builder: !!c.builder, news: newsTopicsOf({ code: c.indCode, trader: isTrader(c), builder: !!c.builder, sigs: [...c.signals] }), signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {}, found: c.found || null,
       facts: srcs.filter((x) => c.recs[x.key]).map((x) => ({ key: x.key, tab: x.tab, label: x.label, ...(x.mod().cardFacts ? x.mod().cardFacts(c.recs[x.key]) : { name: c.name }) })),
     }));

@@ -536,6 +536,7 @@
     if (!ready) return;
     // 先派工人再畫：工人一派下去 hunt.active 就是 1，進度那一行這一輪就畫得出來
     if (hunt.auto && !hunt.paused) ensureHunt();
+    if (root && root.hidden) return;   // 版本 733：這一頁沒在看就不畫（切過來時 show 會畫）；以前開名單池，看不到的八頁也各畫一整頁
     drawChips();
     foundedBar();
     current = visible();
