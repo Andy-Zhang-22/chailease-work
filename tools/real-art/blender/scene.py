@@ -345,7 +345,9 @@ def camera(loc, lens, pitch, yaw=0):
 
 
 # ── 主程式 ──
-exec(open(os.path.join(HERE, 'scenes.py'), encoding='utf8').read()); exec(open(os.path.join(HERE, 'areas.py'), encoding='utf8').read())
+exec(open(os.path.join(HERE, 'scenes.py'), encoding='utf8').read())
+for a in ('areas', 'areas_tpe', 'areas_ntp', 'areas_tyc'):   # 北北基桃各區
+    if os.path.exists(os.path.join(HERE, a + '.py')): exec(open(os.path.join(HERE, a + '.py'), encoding='utf8').read())
 world(); globals()['sc_' + SC](); bpy.context.view_layer.update()
 if FEST: exec(open(os.path.join(HERE, 'fest.py'), encoding='utf8').read()); bpy.context.view_layer.update()
 
