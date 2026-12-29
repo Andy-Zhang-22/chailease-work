@@ -27,7 +27,8 @@ CLK = {'day': 1.0, 'dusk': .62, 'night': .30}[TOD]
 PG = {'day': 1.05, 'dusk': .62, 'night': 1}[TOD]
 NIGHT = TOD == 'night'; DAY = TOD == 'day'
 FEST = E('FEST', '')   # 節慶版：fest.py 在場景擺好之後加東西
-WET = E('WX', '') == 'rain'   # 下雨版：雨層雲、路面積水反光、路燈全天亮著、沒有月亮
+GALE = E('WX', '') == 'gale'   # 颱風天：下雨版再加大浪、白頭浪、往同一邊吹彎的椰子樹
+WET = E('WX', '') in ('rain', 'gale')   # 下雨版：雨層雲、路面積水反光、路燈全天亮著、沒有月亮
 # 太陽（晚上＝月亮）：高度、方位（0＝正前方）、色溫、強度、天空強度、曝光
 EL, AZ, SUNC, SUNE, SKY, EXP, FOGD = {
     'day': (38, 52, (1, .92, .80), 5.4, .13, -.40, .00016),
@@ -40,7 +41,7 @@ AZ += {'road': 2, 'drive': 3, 'hills': -4, 'isles': 4}.get(SC, 0) if not DAY els
 if FMT != 'm' and not DAY: AZ += 3
 if DAY and SC == 'city': AZ = -98   # 白天的城市：太陽在鏡頭後面，樓的正面才亮
 if NIGHT and FMT != 'm': EL = 11 if FMT == 'd' else 6.5
-if WET: SUNE *= {'day': .30, 'dusk': .5, 'night': .5}[TOD]; EXP += {'day': .12, 'dusk': 1.0, 'night': .35}[TOD]; FOGD *= {'day': 3, 'dusk': 1.3, 'night': 1.8}[TOD]
+if WET: SUNE *= {'day': .30, 'dusk': .5, 'night': .5}[TOD]; EXP += {'day': .12, 'dusk': 1.0, 'night': .35}[TOD]; EXP += .45 * (GALE and NIGHT); FOGD *= {'day': 3, 'dusk': 1.3, 'night': 1.8}[TOD]
 EL, AZ = math.radians(EL), math.radians(AZ); S.view_settings.exposure = EXP
 SD = Vector((math.sin(AZ) * math.cos(EL), math.cos(AZ) * math.cos(EL), math.sin(EL)))
 MASK = {}   # 材質 → 遮罩顏色
@@ -133,7 +134,7 @@ def world():
     uv = n.nd('ShaderNodeCombineXYZ'); n.put(n.rng(n.M('ARCTAN2', sx, sy), -math.radians(80), math.radians(80)), uv.inputs[0]); n.put(n.M('DIVIDE', n.M('ARCSINE', n.M('MAXIMUM', sz, 0)), math.radians(62)), uv.inputs[1])
     tx = n.nd('ShaderNodeTexImage', extension='EXTEND', interpolation='Cubic'); tx.image = im; w.node_tree.links.new(uv.outputs[0], tx.inputs[0])
     if TOD == 'dusk': base = n.MX(n.M('MINIMUM', n.M('ADD', n.M('MULTIPLY', n.M('POWER', dot, 900), .5), n.M('MULTIPLY', n.M('POWER', dot, 90), .22)), 1), base, (20, 11, 5.5)); base = n.MX(n.rng(dot, math.cos(math.radians(.62)), math.cos(math.radians(.45))), base, (20, 11, 5.5) if WET else (95, 62, 30)); base = n.MX(1.0, base, n.MX(n.M('MULTIPLY', n.nd('ShaderNodeLightPath').outputs['Is Glossy Ray'], n.M('MINIMUM', n.M('POWER', dot, 700), 1)), (0, 0, 0), (230, 120, 44)), 'ADD')   # 海面照到的太陽比較寬、比較亮，碎光帶才出得來
-    if FEST == 'qixi':   # 七夕：雲收掉大半，銀河斜斜橫過天空，中間一條暗的塵埃帶；兩邊各一顆特別亮的星（織女、牛郎）
+    if FEST == 'qixi' and not WET:   # 七夕：雲收掉大半，銀河斜斜橫過天空，中間一條暗的塵埃帶；兩邊各一顆特別亮的星（織女、牛郎）
         U = Vector((.62, -.18, .76)).normalized() if FMT == 'm' else sph(*((-24, 17) if FMT == 'd' else (-30, 10))).cross(sph(*((8, 3) if FMT == 'd' else (12, 1.5)))).normalized() * -1; g_ = lambda v: n.nd('ShaderNodeVectorMath', operation='DOT_PRODUCT'); dd = g_(0); w.node_tree.links.new(gen, dd.inputs[0]); dd.inputs[1].default_value = U; q = n.M('ADD', dd.outputs['Value'], n.M('MULTIPLY', n.M('SUBTRACT', n.noise(gen, 3.0, 6, .6), .5), .16)); band = n.M('EXPONENT', n.M('MULTIPLY', n.M('POWER', n.M('DIVIDE', q, .15), 2), -1.0)); core = n.M('EXPONENT', n.M('MULTIPLY', n.M('POWER', n.M('DIVIDE', q, .055), 2), -1.0)); dust = n.rng(n.noise(gen, 7.5, 9, .66, .6), .44, .62); up = n.rng(sz, .02, .22)
         c_ = n.MX(core, (.10, .13, .34), (.62, .46, .44)); f_ = n.M('MULTIPLY', n.M('MULTIPLY', n.M('ADD', n.M('MULTIPLY', band, .26), n.M('MULTIPLY', core, .42)), n.M('SUBTRACT', 1.0, n.M('MULTIPLY', n.M('MULTIPLY', dust, band), .78))), up); base = n.MX(1.0, base, n.MX(f_, (0, 0, 0), c_), 'ADD')
         for sc_, th, am in ((420, .085, 1.5), (260, .075, 3.0)): v_ = n.nd('ShaderNodeTexVoronoi', feature='F1'); v_.inputs['Scale'].default_value = sc_; w.node_tree.links.new(gen, v_.inputs['Vector']); c2 = n.nd('ShaderNodeSeparateColor'); w.node_tree.links.new(v_.outputs['Color'], c2.inputs[0]); base = n.MX(1.0, base, n.MX(n.M('MULTIPLY', n.M('MULTIPLY', n.M('LESS_THAN', v_.outputs['Distance'], th), n.M('POWER', c2.outputs[0], 3)), n.M('MULTIPLY', up, n.M('ADD', .12, band))), (0, 0, 0), (am, am * 1.02, am * 1.15)), 'ADD')
@@ -153,11 +154,14 @@ WATER = {'day': (.004, .05, .075), 'dusk': (.004, .018, .03), 'night': (.006, .0
 
 
 def sea(y0=-6, shallow=None, wind=7, scale=.55, z=0, x0=0):
+    if GALE: wind, scale, z = 17, min(1.5, scale * (1.15 if SC == 'palms' else 1.6 if shallow else 2.7)), z + (.22 if SC == 'palms' else 0)
     m = mat('water', WATER, .045, (1, 0, 0), IOR=1.333); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']
     m.node_tree.links.new(t.bump(t.noise(t.pos(), WB[0], WB[1], WB[2]), WB[3], WB[4]), b.inputs['Normal'])
     if shallow: px, py, _ = t.xyz(t.pos())[:3]; shallow(t, b, px, py)
     bpy.ops.mesh.primitive_plane_add(); o = bpy.context.object; d = o.modifiers.new('o', 'OCEAN'); d.geometry_mode = 'GENERATE'; nx = {'m': 3, 'd': 5}.get(FMT, 6); d.repeat_x = nx; d.repeat_y = 3; d.resolution = 16; d.viewport_resolution = 16; d.spatial_size = 60
     d.wind_velocity = wind; d.wave_scale = scale; d.choppiness = 1.1; d.wave_scale_min = .01; d.wave_alignment = .35; d.wave_direction = math.radians(80); d.random_seed = 3; d.time = 4; d.use_normals = True
+    if GALE:   # 浪頭翻白
+        d.use_foam = True; d.foam_layer_name = 'foam'; d.foam_coverage = .62 if SC == 'palms' or shallow else .42; at = t.nd('ShaderNodeVertexColor', layer_name='foam'); sc_ = t.nd('ShaderNodeSeparateColor'); t.t.links.new(at.outputs[0], sc_.inputs[0]); f_ = t.M('MULTIPLY', t.rng(sc_.outputs[0], .05, .75), t.rng(t.noise(t.pos(), 2.6, 9, .75), .38, .62)); m.node_tree.links.new(t.MX(f_, (*WATER, 1), (.62, .66, .68)), b.inputs['Base Color']); m.node_tree.links.new(t.rng(f_, 0, 1, .06, .85), b.inputs['Roughness'])
     o.location = (x0 + 30 - 30 * nx, y0 + 30, z); o.data.materials.append(m)
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 4000 + y0 + 6, z - .05)); f = bpy.context.object; f.scale = (14000, 7700, 1); f.data.materials.append(m)
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 92, z - .38)); f = bpy.context.object; f.scale = (3000, 150, 1); f.data.materials.append(m)   # 兩側海浪蓋不到的地方
@@ -215,6 +219,7 @@ def leafmats():
 
 
 def palm(x, y, h, lean, seed, z0=0, big=1):
+    if GALE: lean = -abs(lean) * .4 - h * .34
     leaf, bark, coco = leafmats(); R = random.Random(seed); vs, fs = [], []; N = int(h * 16); K = 14; ang = R.uniform(-.5, .5)
     tp = lambda t: Vector((x + lean * t * t + .25 * math.sin(t * 3 + seed), y + .3 * math.sin(ang + t * 2), z0 - .2 + h * t))
     for i in range(N + 1):
@@ -224,7 +229,9 @@ def palm(x, y, h, lean, seed, z0=0, big=1):
         for k in range(K): fs.append((i * K + k, i * K + (k + 1) % K, (i + 1) * K + (k + 1) % K, (i + 1) * K + k))
     mesh('trunk', vs, fs, bark); top = tp(1); vs, fs = [], []; M = 26
     for q in range(M):
-        az = q * 2.39996 + R.uniform(-.2, .2); age = q / M; el = 1.2 - 1.75 * age + R.uniform(-.15, .15); L = big * R.uniform(3.4, 4.3) * (1 - .25 * abs(age - .5)) * (.8 + h * .025); d = Vector((math.cos(az), math.sin(az), 0)); side = Vector((-d.y, d.x, 0)); P = top.copy(); seg = 46; e = el
+        az = q * 2.39996 + R.uniform(-.2, .2); age = q / M; el = 1.2 - 1.75 * age + R.uniform(-.15, .15); L = big * R.uniform(3.4, 4.3) * (1 - .25 * abs(age - .5)) * (.8 + h * .025); d = Vector((math.cos(az), math.sin(az), 0))
+        if GALE: d = Vector((math.cos(az) * .55 - .95, math.sin(az) * .62, 0)).normalized(); el = .75 * math.cos(az * 1.7) * (.4 + .6 * R.random()) + .12   # 葉子全部被吹到下風那一邊
+        side = Vector((-d.y, d.x, 0)); P = top.copy(); seg = 46; e = el
         for s in range(seg):
             t = s / seg; T = d * math.cos(e) + Vector((0, 0, 1)) * math.sin(e); P2 = P + T * (L / seg); e -= (1.25 + .55 * age) / seg * (.3 + 1.6 * t); up = side.cross(T).normalized(); wd = .028 * (1 - t) + .004; i0 = len(vs)
             vs += [tuple(P - side * wd), tuple(P + side * wd), tuple(P2 + side * wd), tuple(P2 - side * wd)]; fs.append((i0, i0 + 1, i0 + 2, i0 + 3))
@@ -232,7 +239,7 @@ def palm(x, y, h, lean, seed, z0=0, big=1):
                 ll = .95 * math.sin(math.pi * min(1, (t - .02) ** .62)) ** .7 * (L / 3.4) + .08
                 for sg in (-1, 1):
                     for hh in (0, .5):
-                        b0 = P.lerp(P2, hh); dr = (side * sg * (.86 - .35 * t) + T * (.45 + .5 * t) - up * R.uniform(-.12, .10) + Vector((0, 0, -1)) * R.uniform(.05, .38)).normalized(); l = ll * R.uniform(.85, 1.08); wv = (T * .9 + up * .45 * sg).normalized() * .026
+                        b0 = P.lerp(P2, hh); dr = (side * sg * (.86 - .35 * t) + T * (.45 + .5 * t) - up * R.uniform(-.12, .10) + Vector((0, 0, -1)) * R.uniform(.05, .38) + (Vector((-1.0, 0, 0)) if GALE else Vector((0, 0, 0)))).normalized(); l = ll * R.uniform(.85, 1.08); wv = (T * .9 + up * .45 * sg).normalized() * .026
                         mid = b0 + dr * l * .55; tip = b0 + dr * l + Vector((0, 0, -1)) * l * R.uniform(.12, .34); i0 = len(vs); vs += [tuple(b0 - wv * .6), tuple(b0 + wv * .6), tuple(mid + wv), tuple(mid - wv), tuple(tip)]; fs += [(i0, i0 + 1, i0 + 2, i0 + 3), (i0 + 3, i0 + 2, i0 + 4)]
             P = P2
     mesh('leaf', vs, fs, leaf)
@@ -319,12 +326,14 @@ def fog(d=FOGD, top=44):
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 2300, top / 2 - 2)); o = bpy.context.object; o.name = 'fog'; o.scale = (9000, 4640, top); m = bpy.data.materials.new('fog'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); a = t.nodes.new('ShaderNodeOutputMaterial'); v = t.nodes.new('ShaderNodeVolumeScatter'); v.inputs['Density'].default_value = d; v.inputs['Anisotropy'].default_value = .6 if not DAY else .2; v.inputs[0].default_value = (1, .92, .86, 1) if not NIGHT else (.75, .8, 1, 1); t.links.new(v.outputs[0], a.inputs['Volume']); o.data.materials.append(m)
 
 
-def hills(x0, x1, y, h, seed, col, dep=900, fr=.0016, mask=(0, 0, 0)):
+def hills(x0, x1, y, h, seed, col, dep=900, fr=.0016, mask=(0, 0, 0), prof=None):   # prof(u)：山的輪廓（0～1），觀音山用
     m = mat('hill%s' % seed, col, .9, mask); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']; n1 = t.noise(t.pos(), .02, 10, .65); m.node_tree.links.new(t.MX(t.rng(n1, .35, .65), tuple(v * .55 for v in col), tuple(min(1, v * 1.25) for v in col)), b.inputs['Base Color'])
     out = m.node_tree.nodes['Material Output']; em = t.nd('ShaderNodeEmission'); em.inputs[1].default_value = {'day': 1, 'dusk': 1 / (1 + max(0, y - 1500) / 2200), 'night': 1 / (1 + max(0, y - 1500) / 1500)}[TOD] if WET else 1; em.inputs[0].default_value = (*({'day': (.46, .54, .60), 'dusk': (.30, .165, .13), 'night': (.075, .066, .095)} if WET else {'day': (.50, .68, .92), 'dusk': (.62, .34, .27), 'night': (.13, .10, .25)})[TOD], 1); mx = t.nd('ShaderNodeMixShader'); mx.inputs[0].default_value = 1 - math.exp(-((y + dep * .4) / {'day': 5200, 'dusk': 3800, 'night': 4200}[TOD]) ** 1.25); m.node_tree.links.new(b.outputs[0], mx.inputs[1]); m.node_tree.links.new(em.outputs[0], mx.inputs[2]); m.node_tree.links.new(mx.outputs[0], out.inputs[0])
     def f(x, yy):
         u = (x - x0) / (x1 - x0); v = (yy - y) / dep; e = max(0, min(1, u * 4, (1 - u) * 4)); e = e * e * (3 - 2 * e); p = Vector((x * fr + seed, yy * fr, seed)); w = p + Vector((noise.noise(p * 1.7), noise.noise(p * 1.7 + Vector((5, 1, 2))), 0)) * .35
-        r = noise.ridged_multi_fractal(w, .95, 2.1, 9, 1.0, 2.0) / 2.4; big = .5 + .5 * noise.noise(p * .55 + Vector((3, 0, 0))); v = min(1, max(0, v)); return h * e * (math.sin(math.pi * v ** .8) ** .9) * (.12 + 1.0 * r * (.3 + big)) - 6
+        r = noise.ridged_multi_fractal(w, .95, 2.1, 9, 1.0, 2.0) / 2.4; big = .5 + .5 * noise.noise(p * .55 + Vector((3, 0, 0))); v = min(1, max(0, v))
+        if prof: return h * prof(u) * math.sin(math.pi * v ** .8) ** .9 * (.80 + .34 * r) - 6
+        return h * e * (math.sin(math.pi * v ** .8) ** .9) * (.12 + 1.0 * r * (.3 + big)) - 6
     land(f, x0, x1, y, y + dep, 520, 130, m, 'hill')
 
 
@@ -337,7 +346,10 @@ def camera(loc, lens, pitch, yaw=0):
 
 # ── 主程式 ──
 exec(open(os.path.join(HERE, 'scenes.py'), encoding='utf8').read())
-world(); globals()['sc_' + SC](); bpy.context.view_layer.update()
+for a in ('areas', 'areas_tpe', 'areas_ntp', 'areas_tyc'):   # 北北基桃各區
+    if os.path.exists(os.path.join(HERE, a + '.py')): exec(open(os.path.join(HERE, a + '.py'), encoding='utf8').read())
+world(); globals()['sc_' + SC](); bpy.context.view_layer.update(); SEVEN = ('city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road')
+if SC not in SEVEN: [bpy.data.objects.remove(o) for obs, _ in BOATS for o in obs]; BOATS.clear()   # 各區的圖只用在三格，那裡不停船
 if FEST: exec(open(os.path.join(HERE, 'fest.py'), encoding='utf8').read()); bpy.context.view_layer.update()
 
 
@@ -379,11 +391,11 @@ if ONLY == 'fg':   # 前景（樹、欄杆、路燈、沙灘、馬路、草坡�
     if 'fog' in bpy.data.objects: bpy.data.objects['fog'].hide_render = True
     print('MATS', [m.name for m in bpy.data.materials])
     for m in bpy.data.materials:
-        far = any(m.name.startswith(k) for k in ('water', 'foam', 'city', 'hill', 'moon', 'hull', 'sail', 'lamp', 'glass', 'Dots')) and m.name != 'lampglow' or m.name in MASK and MASK[m.name][2] > .5
+        far = any(m.name.startswith(k) for k in ('water', 'foam', 'city', 'hill', 'moon', 'hull', 'sail', 'lamp', 'glass', 'Dots')) and m.name != 'lampglow' or SC in SEVEN and m.name in MASK and MASK[m.name][2] > .5   # 北北基桃各區：房子、橋、陽傘都算前景，船和鳥從後面經過
         t = m.node_tree; e = t.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value = (0, 0, 0, 1) if far else (1, 1, 1, 1); [t.links.remove(k) for n in t.nodes if n.type == 'OUTPUT_MATERIAL' for k in list(n.inputs['Volume'].links)]; t.links.new(e.outputs[0], [n for n in t.nodes if n.type == 'OUTPUT_MATERIAL'][0].inputs[0])
     S.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0
     for o in bpy.data.objects:
-        if o.type == 'LIGHT': o.hide_render = True
+        if o.type == 'LIGHT' or (o.type == 'MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('steam')): o.hide_render = True   # 熱氣不算前景
     shot('fg'); g = {'lamps': [], 'lanes': {}}
     q = lambda *p: [round(v, 5) for v in proj(p)]
     for o in bpy.data.objects:
@@ -411,13 +423,15 @@ if E('PATCH'):   # 只重算路燈那幾條（燈臂、燈頭、地上的影子�
     if c[0] < c[2]:
         for st in (1, 2, 3): citystage(st); shot('city%d' % st, c)
     sys.exit()
-cr = E('CROP'); shot('base', [float(v) for v in cr.split(',')] if cr else None)
+MSK = ONLY == 'mask'   # 只算遮罩（颱風版的椰子樹彎了，樹葉的遮罩要另外一張）
+cr = E('CROP')
+if not MSK: shot('base', [float(v) for v in cr.split(',')] if cr else None)
 if ONLY != 'base':
     S.cycles.samples = max(12, SPP * 2 // 3)
-    info = {'w': W, 'h': H, 'boats': [], 'city': None, 'win': [], 'bcn': []}
+    info = {'w': W, 'h': H, 'boats': [], 'city': None, 'win': [], 'bcn': [], 'hor': proj((0, 9000, 0))[1]}
     for obs, (x, y, s) in BOATS:   # 船：帆頂到倒影
         a = [proj(o.matrix_world @ Vector(c)) for o in obs for c in o.bound_box]; x0, x1 = min(p[0] for p in a), max(p[0] for p in a); y0, y1 = min(p[1] for p in a), max(p[1] for p in a); info['boats'].append([x0 - .006, y0 - .01, x1 + .006, min(1, y1 + (y1 - y0) * .95)])
-    if CITY[3]:
+    if CITY[3] and not MSK:
         a = [proj(o.matrix_world @ Vector(c)) for o in CITY[3] for c in o.bound_box]; hz = proj((0, 9000, 0))[1]; info['hor'] = hz
         info['city'] = [max(0, min(p[0] for p in a) - .01), max(0, min(p[1] for p in a) - .02), min(1, max(p[0] for p in a) + .01), min(1, hz + (hz - min(p[1] for p in a)) * 1.1 + .02)]
         for st in range(4):
@@ -427,25 +441,26 @@ if ONLY != 'base':
             shot('city%d' % st, info['city'])
         citystage(0)
     p = proj(SD * 9000); info['sun'] = [p[0], p[1]] if p[2] > 0 else None
-    if BOATS:
+    if BOATS and not MSK:
         for obs, _ in BOATS:
             for o in obs: o.hide_render = False
         b = info['boats']; shot('boats', [max(0, min(v[0] for v in b)), max(0, min(v[1] for v in b)), min(1, max(v[2] for v in b)), min(1, max(v[3] for v in b))])
     # 遮罩：每種材質換成單色發光，霧拿掉
     S.view_settings.view_transform = 'Raw'; S.view_settings.look = 'None'; S.view_settings.exposure = 0; S.cycles.samples = 8; S.cycles.use_denoising = False
-    if 'fog' in bpy.data.objects: bpy.data.objects['fog'].hide_render = True
+    for o in bpy.data.objects:
+        if o.name == 'fog' or (o.type == 'MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('steam')): o.hide_render = True
     for m in bpy.data.materials:
         if m.name not in MASK: continue
         t = m.node_tree; out = t.nodes['Material Output']; e = t.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value = (*MASK[m.name], 1)
-        if WET and m.name in WETK: e.inputs[0].default_value = (1, 1, 1, 1); t.links.new(WETK[m.name], e.inputs[1])
-        elif WET: e.inputs[0].default_value = (0, 0, 0, 1)
+        if WET and not MSK and m.name in WETK: e.inputs[0].default_value = (1, 1, 1, 1); t.links.new(WETK[m.name], e.inputs[1])
+        elif WET and not MSK: e.inputs[0].default_value = (0, 0, 0, 1)
         if m.name.startswith('foam'): tr = t.nodes.new('ShaderNodeBsdfTransparent'); t.links.new(tr.outputs[0], out.inputs[0])
         else: t.links.new(e.outputs[0], out.inputs[0])
     S.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0
     for o in bpy.data.objects:
         if o.type == 'LIGHT': o.hide_render = True
-    if WET: shot('wet'); json.dump(info, open(os.path.join(OUT, 'info.json'), 'w')); sys.exit()   # 下雨版的水、樹、天空遮罩跟晴天同一張；這裡只多一張哪裡有積水
-    shot('maskb')
+    if WET and not MSK: shot('wet'); json.dump(info, open(os.path.join(OUT, 'info.json'), 'w')); sys.exit()   # 下雨版的水、樹、天空遮罩跟晴天同一張；這裡只多一張哪裡有積水
+    if not MSK: shot('maskb')
     for obs, _ in BOATS:
         for o in obs: o.hide_render = True
     citystage(3)

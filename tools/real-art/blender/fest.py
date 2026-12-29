@@ -203,9 +203,12 @@ def fest_duanwu():
         man(4.95, 0, -.05, trim, None); lathe('drum', [(0, 1.02), (.27, 1.02), (.30, .95), (.32, .75), (.30, .55), (.27, .5)], solid('drm', (.62, .05, .03), .4), 24).location.x = 5.45; lathe('dtop', [(0, 1.03), (.265, 1.03), (.27, 1.0)], white, 24).location.x = 5.45
         limb([(-5.2, 0, .45), (-5.12, 0, 1.0), (-5.05, 0, 1.28)], [.13, .16, .15], trim); ball((-5.02, 0, 1.50), .105, skin, (1, .92, 1.15)); ball((-5.04, 0, 1.55), .112, hair, (1, 1, .8)); tubes('st', [[(-4.8, .25, 1.2), (-6.9, .55, -.15)]], .035, wood, 8)
         tubes('fpl', [[(-5.9, 0, .7), (-6.05, 0, 3.1)]], .025, gold, 8); g = lambda u, v: (-6.05 - 1.25 * u, .14 * math.sin(u * 6 + ph) * u, 3.05 - .8 * v * (1 - .3 * u) - .12 * u); vs = [g(a / 12, b / 6) for b in range(7) for a in range(13)]; mesh('fgg', vs, [(b * 13 + a, b * 13 + a + 1, b * 13 + a + 14, b * 13 + a + 13) for b in range(6) for a in range(12)], trim, True)
+        if not DAY:   # 黃昏、晚上：船上拉一串小燈籠，才看得到人和龍
+            P = sagline((5.9, 0, 2.75), (-6.05, 0, 3.0), .55); tubes('dwr', [P], .012, solid('dwr', (.10, .06, .04), .6)); L = lantern('ldw', (.80, .10, .05), (1, .42, .12), .9 if NIGHT else .5); [put(L, P[i][0], 0, P[i][2] - .22, .40) for i in range(2, 23, 3)]
         bpy.context.view_layer.update(); return group_keep(list(set(bpy.data.objects) - n0))
     G = [boat_((.62, .03, .025), (.90, .58, .08), (.85, .22, .04), 0), boat_((.02, .28, .26), (.88, .80, .30), (.90, .70, .10), 1), boat_((.03, .10, .42), (.90, .86, .80), (.75, .06, .10), 2)]
     T = pick([(-.3, 16.5, 0, .8), (3.0, 25, 1, .9), (-5.2, 33, 2, .95)], [(1.6, 17.5, 0, 1), (-5.8, 25, 1, 1), (9.0, 33, 2, 1)], [(3.5, 18, 0, 1), (-12, 24, 1, 1), (17, 30, 2, 1)]); Z = wave_z([(x, y) for x, y, _, _ in T])
+    if not DAY: [light(x + dx * k, y - 1.6, 2.6, (52 if NIGHT else 46) * k, (1, .60, .28), .7, False) for x, y, _, k in T for dx in (-3.6, 0, 3.6)]
     fm = solid('spl', (.92, .94, .95), .6)
     for (x, y, i, s), z in zip(T, Z):
         a = math.radians(pick(158, 168, 170) + i * 3); place(G[i], x, y, z * .4 + .02, s, a, .02 * (i - 1)); T_ = Matrix.Translation((x, y, z * .4)) @ Matrix.Rotation(a, 4, 'Z'); vs, fs = [], []   # 船頭破浪、槳打起來的水花
@@ -232,6 +235,18 @@ def fest_qixi():
     for q, (cx, cy, rx, ry) in enumerate(I): B += wrap(cx - rx * .18, cy, 5.2 + q % 2, -1.4 if q % 2 == 0 else 1.2, 21 + q * 3, .5) + wrap(cx + rx * .22, cy + .4, 4.3 + .6 * (q % 3), 1.1 if q % 2 == 0 else -.8, 22 + q * 3, .5); light(cx, cy - 1.2, 2.2, 90, (1, .62, .30), .6)
     bulbs('fb', B, .032, m); L = lantern('lpink', (.80, .30, .34), (1, .26, .18), .8); cx, cy, rx, ry = I[0]; a, b = (cx - rx * .18 - .55, cy, 3.9), (cx + rx * .22 + .45, cy + .4, 3.6); P = sagline(a, b, .55); tubes('fwire', [P], .010, solid('fwire', (.10, .06, .04), .6))
     for i in range(3): x, y, z = P[5 + i * 7]; put(L, x, y, z - .30, .58)
+    if NIGHT: return
+    M = [solid('hrt%d' % i, c, .34, Coat_Weight=.15, Coat_Roughness=.1, Emission_Color=(*c, 1), Emission_Strength=.22) for i, c in enumerate(((.80, .03, .10), (.95, .14, .22), (1, .42, .42)))]; hb = []   # 白天、黃昏燈不亮：愛心氣球，一串綁在島上，幾顆往天上飄
+    for m_ in M:
+        vs, fs = [], []; NU, NV = 40, 10
+        for a_ in range(NU):
+            t = 2 * math.pi * a_ / NU; x, z = .0625 * 16 * math.sin(t) ** 3, .0625 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
+            for b_ in range(NV + 1): q = math.pi * b_ / NV; r_ = math.sin(q) ** .7; vs.append((x * r_, -.42 * math.cos(q), z * r_ + .12 * (1 - r_)))
+        fs = [(a_ * (NV + 1) + b_, ((a_ + 1) % NU) * (NV + 1) + b_, ((a_ + 1) % NU) * (NV + 1) + b_ + 1, a_ * (NV + 1) + b_ + 1) for a_ in range(NU) for b_ in range(NV)]; hb.append(group([mesh('hrt', vs, fs, m_, True)]))
+    ax, ay = cx - rx * .62, cy - 1.7; R_ = []; cd = solid('hcd', (.75, .70, .66), .7)
+    for i, (dx, dz, s_) in enumerate(((0, 3.9, .62), (-.85, 3.3, .52), (.80, 3.2, .50), (-.40, 2.65, .44), (.45, 2.55, .42), (-1.25, 2.4, .36), (1.15, 2.3, .34))): dx = dx * 1.15 - 1.2; s_ *= 1.3; x, z = ax + dx, .7 + dz * 1.1; put(hb[i % 3], x, ay - .12 * i, z, s_, .25 * math.sin(i * 2.1), 0, .18 * dx); R_.append([(ax, ay, .55), (ax + dx * .35, ay, 1.4 + dz * .2), (x, ay - .12 * i, z - s_ * .95)])
+    tubes('hcd', R_, .009, cd, 5); D_ = pick([(-1.6, 15, 5.6, .5), (-3.0, 24, 8.6, .7), (1.2, 30, 11.5, .8), (4.6, 26, 9.6, .6), (-5.5, 40, 9.0, .9)], [(-6.5, 20, 6.0, .55), (-2.2, 26, 8.4, .7), (3.0, 34, 9.6, .8), (-14, 38, 9.2, .8), (8.6, 40, 13.0, .9), (15.5, 30, 9.6, .7)], [(-24, 26, 6.0, .6), (-13, 34, 8.6, .75), (-2, 30, 7.2, .6), (8, 44, 9.8, .9), (27, 30, 7.6, .7), (46, 44, 9.4, .9)])
+    for i, (x, y, z, s_) in enumerate(D_): put(hb[(i * 2 + 1) % 3], x, y, z, s_, .4 * math.sin(i * 1.7), 0, .22 * math.cos(i * 2.3)); tubes('hcd', [[(x, y, z - s_ * .95), (x + .10, y, z - s_ * .95 - .7), (x - .05, y, z - s_ * .95 - 1.5)]], .010, cd, 5)
 
 
 # ── 中元：海面上一盞一盞水燈往外漂 ──
@@ -275,7 +290,7 @@ def flagmat():   # 國旗：照國徽國旗法的比例畫（長三寬二；青�
     w, h = 1200, 800; k = 3; W2, H2 = w * k, h * k; from PIL import Image, ImageDraw; im = Image.new('RGB', (W2, H2), (214, 0, 28)); d = ImageDraw.Draw(im); d.rectangle((0, 0, W2 // 2, H2 // 2), fill=(0, 41, 149)); cx, cy = W2 / 4, H2 / 4; R1 = W2 / 2 / 8   # 白日的半徑＝青天長邊的八分之一；光芒頂點到圓心＝兩倍；青圈寬＝半徑的十五分之二
     for i in range(12): a = math.pi / 6 * i; t = math.radians(15); d.polygon([(cx + 2 * R1 * math.sin(a), cy - 2 * R1 * math.cos(a)), (cx + R1 * 1.132 * math.sin(a + t), cy - R1 * 1.132 * math.cos(a + t)), (cx, cy), (cx + R1 * 1.132 * math.sin(a - t), cy - R1 * 1.132 * math.cos(a - t))], fill=(255, 255, 255))
     r = R1 * 17 / 15; d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(0, 41, 149)); d.ellipse((cx - R1, cy - R1, cx + R1, cy + R1), fill=(255, 255, 255)); im = im.resize((w, h), Image.LANCZOS)
-    i = bpy.data.images.new('roc', w, h); a = np.ones((h, w, 4), 'f4'); a[..., :3] = np.asarray(im)[::-1].astype('f4') / 255; i.pixels.foreach_set(a.ravel()); i.update(); m = solid('roc', (1, 1, 1), .65); t = NT(m.node_tree); x = t.nd('ShaderNodeTexImage'); x.image = i; m.node_tree.links.new(t.nd('ShaderNodeTexCoord').outputs['UV'], x.inputs[0]); b = m.node_tree.nodes['Principled BSDF']; m.node_tree.links.new(x.outputs[0], b.inputs['Base Color']); m.node_tree.links.new(x.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = .16 if NIGHT else 0; return m
+    i = bpy.data.images.new('roc', w, h); a = np.ones((h, w, 4), 'f4'); a[..., :3] = np.asarray(im)[::-1].astype('f4') / 255 * (.55 if WET and NIGHT else 1); i.pixels.foreach_set(a.ravel()); i.update(); m = solid('roc', (1, 1, 1), .65); t = NT(m.node_tree); x = t.nd('ShaderNodeTexImage'); x.image = i; m.node_tree.links.new(t.nd('ShaderNodeTexCoord').outputs['UV'], x.inputs[0]); b = m.node_tree.nodes['Principled BSDF']; m.node_tree.links.new(x.outputs[0], b.inputs['Base Color']); m.node_tree.links.new(x.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = .16 if NIGHT else 0; return m
 
 
 def flag(x, y, z, L, ph, s=1, pole=True):   # 掛在桿子上，往 s 那一側飄
