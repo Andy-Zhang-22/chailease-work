@@ -33,6 +33,9 @@ const hud = (pg, s) => pg.evaluate(async (k) => { window.StreetFilm.hud(k); for 
       const s = await pg.evaluate((x) => { window.__season = x; window.StreetFilm.refresh(); return window.Season.FEST[x][0]; }, k); const src = await hud(pg, s); chk(src.endsWith(`-${k}`), `${k}：三格換成節慶版 ${src}`);
       chk(await pg.evaluate(() => document.querySelector('.sf-still-sky').dataset.src) === `sky-${k}`, `${k}：頁首跟著換`);
     }
+    const gone = await pg.evaluate(async () => { const no = []; const S = window.Season; for (const k of S.DAYLONG) { const s = S.FEST[k][0]; for (const t of ['day', 'dusk', 'night']) for (const r of ['', '-rain']) for (const u of ['m', 'd', 'w'].flatMap((f) => [`${s}-${t}-${f}${r}-${k}.webp`, ...[1, 2, 3].map((i) => `${s}-${t}-${f}${r}-${k}-c${i}.webp`)]).concat(['m', 'd'].flatMap((f) => [`fly-${s}-${t}-${f}${r}-${k}.mp4`, `rise-${s}-${t}-${f}${r}-${k}.mp4`]))) if (!(await fetch(`assets/img/real/cg/${u}`, { method: 'HEAD' })).ok) no.push(u); } return no; });
+    chk(!gone.length, `整天都用的節慶：每個時段、晴雨的圖和短片都在 ${gone.slice(0, 4).join('、')}`);
+    for (const k of await pg.evaluate(() => window.Season.DAYLONG)) for (const [t, v] of [['day', 0], ['dusk', 0.6], ['night', 1]]) for (const r of ['', '-rain']) { const s = await pg.evaluate(([x, v]) => { window.__season = x; window.__tod = v; window.StreetFilm.hud('city'); window.StreetFilm.refresh(); return window.Season.FEST[x.replace('-rain', '')][0]; }, [k + r, v]); await pg.waitForTimeout(300); const src = await hud(pg, s); chk(src.startsWith(`${s}-${t}-`) && src.endsWith(`${r}-${k}`), `${k}：${t}${r ? '、下雨' : ''} ${src}`); }
     chk(!pg.errs.length, `沒有程式錯誤 ${pg.errs.join('｜')}`); await ctx.close();
   }
   { // 薄霧：自動化瀏覽器預設不出；指定時出現，下雨、節慶不出

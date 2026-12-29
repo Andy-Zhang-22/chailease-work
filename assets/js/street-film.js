@@ -192,7 +192,7 @@
       misty(); const sc = F.scene || 'road'; const se = window.Season ? window.Season.of(sc) : { key: '' }; const t = se.tod || tod(); const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150; const fmt = fmtOf(w, h);
       F.root.dataset.tod = t; F.root.dataset.scene = sc; F.root.dataset.fmt = fmt; F.root.dataset.season = se.key; F.root.classList.toggle('is-drive', sc === 'drive');
       if (F.t === t && F.sc === sc && F.fmt === fmt && F.se && F.se.key === se.key) { layout(); return; }
-      F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const key = `${sc}-${t}-${fmt}${se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : se.wet ? '-rain' : se.fest ? `-${se.fest}` : ''}`; F.root.dataset.src = key; const kk = se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : se.fest ? `-${se.fest}` : '';
+      F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const key = `${sc}-${t}-${fmt}${se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : `${se.wet ? '-rain' : ''}${se.fest ? `-${se.fest}` : ''}`}`; F.root.dataset.src = key; const kk = se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : se.fest ? `-${se.fest}` : '';
       Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k${kk}`).catch(() => null), se.wet && !se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null, se.wet && se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : null]).then(([base, J, mask, extra, front, pool]) => {
         if (!F || F.dead || ask !== F.ask) return;
         if (F.root.classList.contains('is-ready')) { const old = document.createElement('canvas'); old.className = 'sf-old'; old.width = F.cv.width; old.height = F.cv.height; old.getContext('2d').drawImage(F.cv, 0, 0); old.style.cssText = F.box.style.cssText; F.cam.append(old); setTimeout(() => old.remove(), 750); }
@@ -529,7 +529,7 @@
   function paintStill(v) {
     const t = tod(); v.dataset.tod = t; let f;
     if (v.dataset.name === 'sky') {
-      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
+      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
       v.classList.toggle('is-newyear', ny); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
       if (ny && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if (!ny && b) b.remove();
     } else {

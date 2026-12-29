@@ -44,8 +44,8 @@
   const FLY = ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'];   // 短片檔名 fly-<場景>-<時段>-<m 直 640×1388｜d 橫 1280×720>[-rain][-<節慶>].mp4
   const LAND = 0.62;   // 最後這幾秒邊飛邊縮進框裡
   /* 底下那張圖現在是哪個場景、時段、直橫、下不下雨、哪個節慶 → 影片檔名，由最合適的排到最普通的（載不到就往下一支） */
-  function clips(F) {
-    const m = ((F && F.dataset.src) || '').match(/^(\w+)-(day|dusk|night)-([mdw])(-rain)?(?:-([a-z]+))?$/); if (!m) return null; const [, s0, t, f0, r] = m; const area = !!(window.Area && window.Area.has(s0)); const s = area ? window.Area.like(s0) : s0; const f = f0 === 'w' ? 'd' : f0;   // 三格是今天去的那一區：那一區沒有影片，播最像的場景，再直接淡過去 const k = `${s}-${t}-${f}`;
+  function clips(F) {   // 三格是今天去的那一區：那一區沒有影片，播最像的場景，再直接淡過去
+    const m = ((F && F.dataset.src) || '').match(/^(\w+)-(day|dusk|night)-([mdw])(-rain)?(?:-([a-z]+))?$/); if (!m) return null; const [, s0, t, f0, r] = m; const area = !!(window.Area && window.Area.has(s0)); const s = area ? window.Area.like(s0) : s0; const f = f0 === 'w' ? 'd' : f0; const k = `${s}-${t}-${f}`;
     const ny = /^newyear/.test(F.dataset.season || '') && s === 'city' && (t === 'night' || (window.Season && window.Season.year() === window.Season.DECO)); const fe = m[5] || (ny ? 'newyear' : ''); const wet = !!r || !!(m[5] && window.Season && window.Season.wet());
     return { s, t, f, soft: f0 === 'w' || area, wet, size: f === 'm' ? [640, 1388] : [1280, 720], names: [wet && fe && `${k}-rain-${fe}`, fe && `${k}-${fe}`, wet && `${k}-rain`, k].filter(Boolean) };
   }
