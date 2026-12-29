@@ -9,7 +9,7 @@ const mk = (id, company) => ({ id, source: 'A.csv', company, aliases: [], taxId:
 const open = async (br, vp, motion, noVideo) => {
   const ctx = await br.newContext({ viewport: vp, reducedMotion: motion ? 'no-preference' : 'reduce' });
   await ctx.addInitScript(`${motion ? 'window.__forceMotion=1;' : ''}{ const real=Date; window.__now=new real('${TODAY}T10:00:00').getTime(); class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; } try { for (const k of ['registry-auto','daily-feed-auto','auto-rebalance','leads-hunt']) localStorage.setItem(k,'0'); localStorage.setItem('dealing-fold-open','1'); localStorage.setItem('detail-more-open','1'); } catch (e) {}`);
-  await ctx.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' })); if (noVideo) await ctx.route(/deal-[md]\.mp4/, (r) => r.fulfill({ status: 404, body: '' }));
+  await ctx.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' })); if (noVideo) await ctx.route(/deal-[^/]*\.mp4/, (r) => r.fulfill({ status: 404, body: '' }));
   const pg = await ctx.newPage(); pg.errs = []; pg.on('pageerror', (e) => pg.errs.push(e.message)); pg.on('dialog', (d) => d.accept());
   await pg.goto(`http://localhost:${PORT}/index.html`); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
   await pg.evaluate((r) => window.Store.saveRecords(r), [mk('1', '假名晨光有限公司'), mk('2', LONG), mk('3', '假名舊單有限公司')]);

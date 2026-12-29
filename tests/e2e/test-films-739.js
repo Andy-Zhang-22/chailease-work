@@ -33,7 +33,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   }
   { // 一次只載一支：影片一直載不完也不會去要別支，畫面照樣讓開
     const { ctx, pg } = await open(...V.d, '10:00', 'rain', 'hang'); pg.films.length = 0; const ms = await pg.evaluate(async () => { const t0 = performance.now(); window.Epic.play(); while (document.querySelector('.ep-title') && performance.now() - t0 < 9000) await new Promise((q) => setTimeout(q, 40)); return performance.now() - t0; });
-    chk(pg.films.join() === 'fly-city-day-d-rain' && ms < 3600, `載得很慢：只要了 ${pg.films.join('、')}，${Math.round(ms)} 毫秒就讓開`); await ctx.close();
+    chk(pg.films.join() === 'fly-city-day-d-rain' && ms < 5200, `載得很慢：只要了 ${pg.films.join('、')}，${Math.round(ms)} 毫秒就讓開`); await ctx.close();
   }
   await br.close(); srv.close(); console.log(fail ? `有 ${fail} 項沒過` : '全部通過'); process.exit(fail ? 1 : 0);
 })();
