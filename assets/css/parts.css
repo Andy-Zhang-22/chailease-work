@@ -66,3 +66,7 @@
 .hud-stars > .is-extra:not(.is-more) { filter: brightness(1.12) drop-shadow(0 0 5px rgba(255, 236, 170, .95)); }   /* 超過目標的那幾顆：更亮、有一圈光 */
 .hud-stars > .is-left { color: rgba(255, 255, 255, .42); filter: grayscale(1) brightness(1.25); }
 @media (max-width: 360px) { .hud-stars { font-size: 14px; } }
+
+/* 版本 732：這台電腦的風景設成靜止（html.is-lite；Windows 預設）→ 一直重複的小動態全部停，按下去才有的回饋照舊 */
+html.is-lite :is(.sfilm, .sf-still, .ticker, .topbar, .tabs, .hud, #remindBar, .mascot, .trip, .wx, .hud-art) :is(*, *::before, *::after), html.is-lite :is(.ticker-dot, .sky-fw > b, .wx-here, .fx-fire, .mascot) { animation: none !important; }
+html.is-lite .sky-fw > b { opacity: .9; }

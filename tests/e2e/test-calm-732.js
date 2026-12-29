@@ -1,0 +1,33 @@
+// 版本 732（使用者 2026/12/29「現在在使用系統上會卡卡的」）：公司電腦（Windows）畫面預設靜止；Mac、手機照舊會動；⋯ → 進階 →「畫面動態」可以換，記在這台
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const ROOT = path.resolve(__dirname, '../..'); const PORT = 9932;
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
+http.createServer((rq, rs) => { const f = path.join(ROOT, rq.url === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0])); fs.readFile(f, (e, b) => { if (e) { rs.writeHead(404); return rs.end(); } rs.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); rs.end(b); }); }).listen(PORT);
+let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) fail += 1; };
+const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0';
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+const REC = (i) => ({ id: String(i), source: 'A.csv', company: `假名第${i}有限公司`, aliases: [], taxId: '300000' + String(10 + i), grade: '', founded: '2018', capital: '1,500', phoneRaw: '02-2222-33' + String(10 + i), phones: [{ digits: '02222233' + String(10 + i), ext: '', note: '' }], owner: '王小明', keyman: '', industry: '', address: `新北市新莊區中正路${i}號`, city: '新北市', district: '新莊區', notesRaw: '', timeline: [], outcome: 'new', nextDate: '', lastDate: '', addedDate: '2026-09-01' });
+(async () => {
+  const br = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined, args: ['--disable-blink-features=AutomationControlled'] });   // 自動化的瀏覽器本來就不動，要當成一般瀏覽器才驗得到
+  const open = async (userAgent, vp) => {
+    const ctx = await br.newContext({ viewport: vp, userAgent }); await ctx.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' })); await ctx.route(/^https:/, (r) => r.abort());
+    await ctx.addInitScript('window.__forceRitual = false;');
+    const pg = await ctx.newPage(); pg.errs = []; pg.on('pageerror', (e) => pg.errs.push(e.message));
+    await pg.goto(`http://localhost:${PORT}/index.html`); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
+    await pg.evaluate(async (r) => { await window.Store.saveRecords(r); for (const k of ['registry-auto', 'daily-feed-auto', 'auto-rebalance', 'leads-hunt']) localStorage.setItem(k, '0'); const d = new Date(); const t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; for (let i = 1; i <= 5; i += 1) await window.Store.setState({ recordId: String(i), nextDate: t, outcome: 'new', updatedAt: Date.now() }); }, Array.from({ length: 6 }, (_, i) => REC(i + 1)));
+    await pg.reload(); await ready(pg); return { ctx, pg };
+  };
+  const ready = async (pg) => { await pg.waitForSelector('#hudBar > .sfilm.is-ready', { timeout: 20000, state: 'attached' }); await pg.waitForTimeout(3000); };
+  const look = (pg) => pg.evaluate(() => { const f = document.querySelector('#hudBar > .sfilm'); const c = f.querySelector('.sf-cv'); return { lite: document.documentElement.classList.contains('is-lite'), gl: f.querySelector('.sf-gl').classList.contains('is-on'), pic: c.width > 300, loops: document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity).map((a) => a.animationName || 'waapi'), fly: !!document.querySelector('video') }; });
+  const flip = async (pg, want) => { await pg.click('#btnMenu'); const t = await pg.textContent('#menu [data-act="motion"]'); chk(t.includes(want), `選單寫「${t}」`); await Promise.all([pg.waitForNavigation(), pg.evaluate(() => document.querySelector('#menu [data-act="motion"]').click())]); await ready(pg); };
+
+  const w = await open(WIN, { width: 1910, height: 1006 }); let s = await look(w.pg);
+  chk(s.lite && !s.gl && s.pic, '公司電腦：風景的圖照樣在，但不叫顯示卡一直算'); chk(!s.loops.length, `公司電腦：沒有一直重複的動畫（${s.loops.slice(0, 5)}）`); chk(!s.fly, '公司電腦：不播空拍開場');
+  await w.pg.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('開工')); if (b) b.click(); }); await w.pg.waitForTimeout(800);
+  await flip(w.pg, '關'); s = await look(w.pg); chk(!s.lite && s.loops.length > 0, '選單按一下：畫面動起來，重新整理後也記得');
+  await flip(w.pg, '開'); s = await look(w.pg); chk(s.lite && !s.loops.length, '再按一下：又靜止'); chk(!w.pg.errs.length, `沒有錯誤 ${w.pg.errs}`); await w.ctx.close();
+  for (const [n, ua, vp] of [['Mac', MAC, { width: 2400, height: 1200 }], ['手機', PHONE, { width: 393, height: 852 }]]) { const m = await open(ua, vp); s = await look(m.pg); chk(!s.lite && s.loops.length > 0, `${n}：照舊會動`); chk(!m.pg.errs.length, `${n}：沒有錯誤 ${m.pg.errs}`); await m.ctx.close(); }
+  await br.close(); console.log(fail ? `失敗 ${fail} 項` : '全部通過'); process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

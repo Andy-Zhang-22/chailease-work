@@ -73,7 +73,7 @@
    */
   function ascend(done) {
     const F = document.querySelector('#hudBar > .sfilm'); const box = F && F.querySelector('.sf-box'); const src = (F && F.dataset.src) || ''; const m = src.match(/^(\w+)-(day|dusk|night)-([mdw])(-[a-z]+)?$/); const r = F && F.getBoundingClientRect();
-    if (!m || !box || calm() || shown || r.bottom < 60 || r.top > innerHeight * .8) { done(null); return; }
+    if (!m || !box || calm() || document.documentElement.classList.contains('is-lite') || shown || r.bottom < 60 || r.top > innerHeight * .8) { done(null); return; }
     const soft = m[3] === 'w'; if (soft) m[3] = 'd';   // 三格是整條長的時候構圖不一樣：不從框裡拉出來，直接淡進來
     const [w, hh] = m[3] === 'm' ? [640, 1388] : [1280, 720]; const d = h('div', 'ep-rise'); const v = document.createElement('video'); let on = false; let ok = false;
     v.className = `ep-fly${m[4] === '-rain' ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
