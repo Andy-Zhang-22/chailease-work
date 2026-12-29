@@ -119,7 +119,7 @@ const FIT={v:1,ratio:0.1,heads:{ok:'可以做',cond:'有條件',no:'不能做'},
  await pg.evaluate(()=>window.openReads()); await pg.waitForTimeout(300);
  const page=await pg.locator('#editorBody').innerText();
  chk(/照時間點排的回撥日（3）/.test(page) && /以前紀錄/.test(page) && /老闆說2月在聯絡吧/.test(page) && /原本 10\/7/.test(page.replace(/\s+/g,' ')), `最近自動讀到的列出排好的：${page.slice(0,200).replace(/\n/g,' ')}`);
- chk(/讀到時間點、日期沒動的（1）/.test(page) && /以前固定/.test(page) && /你固定了日期/.test(page), '讀到但沒動的也列出來、寫原因');
+ chk(/讀到時間點、日期沒動的（2）/.test(page) && /晴川精密/.test(page) && /以前固定/.test(page) && /你固定了日期/.test(page), '讀到但沒動的也列出來、寫原因');
  await pg.locator('#editorBody .reads-row:has-text("今天到期") .read-no').click(); await pg.waitForTimeout(500);
  s=await stateOf('7');
  chk(s.next==='2026-09-17' && !s.pin && !s.hint, `那一頁按「不對，還原」→ 改回原本的日期：${JSON.stringify(s)}`);

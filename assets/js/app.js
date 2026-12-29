@@ -11280,12 +11280,16 @@
      * 「約到拜訪」跟「🚗 約到拜訪」那個勾是同一件事，按哪邊都一樣；選了「🗣 他說」哪一句又沒按結果，就當拒絕。
      */
     let who = '';      // boss｜fin｜desk｜none｜note
+    let whoPicked = false;   // 版本 735：自己點過誰接的（點掉也算），文字就不再幫他選
+    let whoAuto = '';        // 照文字選的那一個
+    let whoOutcome = '';     // 照文字選之前的狀態（選了會跟著變已聯絡／未接通），句子改掉時還原
+    const whoNote = el('p', { className: 'muted live-who', hidden: true });
     let result = '';   // meet｜again｜no
     const whoRow = el('div', { className: 'row tap-ask who-ask' }, [el('span', { className: 'muted', textContent: '📞 誰接的' })]);
     const whoBtns = [...Object.entries(WHO), ['note', `📝 ${WHO_NOTE}`]].map(([k, label]) => {
       const b = el('button', { className: 'btn btn-tiny', type: 'button', textContent: label, title: k === 'note' ? '待辦、查餘額這類不是打電話的備註：不算一通、不改洽談狀態' : '' });
       b.dataset.k = k;
-      b.onclick = () => { setWho(who === k ? '' : k); writeDraft(); };
+      b.onclick = () => { whoPicked = true; whoAuto = ''; whoNote.hidden = true; setWho(who === k ? '' : k); writeDraft(); };
       return b;
     });
     const resRow = el('div', { className: 'row tap-ask res-ask' }, [el('span', { className: 'muted', textContent: '結果' })]);
@@ -11381,7 +11385,7 @@
       return logDrafts.get(r.id) || null;
     };
     const writeDraft = () => {
-      const d = { text: memo.value, outcome: outcomeSel.value, nextDate: nextInput.value, meet: meet.checked, errand: errandChk.checked, card: cardChk.checked, depart: departInput.value, arrive: arriveInput.value, pin: pin.checked, objection, reply: replyIn.value, who, result, bossTime: bossTime.value, bossDay, at: Date.now() };
+      const d = { text: memo.value, outcome: outcomeSel.value, nextDate: nextInput.value, meet: meet.checked, errand: errandChk.checked, card: cardChk.checked, depart: departInput.value, arrive: arriveInput.value, pin: pin.checked, objection, reply: replyIn.value, who, whoPicked, whoAuto, result, bossTime: bossTime.value, bossDay, at: Date.now() };
       const keep = d.text.trim() || d.nextDate !== (r.nextDate || '') || d.meet || d.errand || d.card || d.pin !== !!r.pinDate || !!d.objection || !!d.who || !!d.result;
       if (keep) logDrafts.set(r.id, d); else logDrafts.delete(r.id);
       try {
@@ -11412,12 +11416,13 @@
       if (draft.pin !== undefined) pin.checked = !!draft.pin;
       if (CALL_RESULT[draft.result]) result = draft.result;
       if (WHO[draft.who] || draft.who === 'note') who = draft.who;
+      whoAuto = who && draft.whoAuto === who ? who : ''; whoPicked = !!draft.whoPicked || (!!who && !whoAuto);
       bossRow.hidden = who !== 'fin' && who !== 'desk';
       if (meet.checked) result = 'meet';
       paintWho();
       draftNote.hidden = !memo.value.trim() && !objection;
       const discard = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '丟掉草稿' });
-      discard.onclick = () => { memo.value = ''; replyIn.value = ''; setObjection(''); who = ''; result = ''; paintWho(); nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); clearDraft(); draftNote.hidden = true; };
+      discard.onclick = () => { memo.value = ''; replyIn.value = ''; setObjection(''); setWho(''); whoPicked = false; whoAuto = ''; whoNote.hidden = true; result = ''; paintWho(); nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); clearDraft(); draftNote.hidden = true; };
       draftNote.append(document.createTextNode(`還沒送出的草稿已填回來（${whenLabel(draft.at || Date.now())}）　`), discard);
     }
     memo.addEventListener('input', writeDraft);
@@ -11623,7 +11628,7 @@
         await window.Store.addLog({
           recordId: logTarget, date: today, text, outcome: noteOnly ? '' : outcomeSel.value, createdAt,
           ...(noteOnly ? {} : { next: picked || '' }),   // 版本 630：這通電話存完，下次聯絡日是哪天（算拜訪場數時看約的那場有沒有被取消）
-          ...(noteOnly ? { kind: 'note' } : WHO[who] ? { who } : {}),
+          ...(noteOnly ? { kind: 'note' } : WHO[who] ? { who, ...(whoAuto === who && !whoPicked ? { whoAuto: true } : {}) } : {}),
           ...(!noteOnly && CALL_RESULT[result] ? { result } : {}),
           ...(askRef ? { askRef } : {}),
           ...(boss ? { bossAt: bossTime.value, bossDate: boss.iso } : {}),
@@ -11763,6 +11768,38 @@
       liveNote.textContent = `🗓 照你寫的「${h.say}」，下次聯絡帶 ${dShort(h.iso)}，不對直接改`;
       liveNote.hidden = false;
     };
+    /*
+     * 誰接的也照文字選好（版本 735；使用者 2026/12/29：「系統判讀的部分也要判斷是誰接的電話，不然我還要在自己點」）。
+     * 讀法在 who.js。跟自己按按鈕是同一個 setWho，所以老闆幾點會在、過總機小卡、沒接的狀態都一樣會跟著出來。
+     * 自己點過的（點掉也算）就不再動；按了約到拜訪／結果／他說哪句的不會被選成沒接；庶務、留名片不讀。讀不出來留空。
+     */
+    const liveWho = () => {
+      if (!window.Who || whoPicked) return;
+      const got = errandAny() || outcomeSel.value === 'blocked' ? null : window.Who.read(memo.value, r.owner);
+      let k = got ? got.who : '';
+      if (k === 'none' && (result || meet.checked || objection)) k = '';
+      if (k !== who) {
+        // 上面多出總機小卡、老闆幾點會在的時候，正在打字的那格不要被往下推
+        const top = memo.getBoundingClientRect().top;
+        if (!whoAuto) whoOutcome = outcomeSel.value;
+        setWho(k);
+        if (!k && whoOutcome) outcomeSel.value = whoOutcome;
+        const moved = memo.isConnected ? memo.getBoundingClientRect().top - top : 0;
+        if (moved) {
+          let sc = memo.parentElement;
+          while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+          if (sc) sc.scrollTop += moved;
+        }
+        whoAuto = k;
+        writeDraft();
+      }
+      whoNote.hidden = !k;
+      if (k) whoNote.textContent = `📞 照「${got.say}」選了「${WHO[k]}」，不對直接點`;
+    };
+    memo.addEventListener('input', liveWho);
+    outcomeSel.addEventListener('change', () => { whoOutcome = outcomeSel.value; });
+    [meet, errandChk, cardChk].forEach((c) => c.addEventListener('change', liveWho));
+    liveWho();
     memo.addEventListener('input', liveHint);
     nextInput.addEventListener('change', () => { if (nextInput.value !== liveIso) { liveIso = ''; liveNote.hidden = true; } });
     [meet, errandChk, cardChk, outcomeSel].forEach((c) => c.addEventListener('change', liveHint));
@@ -11791,7 +11828,7 @@
      * 沒有加任何欄位或選項；儲存鈕搬到表單最後，捲動時黏在畫面最下面。
      */
     quick.classList.add('log-quick');
-    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, liveNote, voiceRow, draftNote, saveErr, el('div', { className: 'row log-main' }, [
+    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, whoNote, liveNote, voiceRow, draftNote, saveErr, el('div', { className: 'row log-main' }, [
       el('span', { className: 'muted log-lab', textContent: '狀態' }), outcomeSel,
       el('span', { className: 'muted log-lab', textContent: '下次聯絡' }), withDateHint(nextInput, true), quick,
       el('div', { className: 'log-checks' }, [meetLabel, errandLabel, cardLabel, pinLabel]), meetTimes,
@@ -12034,7 +12071,7 @@
                 // uid 一起傳：logId 同步過後會重新編號，對不到就靠 uid 找
                 const was = e.kind === 'note' ? 'note' : (WHO[e.who] ? e.who : '');
                 const whoPatch = e.kind === 'visit' || whoEdit.value === was ? {}
-                  : whoEdit.value === 'note' ? { kind: 'note', who: '' } : { who: whoEdit.value, ...(e.kind === 'note' ? { kind: '' } : {}) };
+                  : whoEdit.value === 'note' ? { kind: 'note', who: '' } : { who: whoEdit.value, whoAuto: false, ...(e.kind === 'note' ? { kind: '' } : {}) };
                 await window.Store.updateLog(e.logId, { text, date: when.value || e.date, ...whoPatch }, e.uid);
                 state.logs = await window.Store.allLogs();
               } catch (err) {
