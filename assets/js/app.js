@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261229-733';
+  const APP_VERSION = '20261229-735';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -11752,16 +11752,19 @@
       if (h && r.readSkip && r.readSkip.when === whenSig(today, h)) h = null;
       if (!h) { back(); return; }
       const untouched = !cur || cur === (r.nextDate || '') || cur === liveIso || cur === h.iso;
-      if (!untouched || (nextInput.dataset.longAuto && nextInput.dataset.longAuto === cur)) { liveIso = ''; liveNote.hidden = true; return; }
+      if (!untouched || (nextInput.dataset.longAuto && nextInput.dataset.longAuto === cur)) {
+        // 版本 735：以前這裡什麼都不寫，看起來像沒讀到
+        liveIso = ''; liveNote.textContent = `🗓 讀到「${h.say}」（${dShort(h.iso)}）：下次聯絡已經改成 ${dShort(cur)}，沒動`; liveNote.hidden = false; return;
+      }
       const why = hintBlock(r);
       if (why) { back(); liveNote.textContent = `🗓 讀到「${h.say}」（${dShort(h.iso)}）：${why}，要改直接改日期`; liveNote.hidden = false; return; }
       liveIso = h.iso;
       if (cur !== h.iso) { nextInput.value = h.iso; nextInput.dispatchEvent(new Event('change')); }
-      liveNote.textContent = `🗓 照你寫的「${h.say}」帶 ${dShort(h.iso)}，不對直接改日期`;
+      liveNote.textContent = `🗓 照你寫的「${h.say}」，下次聯絡帶 ${dShort(h.iso)}，不對直接改`;
       liveNote.hidden = false;
     };
     memo.addEventListener('input', liveHint);
-    nextInput.addEventListener('change', () => { if (liveIso && nextInput.value !== liveIso) { liveIso = ''; liveNote.hidden = true; } });
+    nextInput.addEventListener('change', () => { if (nextInput.value !== liveIso) { liveIso = ''; liveNote.hidden = true; } });
     [meet, errandChk, cardChk, outcomeSel].forEach((c) => c.addEventListener('change', liveHint));
     liveHint();
     [meet, errandChk, cardChk].forEach((c) => c.addEventListener('change', () => { if (c.checked) { chipFor = ''; suggestWhen(); } }));
@@ -11788,9 +11791,9 @@
      * 沒有加任何欄位或選項；儲存鈕搬到表單最後，捲動時黏在畫面最下面。
      */
     quick.classList.add('log-quick');
-    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, voiceRow, draftNote, saveErr, el('div', { className: 'row log-main' }, [
+    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, liveNote, voiceRow, draftNote, saveErr, el('div', { className: 'row log-main' }, [
       el('span', { className: 'muted log-lab', textContent: '狀態' }), outcomeSel,
-      el('span', { className: 'muted log-lab', textContent: '下次聯絡' }), withDateHint(nextInput, true), quick, liveNote,
+      el('span', { className: 'muted log-lab', textContent: '下次聯絡' }), withDateHint(nextInput, true), quick,
       el('div', { className: 'log-checks' }, [meetLabel, errandLabel, cardLabel, pinLabel]), meetTimes,
     ]));
     form.append(objRow);

@@ -136,7 +136,8 @@ const FIT={v:1,ratio:0.1,heads:{ok:'可以做',cond:'有條件',no:'不能做'},
  await ta.fill(''); await pg.waitForTimeout(200);
  chk(await di.inputValue()==='2026-11-10' && !(await note.isVisible()), `句子刪掉 → 退回原本的日期：${await di.inputValue()}`);
  await di.fill('2026-10-30'); await di.dispatchEvent('change'); await ta.fill('5月在聯絡'); await pg.waitForTimeout(200);
- chk(await di.inputValue()==='2026-10-30' && !(await note.isVisible()), `自己先選了日期 → 打字不動它：${await di.inputValue()}`);
+ chk(await di.inputValue()==='2026-10-30' && /讀到「5月在聯絡」/.test(await note.innerText()) && /沒動/.test(await note.innerText()), `自己先選了日期 → 打字不動它，但寫出讀到什麼（版本 735）：${await di.inputValue()} ${await note.innerText()}`);
+ chk(await f.evaluate((x)=>{ const b=(q)=>x.querySelector(q).getBoundingClientRect(); return b('.live-hint').top-b('textarea').bottom; })<30, '說明緊接在內容框底下（以前在日期欄下面，畫面矮就看不到）');
  await ta.fill(''); await di.fill('2026-11-10'); await di.dispatchEvent('change');
  await ta.fill('老闆說五月後再看'); await pg.waitForTimeout(200);
  const want7b=await wd('2027-06-01');
