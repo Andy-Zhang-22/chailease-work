@@ -23,7 +23,8 @@ const og=(id,owner)=>JSON.stringify({data:{'公司名稱':'測試公司','公司
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(500);
  const add=(name,tax)=>pg.evaluate(async({c,name})=>{ await window.importLeadsFile(new File([c],window.uniqueSourceName(`新公司清冊-${new Date().toISOString().slice(0,10)}-1家.csv`),{type:'text/csv'})); void name; },{name,c:'\uFEFF'+HEAD+'\n'+`${name},${tax},,2019,,02-2222-3333,,,,,,新公司清冊,新北市新莊區中正路1號,,`+'\n'});
  const get=(name)=>pg.evaluate((n)=>{ const v=window.customerViews().find(x=>x.company===n)||{}; return {owner:v.owner||'',founded:v.founded||'',reg:!!v.regAt}; },name);
- const until=(name,ms)=>pg.waitForFunction((n)=>{ const v=window.customerViews().find(x=>x.company===n); return v&&v.regAt; },name,{timeout:ms}).catch(()=>{});
+ // 「查過了」的記號先存、負責人與成立日緊接著才存：等到真的換成登記的值再讀，機器忙的時候才不會讀到一半
+ const until=(name,ms)=>pg.waitForFunction((n)=>{ const v=window.customerViews().find(x=>x.company===n); return v&&v.regAt&&v.founded!=='2019'; },name,{timeout:ms}).catch(()=>{});
  await add('先歐噴有限公司','11111111'); await until('先歐噴有限公司',10000); let v=await get('先歐噴有限公司');
  chk(v.reg&&v.owner==='歐噴老闆'&&v.founded==='2019/05/06'&&hits.filter(h=>h==='gov').length===0,`歐噴查得到就用歐噴，不再問別的：${JSON.stringify(v)}`);
  mode.g0v='429'; hits=[]; await add('換網址有限公司','22222222'); await until('換網址有限公司',15000); v=await get('換網址有限公司');

@@ -425,8 +425,17 @@
   let hudBag = [];
   function hud(k) { if (FOOTS.includes(k)) HUD.scene(k); return HUD.sceneNow; }
   let hudBegan = false;   // 跨年只有打開後的第一張固定放城市（接開場影片），之後照換
+  /* 剛打開、三格還沒掛上去時先決定第一張是哪個場景，開場影片（epic.js）才能馬上載；三格出來就用這一張 */
+  let early = '';
+  function begin() {
+    if (navigator.webdriver && !window.__hudScenes) return null;
+    if (!early) early = (window.Season && (window.Season.scene() || window.Season.first())) || one(FOOTS.filter((x) => x !== footNow));
+    const se = window.Season ? window.Season.of(early) : {}; const t = se.tod || tod();
+    return { dataset: { scene: early, season: se.key || '', src: `${early}-${t}-${innerWidth < 900 ? 'm' : 'd'}${se.wet ? '-rain' : se.fest ? `-${se.fest}` : ''}` } };
+  }
   function hudNext() {
     if (navigator.webdriver && !window.__hudScenes) return;
+    if (early && !hudBegan) { hudBegan = true; HUD.scene(early); return; }
     const fs = window.Season && (window.Season.scene() || (!hudBegan && window.Season.first())); hudBegan = true; if (fs) { HUD.scene(fs); return; }   // 節慶前後一週：固定那個節慶的場景
     if (!hudBag.length) hudBag = FOOTS.slice().sort(() => Math.random() - 0.5);
     let k = hudBag.shift();
@@ -475,7 +484,7 @@
       v.classList.toggle('is-newyear', ny); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
       if (ny && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if (!ny && b) b.remove();
     } else {
-      if (v.dataset.name === 'shore') { if (!footNow) { footNow = FOOTS[Math.floor(Math.random() * FOOTS.length)]; try { hudNext(); } catch (e) { console.error('三格的場景', e); } } v.dataset.scene = footNow; }
+      if (v.dataset.name === 'shore') { if (!footNow) { footNow = one(FOOTS.filter((x) => x !== early)); try { hudNext(); } catch (e) { console.error('三格的場景', e); } } v.dataset.scene = footNow; }
       f = `${v.dataset.name === 'shore' ? footNow : STILL[v.dataset.name]}-${t}-${fmtOf(v.clientWidth || 390, v.clientHeight || 150)}`;
     }
     if (v.dataset.src !== f) { v.dataset.src = f; v.style.backgroundImage = `url("${url(f)}")`; }
@@ -506,5 +515,5 @@
   if (window.MutationObserver) new MutationObserver(() => { films.forEach((o) => o.refresh()); stills.forEach((v) => { if (v.dataset.name === 'sky') paintStill(v); }); }).observe(root, { attributes: true, attributeFilter: ['data-weather'] });
   setInterval(() => { sky(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
   const on = (o) => { const F = o.F; return !!F && !F.dead && F.root.isConnected; };
-  window.StreetFilm = { stats, shot, get detail() { return { ...ST, ready: !!(HUD.F && HUD.F.J), slow }; }, still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, want, page, get pageScene() { return PAGE.sceneNow; }, get pageOn() { return on(PAGE); }, refresh: () => { sky(); films.forEach((o) => o.refresh()); stills.forEach(paintStill); }, get on() { return on(HUD); }, get tod() { const F = HUD.F; return F ? F.t : ''; }, get ready() { const F = HUD.F; return !!F && F.root.classList.contains('is-ready'); }, get footLive() { return footHost ? footHost.dataset.live : ''; }, hud, get hudScene() { return HUD.sceneNow; } };
+  window.StreetFilm = { begin, stats, shot, get detail() { return { ...ST, ready: !!(HUD.F && HUD.F.J), slow }; }, still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, want, page, get pageScene() { return PAGE.sceneNow; }, get pageOn() { return on(PAGE); }, refresh: () => { sky(); films.forEach((o) => o.refresh()); stills.forEach(paintStill); }, get on() { return on(HUD); }, get tod() { const F = HUD.F; return F ? F.t : ''; }, get ready() { const F = HUD.F; return !!F && F.root.classList.contains('is-ready'); }, get footLive() { return footHost ? footHost.dataset.live : ''; }, hud, get hudScene() { return HUD.sceneNow; } };
 })();
