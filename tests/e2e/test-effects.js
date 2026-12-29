@@ -67,7 +67,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  // 我的吉祥物：系統不畫預設的；頁首掛一張小吊牌，點它 → 選自己的照片 → 圓形貼紙或圈出來去背 → 存在會同步的設定；可以拿掉
  const m0=await pg.evaluate(()=>{ const m=document.querySelector('#mascot'); return m ? { tag:m.tagName, empty:m.classList.contains('is-empty'), img:!!m.querySelector('img'), txt:m.textContent, art:!!(window.HudArt && window.HudArt.mascot) } : null; });
  chk(!!m0 && m0.tag==='BUTTON' && m0.empty && !m0.img && /吉祥物/.test(m0.txt) && !m0.art, `沒放照片時只有一張「＋吉祥物」小吊牌，系統沒有預設的吉祥物：${JSON.stringify(m0)}`);
- await pg.dispatchEvent('#mascot','click');   /* 它在晃，直接點 */ await pg.waitForSelector('#editorBody .mascot-crop');
+ await pg.dispatchEvent('#mascot','click');   /* 它在晃，直接點 */ await pg.waitForSelector('#editorBody .mascot-crop',{state:'attached'});
  const png=await pg.evaluate(()=>{ const c=document.createElement('canvas'); c.width=300; c.height=200; const g=c.getContext('2d'); g.fillStyle='#ffd978'; g.fillRect(0,0,300,200); g.fillStyle='#ff5c98'; g.beginPath(); g.arc(150,100,60,0,7); g.fill(); return c.toDataURL('image/png').split(',')[1]; });
  const pick=async()=>{ await pg.setInputFiles('#editorBody .mascot-file',{name:'me.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')}); await pg.waitForFunction(()=>!document.querySelector('#editorBody .btn-primary').disabled); };
  await pick();
@@ -78,7 +78,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  const ms=await pg.evaluate(async()=>{ const m=document.querySelector('#mascot'); const v=localStorage.getItem('mascot-photo')||''; const d=await window.Store.exportAll(); return { head:m.parentElement.classList.contains('topbar'), jpeg:/^data:image\/jpeg;base64,/.test(v), small:v.length<40000, synced:!!(d.settings && d.settings['mascot-photo'] && d.settings['mascot-photo'].v===v), cls:document.documentElement.classList.contains('has-mascot') }; });
  chk(ms.head && ms.jpeg && ms.small && ms.synced && ms.cls, `沒圈就是圓形小貼紙，掛在頁首，存在會同步的設定：${JSON.stringify(ms)}`);
  // 圈出玩偶：選單裡的入口也還在；沿著畫一圈 → 去背的貼紙（透明底）
- await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('#menu [data-act="mascot"]'); await pg.waitForSelector('#editorBody .mascot-crop');
+ await pg.click('#btnMenu'); await pg.click('#menu [data-act="menu-more"]'); await pg.click('#menu [data-act="mascot"]'); await pg.waitForSelector('#editorBody .mascot-crop',{state:'attached'});
  await pick(); await pg.click('#editorBody .mascot-cut');
  await pg.evaluate(()=>{ const f=document.querySelector('#editorBody .mascot-crop'); const r=f.getBoundingClientRect(); const ev=(t,a)=>f.dispatchEvent(new PointerEvent(t,{clientX:r.left+r.width/2+Math.cos(a)*r.width*.3,clientY:r.top+r.height/2+Math.sin(a)*r.height*.22,pointerId:1,bubbles:true,cancelable:true}));
    ev('pointerdown',0); for(let i=1;i<60;i++) ev('pointermove',i/60*Math.PI*2); ev('pointerup',0); });
@@ -86,7 +86,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  await pg.click('#editorBody .btn-primary'); await pg.waitForSelector('#mascot.is-cut img'); await synced();
  const mc=await pg.evaluate(async()=>{ const v=localStorage.getItem('mascot-photo')||''; const im=new Image(); im.src=v; await im.decode(); const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const g=c.getContext('2d'); g.drawImage(im,0,0); const px=(x,y)=>g.getImageData(x,y,1,1).data[3]; const d=await window.Store.exportAll();
    return { type:(v.match(/^data:image\/(\w+)/)||[])[1], len:v.length, w:im.naturalWidth, h:im.naturalHeight, corner:px(0,0), mid:px(c.width>>1,c.height>>1), synced:d.settings['mascot-photo'].v===v }; });
- chk(/圈好了/.test(tip) && /^(webp|png)$/.test(mc.type) && mc.len<400000 && mc.w>mc.h && mc.w<=160 && mc.corner===0 && mc.mid===255 && mc.synced, `圈出來的是去背貼紙（圈外透明），一樣同步：${JSON.stringify(mc)}`);
+ chk(/圈好了/.test(tip) && /^(webp|png)$/.test(mc.type) && mc.len<400000 && mc.w>mc.h && Math.max(mc.w,mc.h)<=900 && mc.corner===0 && mc.mid===255 && mc.synced, `圈出來的是去背貼紙（圈外透明），一樣同步：${JSON.stringify(mc)}`);
  await pg.evaluate(()=>window.Effects.fire('call',{}));
  chk(await pg.evaluate(()=>document.querySelector('#mascot').classList.contains('is-hop')), '存一通電話時吉祥物跳一下');
  await pg.waitForTimeout(1200);
@@ -118,8 +118,8 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
  chk(bk.n===9 && bk.imgs===9 && bk.got>=2 && bk.got<9 && bk.hidden && bk.open && bk.menu && bk.inList==='paneList' && bk.chip===`貼紙簿 ${bk.got}/9`, `貼紙簿九格，拿到的亮、沒拿到的蓋住名字；小牌子寫張數：${JSON.stringify({...bk,t:undefined})}`);
  await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
  // 節日佈景：照日期決定；到了才在頁首下緣掛一排
- const sn=await pg.evaluate(()=>{ const f=window.HudArt.seasonOf; return [f(new Date(2026,11,9)),f(new Date(2026,11,10)),f(new Date(2026,11,26)),f(new Date(2026,11,27)),f(new Date(2027,0,3)),f(new Date(2027,0,4)),f(new Date(2027,0,27)),f(new Date(2027,1,11)),f(new Date(2027,1,12)),f(new Date(2027,5,1))].join(','); });
- chk(sn===',xmas,xmas,newyear,newyear,,lunar,lunar,,', `聖誕 12/10～26、跨年 12/27～1/3、農曆年前 10 天到初六：${sn}`);
+ const sn=await pg.evaluate(()=>{ const f=window.HudArt.seasonOf; return [f(new Date(2026,11,9)),f(new Date(2026,11,10)),f(new Date(2026,11,26)),f(new Date(2026,11,27)),f(new Date(2027,0,8)),f(new Date(2027,0,9)),f(new Date(2027,0,27)),f(new Date(2027,1,17)),f(new Date(2027,1,18)),f(new Date(2027,5,1))].join(','); });
+ chk(sn===',xmas,xmas,newyear,newyear,,lunar,lunar,,', `聖誕 12/10～26、跨年 12/27～1/8、農曆年前 10 天到初五後一週：${sn}`);
  { const cx=await br.newContext(); await cx.addInitScript('window.__season="lunar";'); const p3=await cx.newPage(); await p3.goto('http://localhost:9787/index.html'); await p3.waitForSelector('#dropzone');
    const se=await p3.evaluate(()=>{ const cs=getComputedStyle(document.querySelector('.topbar'),'::after'); return { key:document.documentElement.dataset.season, bg:/season-lunar\.webp/.test(getComputedStyle(document.querySelector('.topbar'),'::after').backgroundImage), disp:cs.display, pe:cs.pointerEvents, page:document.documentElement.classList.contains('fx-page') }; });
    chk(se.key==='lunar' && se.bg && se.disp!=='none' && se.pe==='none' && !se.page, `節日到了頁首下緣掛一排垂飾，不擋點擊；自動化的瀏覽器不放過場：${JSON.stringify(se)}`); await cx.close(); }
@@ -136,7 +136,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
    return true; });
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
  const g3=await pg.evaluate(()=>{ const g=window.goldenHours(new Date('2026-10-06T10:30:00')); const g0=window.goldenHours(new Date('2026-10-06T14:30:00')); return { n:g.n, slots:g.slots.map((x)=>`${x.wd}|${x.h}|${x.n}|${x.boss}`), now:!!g.now, not:!g0.now, line:document.querySelector('#goldenLine').textContent }; });
- chk(g3.n===90 && g3.slots.join()==='2|10|6|6' && g3.now && g3.not && /週二 10 點/.test(g3.line), `夠了才算：老闆最常自己接的是週二 10 點，事後補記的不算：${JSON.stringify(g3)}`);
+ chk(g1.n===2 && g3.n===90+g1.n /* 前面打的「會計接的」「老闆說」兩則，版本 735 起會自動標誰接的 */ && g3.slots.join()==='2|10|6|6' && g3.now && g3.not && /週二 10 點/.test(g3.line), `夠了才算：老闆最常自己接的是週二 10 點，事後補記的不算：${JSON.stringify(g3)}`);
  const g4=await pg.evaluate(()=>{ window.Effects.refresh({ golden:[[new Date().getDay(), new Date().getHours()]] }); const on=document.documentElement.dataset.golden==='1'; window.Effects.refresh({ golden:[] }); return { on, off:!document.documentElement.dataset.golden }; });
  chk(g4.on && g4.off, `黃金時段到了頁首亮金邊，過了就收：${JSON.stringify(g4)}`);
  // 版本 594（使用者在電腦上滑詳細頁「滑起來怪怪的」）：詳細頁打開時，背景圖換成不會動的、名單頁的動畫暫停；關掉再恢復

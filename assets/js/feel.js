@@ -14,7 +14,7 @@
 (function () {
   'use strict';
   const AUTO = typeof navigator !== 'undefined' && !!navigator.webdriver && !window.__forceMotion;
-  const calm = () => AUTO || document.documentElement.classList.contains('no-motion')
+  const calm = () => AUTO || /\b(no-motion|is-auto)\b/.test(document.documentElement.className)
     || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const h = (tag, cls, kids) => { const n = document.createElement(tag); if (cls) n.className = cls; (kids || []).forEach((k) => n.append(k)); return n; };
 

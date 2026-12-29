@@ -20,6 +20,7 @@
   background: linear-gradient(180deg, transparent 34%, rgba(34, 14, 44, .30) 62%, rgba(30, 12, 42, .66) 100%); }
 #hudBar:has(> .sfilm[data-tod="day"])::after { background: linear-gradient(180deg, transparent 34%, rgba(10, 34, 66, .32) 62%, rgba(8, 28, 58, .68) 100%); }
 #hudBar:has(> .sfilm[data-tod="night"])::after { background: linear-gradient(180deg, transparent 38%, rgba(20, 14, 56, .26) 64%, rgba(18, 12, 50, .62) 100%); }
+#hudBar:has(> .sfilm[data-season="zhongyuan"])::after, #hudBar:has(> .sfilm[data-season="xmas"])::after { background: linear-gradient(180deg, transparent 40%, rgba(14, 12, 48, .58) 66%, rgba(14, 12, 46, .82) 100%); }   /* 水燈、禮物在字的後面，壓暗一點字才清楚 */
 /* 字：壓在左下，數字放大 */
 #hudBar .hud-txt { top: auto; bottom: 20px; align-content: flex-end; text-shadow: 0 1px 2px rgba(20, 8, 40, .6), 0 6px 22px rgba(20, 8, 40, .55); }
 #hudBar .hud-txt small { font-family: Icon3D, "Noto Sans TC", "PingFang TC", sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .34em; color: #ffd58a; text-transform: none; white-space: nowrap; text-shadow: 0 1px 6px rgba(14, 8, 34, .7); }
@@ -32,6 +33,7 @@
   #hudBar { margin-left: -16px; margin-right: -16px; border-radius: 0 0 30px 30px; }
   #hudBar > .sfilm { border-radius: 0 0 30px 30px; }
   #ticker:not([hidden]) { position: relative; z-index: 3; margin-top: -8px; margin-bottom: -50px; background-color: rgba(255, 255, 255, .84); }
+  #ticker:not([hidden]) ~ #hudBar .fx-streak { top: 52px; }   /* 版本 739：跑馬燈疊在三格上面，連續天數的火焰往下讓開 */
   #hudBar .hud-txt small { letter-spacing: .22em; }
 }
 @media (max-width: 360px) { #hudBar .hud-txt b { font-size: 52px; } #hudBar .hud-txt b.hud-time { font-size: 28px; } #hudBar .hud-txt small { letter-spacing: .1em; } }
@@ -41,6 +43,7 @@
 /* ---------- 2. 開場片頭（epic.js 放進來、播完拿掉） ---------- */
 .ep-title { position: fixed; inset: 0; z-index: 5000; overflow: hidden; background: #f1d8c8; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity .5s ease; }
 .ep-title.is-out { opacity: 0; pointer-events: none; }
+.ep-title.is-wait { visibility: hidden; }   /* 手停下來補播的空拍：影片真的動了才露出來 */
 .ep-title .ep-bg { position: absolute; inset: -4%; background: 38% 50% / auto 100% no-repeat; transform: scale(1.05); }
 .ep-title.ep-day .ep-bg { background-image: url("../img/real/cg/sea-day-d.webp"); }
 .ep-title.ep-dusk .ep-bg { background-image: url("../img/real/cg/sea-dusk-d.webp"); }
@@ -75,7 +78,52 @@
 @keyframes ep-line { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes ep-rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (min-width: 901px) { .ep-title .ep-tx small { font-size: 14px; } .ep-title .ep-bt { font-size: 17px; } .ep-title .ep-bt b { font-size: 76px; } }
-@media print { .ep-title { display: none; } }
+/* 空拍開場：短片鋪滿，字在上面；降落時字先淡掉，整層縮進三格的框（epic.js takeoff） */
+.ep-title .ep-fly { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; opacity: 0; }
+.ep-title .ep-fly.is-wet { filter: saturate(.55) brightness(.8); }
+.ep-title.is-fly { background: transparent; }
+.ep-title.is-fly .ep-fly { opacity: 1; }
+.ep-title.is-fly .ep-bg, .ep-title.is-fly .ep-bar { display: none; }
+.ep-title.is-fly .ep-gr { background: radial-gradient(90% 34% at 50% 36%, rgba(20, 40, 84, .42), transparent 72%), linear-gradient(transparent 62%, rgba(14, 32, 70, .5)); transition: opacity .35s ease; }
+.ep-title .ep-tx, .ep-title .ep-bt { transition: opacity .3s ease; }
+.ep-title.is-land .ep-gr, .ep-title.is-land .ep-tx, .ep-title.is-land .ep-bt { opacity: 0; }
+.ep-title.is-fly.is-out { transition-duration: .45s; }
+.ep-title.is-fly .ep-bt { bottom: 8%; }
+/* 收工升空：從三格的框長成全螢幕往上飛，停在雲上面當收工那張卡的背景 */
+.ep-rise { position: fixed; inset: 0; z-index: 2090; overflow: hidden; pointer-events: none; opacity: 0; cursor: pointer; transition: opacity .3s ease; }
+.ep-rise.is-on { opacity: 1; pointer-events: auto; }
+.ep-rise .ep-fly { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; }
+.ep-rise .ep-fly.is-wet { filter: saturate(.55) brightness(.8); }
+.ep-rise > i { position: absolute; inset: 0; background: linear-gradient(transparent 34%, rgba(104, 56, 128, .62)); opacity: 0; transition: opacity .6s ease; }
+.ep-rise.is-top > i { opacity: 1; }
+.ep-rise.is-out { opacity: 0; pointer-events: none; transition-duration: .5s; }
+.rt-sheet.is-above { background-color: transparent; background-image: none; }
+/* 成交大場面：短片鋪滿，字放在船下面的海面上 */
+.ep-deal { position: fixed; inset: 0; z-index: 2095; overflow: hidden; background: #1b2350; opacity: 0; pointer-events: none; transition: opacity .7s ease; }
+.ep-deal.is-on { opacity: 1; pointer-events: auto; }
+.ep-deal.is-out { opacity: 0; pointer-events: none; transition-duration: .5s; }
+.ep-deal > video, .ep-deal > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
+.ep-deal::after { content: ''; position: absolute; inset: 56% 0 0; background: linear-gradient(transparent, rgba(22, 24, 66, .5) 45%); pointer-events: none; }
+.ep-deal-tx { position: absolute; z-index: 1; left: 24px; right: 24px; top: 60%; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: #fff; text-shadow: 0 2px 14px rgba(14, 16, 48, .75); }
+.ep-deal-tx small { font-size: 15px; letter-spacing: .14em; color: #ffe6bd; font-weight: 700; text-shadow: 0 0 3px rgba(14, 16, 48, .85), 0 1px 10px rgba(14, 16, 48, .9); }
+.ep-deal-tx b { max-width: 100%; font-size: 36px; line-height: 1.25; font-weight: 900; overflow-wrap: anywhere; }
+.ep-deal-tx b.is-long { font-size: 28px; }
+.ep-deal-tx b.is-xl { font-size: 22px; }
+.ep-deal-amt { font-size: 16px; min-height: 1.4em; }
+.ep-deal-amt strong { font-size: 40px; font-weight: 900; color: #ffd37a; font-variant-numeric: tabular-nums; }
+.ep-deal-amt input { width: 7.5em; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 12px; background: rgba(255, 255, 255, .16); color: #fff; font-size: 16px; text-align: center; }
+.ep-deal-amt input::placeholder { color: rgba(255, 255, 255, .72); }
+.ep-deal-x { margin-top: 6px; padding: 9px 26px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 999px; background: rgba(255, 255, 255, .14); color: #fff; font-size: 15px; cursor: pointer; }
+.ep-deal.is-on:not(.is-out) .ep-deal-tx > * { animation: ep-rise .8s .9s ease-out both; }
+.ep-deal.is-on:not(.is-out) .ep-deal-tx > b { animation-delay: 1.15s; }
+.ep-deal.is-on:not(.is-out) .ep-deal-tx > div { animation-delay: 1.5s; }
+.ep-deal.is-on:not(.is-out) .ep-deal-tx > button { animation-delay: 1.9s; }
+.no-motion .ep-deal.is-on .ep-deal-tx > * { animation: none !important; }
+.ep-deal.is-d .ep-deal-tx { top: 70%; gap: 6px; }
+.ep-deal.is-d b { font-size: clamp(34px, 3vw, 76px); } .ep-deal.is-d b.is-long { font-size: clamp(30px, 2.6vw, 66px); } .ep-deal.is-d b.is-xl { font-size: clamp(26px, 2.1vw, 54px); }
+.ep-deal.is-d small, .ep-deal.is-d .ep-deal-amt, .ep-deal.is-d .ep-deal-amt input, .ep-deal.is-d .ep-deal-x { font-size: clamp(15px, 1vw, 24px); }
+.ep-deal.is-d .ep-deal-amt strong { font-size: clamp(34px, 2.8vw, 70px); }
+@media print { .ep-title, .ep-rise, .ep-deal { display: none; } }
 
 /* ---------- 3. 景深聚光 ---------- */
 .drawer:not([hidden]) > .drawer-backdrop { background: radial-gradient(90% 120% at 100% 50%, rgba(40, 14, 60, .16), rgba(40, 14, 60, .56)); }
@@ -163,7 +211,7 @@ html:not(.no-motion) .ep-hero.is-in > div { animation: ep-rise .5s ease-out both
 .rt-sky::after { background: radial-gradient(70% 70% at 82% 30%, rgba(255, 214, 150, .5), transparent 70%), linear-gradient(180deg, rgba(50, 20, 70, .12) 0%, transparent 40%, rgba(30, 10, 45, .62) 100%); }
 .rt-head { position: relative; margin-top: -74px; padding: 0 20px 14px; color: #fff; text-shadow: 0 1px 2px rgba(20, 8, 40, .6), 0 6px 20px rgba(20, 8, 40, .55); }
 .rt-head small { font: 800 11px/1 "Noto Sans TC", "PingFang TC", sans-serif; letter-spacing: .3em; color: #ffe2a8; }
-.rt-head b, .rt-head b.rt-mission { display: block; margin-top: 8px; padding: 0; background: none; transform: none; color: #fff; -webkit-text-fill-color: #fff; font: 800 34px/1.15 "Noto Serif TC", "Songti TC", serif; letter-spacing: .14em; }
+.rt-head b, .rt-head b.rt-mission { display: block; margin-top: 8px; padding: 0; background: none; transform: none; color: #fff; -webkit-text-fill-color: #fff; white-space: nowrap; font: 800 min(34px, 8vw)/1.15 "Noto Serif TC", "Songti TC", serif; letter-spacing: .14em; }
 .rt-body { padding-top: 6px; }
 /* 第一通日出：小畫面換成真的海面晨光，太陽是一團光，不是色塊 */
 .rt-rise { width: 280px; height: 150px; border: 0; border-radius: 16px; background: #d9c2dc url("../img/real/cg/sea-dusk-d.webp") 62% 46% / 128% auto no-repeat; box-shadow: 0 30px 60px -24px rgba(30, 10, 50, .8), 0 0 0 1px rgba(255, 220, 160, .6); }

@@ -1,5 +1,5 @@
 // 三格後面的風景（版本 657 起；版本 706 換成光線追蹤算好的圖 street-film.js、assets/img/real/cg/）
-// 圖都載得到、白天／黃昏／夜晚換圖、車照著路面的位置開、我的照片原圖貼在看板上、點燈、招牌、滑鼠視差、約到拜訪放短片（播不了才開即時 3D）
+// 圖都載得到、白天／黃昏／夜晚換圖、車照著路面的位置開、我的照片原圖貼在看板上、點燈、滑鼠視差、約到拜訪放短片（播不了才開即時 3D）
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '..', '..'); const PORT = 9868;
@@ -37,12 +37,12 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   const ph = await pg.evaluate(async () => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#3a8'; g.fillRect(0, 0, 600, 800); const u = c.toDataURL('image/jpeg'); window.Street3D.photo(u); for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 250)); const bb = document.querySelector('#hudBar .sf-bill'); if (bb && bb.classList.contains('is-empty')) window.Street3D.photo(u);   /* 網站自己讀完照片（這裡沒有）會把看板收掉一次，機器慢時會晚到，再放一次 */
  if (i > 1 && bb && bb.getBoundingClientRect().height > 80 && bb.querySelector('img') && bb.querySelector('img').naturalWidth) break; } const b = document.querySelector('#hudBar .sf-bill'); const img = b.querySelector('img'); const r = b.getBoundingClientRect(); return { same: img.getAttribute('src') === u, shown: getComputedStyle(b).display !== 'none', h: r.height, nat: img.naturalWidth }; });
   chk(ph.same && ph.shown && ph.nat === 600 && ph.h > 80, `我的照片原圖（600 寬）貼在看板上，看板高 ${Math.round(ph.h)}px`);
-  // 點燈、招牌：先換回白天的圖，再同一口氣點燈量亮度（名單頁重畫時會照達標與否把燈改回來，隔一段時間再量不準）
+  // 點燈：先換回白天的圖，再同一口氣點燈量亮度（名單頁重畫時會照達標與否把燈改回來，隔一段時間再量不準）
   await pg.evaluate(() => { window.__tod = 0; window.StreetFilm.refresh(); });
   await pg.waitForFunction(() => { const F = document.querySelector('#hudBar .sfilm'); return F.dataset.tod === 'day' && F.dataset.src.includes('day'); }, null, { timeout: 10000 });
-  const ls = await pg.evaluate(() => { const f = document.querySelector('#hudBar .sfilm'); const g = f.querySelector('.sf-glow'); g.style.transition = 'none'; const op = (on) => { window.Street3D.lights(on); return getComputedStyle(g).opacity; }; const off = op(false); const on = op(true); g.style.transition = ''; window.Street3D.signs(['測試甲公司', '測試乙公司']); return { lit: f.classList.contains('is-lit'), off, on, signs: [...f.querySelectorAll('.sf-sign b')].map((x) => x.textContent) }; });
+  const ls = await pg.evaluate(() => { const f = document.querySelector('#hudBar .sfilm'); const g = f.querySelector('.sf-glow'); g.style.transition = 'none'; const op = (on) => { window.Street3D.lights(on); return getComputedStyle(g).opacity; }; const off = op(false); const on = op(true); g.style.transition = ''; return { lit: f.classList.contains('is-lit'), off, on, signs: f.querySelectorAll('.sf-signs, .sf-sign').length }; });
   const lg = ls.on;
-  chk(ls.lit && +ls.off < 0.1 && +lg > 0.9 && ls.signs.join() === '測試甲公司,測試乙公司', `點燈（白天也亮 ${lg}）、路邊招牌 ${ls.signs.join('、')}`);
+  chk(ls.lit && +ls.off < 0.1 && +lg > 0.9 && ls.signs === 0, `點燈（白天也亮 ${lg}）、路邊沒有寫公司名的牌子（版本 736 拿掉）`);
   // 滑鼠視差
   await pg.mouse.move(1400, 300); await pg.waitForTimeout(1200);
   const px = await pg.evaluate(() => { const m = (k) => new DOMMatrix(getComputedStyle(document.querySelector(`#hudBar .sf-${k}`)).transform).m41; return { cam: m('cam'), w: document.querySelector('#hudBar .sfilm').getBoundingClientRect(), box: document.querySelector('#hudBar .sf-box').getBoundingClientRect() }; });
@@ -105,6 +105,16 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     const wx = await p2.evaluate(async () => { const v = document.querySelector('.topbar > .sf-still-sky'); if (!v) return null; const g = (ps) => getComputedStyle(v, ps); const dry = { img: v.style.backgroundImage, rain: g('::after').opacity }; document.documentElement.dataset.weather = 'rain'; for (let i = 0; i < 40 && !(+g('::after').opacity > 0.7); i++) await new Promise((r) => setTimeout(r, 250)); const out = { size: getComputedStyle(v).backgroundSize, dry, wet: g('::after').opacity, img: v.style.backgroundImage, anim: g('::after').animationName }; delete document.documentElement.dataset.weather; return out; });
     chk(wx && wx.size === 'cover' && /cg\/sky-dusk\.webp/.test(wx.dry.img) && +wx.dry.rain === 0 && /cg\/sky-dusk-rain\.webp/.test(wx.img) && +wx.wet > 0.7 && wx.anim === 'sf-rain', `頁首是天空到地平線的天氣圖、下雨換成雨雲那張再加雨絲 ${JSON.stringify(wx)}`);
     await c2.close();
+  }
+  { // 版本 739：這台太慢、降三次後停下來的那一格不能再畫（以前會丟錯誤）。把每一格的時間假造成隔 100 毫秒
+    const c3 = await br.newContext({ viewport: { width: 1200, height: 800 } });
+    await c3.addInitScript(`window.__forceFilm=true;window.__forceMotion=true;window.__forceRitual=false;window.__tod=0.5;{ const raf=window.requestAnimationFrame.bind(window); let t=0; window.requestAnimationFrame=(f)=>raf(()=>f(t+=100)); }`);
+    await c3.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' }));
+    const p3 = await c3.newPage(); const e3 = []; p3.on('pageerror', (e) => e3.push(e.message));
+    await p3.goto(`http://localhost:${PORT}/index.html`); await p3.waitForSelector('#dropzone'); await p3.click('#importer .drawer-close');
+    await p3.waitForSelector('#hudBar .sfilm.is-ready', { timeout: 15000 });
+    const off = await p3.waitForFunction(() => !document.querySelector('#hudBar .sf-gl').classList.contains('is-on') && window.StreetFilm.detail.slow > 2, null, { timeout: 40000 }).then(() => true, () => false); await p3.waitForTimeout(300);
+    chk(off && !e3.length, `太慢：風景自己停下來，沒有程式錯誤（停了 ${off}，${e3.slice(0, 2)}）`); await c3.close();
   }
   await br.close(); srv.close();
   console.log(fail ? `${fail} 項失敗` : '全部通過'); process.exit(fail ? 1 : 0);

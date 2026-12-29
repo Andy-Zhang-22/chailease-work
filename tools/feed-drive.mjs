@@ -23,6 +23,7 @@
  *   --deals <檔>（版本 493）：使用者給的成交客戶 [{ taxId, dealWon }] 補記成交日（只動名單上已經有的那幾家的成交日）就寫回，只印家數
  *   --credit-files <檔>（版本 682）：送件表做完帶回來的 [{ taxId 或 id（名單 id）, url, name, rev（文件算的年營業額，仟元）, revNote, ask: [要跟客戶確認的事], docs: [還缺的文件], facts: [[標題, 內容]] }] 併進設定 credit-files（assets/js/pack.js 讀；詳細頁「📊 送件表」與小卡）就寫回，只印家數；同一家整筆換掉，什麼都沒有或 clear: true＝拿掉
  *   --fit-rules <檔>（版本 666）：「能不能做」的規則整份換進設定 fit-rules（assets/js/fit.js 讀；規則不放 repo）就寫回，只印條數；檔案是 { clear: true } 就清掉
+ *   --mascot <檔>（版本 712）：使用者自己的吉祥物換成同一張照片的大尺寸去背貼紙（設定 mascot-photo）就寫回；檔案是 { data: 'data:image/webp;base64,…', was: 現在那張的字串長度 }，現在那張長度對不上（他自己換過了）就不動。照片不進 repo、不印內容
  *   --found-phones <檔>（版本 473）：把上網查到的電話併進設定 found-phones（依統編，同一家新的蓋舊的；tel 空白＝拿掉那一家）就寫回，只印家數
  *   --new-quota <N>（或環境變數 NEW_QUOTA；版本 471）：只把「每天的新名單幾家」改成 N 就寫回，不挑名單
  *   --import-json <檔> --import-name <來源名稱.csv>（版本 454；使用者 11/29 看了整理好的名單：「請直接匯入給我」）：
@@ -39,7 +40,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FILE_NAME, resolveAuth, findFile, modifiedTimeOf, pinCurrentRevision, feedDayOf } from './drive-lib.mjs';
 import { researchCompanies, findPhones, emptyUsage, estimateUsd, pickModel } from './intel.mjs';
-import { pickTargets, packetOf, rewriteBriefs, budgetLeft, addSpend, settingJson, taipeiDay, SPEND_KEY, BRIEF_KEY as CB_KEY, DEFAULTS as CB_DEFAULTS } from './call-brief.mjs';
+import { pickTargets, packetOf, rewriteBriefs, budgetLeft, addSpend, cycleStart, cycleSpent, settingJson, taipeiDay, SPEND_KEY, BRIEF_KEY as CB_KEY, DEFAULTS as CB_DEFAULTS } from './call-brief.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -71,7 +72,9 @@ const FOUND_PHONES = opt('found-phones', '');
 // 版本 493：使用者給的成交客戶補記成交日。檔案是 [{ taxId, dealWon: 'YYYY-MM-DD', note?（版本 497：來源與用途，寫進訪談內容）}]
 const DEALS = opt('deals', '');
 const WEB_CHECK = opt('web-check', '');   // 版本 496：新名單上網查到在做什麼 [{ taxId, ok, what, opener, src, parent }]
+const COMPANY_INFO = opt('company-info', '');   // 版本 738：主力名單的公司介紹與消息 [{ taxId, ok, what, cust, news, src, deep }]，樣子見 assets/js/company-info.js
 const CREDIT_FILES = opt('credit-files', '');   // 版本 682：送件表帶回來的 [{ taxId｜id, url, name, rev, revNote, ask, docs, facts }]（整筆換掉；什麼都沒有或 clear＝拿掉），併進設定 credit-files
+const MASCOT = opt('mascot', '');   // 版本 712：吉祥物換成大尺寸的那張 { data, was }
 const FIT_RULES = opt('fit-rules', '');   // 版本 666：「能不能做」的規則（只在使用者的同步設定，不進 repo）
 const CALL_BRIEF = opt('call-brief', '');   // 版本 616：名單逐家整理的通話重點 [{ id, v, when, why, stuck, opener, boss, bw }]
 // 版本 642：通話重點自動更新（tools/call-brief.mjs）。只用專用金鑰 CALL_BRIEF_API_KEY（有促銷額度的那個組織建的），沒設就不跑
@@ -300,6 +303,35 @@ async function main() {
       return;
     }
 
+    // 2-0000b. 主力名單的公司介紹與消息（版本 738）：併進設定 company-info 就寫回，其他都不跑。只印家數，不印公司
+    if (COMPANY_INFO) {
+      const list = JSON.parse(fs.readFileSync(COMPANY_INFO, 'utf8'));
+      if (!Array.isArray(list)) throw new Error('--company-info 的檔案要是陣列 [{ taxId, ok, what, cust, news, src, deep }]');
+      const res = await page.evaluate(async ({ rows }) => {
+        const C = window.CompanyInfo; const now = Date.now();
+        const old = C.all(); const before = Object.keys(old).length;
+        const { by, n } = C.merge(old, rows, now);
+        // 名單上已經沒有、又放了半年以上的拿掉，同步檔不會一直長大
+        const have = new Set(window.customerViews().map((v) => String(v.taxId || '').replace(/\D/g, '')));
+        for (const [k, v] of Object.entries(by)) if (!have.has(k) && !(now - Number(v && v.at || 0) < 183 * 86400000)) delete by[k];
+        const after = Object.keys(by).length;
+        if (n.set || n.cleared) await window.Store.setSetting(C.KEY, after ? JSON.stringify({ at: now, by }) : '');
+        return { before, after, ...n };
+      }, { rows: list });
+      out(`公司介紹與消息：檔裡 ${list.length} 家，寫進 ${res.set} 家（查得到 ${res.ok}、查不到 ${res.no}、有拜訪內容 ${res.deep}）${res.cleared ? `、拿掉 ${res.cleared}` : ''}${res.bad ? `、格式不對略過 ${res.bad}` : ''}；設定裡 ${res.before} → ${res.after} 家`);
+      if (MODE === 'write' && (res.set || res.cleared)) {
+        const pinned = await pinCurrentRevision(token, file.id);
+        const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
+        if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+        await nap(6000);
+        await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+        out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。打開詳細頁就看得到。`);
+      } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
+
     // 2-0001. 通話重點自動更新（版本 642）：上次整理後又記了通話的、還沒整理過的，交給 Claude 重寫那幾家，併進設定 call-brief 就寫回。只印家數與金額
     if (BRIEF_AUTO) {
       if (!BRIEF_KEY_ENV) { out('通話重點自動更新：沒設 Secrets CALL_BRIEF_API_KEY，這次不跑。'); await writeSummary(summary); return; }
@@ -308,9 +340,9 @@ async function main() {
       const brief = settingJson(dump.settings, CB_KEY, { at: 0, by: {} });
       const briefBy = brief.by && typeof brief.by === 'object' ? brief.by : {};
       const spend = settingJson(dump.settings, SPEND_KEY, { total: 0, days: {} });
-      const budget = budgetLeft(spend, builtAt, { dailyUsd: Number(process.env.BRIEF_DAILY_USD) || CB_DEFAULTS.dailyUsd, totalUsd: Number(process.env.BRIEF_TOTAL_USD) || CB_DEFAULTS.totalUsd });
+      const budget = budgetLeft(spend, builtAt, { dailyUsd: Number(process.env.BRIEF_DAILY_USD) || CB_DEFAULTS.dailyUsd, cycleUsd: Number(process.env.BRIEF_CYCLE_USD) || CB_DEFAULTS.cycleUsd });
       const tg = pickTargets(dump, briefBy, { max: MODE === 'write' ? BRIEF_MAX : Math.min(BRIEF_MAX, 3) });   // report 也是真的問 Claude（會花錢、不記帳）：最多 3 家
-      out(`通話重點自動更新：整理後又記了通話 ${tg.changed} 家、還沒整理過 ${tg.fresh} 家，這次最多 ${tg.ids.length} 家；累計已估 US$${(Number(spend.total) || 0).toFixed(2)}、今天 US$${(Number((spend.days || {})[taipeiDay(builtAt)]) || 0).toFixed(2)}`);
+      out(`通話重點自動更新：整理後又記了通話 ${tg.changed} 家、還沒整理過 ${tg.fresh} 家，這次最多 ${tg.ids.length} 家；這一期（${cycleStart(builtAt)} 起）已估 US$${cycleSpent(spend, builtAt).toFixed(2)}、今天 US$${(Number((spend.days || {})[taipeiDay(builtAt)]) || 0).toFixed(2)}`);
       if (!tg.ids.length) { out('（沒有要重寫的，沒有寫回。）'); await writeSummary(summary); return; }
       if (!budget.usd) { out(`不跑：${budget.why}`); await writeSummary(summary); return; }
       const packets = tg.ids.map((id) => packetOf(dump, id, briefBy[id])).filter(Boolean);
@@ -327,7 +359,7 @@ async function main() {
         await window.Store.setSetting(spendKey, JSON.stringify(spendV));   // 花了就要記（寫好 0 家也一樣）
         return { set, n: Object.keys(by).length };
       }, { results: r.results, at: builtAt, spendV: nextSpend, briefKey: CB_KEY, spendKey: SPEND_KEY });
-      out(`寫進 ${res.set} 家（設定裡共 ${res.n} 家）；累計估 US$${nextSpend.total.toFixed(2)}`);
+      out(`寫進 ${res.set} 家（設定裡共 ${res.n} 家）；這一期估 US$${cycleSpent(nextSpend, builtAt).toFixed(2)}`);
       if (MODE === 'write' && (res.set || r.usd)) {
         const last = await page.evaluate(() => window.runSync({ quiet: true }).then((x) => !!x));
         if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
@@ -407,6 +439,32 @@ async function main() {
         await nap(6000);
         await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
         out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。打開那家的詳細頁就看得到。`);
+      } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
+
+    // 2-000. 吉祥物換成大尺寸（版本 712）：只在現在那張還是同一張（長度一樣）時換，免得蓋掉他剛換的。只印長度
+    if (MASCOT) {
+      const inp = JSON.parse(fs.readFileSync(MASCOT, 'utf8'));
+      const res = await page.evaluate(async ({ data, was }) => {
+        const now = localStorage.getItem('mascot-photo') || '';
+        if (typeof data !== 'string' || data.length > 390000 || !/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(data)) return { ok: false };
+        if (now === data) return { ok: true, changed: false, why: '已經是這張' };
+        if (now.length !== was) return { ok: true, changed: false, why: '他換過照片了，不動' };
+        await window.Store.setSetting('mascot-photo', data);
+        return { ok: true, changed: true };
+      }, inp);
+      if (!res.ok) throw new Error('--mascot 的檔案格式不對');
+      out(res.changed ? `吉祥物：換成大尺寸的（${inp.was} → ${inp.data.length} 字）` : `吉祥物：沒動（${res.why}）`);
+      if (MODE === 'write' && res.changed) {
+        const pinned = await pinCurrentRevision(token, file.id);
+        const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
+        if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+        await nap(6000);
+        await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+        out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。`);
       } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
       if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
       await writeSummary(summary);

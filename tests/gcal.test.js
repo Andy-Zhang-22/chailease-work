@@ -95,3 +95,34 @@ test('Calendar API 沒啟用：講清楚要去哪裡開', async () => {
   const { GCal } = loadModules(['gcal'], { fetch: fakeFetch });
   await assert.rejects(GCal.reconcile([base], 'tok', '2026-12-22'), /Google Calendar API/);
 });
+
+test('放鳥：標題換掉、不再提醒', () => {
+  const { GCal } = loadModules(['gcal']);
+  const ev = GCal.buildEvent({ ...base, kind: 'stood' });
+  assert.equal(ev.summary, '🐦 放鳥 測試甲實業');
+  assert.deepEqual(ev.reminders.overrides, []);
+  assert.equal(ev.extendedProperties.private.stood, '1');
+});
+
+test('過去的日曆事件：只有放鳥標上去或改回來才更新，其他不新增、不改、不刪', async () => {
+  const calls = [];
+  const day = (n) => `2026-12-${n}`;
+  const { GCal: G } = loadModules(['gcal']);
+  const have = [
+    // 日曆時區是 UTC：臺北 12/20 14:00 回來是 06:00Z
+    { id: G.eventId('late'), status: 'confirmed', start: { dateTime: '2026-12-20T06:00:00Z' }, extendedProperties: { private: { cw: '1', h: 'x' } } },
+    { id: G.eventId('undo'), status: 'confirmed', start: { date: day(19) }, extendedProperties: { private: { cw: '1', h: 'x', stood: '1' } } },
+    { id: G.eventId('plain'), status: 'confirmed', start: { date: day(18) }, extendedProperties: { private: { cw: '1', h: 'x' } } },
+    { id: G.eventId('gone'), status: 'confirmed', start: { date: day(17) }, extendedProperties: { private: { cw: '1', h: 'x' } } },
+    // 臺北今天早上 7 點＝UTC 前一天 23:00：算今天的，系統裡沒有了要刪
+    { id: G.eventId('early'), status: 'confirmed', start: { dateTime: '2026-12-21T23:00:00Z' }, extendedProperties: { private: { cw: '1', h: 'x' } } },
+  ];
+  const { GCal } = loadModules(['gcal'], { fetch: async (url, opt) => {
+    calls.push(`${opt.method} ${url.replace(/^.*\/events\/?/, '').replace(/\?.*$/, '')}`);
+    return { ok: true, status: 200, json: async () => ({ items: have }), text: async () => '' };
+  } });
+  const items = [['late', 20, 'stood'], ['undo', 19, 'visit'], ['plain', 18, 'visit'], ['nocal', 16, 'stood']]
+    .map(([logId, d, kind]) => ({ ...base, logId, date: day(d), kind }));
+  await GCal.reconcile(items, 'tok', '2026-12-22');
+  assert.deepEqual(calls.slice(1).sort(), [`DELETE ${G.eventId('early')}`, `PUT ${G.eventId('late')}`, `PUT ${G.eventId('undo')}`].sort());
+});

@@ -101,3 +101,29 @@ test('版本 695：同音字、口語講法、只寫時間的短句', () => {
   assert.equal(one('十一月再聯絡', d), 'contact:2027-11-01');
   assert.equal(one('三月要買設備', d), 'money:2027-02-08', '用錢的事提前三週');
 });
+
+test('版本 735：「明年的6月再連絡約訪」整段照原樣；明年的／來年／兩個月的寫法；約好的那句優先', () => {
+  const d = '2026-12-29';
+  const p = When.pick('說目前原則上都是7-8月開始規劃年底要接案的資金，因此現在過去沒太大幫助，我跟她說不然就是明年的6月再連絡約訪，可能比較有記憶點', d, 'x');
+  assert.equal(p.iso, '2027-06-01'); assert.equal(p.say, '我跟她說不然就是明年的6月再連絡約訪');
+  assert.equal(one('明年的12月再聯絡', d), 'contact:2027-12-01', '不是今年十二月');
+  assert.equal(one('來年6月再約', d), 'contact:2027-06-01');
+  assert.equal(one('明年6、7月再聯絡', d), 'contact:2027-06-01');
+  assert.equal(one('六七月再聯絡', d), 'contact:2027-06-01');
+  assert.equal(one('1、6月再聯絡', d), 'contact:2027-06-01', '前面的 1、是條列編號');
+  assert.equal(one('12月再聯絡', d), 'contact:2026-12-31');
+  assert.equal(one('老闆說7-8月要規劃資金，明年9月再連絡', d), 'contact:2027-09-01', '寫明哪個月再聯絡的優先');
+});
+
+test('版本 735：「7-8月」「4-5點」是範圍，不當成 7/8、4/5 那天', () => {
+  const had = global.window; global.window = {};
+  require('../assets/js/normalize.js');
+  const N = global.window.Normalize;
+  global.window = had;
+  const f = (t, d) => { const x = N.findFollowUp(t, d); return x && x.iso; };
+  assert.equal(f('7-8月開始規劃，明年6月再約訪', '2027-01-10'), null);
+  assert.equal(f('老闆4-5點才會進公司，再撥打', '2026-12-01'), null);
+  assert.equal(f('3-5月再約訪', '2026-12-29'), null);
+  assert.equal(f('約1-20再拜訪', '2026-12-29'), '2027-01-20', '單獨寫的日期照舊讀');
+  assert.equal(f('約1/20再拜訪', '2026-12-29'), '2027-01-20');
+});

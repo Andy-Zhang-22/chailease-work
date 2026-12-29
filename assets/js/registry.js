@@ -242,7 +242,7 @@
     // g0v 鏡像的搜尋結果混著公司、商號、分公司，欄位名稱各不相同——少列一個就變「（無名稱）」
     name: ['Company_Name', 'Business_Name', 'Company_Name_Chinese', 'Branch_Name',
       '公司名稱', '商業名稱', '分公司名稱', '名稱'],
-    status: ['Company_Status_Desc', 'Company_Status', 'Business_Current_Status_Desc', 'Business_Status_Desc', '公司狀況', '狀態'],
+    status: ['Company_Status_Desc', 'Company_Status', 'Business_Current_Status_Desc', 'Business_Status_Desc', '公司狀況', '登記現況', '狀態'],
     owner: ['Responsible_Name', 'Company_Responsible_Name', 'Business_Responsible_Name',
       '代表人姓名', '負責人姓名', '負責人'],
     address: ['Company_Location', 'Business_Address', 'Company_Address', 'Business_Location',
@@ -448,6 +448,28 @@
   }
 
   /*
+   * 歐噴（g0v 鏡像）那條路的重試（版本 717；使用者 2026/12/28 加一家公司跳「商工登記查不到，明天自動更新會再試」問「為甚麼會這樣」）：
+   * 不帶金鑰的訪客幾秒內查十幾次就回 429，而且 429 不帶 CORS 標頭，瀏覽器只看得到「連不上」。實測（Actions）停 3 秒就恢復。
+   * 所以被擋時等 3 秒換歐噴自己的網址（twcompany.openfun.app，同一份資料、同一組介面，使用者的公司電腦打得開）再問，再不行等 6 秒問最後一次。
+   * 重試也失敗的，一分鐘內不再等，直接換下一個來源（整批查的時候不會每家都卡 9 秒）。金鑰不能放在網頁，這裡一律不帶。
+   */
+  const OPENFUN_TWIN = (url) => url.replace('https://company.g0v.ronny.tw/', 'https://twcompany.openfun.app/');
+  const OPENFUN_WAITS = [3000, 6000];
+  let openfunDownAt = 0;
+  async function requestOpenfun(url) {
+    const tries = [url, OPENFUN_TWIN(url), url];
+    for (let i = 0; ; i++) {
+      try { const rows = await request(tries[i]); openfunDownAt = 0; return rows; } catch (err) {
+        const limited = err instanceof TypeError || /^HTTP 429/.test(err.message || '');
+        if (!limited) throw err;
+        if (i >= OPENFUN_WAITS.length) { openfunDownAt = Date.now(); throw err; }
+        if (Date.now() - openfunDownAt < 60000) throw err;
+        await new Promise((done) => setTimeout(done, OPENFUN_WAITS[i]));
+      }
+    }
+  }
+
+  /*
    * 拿一家一定存在的公司來探路：台灣積體電路製造（統編 22099131）。
    *
    * 這支 API 沒有 $filter 就回空白，所以「不帶條件要一筆」永遠是空的，
@@ -589,7 +611,7 @@
       for (let i = 0; i < urls.length; i++) {
         const tag = urls.length > 1 ? `${src.label}（寫法 ${i + 1}）` : src.label;
         try {
-          const rows = await request(urls[i]);
+          const rows = await (key === 'g0v' ? requestOpenfun(urls[i]) : request(urls[i]));
           if (!rows.length) {
             attempts.push({ source: key, label: tag, reason: '查無資料', body: rows.info, url: urls[i], upstream: upstreamOf(urls[i]) });
             continue;   // 同一個來源的其他寫法還有機會
@@ -844,11 +866,28 @@
   const FOREIGN_PREFIX = /^(香港|澳門|新加坡|美|日|英|德|法|韓|澳|紐西蘭|加拿大|馬來西亞|泰|越南|菲律賓|印尼|荷蘭|瑞士|瑞典|義大利|比利時|盧森堡|百慕達|薩摩亞|英屬維京群島|英屬蓋曼群島|英屬|開曼群島|開曼|蓋曼群島|安圭拉|塞席爾|模里西斯|貝里斯|馬紹爾群島|巴拿馬|中國大陸|大陸)商/;
   const HAVEN_RE = /薩摩亞|英屬|維京|開曼|蓋曼|安圭拉|塞席爾|模里西斯|貝里斯|馬紹爾|巴拿馬|百慕達|SAMOA|VIRGIN|\bBVI\b|CAYMAN|ANGUILLA|SEYCHELLES|MAURITIUS|BELIZE|MARSHALL|PANAMA|BERMUDA/i;
   const isForeignCorp = (n) => { const t = String(n || '').trim(); return FOREIGN_PREFIX.test(t) || HAVEN_RE.test(t) || (/[A-Za-z]{3,}/.test(t) && !/有限公司|股份/.test(t)); };
-  async function corpHolders(taxId) {
+  /*
+   * 查歐噴的一家公司。retry（版本 719）：被限流（429 不帶 CORS 標頭，瀏覽器只看得到「連不上」）就跟查商工登記一樣，
+   * 等 3 秒換 twcompany 那個網址、再等 6 秒問最後一次。只有自己加入的公司查母公司時用；後台整批查有自己的限速，不重試。
+   */
+  async function openfunShow(id, retry) {
+    const url = `https://company.g0v.ronny.tw/api/show/${id}`;
+    const ask = (u) => fetch(u, typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : {});
+    if (!retry) return ask(url);
+    const tries = [url, OPENFUN_TWIN(url), url];
+    for (let i = 0; ; i++) {
+      let res = null; let err = null;
+      try { res = await ask(tries[i]); } catch (e) { err = e; }
+      if (res && res.status !== 429 && res.status < 500) return res;
+      if (i >= OPENFUN_WAITS.length) { if (res) return res; throw err; }
+      await new Promise((done) => setTimeout(done, OPENFUN_WAITS[i]));
+    }
+  }
+  async function corpHolders(taxId, { retry = false } = {}) {
     const id = String(taxId || '').replace(/\D/g, '');
     if (!/^\d{8}$/.test(id)) return { ok: false, reason: '沒有統編' };
     let res;
-    try { res = await fetch(`https://company.g0v.ronny.tw/api/show/${id}`, typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : {}); }
+    try { res = await openfunShow(id, retry); }
     catch (err) { return { ok: false, reason: `連不上：${err && err.message ? err.message : err}` }; }
     if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
     let json = null;
@@ -872,11 +911,11 @@
   }
 
   // 版本 554：查一家公司的成立年（每日新名單看「母公司是不是成立 15 年以上的老公司」）。g0v 的核准設立日期是 { year, month, day }，也收字串
-  async function corpFounded(taxId) {
+  async function corpFounded(taxId, { retry = false } = {}) {
     const id = String(taxId || '').replace(/\D/g, '');
     if (!/^\d{8}$/.test(id)) return { ok: false, reason: '沒有統編' };
     let res;
-    try { res = await fetch(`https://company.g0v.ronny.tw/api/show/${id}`, typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(20000) } : {}); }
+    try { res = await openfunShow(id, retry); }
     catch (err) { return { ok: false, reason: `連不上：${err && err.message ? err.message : err}` }; }
     if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
     let json = null;

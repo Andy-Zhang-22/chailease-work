@@ -11,8 +11,8 @@
  *      收工後頁首整天維持夕陽。
  *   5. 週一啟程／週五回顧：這週第一個上班日的開工是「本週航線」（這週排了哪幾場、還差幾場、上週的成績）；
  *      這週最後一個上班日的收工是一張明信片，回顧這週打幾通、講到幾位老闆、約到幾場、哪天打最多。
- *   6. 月底成就章：每個月一枚大章（拜訪場數、電話通數，達標／衝刺／出航三種顏色），掛在貼紙簿第一頁；
- *      新的月份第一次開工時，上個月的章「碰」一聲蓋下去。
+ *   6. 每月獎盃：每個月一座（拜訪場數、電話通數，達標金盃／衝刺銀盃／出航銅盃），放在貼紙簿第一頁的展示櫃（trophy.js）；
+ *      新的月份第一次開工時，上個月的獎盃先轉一圈再放進櫃子。
  *
  * 全部只是畫面：不寫名單資料、不改狀態、不動排序，數字都從既有的紀錄算（app.js renderHud 每次重畫時把數字交過來）。
  * 這台裝置只記「今天開工、收工過沒有」「哪個月的章恭喜過了」（localStorage ritual-*），換裝置頂多再看一次開工。
@@ -70,25 +70,12 @@
     const tier = visits >= goal ? 'gold' : visits * 3 >= goal * 2 ? 'silver' : 'sea';
     return { ym, calls, visits, goal, tier, label: tier === 'gold' ? '達標' : tier === 'silver' ? '衝刺' : '出航' };
   }
-  const TIER_NOTE = { gold: '拜訪排滿目標', silver: '拜訪到目標的三分之二', sea: '有出海就算數' };
-  function bigStamp(s, opt) {
-    const o = opt || {};
-    const b = h('div', `rt-mstamp is-${s.tier}${o.live ? ' is-live' : ''}${o.drop ? ' is-drop' : ''}`);
-    b.append(
-      h('small', '', `${s.ym.slice(0, 4)}`),
-      h('b', '', `${+s.ym.slice(5, 7)}月`),
-      h('em', '', o.live ? '進行中' : s.label),
-      h('span', '', `${s.visits} 場・${s.calls} 通`),
-    );
-    b.title = `${+s.ym.slice(5, 7)} 月：拜訪 ${s.visits}/${s.goal} 場、電話 ${s.calls} 通（${TIER_NOTE[s.tier]}）`;
-    return b;
-  }
   const prevYm = (ym) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 2, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 
   // ── 共用的全畫面：點任何地方、按 Esc 或按鈕就關；按鈕一開就能按（不延後） ──
-  function sheet(kind, build, onClose) {
+  function sheet(kind, build, onClose, above) {
     if (!document.body) return null;
-    const wrap = h('div', `rt-sheet is-${kind}${calm() ? ' is-calm' : ''}`);
+    const wrap = h('div', `rt-sheet is-${kind}${calm() ? ' is-calm' : ''}${above ? ' is-above' : ''}`);
     wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
     const card = h('div', 'rt-card');
     const close = () => {
@@ -104,7 +91,7 @@
     build(card, close);
     wrap.append(card);
     if (kind === 'open') wrap.append(h('div', 'rt-curtain is-l'), h('div', 'rt-curtain is-r'));   // 海報布幕：蓋在最上面，往兩邊拉開
-    if (window.Cinema) try { window.Cinema.dress.sheet(wrap, kind); } catch (e) { console.error('電影感', e); }   // 版本 600：上下黑邊、鏡頭光、漏光，像電影開場／片尾
+    if (window.Cinema && !above) try { window.Cinema.dress.sheet(wrap, kind); } catch (e) { console.error('電影感', e); }   // 版本 600：上下黑邊、鏡頭光、漏光，像電影開場／片尾
     document.body.append(wrap);
     const btn = card.querySelector('.rt-go');
     if (btn) try { btn.focus({ preventScroll: true }); } catch (e) { /* 舊瀏覽器 */ }
@@ -154,7 +141,10 @@
         fill(d);
         s0.fill = fill;
       }
-      if (showMonth) body.prepend(h('p', 'rt-cap', `${+pm.slice(5, 7)} 月的成就章蓋好了，掛在貼紙簿第一頁`), bigStamp(pmStamp, { drop: true }));
+      if (showMonth) {   // 上個月的獎盃：先轉一圈給他看，再放進貼紙簿第一頁的櫃子
+        const t = window.Trophy.turner(pmStamp); t.el.classList.add('rt-award', 'rt-keep');
+        body.prepend(h('p', 'rt-cap', `${+pm.slice(5, 7)} 月的獎盃（${pmStamp.label}），放進貼紙簿第一頁的櫃子了`), t.el);
+      }
       const go = h('button', 'btn btn-primary rt-go rt-keep', '開工 →');
       go.type = 'button';
       go.onclick = (e) => { e.stopPropagation(); close(); };
@@ -247,12 +237,14 @@
     if (!d) return;
     const today = d.today;
     const card = (force && force.card) || lastWorkdayOfWeek(today, d.wTo);
+    const again = closedToday(today) || !!force;
     put('ritual-close', today);
     // 版本 645：三格裡的 3D 大道整條街點燈、鏡頭慢慢升高俯看今天的街
     try { if (window.Street3D) { window.Street3D.lights(true); window.Street3D.crane(true); } } catch (e) { console.error('3D 大道', e); }
     document.documentElement.dataset.sky = 'sunset';
     bar();
-    sheet(card ? 'card' : 'close', (box, close) => {
+    let air = null;   // 空拍升空停在雲上面的那一層
+    const open = () => sheet(card ? 'card' : 'close', (box, close) => {
       const sky = h('div', 'rt-sky is-dusk');
       sky.append(h('i', 'rt-sun is-down'), h('i', 'rt-sea'), mascotImg('rt-me is-wave'));
       const tCalls = (d.calls || {})[today] || 0; const tBoss = (d.boss || {})[today] || 0; const tMeet = (d.meets || {})[today] || 0;
@@ -288,7 +280,9 @@
       go.type = 'button';
       box.append(go);
       go.onclick = (e) => { e.stopPropagation(); close(); };
-    });
+    }, () => { if (air) { air.classList.add('is-out'); setTimeout(() => air.remove(), 520); } }, !!air);
+    if (again || !window.Epic || !window.Epic.ascend) { open(); return; }   // 今天收過工了再點：直接看總結，不再飛一次
+    window.Epic.ascend((d) => { air = d; open(); });
   }
 
   // 三格海報下面那顆「收工」：今天有打過或下午三點以後才出現；收工後變成「已收工」（點了再看一次總結）
@@ -330,12 +324,10 @@
     (D.visits || []).forEach((v) => months.add(String(v.date || '').slice(0, 7)));
     const cur = D.today.slice(0, 7);
     months.add(cur);
-    const list = [...months].filter((m) => /^\d{4}-\d\d$/.test(m) && m <= cur).sort().reverse().slice(0, 12);
+    const list = [...months].filter((m) => /^\d{4}-\d\d$/.test(m) && m <= cur).sort();
     const sec = h('div', 'rt-album');
-    sec.append(h('h3', '', '月份成就章'));
-    const row = h('div', 'rt-mrow');
-    list.forEach((m) => row.append(bigStamp(monthStamp(m), { live: m === cur })));
-    sec.append(row, h('p', 'muted rt-note', `拜訪排滿本月目標（${Math.max(1, D.goalMonth || 18)} 場）是金色「達標」、三分之二是粉紅「衝刺」、其他是藍色「出航」。每個月結束自動蓋好。`));
+    sec.append(h('h3', '', '每月獎盃'));
+    sec.append(window.Trophy.cabinet(list.map((m) => monthStamp(m)), cur), h('p', 'muted rt-note', `拜訪排滿本月目標（${Math.max(1, D.goalMonth || 18)} 場）是金盃「達標」、三分之二是銀盃「衝刺」、其他是銅盃「出航」。每個月結束自動放進櫃子，點一座可以拿出來轉。`));
     host.append(sec);
   }
   function albumBottom(host) {
@@ -364,20 +356,21 @@
       bar(); chips();
       if (openBox) openBox.update(d);
       if (d.ready && get('ritual-open') !== d.today) {
-        if (document.documentElement.hasAttribute('data-locked')) { waitUnlock(); return; }
+        if (notYet()) { waitUnlock(); return; }
         put('ritual-open', d.today);
         opening(d);
       }
     } catch (e) { console.error('儀式', e); }
   }
+  const notYet = () => document.documentElement.hasAttribute('data-locked') || !!(window.Epic && window.Epic.showing);   // 鎖著、或開場影片還在播（版本 742）：等它收掉
   let unlockTimer = 0;
   function waitUnlock() {
     if (unlockTimer) return;
     unlockTimer = setInterval(() => {
-      if (document.documentElement.hasAttribute('data-locked')) return;
+      if (notYet()) return;
       clearInterval(unlockTimer); unlockTimer = 0;
       if (D) tick(D);
-    }, 800);
+    }, 150);
   }
 
   window.Rituals = {

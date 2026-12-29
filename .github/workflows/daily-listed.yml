@@ -46,6 +46,7 @@ jobs:
         continue-on-error: true
         env:
           MINUTES: ${{ inputs.minutes || '40' }}
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}   # 版本 714：先用歐噴的金鑰查公司資料，額度用完自動換別的查法
         run: |
           node tools/fetch-listed.mjs --minutes "$MINUTES" | tee fetch-listed.log
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-listed.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"

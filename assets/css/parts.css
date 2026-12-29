@@ -3,8 +3,8 @@
  * 印章、獎章、旗子、燈串、星星、墨鏡、時鐘、火焰、煙火、收工海灘：都是光線追蹤算好的圖（tools/real-art/blender/fx.py → fxpack.py），
  * 字（第幾通、月份、場數）照舊是網頁的字疊在上面。文字裡的小圖示是彩色字型 Icon3D（icons.py → icon_font.py）。
  */
-@font-face { font-family: Icon3D; font-display: swap; src: url('../fonts/icon3d.woff2') format('woff2'); unicode-range: U+23F0, U+23F3, U+23F9, U+2600, U+2601, U+2614, U+2696, U+26A0, U+26C8, U+26D4, U+2702, U+2705, U+2709, U+270D, U+2744, U+274C, U+27A1, U+2B50, U+1F195, U+1F302, U+1F307, U+1F30F, U+1F310, U+1F319, U+1F327, U+1F371, U+1F382, U+1F389, U+1F3A4, U+1F3AB, U+1F3C6, U+1F3D7, U+1F3DB, U+1F3DD, U+1F3E2, U+1F3ED, U+1F3F7, U+1F441, U+1F464, U+1F4A1, U+1F4AC, U+1F4B0, U+1F4B5, U+1F4C1, U+1F4C2, U+1F4C4, U+1F4C5, U+1F4C7, U+1F4C8, U+1F4CA, U+1F4CB, U+1F4CC, U+1F4CD, U+1F4D6, U+1F4DC, U+1F4DD, U+1F4DE, U+1F4E0, U+1F4E6, U+1F4F0, U+1F4F1, U+1F4F7, U+1F501, U+1F50D, U+1F50E, U+1F512, U+1F514, U+1F517, U+1F525, U+1F527, U+1F52C, U+1F5C2, U+1F5D3, U+1F5E3, U+1F5FA, U+1F680, U+1F68C, U+1F695, U+1F697, U+1F69A, U+1F6A7, U+1F6AA, U+1F6CE, U+1F6F3, U+1F916, U+1F91D, U+1F9D1, U+1F9E0, U+1F9ED, U+1F9EE, U+1F9F2, U+1F9F3, U+1F9FE, U+1FAAA, U+FE0F; }
-@font-face { font-family: Star3D; font-display: swap; src: url('../fonts/icon3d.woff2') format('woff2'); unicode-range: U+2605; }   /* 只給三格上的本週星星用，其他地方的 ★ 照舊是字 */
+@font-face { font-family: Icon3D; font-display: swap; src: url('../fonts/icon3d.woff2?v=722') format('woff2'); unicode-range: U+23F0, U+23F3, U+23F9, U+2600, U+2601, U+2614, U+2696, U+26A0, U+26C8, U+26D4, U+2702, U+2705, U+2709, U+270D, U+2744, U+274C, U+27A1, U+2B50, U+1F195, U+1F302, U+1F307, U+1F30F, U+1F310, U+1F319, U+1F327, U+1F371, U+1F382, U+1F389, U+1F3A4, U+1F3AB, U+1F3C6, U+1F3D7, U+1F3DB, U+1F3DD, U+1F3E2, U+1F3ED, U+1F3F7, U+1F426, U+1F441, U+1F464, U+1F4A1, U+1F4AC, U+1F4B0, U+1F4B5, U+1F4C1, U+1F4C2, U+1F4C4, U+1F4C5, U+1F4C7, U+1F4C8, U+1F4CA, U+1F4CB, U+1F4CC, U+1F4CD, U+1F4D6, U+1F4DC, U+1F4DD, U+1F4DE, U+1F4E0, U+1F4E6, U+1F4F0, U+1F4F1, U+1F4F7, U+1F501, U+1F50D, U+1F50E, U+1F512, U+1F514, U+1F517, U+1F525, U+1F527, U+1F52C, U+1F5C2, U+1F5D3, U+1F5E3, U+1F5FA, U+1F680, U+1F68C, U+1F695, U+1F697, U+1F69A, U+1F6A7, U+1F6AA, U+1F6CE, U+1F6F3, U+1F916, U+1F91D, U+1F9D1, U+1F9E0, U+1F9ED, U+1F9EE, U+1F9F2, U+1F9F3, U+1F9FE, U+1FAAA, U+FE0F; }
+@font-face { font-family: Star3D; font-display: swap; src: url('../fonts/icon3d.woff2?v=722') format('woff2'); unicode-range: U+2605; }   /* 只給三格上的本週星星用，其他地方的 ★ 照舊是字 */
 :root { --cine-star: url('../img/real/cg/fx/star-1.webp'); --cine-thumb: url('../img/real/cg/fx/thumb.webp'); --cine-shades: url('../img/real/cg/fx/shades.webp'); --cine-clock: url('../img/real/cg/fx/clock.webp'); --cine-hand: url('../img/real/cg/fx/needle.webp'); --cine-folder: url('../img/real/cg/fx/folder.webp'); --cine-card: url('../img/real/cg/fx/idcard.webp'); }
 
 /* 連續紀錄的火焰：十二格輪流 */
@@ -21,13 +21,6 @@
 @media (max-width: 600px) { .fx-stamp span { width: 232px; font-size: 31px; } .fx-stamp.is-visit span { width: 268px; font-size: 37px; } .fx-stamp.is-win span { font-size: 32px; } }
 
 /* 月份獎章、第一通的日期章、一週七天的章 */
-.rt-mstamp { border: 0; background: url('../img/real/cg/fx/medal-sea.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 5px 7px rgba(40, 14, 70, .3)); }
-.rt-mstamp.is-gold { background: url('../img/real/cg/fx/medal-gold.webp') center / 100% 100% no-repeat; }
-.rt-mstamp.is-silver { background: url('../img/real/cg/fx/medal-silver.webp') center / 100% 100% no-repeat; }
-.rt-mstamp.is-live { opacity: .82; }
-.rt-mstamp > * { flex: none; }
-.rt-mstamp small { order: 0; margin-top: 3px; } .rt-mstamp b { order: 1; } .rt-mstamp span { order: 2; white-space: nowrap; } .rt-mstamp em { order: 3; border-radius: 99px; margin: 2px 0 0; font-size: 11px; }   /* 場數通數放中間最寬的地方，不壓到邊 */
-.rt-mrow .rt-mstamp span { font-size: 9px; } .rt-mrow .rt-mstamp em { font-size: 10px; }
 .rt-daystamp { color: #b3224f; border: 0; background: url('../img/real/cg/fx/medal-silver.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 6px 8px rgba(40, 14, 70, .4)); }
 .rt-daystamp b { font-size: 18px; line-height: 1.2; }
 .rt-daystamp em { border-radius: 99px; margin-top: 3px; font-size: 10.5px; }
@@ -73,3 +66,16 @@
 .hud-stars > .is-extra:not(.is-more) { filter: brightness(1.12) drop-shadow(0 0 5px rgba(255, 236, 170, .95)); }   /* 超過目標的那幾顆：更亮、有一圈光 */
 .hud-stars > .is-left { color: rgba(255, 255, 255, .42); filter: grayscale(1) brightness(1.25); }
 @media (max-width: 360px) { .hud-stars { font-size: 14px; } }
+
+/* 版本 732：這台電腦的風景設成靜止（html.is-lite；Windows 預設）→ 一直重複的小動態全部停，按下去才有的回饋照舊 */
+html.is-lite :is(.sfilm, .sf-still, .ticker, .topbar, .tabs, .hud, #remindBar, .mascot, .trip, .wx, .hud-art) :is(*, *::before, *::after), html.is-lite :is(.ticker-dot, .sky-fw > b, .wx-here, .fx-fire, .mascot) { animation: none !important; }
+html.is-lite .sky-fw > b { opacity: .9; }
+/*
+ * 版本 736：公司電腦（html.is-auto）看名單時背景停在原地、手停下來才動（rest.js）。這裡列的是一直重複的小動態，所在的那一塊有 .is-live 才走；
+ * 風景自己掛 .is-rest。按了才有的回饋不在這裡，照常播。新加一直重複的動態要記得列進來（test-calm-732.js 會抓）。
+ */
+html.is-auto :is(.sky-fw > b, .ticker-dot, .ticker-track, .mascot, .mascot-fig, .wx-drop, .wx-flash, .wx i, .st-lane, .fx-fire, .trip-fw i):not(.is-live *),
+html.is-auto .mascot:not(.is-live *)::after, html.is-auto .st-neon:not(.is-live *)::after, html.is-auto .sf-still-sky:not(.is-live *)::after, html.is-auto #remindBar:not(.is-live)::after,
+html.is-auto .sfilm.is-rest :is(*, *::before, *::after) { animation-play-state: paused !important; }
+html.is-auto :is(.load-scene i, .hud-art *), html.is-auto .leads-loading::after { animation: none !important; }   /* 載入中、插畫自己的動態：每一格都要重畫，這台不放 */
+html.is-auto .load-scene .ls-fold { display: none; }

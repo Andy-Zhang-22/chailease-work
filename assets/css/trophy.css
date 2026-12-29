@@ -1,0 +1,34 @@
+/* 每月獎盃的展示櫃（assets/js/trophy.js） */
+.tp-box { max-width: 560px; margin: 6px auto 0; }
+.tp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.tp-title { font-size: 14px; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.tp-year { flex: 0 0 auto; min-height: 32px; padding: 4px 10px; font-size: 12px; }
+.tp-case { position: relative; aspect-ratio: 1500 / 1612; background: url('../img/real/cg/trophy/case.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 12px 18px rgba(70, 30, 40, .28)); }
+.tp-slot { position: absolute; display: block; aspect-ratio: 3 / 4; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: translate(-50%, -91.5%); min-height: 0; color: inherit; overflow: visible; }
+.tp-slot::before { content: ''; position: absolute; left: 8%; right: 8%; bottom: 4.5%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(74, 38, 30, .5), rgba(74, 38, 30, 0)); }
+.tp-slot.is-empty::before { display: none; }
+button.tp-slot { cursor: pointer; }
+.tp-cup { position: absolute; inset: 0; width: 100%; height: 100%; transition: transform .25s ease; }
+@media (hover: hover) { button.tp-slot:hover .tp-cup { transform: translateY(-3%) scale(1.04); } }
+button.tp-slot:focus-visible { outline: 3px solid #ff7a59; outline-offset: -2px; border-radius: 8px; }
+.tp-slot.is-live .tp-cup { opacity: .5; }
+.tp-tag { position: absolute; left: 50%; bottom: -5.5%; transform: translateX(-50%); padding: 0 7px; border-radius: 3px; font-size: clamp(10px, 2.6vw, 13px); line-height: 1.5; font-weight: 800; white-space: nowrap; color: #4a2a12; background: linear-gradient(#ffe6ae, #e2b25c); box-shadow: 0 1px 2px rgba(60, 25, 10, .45), inset 0 1px 0 rgba(255, 255, 255, .7); }
+.tp-slot.is-empty .tp-tag { opacity: .62; }
+
+.tp-show { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; background: radial-gradient(90% 60% at 50% 42%, #fffaf2 0, #ffe3cd 55%, #f3bfae 100%); animation: tp-in .26s ease both; overscroll-behavior: contain; }
+.tp-show.is-out { opacity: 0; transition: opacity .22s; }
+.tp-turn { position: relative; width: min(86vw, 480px, 66vh); aspect-ratio: 3 / 4; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; outline: none; flex: 0 1 auto; }
+.tp-turn:active { cursor: grabbing; }
+.tp-turn::before { content: ''; position: absolute; left: 4%; right: 4%; bottom: 3.5%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(92, 40, 40, .46), rgba(92, 40, 40, 0)); }
+.tp-still, .tp-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tp-cv { visibility: hidden; }
+.tp-turn.is-on .tp-cv { visibility: visible; } .tp-turn.is-on .tp-still { visibility: hidden; }
+.tp-plate { position: absolute; left: 0; top: 0; width: 248px; height: 52px; transform-origin: 0 0; opacity: 0; pointer-events: none; display: flex; align-items: center; justify-content: center; gap: 16px; color: #3a1d08; text-shadow: 0 1px 0 rgba(255, 244, 214, .75); font-weight: 900; line-height: 1; white-space: nowrap; }
+.tp-plate b { font-size: 34px; letter-spacing: .04em; } .tp-plate i { font-size: 28px; font-style: normal; }
+.tp-cap { display: grid; justify-items: center; gap: 2px; text-align: center; color: #4a1f2c; } .tp-cap b { font-size: 20px; } .tp-cap span { font-size: 14px; }
+.tp-cap .tp-live { font-weight: 800; color: #a8321e; }
+@media (max-width: 480px) { .rt-album .tp-box { margin-left: -14px; margin-right: -14px; } .rt-album .tp-head { padding: 0 14px; gap: 4px; } .tp-title { font-size: 13px; } .tp-year { padding: 4px 7px; min-width: 0; } }
+.rt-award { width: min(54vw, 210px, 30vh); margin: 0 auto 4px; }
+.tp-x { min-height: 44px; padding: 8px 22px; }
+@keyframes tp-in { from { opacity: 0; } }
+html.no-motion .tp-show { animation: none; }

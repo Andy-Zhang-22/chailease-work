@@ -13,10 +13,12 @@
 #   deals ＝使用者給的成交客戶補記成交日（版本 493）；檔案是 [{ taxId, dealWon: 'YYYY-MM-DD', note }]（note＝來源與用途，版本 497 寫進訪談內容；channel＝怎麼來的，版本 501，代號或中文都可以），只動名單上已經有的那幾家的成交日
 #   web   ＝新名單上網查到在做什麼（版本 496）併進設定 web-check；檔案是 [{ taxId, ok, what, opener, src: [https 網址], why: 沒資料｜讀不到｜分不清 }]，查不到的每日新名單跳過
 #           Claude 每天晚上的排程任務自己跑（使用者 2026/12/06 要每天查新名單），不用等使用者開口
+#   info  ＝主力名單的公司介紹與消息（版本 738）併進設定 company-info；檔案是 [{ taxId, ok, what, cust, news: [{ d, t, u }], src, deep: { for, talk, ask, care } }]，樣子見 assets/js/company-info.js，只在詳細頁與出門前小卡顯示
 #   brief ＝名單逐家整理的通話重點（版本 616）整份換進設定 call-brief；檔案是 [{ id: 名單 id, v, when, why, stuck, opener, boss, bw }]，只在詳細頁顯示
 #   fit   ＝「能不能做」的規則（版本 666）整份換進設定 fit-rules；規則只在使用者的同步設定，不進 repo、不印內容。檔案是 assets/js/fit.js 開頭寫的那個樣子
 #   credit＝送件表做完帶回來的（版本 682）併進設定 credit-files；檔案是 [{ taxId 或 id（名單 id）, url: 使用者雲端硬碟裡那份送件表的連結, name, rev: 文件算的年營業額（仟元）, revNote, ask: [要跟客戶確認的事], docs: [還缺的文件], facts: [[標題, 內容]] }]，
 #           同一家整筆換掉，clear: true＝拿掉。詳細頁多「📊 送件表」連結與小卡；rev 給「能不能做」算額度（使用者自己填的營業額優先）。不改名單上的欄位、狀態、日期
+#   mascot＝使用者的吉祥物換成同一張照片的大尺寸（版本 712）；檔案是 { data, was }，他自己換過照片就不動。照片不進 repo、不印內容
 # 先 mode=report 空跑看家數，再 write。使用者開口才用。
 name: 名單放進使用者的資料（經雲端硬碟暫存檔）
 
@@ -30,10 +32,10 @@ on:
         type: choice
         options: [report, write]
       kind:
-        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話；deals＝補記成交日；web＝新名單上網查到在做什麼；brief＝通話重點；fit＝能不能做的規則；credit＝送件表帶回來的'
+        description: 'import＝匯進主力名單；queue＝每天帶幾家；phones＝上網查到的電話；deals＝補記成交日；web＝新名單上網查到在做什麼；info＝主力名單的公司介紹與消息；brief＝通話重點；fit＝能不能做的規則；credit＝送件表帶回來的；mascot＝吉祥物換成大尺寸'
         required: true
         type: choice
-        options: [import, queue, phones, deals, web, brief, fit, credit]
+        options: [import, queue, phones, deals, web, info, brief, fit, credit, mascot]
       file_id:
         description: '雲端硬碟暫存檔的 id'
         required: true
@@ -124,12 +126,16 @@ jobs:
               node tools/feed-drive.mjs --mode "$MODE" --deals list.json ;;
             web)
               node tools/feed-drive.mjs --mode "$MODE" --web-check list.json ;;
+            info)
+              node tools/feed-drive.mjs --mode "$MODE" --company-info list.json ;;
             brief)
               node tools/feed-drive.mjs --mode "$MODE" --call-brief list.json ;;
             fit)
               node tools/feed-drive.mjs --mode "$MODE" --fit-rules list.json ;;
             credit)
               node tools/feed-drive.mjs --mode "$MODE" --credit-files list.json ;;
+            mascot)
+              node tools/feed-drive.mjs --mode "$MODE" --mascot list.json ;;
             *) echo "不認得的 kind：$KIND"; exit 1 ;;
           esac
 
@@ -141,4 +147,5 @@ jobs:
           GDRIVE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
           MODE: ${{ inputs.mode }}
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}   # 版本 714：先用歐噴的金鑰查公司資料，額度用完自動換別的查法
         run: node tools/registry-drive.mjs --mode "$MODE" --only-new --budget 20

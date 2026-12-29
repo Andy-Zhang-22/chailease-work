@@ -11,6 +11,8 @@
 # 金鑰：repo secret OPENFUN_TOKEN 有設就帶（fetch-pcc.py 讀這個環境變數），沒設照舊匿名。
 #   匿名有流量限制（歐噴資料庫按 IP 算），一天一次、一次補一兩天夠用；要穩定就到 data.openfun.tw 申請帳號，把金鑰存成 secret。
 # Mac、公司電腦的排程照舊可以開著：都是從 index.json 接著抓，誰先抓到，另一邊就沒事做，不會重複。
+# 版本 715：一天完整跑完一次就好（tools/pcc-once.mjs）——早上手動觸發的那次跑完，GitHub 排程那次就跳過，歐噴的額度留給別的資料。
+#   失敗、有幾天 API 掛、公告 0 筆、明細沒抓齊，都不算跑完，下一次照跑。有指定日期／天數，或 force=yes 時不檢查。
 # 記錄是公開的：fetch-pcc.py 只印每天的筆數統計，不印廠商。
 name: 每日政府標案得標（Actions 抓）
 
@@ -35,6 +37,10 @@ on:
         description: '算近年每年得標金額最多幾分鐘（版本 508；510 起 60）'
         required: false
         default: '60'
+      force:
+        description: '今天跑完過也再跑一次（填 yes；版本 715）'
+        required: false
+        default: ''
 
 defaults:
   run:
@@ -49,7 +55,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.once.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: 今天跑完過了嗎
+        id: once
+        if: inputs.force != 'yes' && !inputs.date && (inputs.days || 'auto') == 'auto'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/pcc-once.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
   fetch:
+    needs: check
+    if: ${{ !cancelled() && needs.check.outputs.skip != 'yes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 330   # 版本 510：桃園回頭補 ≤100 分、近年得標金額 ≤60 分（GitHub 上限 360）
     env:
@@ -79,10 +102,13 @@ jobs:
           if git diff --cached --quiet; then echo "changed=no" >> "$GITHUB_OUTPUT"; echo "沒有新資料，不用推" | tee -a fetch-pcc.log
           else echo "changed=yes" >> "$GITHUB_OUTPUT"; fi
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          # 版本 715：公告 0 筆、明細有失敗的也不算抓齊，下一次照跑
+          if [ "$rc" = 0 ] && ! grep -qE '公告 0 筆|失敗 [1-9]' fetch-pcc.log; then echo "full=yes" >> "$GITHUB_OUTPUT"; fi
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-pcc.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
 
       # 版本 508：以前只抓雙北，桃園的得標廠商回頭補（一天約 10～15 分鐘一天份，這裡每次最多 40 分鐘，補完就不做事）
       - name: 桃園回頭補（只印筆數）
+        id: backfill
         if: steps.fetch.outputs.rc != '3'
         continue-on-error: true
         timeout-minutes: 110
@@ -103,8 +129,11 @@ jobs:
           node-version: '22'
 
       - name: 補上公司成立日與資本額
+        id: founded
         if: steps.list.outputs.changed == 'yes'
         continue-on-error: true
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}   # 版本 714：先用歐噴的金鑰查公司資料，額度用完自動換別的查法
         run: node tools/fill-founded.mjs --source pcc --minutes 30 --concurrency 4
 
       # 版本 508：每家近年每年得標金額（只算自己得標的），沒算完的明天接著算
@@ -140,3 +169,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run auto-merge-leads.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+
+      # 版本 715：這一步有做到＝今天跑完了，後面的排程看到就跳過（名稱要跟 tools/pcc-once.mjs 的 DONE_STEP 一樣）。
+      # 近年得標金額有時間上限、本來就是隔天接著算，不看它
+      - name: 今天的標案完整跑完
+        if: steps.fetch.outputs.full == 'yes' && steps.backfill.outcome == 'success' && steps.founded.outcome != 'failure' && !inputs.date && (inputs.days || 'auto') == 'auto'
+        run: echo "今天的標案跑完了，後面的排程會跳過"

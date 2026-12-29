@@ -42,7 +42,7 @@ const SEED=[
    await window.Store.addLog({recordId:'7',date:'2026-09-30',text:'約好週一早上',outcome:'contacted',meeting:true,meetingDate:'2026-10-05',meetingArrive:'11:00',createdAt:now-2e8});
    await window.Store.addLog({recordId:'7',date:'2026-10-05',text:'去了，老闆要看方案',outcome:'contacted',createdAt:now-1e6});
    await window.Store.addLog({recordId:'8',date:'2026-09-29',text:'電話聊過，之前拜訪過的顏老闆也認識，約到拜訪再聊',outcome:'contacted',createdAt:now-6e8});   // 只是文字：不算
-   // 約過改期：勾過約到拜訪（約 10/8），後來下次聯絡日改到今天、沒再勾 → 不列（使用者：「星彩我沒有勾，為什麼他會在拜訪這」）
+   // 約過改期：勾過約到拜訪（約 10/8），後來下次聯絡日改到今天、沒再勾 → 不列（使用者：「範例我沒有勾，為什麼他會在拜訪這」）
    await window.Store.addLog({recordId:'9',date:'2026-09-29',text:'約好 10/8',outcome:'contacted',meeting:true,meetingDate:'2026-10-08',createdAt:now-6e8});
    // 以前去過：約的是 9/20，過了 → 列成去過 ✓
    await window.Store.addLog({recordId:'10',date:'2026-09-15',text:'約好 9/20 過去',outcome:'contacted',meeting:true,meetingDate:'2026-09-20',createdAt:now-6e8});
@@ -58,7 +58,7 @@ const SEED=[
  chk(JSON.stringify(await evs('2026-10-05'))==='["🚗 10:00 今天拜訪乙有限公司","✓ 🚗 11:00 今天去過有限公司"]', `今天格：只有勾了約到拜訪、日期也對的乙（帶抵達時間）；去過的打勾；電話、舊表單、文字寫的、改過期的、禁止推廣都不列：${JSON.stringify(await evs('2026-10-05'))}`);
  chk(JSON.stringify(await evs('2026-10-07'))==='["🚗 週三拜訪有限公司"]' && (await evs('2026-10-04')).length===0 && (await evs('2026-10-08')).length===0, `週三有丁；昨天打過的電話不列；改期掉的 10/8 不列：${JSON.stringify(await evs('2026-10-07'))}`);
  chk(await cell('2026-10-05').evaluate(e=>e.classList.contains('is-today')&&e.classList.contains('is-sel')) && await cell('2026-10-09').evaluate(e=>e.classList.contains('is-off')) && /補假/.test(await cell('2026-10-09').textContent()) && await cell('2026-10-04').evaluate(e=>e.classList.contains('is-off')) && !(await cell('2026-10-06').evaluate(e=>e.classList.contains('is-off'))), '今天藍框且選著、國慶補假（10/9）與週日灰掉、平日不灰');
- chk(/🚗 拜訪　📋 庶務處理　🪪 留名片　✓ 去過了/.test(await pg.textContent("#paneCal .cal-legend")), '圖例：拜訪、庶務處理（版本 597；版本 600 多留名片的小圖）');
+ chk(/🚗 拜訪　📋 庶務處理　🪪 留名片　🐦 放鳥　✓ 去過/.test(await pg.textContent("#paneCal .cal-legend")), '圖例：拜訪、庶務處理（版本 597；版本 600 多留名片的小圖）');
  // 今天的行程：只有拜訪，同區排一起；去過的另列
  let ag=await pg.locator('#paneCal .cal-agenda').textContent();
  chk(/10\/05（一）要跑 1 家，去過 1 家/.test(ag), `標題：${ag.slice(0,40)}`);

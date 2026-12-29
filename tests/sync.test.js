@@ -189,8 +189,8 @@ test('diffSummary：這次同步多了幾筆', () => {
 
 test('mergeDumps：同統編的兩筆收成一筆，留最早匯入的，另一筆的通話紀錄與狀態搬過來', () => {
   const { DriveSync } = loadModules(['sync']);
-  const old = { id: 'old', source: '每日新名單-2026-09-27.csv', company: '鑫廷織品開發股份有限公司', taxId: '12660104', importedAt: 100 };
-  const dup = { id: 'dup', source: '每日新名單-2026-09-29.csv', company: '鑫廷織品開發股份有限公司', taxId: '12660104', importedAt: 200 };
+  const old = { id: 'old', source: '每日新名單-2026-09-27.csv', company: '範例織品開發股份有限公司', taxId: '11110003', importedAt: 100 };
+  const dup = { id: 'dup', source: '每日新名單-2026-09-29.csv', company: '範例織品開發股份有限公司', taxId: '11110003', importedAt: 200 };
   const other = { id: 'x', source: 'A', company: '同名不同統編', taxId: '11111111', importedAt: 50 };
   const other2 = { id: 'y', source: 'B', company: '同名不同統編', taxId: '22222222', importedAt: 60 };
   const a = { records: [old, other], logs: [{ uid: 'l1', recordId: 'old', createdAt: 150, note: '打過' }], states: [{ recordId: 'old', updatedAt: 150, edits: { phoneRaw: '02 2222 1234' }, editsAt: 150 }], tombstones: {}, settings: {} };

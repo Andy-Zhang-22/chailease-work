@@ -685,13 +685,22 @@
 
   const COUNTRIES = /^(台灣|臺灣|中國|大陸|中國大陸|香港|澳門|越南|美國|日本|韓國|新加坡|馬來西亞|泰國|印尼|菲律賓|印度|德國|英國|法國|加拿大|澳洲)$/;
 
-  /** 這格是不是「只有日期」（最多兩個日期，沒有別的內容）。 */
+  /**
+   * 這格是不是「只有日期」（最多兩個日期，沒有別的內容）。
+   * 電話不是日期（版本 741）：沒寫區碼的市話 22220101 以前會變成 2222/01/01、2222-1988 變成 1988/01/01，
+   * 被當成最近聯絡日，沒打過的公司就變成打過。0 開頭的、「3～4 碼-4 碼」的、年份不在 1900～2100 的都不算日期。
+   */
   function dateOnly(text) {
     const s = squash(toHalfWidth(text));
     if (!s || s.length > 26) return null;
     if (!/^[\d\/\-.年月日]+$/.test(s)) return null;
-    return parseDate(s);
+    if (/^0/.test(s) || /^\d{3,4}-\d{4}$/.test(s)) return null;
+    const d = parseDate(s);
+    const y = d ? Number(d.slice(0, 4)) : 0;
+    return y >= 1900 && y <= 2100 ? d : null;
   }
+  /** 沒寫區碼的市話：7～8 個數字，中間可以有一個 -（版本 741） */
+  const barePhone = (text) => /^[2-9]\d{2,3}-?\d{4}$/.test(squash(toHalfWidth(text)));
 
   /**
    * 每個欄位的驗證器：看得懂就回傳「清理過的值」，看不懂就回傳空字串。
@@ -901,6 +910,11 @@
       if (!value && field === 'taxId' && /^\d{7}$/.test(squash(toHalfWidth(cells[idx])))) value = `0${squash(toHalfWidth(cells[idx]))}`;
       if (value) { out[field] = value; used.add(idx); }
     }
+
+    // 電話欄放的是沒寫區碼的市話（版本 741）：20260105 這種長得像日期、也像統編，留在電話欄，不讓別的欄位撿走。
+    // 別格另外有完整電話的，代表這一列整個平移了，電話欄放的不是電話，照舊用內容找。
+    if (out.phone === undefined && map.phone !== undefined && !used.has(map.phone) && barePhone(cells[map.phone])
+      && !cells.some((c, i) => !used.has(i) && validate('phone', c))) used.add(map.phone);
 
     // 第二輪：位置上對不起來的，改用內容找
     const DATE_FIELDS = ['nextDate', 'lastDate', 'addedDate'];
@@ -1159,6 +1173,8 @@
       let m;
       let hit = null;
       while ((m = re.exec(text)) !== null) {
+        // 「7-8月」「3-5萬」「1-2年」是範圍，不是 7/8、3/5 那天（版本 735）：後面接單位的不當日期
+        if (!m[3] && /[-.]/.test(m[0]) && /^\s*(?:個|月|年|萬|億|千|百|成|%|趴|期|天|週|周|家|台|次|坪|人|點|倍)/.test(text.slice(re.lastIndex))) continue;
         let value = null;
         if (m[3]) {
           value = parseDate(m[0]);
@@ -1549,9 +1565,9 @@
    * 同仁、學長、中租這些別人；「拜訪過他」是別人拜訪他，也不算。
    * ------------------------------------------------------------------ */
   const VISIT_RES = [
-    // 跟陳老闆拜訪、跟古先生(Jonny)拜訪、帶協理去跟財務長拜訪
+    // 跟陳老闆拜訪、跟王先生(Tom)拜訪、帶協理去跟財務長拜訪
     /跟[^，。,；;\n]{1,14}?(?:去)?拜訪/g,
-    // 句首（或日期、括號之後）的「拜訪薛老闆」「拜訪游青山」「拜訪，主要是賣設備」
+    // 句首（或日期、括號之後）的「拜訪薛老闆」「拜訪王小明」「拜訪，主要是賣設備」
     /(?:^|[\s，。,；;\d)）])拜訪(?=[，,。]|[\u4e00-\u9fa5A-Za-z(（]{1,8}(?:[，,。(（\s]|$))/g,
     // 「小老闆拜訪，」「財務長(嚴)拜訪，」：人物接著拜訪再接標點
     /(?:老闆|總|董|經理|小姐|先生|財務長|協理|副總|會計|[)）])\s*拜訪(?=[，,。]|$)/g,

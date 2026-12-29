@@ -2,8 +2,8 @@ const fs=require('fs'), vm=require('vm');
 const store={}; const ctx={window:{},localStorage:{getItem:(k)=>store[k]||null,setItem:(k,v)=>{store[k]=v;},removeItem:(k)=>{delete store[k];}},console,URL,encodeURIComponent,decodeURIComponent,AbortSignal:{timeout:()=>null},fetch:()=>{}};
 ctx.self=ctx; vm.createContext(ctx); vm.runInContext(fs.readFileSync(require('path').resolve(__dirname,'../..')+'/assets/js/registry.js','utf8'),ctx); const R=ctx.window.Registry;
 let bad=0; const chk=(ok,m)=>{ if(!ok)bad++; console.log(`${ok?'PASS':'FAIL'} ${m}`); };
-const t=R.officialByTaxId('28443147');
-chk(t[0].startsWith('https://data.gcis.nat.gov.tw/od/data/api/7E6AFA72-AD6A-46D3-8681-ED77951D912D?$format=json&$filter=Business_Accounting_NO%20eq%2028443147')&&/236EE382/.test(t[1]), `統編優先用應用一 7E6AFA72，236EE382 當備援：${t[0]}`);
+const t=R.officialByTaxId('11110004');
+chk(t[0].startsWith('https://data.gcis.nat.gov.tw/od/data/api/7E6AFA72-AD6A-46D3-8681-ED77951D912D?$format=json&$filter=Business_Accounting_NO%20eq%2011110004')&&/236EE382/.test(t[1]), `統編優先用應用一 7E6AFA72，236EE382 當備援：${t[0]}`);
 chk(t.every(u=>!/%24/.test(u)&&/\$format=json/.test(u)), '$ 照字面寫，不編碼成 %24');
 chk(t.some(u=>/5F64D864/.test(u)&&/Company_Status%20eq%2001/.test(u)), '關鍵字資料集的備援寫法帶 Company_Status eq 01');
 const n=R.officialByName('台灣積體電路製造股份有限公司');
@@ -17,7 +17,7 @@ chk(n.some(u=>/Company_Name%20eq%20/.test(u)&&/Company_Status%20eq%2001/.test(u)
 chk(n.slice(0,2).every(u=>/Company_Name%20like%20/.test(u)), 'like 還是排在 eq 前面');
 chk(R.PROBE_TAXID==='22099131', '探路用台積電統編');
 store['registry-proxy-url']='https://x.workers.dev/';
-const via=R.SOURCES.proxy.byTaxId('28443147')[0];
+const via=R.SOURCES.proxy.byTaxId('11110004')[0];
 chk(via.startsWith('https://x.workers.dev?url=https%3A%2F%2Fdata.gcis')&&R.upstreamOf(via)===t[0], `代理網址可拆回政府網址：${R.upstreamOf(via).slice(0,70)}…`);
 chk(R.upstreamOf('https://x.workers.dev/?url=https%3A%2F%2Fevil.example%2F')==='https://x.workers.dev/?url=https%3A%2F%2Fevil.example%2F', '非政府網址不拆');
 // g0v 鏡像網域、資料集網址整理、g0v 欄位攤平
