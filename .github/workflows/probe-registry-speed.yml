@@ -5,10 +5,10 @@ jobs:
   p:
     runs-on: ubuntu-latest
     timeout-minutes: 50
-    strategy: { fail-fast: false, matrix: { mode: [n] } }
+    strategy: { fail-fast: false, matrix: { mode: [""] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
-      - run: node probe_reg/nm.mjs
+      - run: node tools/fetch-exclusion.mjs && node probe_reg/cmp.mjs
         env: { OPENFUN_TOKEN: '${{ secrets.OPENFUN_TOKEN }}' }

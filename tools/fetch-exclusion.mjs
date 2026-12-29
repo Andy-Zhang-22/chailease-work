@@ -100,6 +100,9 @@ export function dataMonth(desc) {
 export const ownerKey = (s) => String(s || '').normalize('NFKC').replace(/[\s・·．.]/g, '').replace(/台/g, '臺').toUpperCase();
 const masked = (s) => /[○Ｏ〇◯*＊?？□]/.test(String(s || ''));
 
+/** 獨資的寫法「王小明(即假丙商行)」→ 假丙商行；一般名稱原樣 */
+export const shopOf = (k) => { const m = k.match(/^[^()]{2,6}(?:\(即([^()]{2,})\)|即([^()]{3,}))$/); return m && !/公司/.test(k.split('即')[0]) ? m[1] || m[2] : k; };
+
 /** 桃園一份月檔 → [{ k: 名稱鍵, owner, d }]（第 22、23 條、期間內的）；表頭不對（檔案壞掉）回 null */
 export function taoyuanRows(text, since, src = TAOYUAN) {
   const { head, rows } = csvRows(text);
@@ -110,7 +113,7 @@ export function taoyuanRows(text, since, src = TAOYUAN) {
   rows.forEach((c) => {
     if (!WAGE_LAW_RE.test(c[li] || '')) return;
     const d = isoOf(c[di]);
-    const k = nameKey(c[ni]);
+    const k = shopOf(nameKey(c[ni]));
     if (d && d >= since && k) out.push({ k, owner: masked(c[oi]) ? '' : ownerKey(c[oi]), d });
   });
   return out;
