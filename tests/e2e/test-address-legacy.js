@@ -6,7 +6,7 @@ const ROOT=require('path').resolve(__dirname,'../..'),T={'.html':'text/html','.j
 const srv=http.createServer((rq,rs)=>{const f=path.join(ROOT,rq.url==='/'?'index.html':decodeURIComponent(rq.url.split('?')[0]));
  fs.readFile(f,(e,b)=>{if(e){rs.writeHead(404);return rs.end();}rs.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});rs.end(b);});}).listen(9077);
 const mk=(id,name,address,addressActual)=>({id,source:'A.csv',company:name,aliases:[],taxId:'',grade:'',founded:'2010',capital:'5,000',phoneRaw:'02-1111-1111',phones:[{digits:'0211111111',ext:'',note:''}],owner:'王',keyman:'',industry:'',address,addressActual,city:'',district:'',notesRaw:'',timeline:[],outcome:'new',nextDate:'',lastDate:'',addedDate:'2026-09-01'});
-const SEED=[mk('1','迅德興業','桃園市龜山區民生北路一段38之1號','桃園縣龜山鄉民生北路一段38-1號'),mk('2','舊三重','臺北縣三重市重新路1號','臺北縣三重市重新路1號'),mk('3','怪地址','新北市新莊區中正路1號','工業區內第三棟'),mk('4','真的沒地址','','')];
+const SEED=[mk('1','範例興業','桃園市龜山區民生北路一段38之1號','桃園縣龜山鄉民生北路一段38-1號'),mk('2','舊三重','臺北縣三重市重新路1號','臺北縣三重市重新路1號'),mk('3','怪地址','新北市新莊區中正路1號','工業區內第三棟'),mk('4','真的沒地址','','')];
 (async()=>{
  let bad=0; const chk=(ok,m)=>{ if(!ok)bad++; console.log(`${ok?'PASS':'FAIL'} ${m}`); };
  const br=await chromium.launch({executablePath:process.env.PW_CHROMIUM||undefined});
@@ -28,10 +28,10 @@ const SEED=[mk('1','迅德興業','桃園市龜山區民生北路一段38之1號
  chk(JSON.stringify(names)==='["真的沒地址"]', `其他只剩沒填的那筆：${names}`);
  await openFilters(pg);
  await pg.click('#btnResetFilters'); await pg.waitForTimeout(300);
- await pg.locator('.card:has-text("迅德興業") .card-name').click(); await pg.waitForSelector('#drawerBody h2');
+ await pg.locator('.card:has-text("範例興業") .card-name').click(); await pg.waitForSelector('#drawerBody h2');
  const d=(await pg.textContent('#drawerBody')).replace(/\s+/g,' ');
  // 服務區域那一列只剩「範圍外」會顯示（其他的使用者說用不到），所以改成驗「沒有範圍外的提醒」
- chk(!/範圍外/.test(d), '迅德興業（桃園縣龜山鄉）被認得出在服務範圍內：沒有範圍外的協銷提醒');
+ chk(!/範圍外/.test(d), '範例興業（桃園縣龜山鄉）被認得出在服務範圍內：沒有範圍外的協銷提醒');
  console.log('ERRORS:', errs.length?errs:'none'); console.log(bad?`\n${bad} 項失敗`:'\n全部通過');
  await br.close(); srv.close(); process.exit(bad?1:0);
 })();

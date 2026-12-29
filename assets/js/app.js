@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261229-729';
+  const APP_VERSION = '20261229-730';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -8692,7 +8692,7 @@
   };
   // 🚗 只認通話紀錄勾了「約到拜訪」（meeting）、而且約的那天（meetingDate）就是現在的下次聯絡日；不看字面、
   // 也不看以前拜訪表單的「下一步」（使用者：「行事曆只有我勾選要拜訪才是約到拜訪」）。
-  // 日期要對：以前勾的「約到見面」記號留在舊紀錄上，下次聯絡日後來改了還被當成要去（使用者：「星彩我沒有勾，為什麼他會在拜訪這」）
+  // 日期要對：以前勾的「約到見面」記號留在舊紀錄上，下次聯絡日後來改了還被當成要去（使用者：「範例我沒有勾，為什麼他會在拜訪這」）
   let calCache = { key: '', map: null };
   /**
    * 哪天要去拜訪誰：Map(yyyy-mm-dd → [{ v, log, done, time, depart, arrive, note }])，排好序。只有拜訪，不列電話
@@ -9652,7 +9652,7 @@
         timesBadge(x),
         x.note ? el('span', { className: 'muted', textContent: x.note.slice(0, 60) }) : '',
         openBtn(x.v),
-        // 去過的也能改期、刪除（版本 545；使用者 12/11：「上面的統台拜訪我誤植了」「為甚麼我不能手動刪除」）：
+        // 去過的也能改期、刪除（版本 545；使用者 12/11：「上面的範例拜訪我誤植了」「為甚麼我不能手動刪除」）：
         // 日期填錯、約的那天已經過了就掉到這裡，以前只有「打開」，拿不掉也改不了，本週／本月拜訪場數會多算
         sameBldgBtn(x),
         errandBtn(x),
@@ -14200,7 +14200,7 @@ export default {
    * 不另外寫一份，免得兩邊哪天走鐘。
    */
   function exportXlsx(views, filename) {
-    if (!window.XLSX) { toast('Excel 元件沒有載入，請重新整理頁面再試'); return; }
+    if (!window.XLSX || !window.XlsxStyle) { toast('Excel 元件沒有載入，請重新整理頁面再試'); return; }
     const list = views || allViews();
     if (!list.length) { toast('沒有可以匯出的客戶'); return; }
     const rows = [EXPORT_HEAD];
@@ -14237,23 +14237,11 @@ export default {
         r.addressActual === r.addressRegistered ? '' : r.addressActual]);
     });
     const ws = window.XLSX.utils.aoa_to_sheet(rows);
-    const thin = { style: 'thin', color: { rgb: '000000' } };
-    const border = { top: thin, bottom: thin, left: thin, right: thin };
-    const headStyle = {
-      font: { bold: true, sz: 10 }, fill: { patternType: 'solid', fgColor: { rgb: 'FFC000' } },
-      alignment: { horizontal: 'center', vertical: 'center', wrapText: true }, border,
-    };
-    const bodyStyle = (col) => ({
-      font: { sz: 9 },
-      alignment: { horizontal: EXPORT_LEFT.has(col) ? 'left' : 'center', vertical: 'center', wrapText: true },
-      border,
-    });
     const range = window.XLSX.utils.decode_range(ws['!ref']);
     for (let R = range.s.r; R <= range.e.r; R++) {
       for (let C = 0; C < EXPORT_HEAD.length; C++) {
         const addr = window.XLSX.utils.encode_cell({ r: R, c: C });
-        if (!ws[addr]) ws[addr] = { t: 's', v: '' };
-        ws[addr].s = R === 0 ? headStyle : bodyStyle(C);
+        if (!ws[addr]) ws[addr] = { t: 's', v: '' };   // 空格也要有格子，才畫得出框線
       }
     }
     ws['!cols'] = EXPORT_WIDTHS.map((w) => ({ wch: w }));
@@ -14266,7 +14254,7 @@ export default {
     });
     const wb = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(wb, ws, '名單');
-    const out = window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    const out = window.XlsxStyle.write(wb, EXPORT_LEFT);   // 黃底表頭、框線、自動換行在 xlsx-style.js
     download(filename || `電話推廣名單_${todayISO()}.xlsx`, out,
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   }

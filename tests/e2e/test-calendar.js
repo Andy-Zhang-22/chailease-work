@@ -42,7 +42,7 @@ const SEED=[
    await window.Store.addLog({recordId:'7',date:'2026-09-30',text:'約好週一早上',outcome:'contacted',meeting:true,meetingDate:'2026-10-05',meetingArrive:'11:00',createdAt:now-2e8});
    await window.Store.addLog({recordId:'7',date:'2026-10-05',text:'去了，老闆要看方案',outcome:'contacted',createdAt:now-1e6});
    await window.Store.addLog({recordId:'8',date:'2026-09-29',text:'電話聊過，之前拜訪過的顏老闆也認識，約到拜訪再聊',outcome:'contacted',createdAt:now-6e8});   // 只是文字：不算
-   // 約過改期：勾過約到拜訪（約 10/8），後來下次聯絡日改到今天、沒再勾 → 不列（使用者：「星彩我沒有勾，為什麼他會在拜訪這」）
+   // 約過改期：勾過約到拜訪（約 10/8），後來下次聯絡日改到今天、沒再勾 → 不列（使用者：「範例我沒有勾，為什麼他會在拜訪這」）
    await window.Store.addLog({recordId:'9',date:'2026-09-29',text:'約好 10/8',outcome:'contacted',meeting:true,meetingDate:'2026-10-08',createdAt:now-6e8});
    // 以前去過：約的是 9/20，過了 → 列成去過 ✓
    await window.Store.addLog({recordId:'10',date:'2026-09-15',text:'約好 9/20 過去',outcome:'contacted',meeting:true,meetingDate:'2026-09-20',createdAt:now-6e8});
