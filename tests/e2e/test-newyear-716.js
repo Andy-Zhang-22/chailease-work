@@ -1,5 +1,5 @@
 // 版本 716（使用者 2026/12/28「四季、天氣、節慶版風景」選「做」；跨年樣張看了說「可以」；「頁首的圖會變嗎？」）：
-//   12/24～1/8 整天（版本 720：前後各一週），三格、最下面、頁首都換成煙火夜景；之前之後照舊。
+//   12/24～1/8 的晚上（版本 720：前後各一週；版本 736：白天、黃昏照平常的風景），三格、最下面、頁首都換成煙火夜景；之前之後照舊。
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.resolve(__dirname, '../..'); const PORT = 9716;
@@ -25,8 +25,10 @@ const SCENES = ['road', 'sea', 'city', 'hills', 'isles', 'palms', 'drive'];
 
   { // 哪幾天、哪些圖
     const { ctx, pg } = await open({ width: 1910, height: 1006 }, false);
-    const d = await pg.evaluate(() => { const f = (s, w) => window.Season.on(new Date(`${s}T12:00:00`), w); return [f('2026-12-17'), f('2026-12-24'), f('2026-12-28'), f('2027-01-01', 'rain'), f('2027-01-08'), f('2027-01-09'), f('2027-01-09', 'rain'), f('2027-12-31')].join(','); });
+    const d = await pg.evaluate(() => { const f = (s, w) => window.Season.on(new Date(`${s}T20:00:00`), w); return [f('2026-12-17'), f('2026-12-24'), f('2026-12-28'), f('2027-01-01', 'rain'), f('2027-01-08'), f('2027-01-09'), f('2027-01-09', 'rain'), f('2027-12-31')].join(','); });
     chk(d === ',xmas,newyear,newyear,newyear,,rain,newyear', `12/28～1/8 換成跨年（前後各一週，跟聖誕重疊的算近的），每年都會 ${d}`);
+    const t = await pg.evaluate(() => { const f = (s, w) => window.Season.on(new Date(s), w); return [f('2026-12-29T10:00:00'), f('2026-12-29T17:00:00'), f('2026-12-29T18:59:00'), f('2026-12-29T19:00:00'), f('2026-12-30T04:59:00'), f('2026-12-30T05:00:00'), f('2026-12-29T10:00:00', 'rain'), f('2026-12-25T10:00:00'), f('2026-12-25T21:00:00'), f('2027-02-06T10:00:00'), f('2027-06-09T10:00:00')].join(','); });
+    chk(t === ',,,newyear,newyear,,rain,,xmas,lunar,duanwu', `夜景的節慶只在晚上 19:00～5:00，白天、黃昏照平常（版本 736） ${t}`);
     chk(await pg.evaluate(() => window.Season.pick() === '') && (await head(pg)).n === 0, '自動化瀏覽器預設不換');
     const day = await head(pg); chk(day.src === 'sky-day', `平常的頁首照舊 ${day.src}`);
     const miss = await pg.evaluate(async (S) => { const bad = []; for (const s of S) for (const f of ['m', 'd', 'w']) { const p = (window.Season.POS[s] || {})[f]; if (!p || p.length !== 3) bad.push(`${s}-${f} 位置`); const r = await fetch(`assets/img/real/cg/${s}-${f}-fw.webp`); if (!r.ok) bad.push(`${s}-${f}-fw`); } for (const x of ['sky-fw', 'fw-1', 'fw-2', 'fw-3', 'sky-night']) if (!(await fetch(`assets/img/real/cg/${x}.webp`)).ok) bad.push(x); return bad; }, SCENES);
@@ -39,7 +41,7 @@ const SCENES = ['road', 'sea', 'city', 'hills', 'isles', 'palms', 'drive'];
     await pg.waitForFunction(() => { const F = document.querySelector('.s3d-footer > .sfilm'); return F && F.dataset.stage === '3'; }, null, { timeout: 20000 }).catch(() => {});
     for (const s of ['city', 'road']) {
       const r = await pg.evaluate(async (k) => { window.StreetFilm.foot(k); for (let i = 0; i < 60; i += 1) { await new Promise((q) => setTimeout(q, 150)); const F = document.querySelector('.s3d-footer > .sfilm'); if (F && F.dataset.scene === k && F.dataset.season === 'newyear' && F.classList.contains('is-ready') && F.dataset.stage === '3') return { ...F.dataset }; } const F = document.querySelector('.s3d-footer > .sfilm'); return F ? { ...F.dataset, late: 1 } : null; }, s);
-      chk(!!r && !r.late && r.tod === 'night' && /-night-/.test(r.src), `${name}：最下面的${s} 白天也是夜景、城市長滿 ${JSON.stringify(r)}`);
+      chk(!!r && !r.late && r.tod === 'night' && /-night-/.test(r.src), `${name}：最下面的${s} 換成夜景、城市長滿 ${JSON.stringify(r)}`);
     }
     // 換回平常：頁首要收乾淨
     await pg.evaluate(() => { window.__season = ''; window.StreetFilm.refresh(); });

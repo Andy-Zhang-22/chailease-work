@@ -342,7 +342,7 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchFx); else watchFx();
     st.setProperty('--art-mini', uri(mini));
     // 版本 733：這台設成畫面不動（html.is-lite）→ 圖裡面自己的動畫也整段拿掉，不然小車那張圖每一格都讓整頁重算
-    if (document.documentElement.classList.contains('is-lite')) for (let i = 0; i < st.length; i += 1) { const k = st[i]; if (k.startsWith('--art-')) { const v = st.getPropertyValue(k); if (calm(v) !== v) st.setProperty(k, calm(v)); } }
+    if (/\b(is-lite|is-auto)\b/.test(document.documentElement.className)) for (let i = 0; i < st.length; i += 1) { const k = st[i]; if (k.startsWith('--art-')) { const v = st.getPropertyValue(k); if (calm(v) !== v) st.setProperty(k, calm(v)); } }
     document.documentElement.dataset.artDay = day;
     if (AUTO) document.documentElement.classList.add('no-motion');
   } catch (e) { /* 沒有 document（單元測試）就算了 */ }

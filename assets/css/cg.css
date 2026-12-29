@@ -13,7 +13,7 @@
 .sf-gl.is-on { opacity: 1; }
 .sf-old { z-index: 5; animation: sf-out .7s ease both; }   /* 換場景：原本那張淡出 */
 @keyframes sf-out { to { opacity: 0; } }
-.sf-glow, .sf-win, .sf-bcn, .sf-life, .sf-road, .sf-signs { inset: 0; }
+.sf-glow, .sf-win, .sf-bcn, .sf-life, .sf-road { inset: 0; }
 /* 窗燈＝今天打了幾通；樓頂紅燈慢慢亮、慢慢暗，每顆錯開；路燈的光暈（黃昏、晚上，達標與收工時白天也亮） */
 .sf-win > i, .sf-bcn > i, .sf-glow > i { position: absolute; display: block; translate: -50% -50%; }
 .sf-win > i { width: max(1px, .11%); aspect-ratio: .8; background: #ffe6b0; box-shadow: 0 0 2px .4px rgba(255, 190, 100, .7); }
@@ -72,13 +72,7 @@ html:is(.no-motion, .is-still) .sf-hook > i, html:is(.no-motion, .is-still) .sf-
 .sf-bill.is-empty, .sf-bill.is-off { display: none; }
 .sfilm[data-tod="dusk"] .sf-bill > img { filter: brightness(.94) saturate(.96); }
 .sfilm[data-tod="night"] .sf-bill > img { filter: brightness(.84); }
-.sfilm:not([data-scene="road"]):not([data-scene="drive"]) :is(.sf-bill, .sf-signs, .sf-road, .sf-glow) { display: none; }
-/* 今天約到的客戶：人行道上的小招牌 */
-.sf-signs { z-index: 1; }
-.sf-sign { position: absolute; bottom: 18%; height: 15%; display: flex; flex-direction: column; align-items: center; }
-.sf-sign.s0 { left: 22%; } .sf-sign.s1 { left: 40%; } .sf-sign.s2 { left: 82%; }
-.sf-sign b { display: block; padding: 3px 9px; border-radius: 3px; font: 700 12px/1.3 "Noto Serif TC", serif; letter-spacing: .06em; color: #f3dfb0; white-space: nowrap; background: linear-gradient(180deg, #4a2d6a, #2c1844); box-shadow: 0 0 0 1px rgba(201, 169, 106, .85), 0 4px 10px -4px rgba(20, 10, 30, .6); }
-.sf-sign::after { content: ""; flex: 1; width: 2px; background: #3a3a44; }
+.sfilm:not([data-scene="road"]):not([data-scene="drive"]) :is(.sf-bill, .sf-road, .sf-glow) { display: none; }
 /* 三格的壓暗在 #hudBar::after、海報的在 .ep-hero > .sfilm::after（epic.css）；最下面那張沒有字，不壓 */
 #hudBar .hud-cell::after { background: none !important; }
 /* 約到拜訪的運鏡短片：蓋在風景上、壓暗與字的下面 */

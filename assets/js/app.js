@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261229-733';
+  const APP_VERSION = '20261229-736';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -2211,15 +2211,9 @@
             window.StreetFilm.stats({ calls: calls[today] || 0, week: p.week, month: p.month, goalMonth: p.goalMonth, lastMonth: visitTally().filter((x) => (x.date || '').slice(0, 7) === lastYm).length });
           }
         } catch (e) { console.error('場景細節', e); }
-        // 版本 645（使用者 2026/12/25「全部都換成3D規格」）：今天約到的客戶在大道旁各開一間小店（招牌是公司名）；本週拜訪達標或收工了整條街點燈；收工後鏡頭停在高處
+        // 版本 645（使用者 2026/12/25「全部都換成3D規格」）：（路邊寫公司名的牌子版本 736 拿掉）本週拜訪達標或收工了整條街點燈；收工後鏡頭停在高處
         try {
           if (window.Street3D) {
-            const names = []; const seen = new Set();
-            for (const l of statLogs()) {
-              if (!l || l.date !== today || !isVisitLog(l) || seen.has(l.recordId)) continue;
-              seen.add(l.recordId); const r = state.records.find((x) => x.id === l.recordId); if (r) names.push(shortCo(r.company));
-            }
-            window.Street3D.signs(names);
             const closed = !!(window.Rituals && window.Rituals.closedToday && window.Rituals.closedToday(today));
             window.Street3D.lights((p.goalWeek > 0 && p.week >= p.goalWeek) || closed);
             if (closed) window.Street3D.crane(false);
@@ -15559,16 +15553,16 @@ export default {
       t.textContent = open ? '進階 ▾' : '進階 ▸';
       t.setAttribute('aria-expanded', String(open));
     };
-    // 版本 732：這台電腦的風景要不要動（index.html 開頭讀 motion-mode；Windows 沒選過＝靜止）
-    const lite = () => document.documentElement.classList.contains('is-lite');
-    $('#btnMenu').onclick = () => { menuMore(false); $('#menu [data-act="motion"]').textContent = lite() ? '畫面動態：關（比較順）' : '畫面動態：開'; $('#menu').hidden = !$('#menu').hidden; };
+    // 版本 732、736：這台電腦的背景怎麼動（index.html 開頭讀 motion-mode；Windows 沒選過＝自動：看名單時停、沒在用才動）
+    const motion = () => { const c = document.documentElement.classList; return c.contains('is-lite') ? 'still' : c.contains('is-auto') ? 'auto' : 'move'; };
+    $('#btnMenu').onclick = () => { menuMore(false); $('#menu [data-act="motion"]').textContent = { auto: '畫面動態：自動（看名單時停）', move: '畫面動態：一直動', still: '畫面動態：關' }[motion()]; $('#menu').hidden = !$('#menu').hidden; };
     $('#menu').onclick = async (e) => {
       const act = e.target.dataset && e.target.dataset.act;
       if (!act) return;
       if (act === 'menu-more') { menuMore($('#menuMore').hidden); return; }
       $('#menu').hidden = true;
       if (act === 'export-xlsx') exportMenu();
-      if (act === 'motion') { try { localStorage.setItem('motion-mode', lite() ? 'move' : 'still'); } catch (err) { /* 存不了就只換這一次 */ } window.location.reload(); return; }
+      if (act === 'motion') { try { localStorage.setItem('motion-mode', { auto: 'move', move: 'still', still: 'auto' }[motion()]); } catch (err) { /* 存不了就只換這一次 */ } window.location.reload(); return; }
       if (act === 'mascot') { openMascot(); return; }
       if (act === 'stickers') { if (window.Effects) window.Effects.book(); return; }
       if (act === 'month-sheet') { openMonthSheet(); return; }   // 版本 609

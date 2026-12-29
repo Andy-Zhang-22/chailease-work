@@ -1,7 +1,7 @@
 /*
  * 風景跟著天氣和日期換（版本 716；使用者 2026/12/28 對「四季、天氣、節慶版風景」回「做」）。
  *
- * 跨年（12/24～1/8，12/31、1/1 前後各一週）：整天都是煙火夜景（他白天上班才看得到），城市長滿；三個煙火位置，水面倒影與樓面被照亮的那一層是 Blender 算的
+ * 跨年（12/24～1/8，12/31、1/1 前後各一週）：晚上（19:00～5:00）是煙火夜景、城市長滿，白天和黃昏照平常（版本 736；使用者 2026/12/29「白天別看到夜景吧」「這樣感覺很怪」，之前是整天）；三個煙火位置，水面倒影與樓面被照亮的那一層是 Blender 算的
  *   （scene.py ONLY=fw：天空與燈全關、只留煙火的光），這裡照每一朵的顏色與亮度疊上去；火花是顯示卡即時畫的，每一朵都不一樣，偶爾排出年份。
  * 下雨（天氣是下雨、雷雨）：路面積水反光的那一套底圖（檔名多 -rain），雨絲與水面的漣漪在 street-film.js 的顯示卡程式裡畫。
  * 只有畫面，不寫資料、沒有聲音。測試：window.__season = 'newyear'｜'rain'｜''。
@@ -31,7 +31,10 @@
     [...spans(y - 1), ...spans(y)].forEach(([k, a, b]) => { const g = t < a ? a - t : t > b ? t - b : 0; if (g <= 7 && READY.includes(k) && (!best || g < best.g || (g === best.g && a > best.a))) best = { k, g, a }; });
     return best ? best.k : '';
   }
-  const on = (d, w) => near(d) || (w === 'rain' || w === 'storm' ? 'rain' : '');   // 這一天、這個天氣要用哪一套
+  /* 夜景的節慶（跨年、元宵、七夕、中元、中秋、國慶、聖誕）只在晚上用，白天、黃昏照平常的風景；過年、媽祖是黃昏、端午是白天，照舊整天 */
+  const dark = (d) => (typeof window.__tod === 'number' ? window.__tod >= 0.85 : d.getHours() >= 19 || d.getHours() < 5);
+  const fest = (d) => { const k = near(d); return k && FEST[k][1] === 'night' && !dark(d) ? '' : k; };
+  const on = (d, w) => fest(d) || (w === 'rain' || w === 'storm' ? 'rain' : '');   // 這一天、這個天氣要用哪一套
   const pick = () => {
     if (typeof window.__season === 'string') return window.__season;
     return navigator.webdriver ? '' : on(new Date(), document.documentElement.dataset.weather);   // 自動化瀏覽器預設不換，別的測試才不會到了那幾天就看到夜景
@@ -40,6 +43,7 @@
   /* 這個場景現在用哪一套：tod 要不要換時段、wet 底圖加 -rain、fw 有沒有煙火 */
   function of(scene) {
     const k = pick(); const s = { key: '', tod: '', wet: false, fw: false, fest: '', calm: false };   // fest 底圖換節慶版、calm 海上已經有船或水燈，不停帆船也不開車船過去
+    if (!k && !navigator.webdriver && typeof window.__season !== 'string' && POS[scene] && near(new Date()) === 'newyear') s.key = 'newyear';   // 跨年的白天、黃昏：底圖照平常，只留個記號（之後要在白天疊跨年裝飾時用）
     if (k === 'newyear' && POS[scene]) { s.key = k; s.tod = 'night'; s.fw = true; } else if (k === 'rain' && WET.includes(scene)) { s.key = k; s.wet = true; } else if (FEST[k] && FEST[k][0] === scene) { s.key = k; s.tod = FEST[k][1]; s.fest = k; s.fw = k === 'guoqing'; s.calm = ['mazu', 'duanwu', 'zhongyuan'].includes(k); }
     return s;
   }
@@ -49,7 +53,7 @@
 
   /* 節慶期間三格和其他分頁的海報固定用哪個場景；跨年七個場景都有，只有第一次打開先放城市（開場影片是城市） */
   const scene = () => { const k = pick(); return k !== 'newyear' && FEST[k] ? FEST[k][0] : ''; };
-  const first = () => { const k = pick(); return FEST[k] ? FEST[k][0] : ''; };
+  const first = () => { const k = pick() || (navigator.webdriver ? '' : near(new Date())); return FEST[k] && (k === 'newyear' || scene()) ? FEST[k][0] : ''; };   // 跨年期間白天也先放城市（看得到塔吊）
 
   const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
   const COL = [[[1, .55, .12], [1, .30, .05]], [[1, .10, .16], [1, .60, .18]], [[.12, .45, 1], [.60, .85, 1]], [[1, .70, .30], [1, .48, .10]], [[1, .16, .50], [1, .66, .36]], [[.14, .95, .42], [1, .84, .36]], [[.50, .24, 1], [.28, .72, 1]]];
