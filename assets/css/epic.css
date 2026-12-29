@@ -33,6 +33,7 @@
   #hudBar { margin-left: -16px; margin-right: -16px; border-radius: 0 0 30px 30px; }
   #hudBar > .sfilm { border-radius: 0 0 30px 30px; }
   #ticker:not([hidden]) { position: relative; z-index: 3; margin-top: -8px; margin-bottom: -50px; background-color: rgba(255, 255, 255, .84); }
+  #ticker:not([hidden]) ~ #hudBar .fx-streak { top: 52px; }   /* 版本 739：跑馬燈疊在三格上面，連續天數的火焰往下讓開 */
   #hudBar .hud-txt small { letter-spacing: .22em; }
 }
 @media (max-width: 360px) { #hudBar .hud-txt b { font-size: 52px; } #hudBar .hud-txt b.hud-time { font-size: 28px; } #hudBar .hud-txt small { letter-spacing: .1em; } }
