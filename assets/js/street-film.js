@@ -153,7 +153,9 @@
   const one = (a) => a[Math.floor(Math.random() * a.length)];
   const SEA = { city: [0, 0.62], sea: [0, 1], hills: [0, 1], isles: [0, 1], palms: [0, 0.6], road: [0, 1] };   // 鯨魚、海豚可以出現的左右範圍（佔畫面）
   const WILD = { whale: { fw: 400, h: 330, n: 48, base: 0.8, w: 0.31, min: 170, max: 460 }, dolphin: { fw: 420, h: 200, n: 40, base: 0.77, w: 0.24, min: 140, max: 340 } };
-  const TREES = ['isles', 'palms', 'road', 'drive'];   // 有前景剪影（-f）的場景
+  const isArea = (s) => !!(window.Area && window.Area.has(s));   // 今天拜訪的那一區（area.js）
+  const TREES = { includes: (s) => ['isles', 'palms', 'road', 'drive'].includes(s) || isArea(s) };   // 有前景剪影（-f）的場景
+  const seaOf = (s) => SEA[s] || (window.Area && window.Area.SEA[s]);
   const FX = { palms: 0.6 };   // 畫面比圖窄時，左右對準哪裡（沒寫＝正中間）
 
   /*
@@ -190,7 +192,7 @@
       misty(); const sc = F.scene || 'road'; const se = window.Season ? window.Season.of(sc) : { key: '' }; const t = se.tod || tod(); const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150; const fmt = fmtOf(w, h);
       F.root.dataset.tod = t; F.root.dataset.scene = sc; F.root.dataset.fmt = fmt; F.root.dataset.season = se.key; F.root.classList.toggle('is-drive', sc === 'drive');
       if (F.t === t && F.sc === sc && F.fmt === fmt && F.se && F.se.key === se.key) { layout(); return; }
-      F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const key = `${sc}-${t}-${fmt}${se.gale && F.calmed !== sc ? '-gale' : se.wet ? '-rain' : se.fest ? `-${se.fest}` : ''}`; F.root.dataset.src = key; const kk = se.gale && F.calmed !== sc ? '-gale' : se.fest ? `-${se.fest}` : '';
+      F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const key = `${sc}-${t}-${fmt}${se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : se.wet ? '-rain' : se.fest ? `-${se.fest}` : ''}`; F.root.dataset.src = key; const kk = se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : se.fest ? `-${se.fest}` : '';
       Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k${kk}`).catch(() => null), se.wet && !se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null, se.wet && se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : null]).then(([base, J, mask, extra, front, pool]) => {
         if (!F || F.dead || ask !== F.ask) return;
         if (F.root.classList.contains('is-ready')) { const old = document.createElement('canvas'); old.className = 'sf-old'; old.width = F.cv.width; old.height = F.cv.height; old.getContext('2d').drawImage(F.cv, 0, 0); old.style.cssText = F.box.style.cssText; F.cam.append(old); setTimeout(() => old.remove(), 750); }
@@ -199,7 +201,8 @@
         F.life.querySelectorAll('.sf-ev').forEach((e) => { if (e.classList.contains('boat') || e.classList.contains('balloon')) e.style.backgroundImage = `url("${url(`o-${e.classList.contains('boat') ? 'boat' : 'balloon'}-${t}`)}")`; else if (e.classList.contains('gulls')) e.firstChild.style.backgroundImage = `url("${url(`o-gulls-${t}`)}")`; });
         F.bill.lastChild.style.backgroundImage = `url("${url(`o-board-${t}`)}")`;
         layout(); compose(); festoon(ask); F.root.classList.add('is-ready'); if (!F.moved) { F.moved = true; setTimeout(() => drive('a'), 900); setTimeout(() => drive('b'), rnd(4000, 9000)); setTimeout(life, rnd(1500, 3500)); setTimeout(thunder, rnd(3000, 8000)); } kick();
-      }).catch((e) => { if (F && ask === F.ask && se.gale && F.calmed !== sc) { F.calmed = sc; F.sc = ''; paint(); return; } if (F && ask === F.ask && !F.root.classList.contains('is-ready')) { console.error('場景的圖', e); F.miss = (F.miss || 0) + 1; F.sc = ''; if (F.miss > 2) fail(); else setTimeout(() => { if (F && !F.dead) { F.scene = FOOTS.find((x) => x !== sc && x !== 'road') || 'sea'; paint(); } }, 1500); } });
+      }).catch((e) => { if (F && ask === F.ask && isArea(sc)) { noArea.add(sc); F.sc = ''; hudNext(true); return; }   // 那一區的圖載不到：照平常換場景
+        if (F && ask === F.ask && se.gale && F.calmed !== sc) { F.calmed = sc; F.sc = ''; paint(); return; } if (F && ask === F.ask && !F.root.classList.contains('is-ready')) { console.error('場景的圖', e); F.miss = (F.miss || 0) + 1; F.sc = ''; if (F.miss > 2) fail(); else setTimeout(() => { if (F && !F.dead) { F.scene = FOOTS.find((x) => x !== sc && x !== 'road') || 'sea'; paint(); } }, 1500); } });
     }
     function fail() {
       if (!F) return;
@@ -318,7 +321,7 @@
       const next = (ms) => setTimeout(life, ms); const J = F.J; const g = F.g;
       if (!running() || !J || !g) { next(4000); return; }
       const night = F.t === 'night'; const busy = (k) => F.life.querySelector(`.sf-ev.${k}.go`);
-      const pool = (F.se && (F.se.gale || (F.se.wet && window.Season.bolt())) ? [] : F.se && F.se.calm ? ['gulls'] : F.se && F.se.fw ? ['boat'] : F.se && F.se.wet ? ['gulls', 'boat'] : ['gulls', 'gulls', 'boat', 'boat'].concat(night ? ['shoot', 'shoot', 'balloon'] : ['balloon'])).filter((k) => !busy(k) && !(k === 'boat' && (+F.root.dataset.moor > 0 || F.sc === 'drive')) && !(k === 'balloon' && F.root.querySelector('.sf-pic.is-balloon')));   // 海上停著船時不出（會從停著的船身上開過去）
+      const pool = (F.se && (F.se.gale || (F.se.wet && window.Season.bolt())) ? [] : F.se && F.se.calm ? ['gulls'] : F.se && F.se.fw ? ['boat'] : F.se && F.se.wet ? ['gulls', 'boat'] : ['gulls', 'gulls', 'boat', 'boat'].concat(night ? ['shoot', 'shoot', 'balloon'] : ['balloon'])).filter((k) => !busy(k) && !(k === 'boat' && (+F.root.dataset.moor > 0 || F.sc === 'drive' || (isArea(F.sc) && !window.Area.COAST.includes(F.sc)))) && !(k === 'balloon' && F.root.querySelector('.sf-pic.is-balloon')));   // 海上停著船時不出（會從停著的船身上開過去）
       const k = pool.length ? one(pool) : '';
       if (k) {
         const e = F.life.querySelector(`.sf-ev.${k}`); const rev = Math.random() < 0.5; const hz = J.hor * g.bh; const vx = -g.x; let w; let h; let top; let ms;
@@ -341,10 +344,10 @@
      * 有海的場景、沒下雨、海上沒有節慶的船才出來；鯨魚至少隔 4 分鐘、海豚隔 90 秒。要出來時才載圖。測試：StreetFilm.wild('whale')
      */
     function wild(what, near) {
-      if (!F || F.dead || !F.J || !F.g || F.on !== F.sc || !SEA[F.sc]) return false; const se = F.se || {}; if (se.wet || se.calm || se.fw || F.life.querySelector('.sf-ev.whale.go, .sf-ev.dolphin.go')) return false;
+      if (!F || F.dead || !F.J || !F.g || F.on !== F.sc || !seaOf(F.sc)) return false; const se = F.se || {}; if (se.wet || se.calm || se.fw || F.life.querySelector('.sf-ev.whale.go, .sf-ev.dolphin.go')) return false;
       const now = Date.now(); const born = F.born = F.born || now; let k = what; if (!k) { if (now - (F.whaleAt || born - 150000) > 240000 && Math.random() < 0.4) k = 'whale'; else if (now - (F.dolphinAt || born - 60000) > 90000 && Math.random() < 0.5) k = 'dolphin'; else return false; }
       const W = WILD[k]; const g = F.g; const J = F.J; const t = F.t; const w = Math.max(W.min, Math.min(W.max, g.w * W.w)); const h = w * W.h / W.fw; const hz = J.hor * g.bh; const dep = k === 'whale' ? 0.05 : 0.09; const deep = near ? near.offsetTop + near.offsetHeight * OBJ.boat.base + 6 : hz + (g.bh - hz) * dep; let x = -1;
-      const rev = near ? near.style.getPropertyValue('--rev') === '1' : Math.random() < 0.5; const [lo, hi] = SEA[F.sc];
+      const rev = near ? near.style.getPropertyValue('--rev') === '1' : Math.random() < 0.5; const [lo, hi] = seaOf(F.sc);
       if (near) { const r = near.getBoundingClientRect(); const o = F.box.getBoundingClientRect(); x = rev ? r.left - o.left - w * 0.95 : r.right - o.left - w * 0.05; if (x < -g.x || x + w > -g.x + g.w) return false; }
       else { const n = +F.root.dataset.moor || 0; for (let i = 0; i < 14 && x < 0; i += 1) { const q = -g.x + rnd(lo * g.w, Math.max(lo * g.w + 1, hi * g.w - w)); const a = (q + w * 0.1) / g.bw; const b = (q + w * 0.95) / g.bw; if (!(J.boats || []).slice(0, n).some((s) => a < s[2] && b > s[0])) x = q; } if (x < 0) return false; }
       F[`${k}At`] = now; const f = `o-${k}-${t}`;
@@ -470,10 +473,18 @@
    * 而且不跟最下面現在那張同一個。自動化瀏覽器固定是大道（測試要指定場景就叫 StreetFilm.hud('sea')）。
    */
   let hudBag = [];
-  function hud(k) { if (FOOTS.includes(k)) HUD.scene(k); return HUD.sceneNow; }
+  /*
+   * 今天去哪一區拜訪，三格後面就固定是那一區（版本 744；area.js）：app.js 每次重畫名單頁時給場景名字，沒有就是空的。
+   * 晚上遇到節慶（煙火那些）讓給節慶；那一區的圖載不到就照平常換場景。自動化瀏覽器預設不換（測試要就設 window.__areas）。
+   */
+  let areaNow = ''; const noArea = new Set();
+  const areaOn = () => (areaNow && !noArea.has(areaNow) && !(navigator.webdriver && !window.__areas) && !(tod() === 'night' && window.Season && window.Season.FEST[window.Season.pick()]) ? areaNow : '');
+  function area(k) { if (k !== undefined) areaNow = isArea(k) ? k : ''; const on = areaOn(); if (on) { if (HUD.sceneNow !== on) HUD.scene(on); } else if (isArea(HUD.sceneNow)) hudNext(true); return on; }
+  function hud(k) { if (isArea(k) || FOOTS.includes(k)) HUD.scene(k); return HUD.sceneNow; }
   let hudBegan = false;   // 跨年只有打開後的第一張固定放城市（接開場影片），之後照換
-  function hudNext() {
-    if (navigator.webdriver && !window.__hudScenes) return;
+  function hudNext(must) {
+    const here = areaOn(); if (here) { hudBegan = true; HUD.scene(here); return; }
+    if (navigator.webdriver && !window.__hudScenes) { if (must) HUD.scene('road'); return; }
     const fs = window.Season && (window.Season.scene() || (!hudBegan && window.Season.first())); hudBegan = true; if (fs) { HUD.scene(fs); return; }   // 節慶前後一週：固定那個節慶的場景
     if (!hudBag.length) hudBag = FOOTS.slice().sort(() => Math.random() - 0.5);
     let k = hudBag.shift();
@@ -551,7 +562,7 @@
   const put = (bar) => { const f = bar.querySelector(':scope > .sfilm'); if (f) f.after(clip); else bar.prepend(clip); };
   const keepShot = (bar) => { if (clip && clip.parentNode !== bar) { put(bar); if (clip.currentTime && !clip.ended) clip.play().catch(() => {}); } };   // 三格重畫時放回去接著播
   if (window.MutationObserver) new MutationObserver(() => { films.forEach((o) => o.refresh()); stills.forEach((v) => { if (v.dataset.name === 'sky') paintStill(v); }); }).observe(root, { attributes: true, attributeFilter: ['data-weather'] });
-  setInterval(() => { sky(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
+  setInterval(() => { sky(); area(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
   const on = (o) => { const F = o.F; return !!F && !F.dead && F.root.isConnected; };
-  window.StreetFilm = { stats, shot, wild: (k) => films.map((o) => o.wild(k)), strike: () => films.map((o) => o.strike()), get detail() { return { ...ST, ready: !!(HUD.F && HUD.F.J), slow }; }, still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, want, page, get pageScene() { return PAGE.sceneNow; }, get pageOn() { return on(PAGE); }, refresh: () => { sky(); films.forEach((o) => o.refresh()); stills.forEach(paintStill); }, get on() { return on(HUD); }, get tod() { const F = HUD.F; return F ? F.t : ''; }, get ready() { const F = HUD.F; return !!F && F.root.classList.contains('is-ready'); }, get footLive() { return footHost ? footHost.dataset.live : ''; }, hud, get hudScene() { return HUD.sceneNow; } };
+  window.StreetFilm = { stats, area, shot, wild: (k) => films.map((o) => o.wild(k)), strike: () => films.map((o) => o.strike()), get detail() { return { ...ST, ready: !!(HUD.F && HUD.F.J), slow }; }, still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, want, page, get pageScene() { return PAGE.sceneNow; }, get pageOn() { return on(PAGE); }, refresh: () => { sky(); area(); films.forEach((o) => o.refresh()); stills.forEach(paintStill); }, get on() { return on(HUD); }, get tod() { const F = HUD.F; return F ? F.t : ''; }, get ready() { const F = HUD.F; return !!F && F.root.classList.contains('is-ready'); }, get footLive() { return footHost ? footHost.dataset.live : ''; }, hud, get hudScene() { return HUD.sceneNow; } };
 })();

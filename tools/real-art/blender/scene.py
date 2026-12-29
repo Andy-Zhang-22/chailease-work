@@ -348,7 +348,8 @@ def camera(loc, lens, pitch, yaw=0):
 exec(open(os.path.join(HERE, 'scenes.py'), encoding='utf8').read())
 for a in ('areas', 'areas_tpe', 'areas_ntp', 'areas_tyc'):   # 北北基桃各區
     if os.path.exists(os.path.join(HERE, a + '.py')): exec(open(os.path.join(HERE, a + '.py'), encoding='utf8').read())
-world(); globals()['sc_' + SC](); bpy.context.view_layer.update()
+world(); globals()['sc_' + SC](); bpy.context.view_layer.update(); SEVEN = ('city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road')
+if SC not in SEVEN: [bpy.data.objects.remove(o) for obs, _ in BOATS for o in obs]; BOATS.clear()   # 各區的圖只用在三格，那裡不停船
 if FEST: exec(open(os.path.join(HERE, 'fest.py'), encoding='utf8').read()); bpy.context.view_layer.update()
 
 
@@ -390,11 +391,11 @@ if ONLY == 'fg':   # 前景（樹、欄杆、路燈、沙灘、馬路、草坡�
     if 'fog' in bpy.data.objects: bpy.data.objects['fog'].hide_render = True
     print('MATS', [m.name for m in bpy.data.materials])
     for m in bpy.data.materials:
-        far = any(m.name.startswith(k) for k in ('water', 'foam', 'city', 'hill', 'moon', 'hull', 'sail', 'lamp', 'glass', 'Dots')) and m.name != 'lampglow' or m.name in MASK and MASK[m.name][2] > .5
+        far = any(m.name.startswith(k) for k in ('water', 'foam', 'city', 'hill', 'moon', 'hull', 'sail', 'lamp', 'glass', 'Dots')) and m.name != 'lampglow' or SC in SEVEN and m.name in MASK and MASK[m.name][2] > .5   # 北北基桃各區：房子、橋、陽傘都算前景，船和鳥從後面經過
         t = m.node_tree; e = t.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value = (0, 0, 0, 1) if far else (1, 1, 1, 1); [t.links.remove(k) for n in t.nodes if n.type == 'OUTPUT_MATERIAL' for k in list(n.inputs['Volume'].links)]; t.links.new(e.outputs[0], [n for n in t.nodes if n.type == 'OUTPUT_MATERIAL'][0].inputs[0])
     S.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0
     for o in bpy.data.objects:
-        if o.type == 'LIGHT': o.hide_render = True
+        if o.type == 'LIGHT' or (o.type == 'MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('steam')): o.hide_render = True   # 熱氣不算前景
     shot('fg'); g = {'lamps': [], 'lanes': {}}
     q = lambda *p: [round(v, 5) for v in proj(p)]
     for o in bpy.data.objects:
@@ -427,7 +428,7 @@ cr = E('CROP')
 if not MSK: shot('base', [float(v) for v in cr.split(',')] if cr else None)
 if ONLY != 'base':
     S.cycles.samples = max(12, SPP * 2 // 3)
-    info = {'w': W, 'h': H, 'boats': [], 'city': None, 'win': [], 'bcn': []}
+    info = {'w': W, 'h': H, 'boats': [], 'city': None, 'win': [], 'bcn': [], 'hor': proj((0, 9000, 0))[1]}
     for obs, (x, y, s) in BOATS:   # 船：帆頂到倒影
         a = [proj(o.matrix_world @ Vector(c)) for o in obs for c in o.bound_box]; x0, x1 = min(p[0] for p in a), max(p[0] for p in a); y0, y1 = min(p[1] for p in a), max(p[1] for p in a); info['boats'].append([x0 - .006, y0 - .01, x1 + .006, min(1, y1 + (y1 - y0) * .95)])
     if CITY[3] and not MSK:
@@ -446,7 +447,8 @@ if ONLY != 'base':
         b = info['boats']; shot('boats', [max(0, min(v[0] for v in b)), max(0, min(v[1] for v in b)), min(1, max(v[2] for v in b)), min(1, max(v[3] for v in b))])
     # 遮罩：每種材質換成單色發光，霧拿掉
     S.view_settings.view_transform = 'Raw'; S.view_settings.look = 'None'; S.view_settings.exposure = 0; S.cycles.samples = 8; S.cycles.use_denoising = False
-    if 'fog' in bpy.data.objects: bpy.data.objects['fog'].hide_render = True
+    for o in bpy.data.objects:
+        if o.name == 'fog' or (o.type == 'MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('steam')): o.hide_render = True
     for m in bpy.data.materials:
         if m.name not in MASK: continue
         t = m.node_tree; out = t.nodes['Material Output']; e = t.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value = (*MASK[m.name], 1)

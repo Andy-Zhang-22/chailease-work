@@ -11,6 +11,7 @@ def pond(P, z=.05, rim=None, rip=.07):   # 平靜的水池：P 是岸邊一圈
     m = bpy.data.materials.get('water')
     if not m: m = mat('water', WATER, .02, (1, 0, 0), IOR=1.333); t = NT(m.node_tree); m.node_tree.links.new(t.bump(t.noise(t.pos(), 1.6, 5, .55), .12, rip), m.node_tree.nodes['Principled BSDF'].inputs['Normal'])
     mesh('pond', [(x, y, z) for x, y in P], [tuple(range(len(P)))], m)
+    n = len(P); mesh('pside', [(x, y, q) for q in (z + .01, -1) for x, y in P], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], bpy.data.materials.get('stone') or solidm('stone', (.50, .47, .42), (.23, .21, .19)))
     if rim: tube([[(x, y, z + .05) for x, y in list(P) + [P[0]]]], rim, bpy.data.materials.get('stone') or solidm('stone', (.50, .47, .42), (.23, .21, .19)), 8)
 def oval(cx, cy, rx, ry, n=72, wob=.12, sd=3): return [(cx + rx * math.cos(a) * (1 + wob * noise.noise(Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, sd)))), cy + ry * math.sin(a) * (1 + wob * noise.noise(Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, sd + 5))))) for a in [2 * math.pi * i / n for i in range(n)]]
 def end(m, d, w, f=.8, e=1): fog(FOGD * f); dusklight(); [setattr(l, 'energy', l.energy * (3 if NIGHT else 2.2) * e) for l in bpy.data.lights if not DAY and l.name.startswith('fill')]; cam3(m, d, w)

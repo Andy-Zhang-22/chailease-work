@@ -57,7 +57,7 @@ def scene(folder):
         if c: sky *= np.clip(np.hypot((xx - c[0]) * w, (yy - c[1]) * h) / (h * .16) - .55, 0, 1)
     K = np.stack([M[..., 0], sky, sway], 2); Image.fromarray((np.round(K * 7) / 7 * 255).astype('u1')).resize((w // 2, h // 2), Image.BOX).quantize(200).convert('RGB').save(D(f'{s}-{f}-k.webp'), lossless=True, method=6)
     G = json.load(open(f'{SRC}/fg/{s}-{f}.json'))
-    if s in ('isles', 'palms', 'road', 'drive'):
+    if s not in ('city', 'sea', 'hills'):   # 城市、海、遠山前面沒有東西；北北基桃各區（areas*.py）都有前景
         z = Image.new('RGBA', (w, h)); z.putalpha(ImageChops.invert(fg)); z.resize((w * 2 // 3, h * 2 // 3), Image.LANCZOS).save(D(f'{s}-{f}-f.webp'), quality=20, alpha_quality=55, method=6)
     near = np.asarray(fg.filter(ImageFilter.MaxFilter(7))); clear = lambda v: [p for p in v if near[min(h - 1, max(0, int(p[1] * h))), min(w - 1, max(0, int(p[0] * w)))] < 60]   # 被前面的樹擋住的窗、紅燈不畫
     out['win'] = [[[R3(a) for a in p] for p in fill(v, clear)] for v in J['win']]; out['bcn'] = [[[R3(a) for a in p] for p in tops(clear(v), 14 if s == 'city' else 8)] for v in J['bcn']]
