@@ -185,11 +185,13 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
    * 播不了（不支援 H.264、省電模式不自動播、減少動態效果）就停在第一格，或退回原本的藏寶圖小車。
    */
   const VER = (() => { try { const s = document.currentScript && document.currentScript.src; return (s && s.split('?v=')[1]) || ''; } catch (e) { return ''; } })();
-  const DRIVE = REAL ? `assets/img/real/drive.mp4${VER ? `?v=${VER}` : ''}` : '';
-  const DRIVE_POSTER = REAL ? `assets/img/real/drive.webp${VER ? `?v=${VER}` : ''}` : '';
+  /* 跟著時段和下雨換（load-<時段>[-rain]，film.py 的 SHOT=load）；黃昏沒下雨的就是原本那支。載不到就用原本那支 */
+  const DRIVE = REAL ? 'assets/img/real/drive' : '';
+  const driveNow = () => { const t = document.documentElement.dataset.pano || 'dusk'; const wet = window.Season && window.Season.wet(); return t === 'dusk' && !wet ? DRIVE : `assets/img/real/cg/load-${t}${wet ? '-rain' : ''}`; };
+  const file = (b, x) => `${b}.${x}${VER ? `?v=${VER}` : ''}`;
   let warm = null;
   if (DRIVE && !AUTO && typeof window !== 'undefined') {
-    const pre = () => { if (warm) return; warm = document.createElement('video'); warm.preload = 'auto'; warm.muted = true; warm.src = DRIVE; };
+    const pre = () => { if (warm) return; warm = document.createElement('video'); warm.preload = 'auto'; warm.muted = true; warm.src = file(driveNow(), 'mp4'); };
     if (window.requestIdleCallback) window.requestIdleCallback(pre, { timeout: 4000 }); else setTimeout(pre, 2500);
   }
   const calmMotion = () => (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || document.documentElement.classList.contains('no-motion');
@@ -201,16 +203,17 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
       const v = document.createElement('video');
       v.className = 'ls-drive'; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
       ['muted', 'playsinline', 'disablepictureinpicture'].forEach((k) => v.setAttribute(k, ''));
-      v.poster = DRIVE_POSTER;
+      let base = driveNow(); v.poster = file(base, 'webp');
       // 版本 659：影片播不了時不退回舊的卡通藏寶圖，改放同一段影片的第一格（寫實的靜態圖）；連圖都載不到才退回
       const off = () => {
+        if (base !== DRIVE) { base = DRIVE; v.poster = file(base, 'webp'); v.src = file(base, 'mp4'); if (!calmMotion()) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } return; }
         if (!v.isConnected) return;
-        const im = document.createElement('img'); im.className = 'ls-drive'; im.alt = ''; im.src = DRIVE_POSTER;
+        const im = document.createElement('img'); im.className = 'ls-drive'; im.alt = ''; im.src = file(DRIVE, 'webp');
         im.addEventListener('error', () => { im.remove(); d.classList.remove('is-drive'); });
         v.replaceWith(im);
       };
       v.addEventListener('error', off);
-      const load = () => { if (!v.getAttribute('src')) v.src = DRIVE; };   // 看得到才載（別的來源分頁藏著的不載）
+      const load = () => { if (!v.getAttribute('src')) v.src = file(base, 'mp4'); };   // 看得到才載（別的來源分頁藏著的不載）
       d.classList.add('is-drive');
       d.appendChild(v);
       if (!calmMotion()) {

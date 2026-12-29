@@ -4,11 +4,11 @@ scene.py ONLY=deco FEST=newyear 在場景擺好之後讀進來：只算裝飾，
   YEAR=年份（預設 2027）。輸出 deco.png。
 """
 D_ = random.Random(27); YEAR = E('YEAR', '2027')
-CAM = S.camera; bpy.context.view_layer.update()
+CAM = S.camera; bpy.context.view_layer.update(); FLYING = 'FLY' in globals() and FLY; ASP = SIZE[1] / SIZE[0]   # FLYING：intro.py 空拍讀進來，不挖空、不算圖
 
 
 def at(u, v, d):   # 畫面上的位置（左右、上下 0～1）＋離鏡頭多遠 → 世界座標
-    w = d * 36 / CAM.data.lens; return CAM.matrix_world @ Vector(((u - .5) * w, (.5 - v) * w * H / W, -d))
+    w = d * 36 / CAM.data.lens; return CAM.matrix_world @ Vector(((u - .5) * w, (.5 - v) * w * ASP, -d))
 
 
 def unit(d): return d * 36 / CAM.data.lens   # 這個距離上，整張圖有幾公尺寬
@@ -78,6 +78,7 @@ def bunch(u, v, d, r, n, seed):   # 一束：繩子收在一點
 
 
 def flags(a, b, sag, n, h, d, seed=0):   # 一條彩旗：兩頭在畫面上的位置、垂多少、幾面、旗多高（都佔圖寬）
+    if FLYING: return
     w = unit(d); A, B = at(*a, d), at(*b, d); k = n * 6; P = [A.lerp(B, i / k) - UP * (sag * w * (1 - (2 * i / k - 1) ** 2)) for i in range(k + 1)]; tube('fl', P, w * (.0009 if FMT == 'm' else .0005), CORD, 3, False)
     for c in range(len(CLOTH)):
         vs, fs = [], []
@@ -92,7 +93,7 @@ def flags(a, b, sag, n, h, d, seed=0):   # 一條彩旗：兩頭在畫面上的�
 
 
 # 場景：遠的拿掉，近的挖空
-for o in list(bpy.data.objects):
+for o in [] if FLYING else list(bpy.data.objects):
     if o.type in ('LIGHT', 'CAMERA'): continue
     n = o.data.materials[0].name if o.data and getattr(o.data, 'materials', None) and o.data.materials and o.data.materials[0] else ''
     if o.name.startswith(('fog', 'hill', 'city')) or n.startswith(('water', 'foam', 'city', 'hill', 'moon', 'hull', 'sail')) or any(q.type == 'OCEAN' for q in o.modifiers): o.hide_render = True
@@ -113,7 +114,10 @@ else:
     year({'road': .49, 'drive': .495}.get(SC, .405), .37, .105, N_D); flags((-.03, -.05), (.335, -.06), .044, 28, .0105, 7); flags((.325, -.06), (.675, -.06), .042, 27, .0105, 7.4, 2); flags((.665, -.06), (1.03, -.05), .044, 28, .0105, 7, 1)
     bunch(.285, .40, 18, .0052, 7, 3); bunch(.70, .37, 20, .0055, 8, 5)
     for u, v, d, r in ((.13, .33, 20, .0040), (.215, .29, 26, .0032), (.535, .37, 24, .0036), (.61, .29, 22, .0040), (.785, .32, 24, .0036)) + (() if C_ else ((.90, .36, 17, .0050), (.955, .27, 26, .0034))): balloon_(at(u, v, d), r * unit(d), LATEX[int(u * 97) % 6], 4.5, u * 9)
-S.render.film_transparent = True; S.render.image_settings.color_mode = 'RGBA'
-if DAY: S.view_settings.exposure += .15
+if not FLYING:
+    S.render.film_transparent = True; S.render.image_settings.color_mode = 'RGBA'
+    if DAY: S.view_settings.exposure += .15
 l = bpy.data.lights.new('fill', 'SUN'); l.energy = 1.1 if DAY else 1.4; l.color = (1, .97, .92) if DAY else (1, .72, .52); l.angle = .5; o = bpy.data.objects.new('fill', l); S.collection.objects.link(o); o.rotation_euler = (math.radians(52), 0, math.radians(-28))   # 補光：天空是主光，正面不要死黑
-shot('deco')
+if FLYING:   # 補光只照裝飾，不照風景
+    c_ = bpy.data.collections.new('deco'); S.collection.children.link(c_); [c_.objects.link(q) for q in set(bpy.data.objects) - old if q.type != 'LIGHT']; o.light_linking.receiver_collection = c_
+else: shot('deco')

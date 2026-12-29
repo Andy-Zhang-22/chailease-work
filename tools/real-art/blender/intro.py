@@ -1,6 +1,6 @@
 """
 每天第一次打開的空拍開場（使用者 2026/12/28 選「做」）：鏡頭從雲上面往下降，停在那個場景平常的鏡位，最後一格對得上首頁那張圖。
-  SC=isles TOD=dusk FMT=m SIZE=540x1170 FRAMES=72 FROM=0 STEP=1 SPP=16 OUT=資料夾 python intro.py → 0000.png…，再用 intro_post.py 疊雲、調色、接成短片
+  SC=isles TOD=dusk [WX=rain CWX=cloud] FMT=m SIZE=540x1170 FRAMES=72 FROM=0 STEP=1 SPP=16 OUT=資料夾 python intro.py → 0000.png…，再用 intro_post.py 疊雲、調色、接成短片
   畫面比例可以比原本的圖高：左右的視角不變、上下多出來，所以網頁上照原本那張圖的寬度擺就對得準。
 """
 import os, sys
@@ -27,7 +27,8 @@ def cam(t):   # t 0～1：先穩穩往下，越接近越慢
 
 for f in range(N): C.location, C.rotation_euler = cam(f / (N - 1)); bpy.context.view_layer.update(); cams.append([list(C.location), [list(v)[:3] for v in C.matrix_world.to_3x3()], C.data.sensor_width / C.data.lens / 2])
 json.dump({'cam': cams, 'sun': list(SD)}, open(os.path.join(OUT, 'cam.json'), 'w'))
-FIRE = FEST in ('newyear', 'guoqing')
+if FEST == 'newyear' and not NIGHT: exec(open(os.path.join(HERE, 'deco.py'), encoding='utf8').read())   # 跨年的白天、黃昏：氣球排的年份飄在落地的地方（彩旗不放，從上面看會浮在半空）
+FIRE = FEST in ('newyear', 'guoqing') and NIGHT   # 煙火只在晚上放
 if FIRE:   # 跨年、國慶：從雲上面就看得到煙火，落地前最後一朵剛好熄掉，網站上即時的煙火接著放
     DIS, LIFE = 620, 1.55; F = [(.05, -.35, .55, 1.0, 0), (.35, .40, .80, 1.2, 1), (.65, -.05, .95, 1.35, 5), (.90, .52, .50, 1.0, 3), (1.10, -.50, .85, 1.15, 4), (1.32, .16, .70, 1.4, 2)]; WX_ = DIS * 18 / C.data.lens; HX = (430, 190) if H > W else (230, 120); R0 = 120 if H > W else 95
     exec(open(os.path.join(HERE, 'fw.py'), encoding='utf8').read())
