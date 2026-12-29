@@ -1499,7 +1499,7 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 .fx-streak { position: absolute; z-index: 2; top: 7px; right: 30px; display: inline-flex; align-items: center; gap: 2px; padding: 1px 8px 1px 4px; background: #fff; color: var(--ink); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); transform: skewX(-8deg); font-style: italic; line-height: 1.2; }
 .fx-streak b { font-size: 15px; font-weight: 900; }
 .fx-streak i { font-size: 11px; font-weight: 800; font-style: normal; }
-@media (max-width: 600px) { .fx-streak { top: 5px; right: 16px; padding: 0 5px 0 2px; } .fx-streak .fx-fire { width: 15px; height: 17px; } .fx-streak b { font-size: 12px; } .fx-streak i { display: none; } }
+@media (max-width: 600px) { .fx-streak { top: 5px; right: 16px; padding: 0 5px 0 2px; } .fx-streak .fx-fire { width: 15px; height: 17px; } .fx-streak b { font-size: 12px; } .fx-streak i:not(.fx-fire) { display: none; } }
 
 /* 蓋章：蓋一下就往右滑走 */
 .fx-stamp { position: fixed; z-index: 2000; left: 0; right: 0; top: 34%; display: flex; justify-content: center; pointer-events: none; }

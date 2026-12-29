@@ -272,7 +272,7 @@
       const draws = F.m && !F.m.dead && !F.gear && !(R && slow > 2); const gapMin = draws ? (R ? 45 : 30) : 15;
       if (now - F.last >= gapMin) {
         if (F.last && draws) { gaps.push(now - F.last); if (gaps.length > (R ? 25 : 45)) { gaps.shift(); const mid = gaps.slice().sort((a, b) => a - b)[gaps.length >> 1]; if (mid > (R ? 85 : 58) && !window.__noSlow) { slow += 1; gaps = []; if (slow > 2) { films.forEach((o) => o.still()); } else films.forEach((o) => o.refresh()); } } }
-        F.last = now; if (draws && F.J) F.m.draw(clock(), F.J.hor);
+        F.last = now; if (draws && F.m && F.J) F.m.draw(clock(), F.J.hor);
       }
       const more = Math.abs(F.lookT - F.look) > 0.002; if (R && draws && !more) F.tm = setTimeout(() => { F.tm = 0; F.raf = requestAnimationFrame(loop); }, 34); else if (draws || more) F.raf = requestAnimationFrame(loop);   // 公司電腦一秒約 20 格，中間不叫醒畫面
     }

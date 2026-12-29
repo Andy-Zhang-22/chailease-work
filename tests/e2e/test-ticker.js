@@ -76,6 +76,9 @@ const SEED=[mk('1','甲山拜訪有限公司'),mk('2','乙水回撥有限公司'
  await pg.setViewportSize({ width:390, height:844 }); await pg.mouse.move(5,800); await pg.waitForTimeout(200);
  const m=await pg.evaluate(()=>{ const k=document.querySelector('#ticker').getBoundingClientRect(); return { w:k.width, right:k.right, sw:document.documentElement.scrollWidth, h:k.height }; });
  chk(m.right<=390 && m.sw<=390 && m.h<=36, `手機寬度不撐破版面：${JSON.stringify(m)}`);
+ // 版本 739：連續天數的火焰不被跑馬燈蓋住、手機上也看得到火焰（沒有連續天數就放一個假的量位置）
+ const fk=await pg.evaluate(()=>{ let s=document.querySelector('#hudBar .fx-streak'); if(!s){ s=document.createElement('span'); s.className='fx-streak'; s.innerHTML='<i class="fx-fire"></i><b>2</b><i>天</i>'; document.querySelector('#hudBar .hud-a').append(s); } const k=document.querySelector('#ticker').getBoundingClientRect(); const r=s.getBoundingClientRect(); return { top:r.top, bar:k.bottom, fire:s.querySelector('.fx-fire').getBoundingClientRect().width, word:s.querySelector('i:not(.fx-fire)').getBoundingClientRect().width }; });
+ chk(fk.top>=fk.bar && fk.fire>=12 && fk.word===0, `手機：連續天數的火焰在跑馬燈下面、火焰看得到：${JSON.stringify(fk)}`);
  chk(errs.length===0, `沒有錯誤：${errs.join(' | ')}`);
  await ctx.close();
  // 減少動態：不跑，第二份藏起來，可以用手指滑
