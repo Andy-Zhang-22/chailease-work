@@ -35,7 +35,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   chk(/cg\/[a-z]+-day-[dw]\.webp/.test(css.bg) && css.bw === '0px', '開工卡上面是寫實的海上天空、太陽沒有粗框');
   // 載入影片播不了 → 放同一段的靜態圖，不退回卡通藏寶圖
   const hs = fs.readFileSync(path.join(ROOT, 'assets/js/hud-art.js'), 'utf8');
-  chk(/im\.src = DRIVE_POSTER/.test(hs) && /v\.replaceWith\(im\)/.test(hs), '載入影片播不了時換成靜態的寫實圖');
+  chk(/im\.src = file\(DRIVE, .webp.\)/.test(hs) && /v\.replaceWith\(im\)/.test(hs), '載入影片播不了時換成靜態的寫實圖');
   // 版本 659：超跑與小劇情開回大道；大相框拿掉、照片從頁首那格進去
   const go = await pg.evaluate(async () => { document.documentElement.classList.remove('no-motion');   /* 自動化瀏覽器預設不動，看車的時候打開 */ for (let i = 0; i < 60; i++) { if (document.querySelector('.sf-lane.go')) return true; await new Promise((x) => setTimeout(x, 250)); } return false; });
   const road = await pg.evaluate(() => { const r = document.querySelector('.sfilm'); if (!r) return null; const car = r.querySelector('.sf-lane.go .sf-car') || r.querySelector('.sf-lane.a .sf-car'); return { lanes: r.querySelectorAll('.sf-lane').length, ev: [...r.querySelectorAll('.sf-ev')].map((e) => e.className.replace('sf-ev ', '').split(' ')[0]).join(','), bg: getComputedStyle(car).backgroundImage, cw: car.style.width, pe: getComputedStyle(r).pointerEvents }; });
