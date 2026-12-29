@@ -30,7 +30,7 @@ def sc_palms():   # 逆光棕櫚：沙灘、浪花、兩棵椰子
         for i, (o, w, a) in enumerate(((-1.15, 1.5, .95), (.9, 1.3, .7), (-1.15, 1.5, .95), (.9, 1.3, .7))):
             foam(lambda u: -xe(u), lambda u, v: bh(-v, u), o, w, .012 + i % 2 * .018, 60 + i, a, 13 + i // 2 * 43, 59 + i // 2 * 43, lambda u: .30 + .45 * hi(u)); next(b for b in reversed(bpy.context.scene.objects[:]) if b.name.startswith('foam') and b.data.materials[0].name.startswith('foam%d' % (60 + i))).rotation_euler[2] = math.pi / 2
     else: up = 0
-    land(bh, -36, 40, -6, 44, 300, 240, sandmat()); sea(-29)
+    land(bh, -36, 40, -6, 44, 300, 240, sandmat()) if not GALE else land(bh, -36, 70, -6, 104, 400, 500, sandmat()); sea(-29)
     xr = 11.5 if FLY and FMT == 'd' else 34; foam(edge, bh, -1.15, 1.5, .012, 2.3, .95, -30, xr, up); foam(edge, bh, .9, 1.3, .03, 7.7, .7, -30, xr, up)
     if FLY:   # 沙灘往兩側、往後接著鋪，再過去是草地和椰子樹
         def low(x, y):

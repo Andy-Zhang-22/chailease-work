@@ -48,9 +48,15 @@ html:is(.no-motion, .is-still) .sf-hook > i, html:is(.no-motion, .is-still) .sf-
 .sf-life.has { visibility: visible; }
 .sf-ev { position: absolute; left: 0; top: 0; display: none; background: center / 100% 100% no-repeat; will-change: transform; }
 .sf-ev.go { display: block; }
+.sf-ev:is(.whale, .dolphin) { background-position: 0 0; will-change: background-position; }
+/* 遠方的閃電：一道光、照亮的雲；前景的樹擋在前面 */
+.sf-storm { inset: 0; mix-blend-mode: screen; pointer-events: none; -webkit-mask: center / 100% 100% no-repeat; mask: center / 100% 100% no-repeat; }
+.sf-storm > canvas { position: absolute; }
+.sf-flash { inset: 0; }
 .sf-ev.gulls > i { position: absolute; inset: 0; background: 0 0 / 1200% 100% no-repeat; animation: sf-flap 1.15s steps(12) infinite; }
 @keyframes sf-flap { to { background-position: 109.0909% 0; } }
-.sf-ev.shoot { border-radius: 2px; background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff); }
+.sf-ev.shoot { border-radius: 2px; background: linear-gradient(90deg, rgba(170, 200, 255, 0), rgba(200, 220, 255, .55) 70%, #fff); }
+.sf-ev.shoot::after { content: ""; position: absolute; right: -5px; top: 50%; width: 11px; height: 11px; translate: 0 -50%; border-radius: 50%; background: radial-gradient(closest-side, #fff, rgba(200, 220, 255, .5) 40%, rgba(200, 220, 255, 0)); }
 /* 清晨薄霧：兩層霧反方向慢慢平移（圖左右會接）、一束斜射的光慢慢變亮變暗；只動 transform／opacity */
 .sf-mist { inset: 0; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity 1.6s ease, visibility 0s 1.6s; -webkit-mask: center / 100% 100% no-repeat; mask: center / 100% 100% no-repeat; background: linear-gradient(rgba(255, 236, 214, .10), rgba(255, 219, 178, .34) calc(var(--hz, 55%) - 4%), rgba(255, 226, 196, .16) calc(var(--hz, 55%) + 9%), rgba(255, 226, 196, 0) calc(var(--hz, 55%) + 30%)); }
 .sf-mist.is-on { opacity: var(--mist, 0); visibility: visible; transition: opacity 1.6s ease; }
@@ -92,7 +98,7 @@ html.no-motion .sf-ev, html.no-motion .sf-lane { display: none; }
 .sf-pic.is-boat { animation: sf-sail 80s ease-in-out infinite alternate; }
 .sf-pic.is-balloon { animation: sf-float 46s ease-in-out infinite alternate; }
 /* 下雨版（版本 716）：路燈白天也亮著；濕的路面映出車子 */
-.sfilm[data-season$="rain"] .sf-glow { opacity: .8; }
+.sfilm:is([data-season$="rain"], [data-season="gale"]) .sf-glow { opacity: .8; }
 .sfilm[data-season$="rain"][data-scene="road"] .sf-car { -webkit-box-reflect: below -13.4% linear-gradient(transparent 45%, rgba(0, 0, 0, .34)); }
 /* 跨年的頁首（版本 716，使用者 2026/12/28「頁首的圖會變嗎？」）：夜空＋城市，煙火在大樓後面放。遮罩跟底圖同一種鋪法，對得準；只動 transform／opacity */
 .sf-still-sky.is-newyear::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(16, 14, 74, .5), rgba(34, 18, 84, .3)); }

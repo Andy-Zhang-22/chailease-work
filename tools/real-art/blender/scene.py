@@ -154,7 +154,7 @@ WATER = {'day': (.004, .05, .075), 'dusk': (.004, .018, .03), 'night': (.006, .0
 
 
 def sea(y0=-6, shallow=None, wind=7, scale=.55, z=0, x0=0):
-    if GALE: wind, scale, z = 17, min(1.5, scale * (1.15 if SC == 'palms' else 1.6 if shallow else 2.7)), z + (.2 if SC == 'palms' else 0)
+    if GALE: wind, scale, z = 17, min(1.5, scale * (1.15 if SC == 'palms' else 1.6 if shallow else 2.7)), z + (.22 if SC == 'palms' else 0)
     m = mat('water', WATER, .045, (1, 0, 0), IOR=1.333); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']
     m.node_tree.links.new(t.bump(t.noise(t.pos(), WB[0], WB[1], WB[2]), WB[3], WB[4]), b.inputs['Normal'])
     if shallow: px, py, _ = t.xyz(t.pos())[:3]; shallow(t, b, px, py)
@@ -420,13 +420,15 @@ if E('PATCH'):   # 只重算路燈那幾條（燈臂、燈頭、地上的影子�
     if c[0] < c[2]:
         for st in (1, 2, 3): citystage(st); shot('city%d' % st, c)
     sys.exit()
-cr = E('CROP'); shot('base', [float(v) for v in cr.split(',')] if cr else None)
+MSK = ONLY == 'mask'   # 只算遮罩（颱風版的椰子樹彎了，樹葉的遮罩要另外一張）
+cr = E('CROP')
+if not MSK: shot('base', [float(v) for v in cr.split(',')] if cr else None)
 if ONLY != 'base':
     S.cycles.samples = max(12, SPP * 2 // 3)
     info = {'w': W, 'h': H, 'boats': [], 'city': None, 'win': [], 'bcn': []}
     for obs, (x, y, s) in BOATS:   # 船：帆頂到倒影
         a = [proj(o.matrix_world @ Vector(c)) for o in obs for c in o.bound_box]; x0, x1 = min(p[0] for p in a), max(p[0] for p in a); y0, y1 = min(p[1] for p in a), max(p[1] for p in a); info['boats'].append([x0 - .006, y0 - .01, x1 + .006, min(1, y1 + (y1 - y0) * .95)])
-    if CITY[3]:
+    if CITY[3] and not MSK:
         a = [proj(o.matrix_world @ Vector(c)) for o in CITY[3] for c in o.bound_box]; hz = proj((0, 9000, 0))[1]; info['hor'] = hz
         info['city'] = [max(0, min(p[0] for p in a) - .01), max(0, min(p[1] for p in a) - .02), min(1, max(p[0] for p in a) + .01), min(1, hz + (hz - min(p[1] for p in a)) * 1.1 + .02)]
         for st in range(4):
@@ -436,7 +438,7 @@ if ONLY != 'base':
             shot('city%d' % st, info['city'])
         citystage(0)
     p = proj(SD * 9000); info['sun'] = [p[0], p[1]] if p[2] > 0 else None
-    if BOATS:
+    if BOATS and not MSK:
         for obs, _ in BOATS:
             for o in obs: o.hide_render = False
         b = info['boats']; shot('boats', [max(0, min(v[0] for v in b)), max(0, min(v[1] for v in b)), min(1, max(v[2] for v in b)), min(1, max(v[3] for v in b))])
@@ -446,15 +448,15 @@ if ONLY != 'base':
     for m in bpy.data.materials:
         if m.name not in MASK: continue
         t = m.node_tree; out = t.nodes['Material Output']; e = t.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value = (*MASK[m.name], 1)
-        if WET and m.name in WETK: e.inputs[0].default_value = (1, 1, 1, 1); t.links.new(WETK[m.name], e.inputs[1])
-        elif WET: e.inputs[0].default_value = (0, 0, 0, 1)
+        if WET and not MSK and m.name in WETK: e.inputs[0].default_value = (1, 1, 1, 1); t.links.new(WETK[m.name], e.inputs[1])
+        elif WET and not MSK: e.inputs[0].default_value = (0, 0, 0, 1)
         if m.name.startswith('foam'): tr = t.nodes.new('ShaderNodeBsdfTransparent'); t.links.new(tr.outputs[0], out.inputs[0])
         else: t.links.new(e.outputs[0], out.inputs[0])
     S.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0
     for o in bpy.data.objects:
         if o.type == 'LIGHT': o.hide_render = True
-    if WET: shot('wet'); json.dump(info, open(os.path.join(OUT, 'info.json'), 'w')); sys.exit()   # 下雨版的水、樹、天空遮罩跟晴天同一張；這裡只多一張哪裡有積水
-    shot('maskb')
+    if WET and not MSK: shot('wet'); json.dump(info, open(os.path.join(OUT, 'info.json'), 'w')); sys.exit()   # 下雨版的水、樹、天空遮罩跟晴天同一張；這裡只多一張哪裡有積水
+    if not MSK: shot('maskb')
     for obs, _ in BOATS:
         for o in obs: o.hide_render = True
     citystage(3)
