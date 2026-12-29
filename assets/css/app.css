@@ -1496,10 +1496,13 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 @media (max-width: 720px) { .topbar::before { right: 172px; bottom: auto; top: calc(37px - var(--sun, 0) * 30px); width: 40px; height: 40px; clip-path: inset(-12px -12px calc(max(0px, 17px - var(--sun, 0) * 30px)) -12px); } }
 
 /* 連續紀錄的小火焰：第一格右上角 */
-.fx-streak { position: absolute; z-index: 2; top: 7px; right: 30px; display: inline-flex; align-items: center; gap: 2px; padding: 1px 8px 1px 4px; background: #fff; color: var(--ink); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); transform: skewX(-8deg); font-style: italic; line-height: 1.2; }
-.fx-streak b { font-size: 15px; font-weight: 900; }
-.fx-streak i { font-size: 11px; font-weight: 800; font-style: normal; }
-@media (max-width: 600px) { .fx-streak { top: 5px; right: 16px; padding: 0 5px 0 2px; } .fx-streak .fx-fire { width: 15px; height: 17px; } .fx-streak b { font-size: 12px; } .fx-streak i:not(.fx-fire) { display: none; } }
+/* 版本 746：火焰、連擊跟在「今天要打」那行字後面，沒有框，不擋圖 */
+.fx-streak, .fx-combo { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; vertical-align: middle; letter-spacing: 0; line-height: 1; color: #fff; font-style: normal; white-space: nowrap; }
+.fx-streak .fx-fire { width: 17px; height: 20px; margin: -8px 0 -3px; }
+#hudBar .hud-txt .fx-streak span { position: relative; top: -1px; font-size: 16px; line-height: 1; font-weight: 900; color: inherit; font-variant-numeric: tabular-nums; }
+.fx-streak i, .fx-combo i { font-size: 12px; font-weight: 800; font-style: normal; }
+.fx-combo { font-size: 13px; font-weight: 900; }
+@media (max-width: 900px) { #hudBar .hud-a, #hudBar .hud-a .hud-txt { overflow: visible; clip-path: none; } .fx-streak, .fx-combo { margin-left: 4px; gap: 1px; } .fx-streak .fx-fire { width: 15px; height: 17px; } #hudBar .hud-txt .fx-streak span { font-size: 14px; } .fx-combo { font-size: 11px; } .fx-streak i:not(.fx-fire), .fx-combo i { display: none; } }
 
 /* 蓋章：蓋一下就往右滑走 */
 .fx-stamp { position: fixed; z-index: 2000; left: 0; right: 0; top: 34%; display: flex; justify-content: center; pointer-events: none; }
@@ -2134,8 +2137,6 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .remind-row.is-ticking { position: relative; }
 .remind-row.is-ticking::before { content: ""; position: absolute; inset: 4px -6px; z-index: 1; border-radius: 6px; box-shadow: inset 0 0 0 2.5px #ff5c98, 0 0 14px rgba(255, 92, 152, .5); animation: cine-glow 1.6s ease-in-out 3 alternate; pointer-events: none; }
 @keyframes cine-glow { from { opacity: .35; } to { opacity: 1; } }
-.fx-combo { position: absolute; z-index: 2; top: 34px; right: 30px; padding: 0 8px; background: #7ad9d2; color: var(--ink); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); font-size: 12px; font-weight: 900; font-style: italic; line-height: 1.5; transform: skewX(-8deg); white-space: nowrap; }
-@media (max-width: 600px) { .fx-combo { top: 27px; right: 14px; font-size: 10px; padding: 0 4px; } }
 .cine-lt { position: fixed; z-index: 2001; left: 14px; bottom: 18px; max-width: calc(100vw - 28px); display: flex; flex-direction: column; align-items: flex-start; pointer-events: none; }
 .cine-lt small { padding: 2px 10px; background: #ff5c98; color: #fff; font-size: 12px; font-weight: 900; letter-spacing: .2em; animation: cine-lt-a 4.2s cubic-bezier(.2, .8, .3, 1) both; }
 .cine-lt b { padding: 4px 14px 5px; background: rgba(42, 23, 80, .92); color: #fff6dd; font-size: 15px; font-weight: 800; border-left: 5px solid #ffd978; animation: cine-lt-b 4.2s cubic-bezier(.2, .8, .3, 1) both; }
