@@ -62,10 +62,10 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   // ── 電腦 ──
   {
     const { ctx, pg } = await open({ width: 1920, height: 1080 }, false, 'window.__forceEpic=1;');
-    // 2 片頭：有設 __forceEpic 才出；每個時段一次
+    // 2 片頭：有設 __forceEpic 才出
     await pg.waitForSelector('.ep-title', { timeout: 3000 }).catch(() => {});
-    const t = await pg.evaluate(() => { const d = document.querySelector('.ep-title'); if (!d) return null; return { tx: d.querySelector('.ep-tx b').textContent, date: d.querySelector('.ep-tx small').textContent, cls: d.className, mark: localStorage.getItem('epic-title') }; });
-    chk(!!t && t.tx === '企業融資開發系統' && /10 月 7 日　星期三/.test(t.date) && /ep-day/.test(t.cls) && t.mark === `${TODAY} day`, `每個時段第一次打開出片頭：日期、系統名字、跟著天色 ${JSON.stringify(t)}`);
+    const t = await pg.evaluate(() => { const d = document.querySelector('.ep-title'); if (!d) return null; return { tx: d.querySelector('.ep-tx b').textContent, date: d.querySelector('.ep-tx small').textContent, cls: d.className }; });
+    chk(!!t && t.tx === '企業融資開發系統' && /10 月 7 日　星期三/.test(t.date) && /ep-day/.test(t.cls), `打開出片頭：日期、系統名字、跟著天色 ${JSON.stringify(t)}`);
     await pg.waitForFunction(() => { const b = document.querySelector('.ep-title .ep-bt'); return b && b.textContent; }, null, { timeout: 3000 }).catch(() => {});
     chk(/^5家等你打/.test(await pg.evaluate(() => (document.querySelector('.ep-title .ep-bt') || {}).textContent || '')), '片頭寫今天幾家等你打（跟三格同一個數字）');
     // 「點一下跳過」另外放一次、放久一點來點：開頁那次 1.7 秒就自己收，機器忙的時候點下去剛好在淡出會點不到
@@ -98,21 +98,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     chk(!pg.errs.length, `電腦沒有程式錯誤 ${pg.errs.join('｜')}`);
     await ctx.close();
   }
-  // ── 這個時段出過就不再出；鎖著不出 ──
-  {
-    const ctx = await br.newContext({ viewport: { width: 393, height: 852 } });
-    await ctx.addInitScript(`window.__forceRitual=false; Object.defineProperty(navigator,'webdriver',{get:()=>false});`);
-    await ctx.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' }));
-    const pg = await ctx.newPage(); await pg.goto(`http://localhost:${PORT}/index.html`); await pg.waitForTimeout(1200);
-    const once = () => pg.evaluate(() => !!document.querySelector('.ep-title'));
-    await pg.evaluate(() => localStorage.setItem('epic-title', window.Epic.mark())); await pg.reload(); await pg.waitForTimeout(1200);
-    chk(!(await once()), '這個時段出過片頭，再打開不會再出');
-    await pg.evaluate(() => localStorage.setItem('epic-title', '2026-01-01 day')); await pg.reload(); await pg.waitForSelector('.ep-title', { timeout: 3000 }).catch(() => {});
-    chk(await once(), '換了時段，第一次打開再出一次');
-    const m = await pg.evaluate(() => ['2026-10-07T09:00', '2026-10-07T16:29', '2026-10-07T16:30', '2026-10-07T19:00', '2026-10-08T01:00', '2026-10-08T05:00'].map((t) => window.Epic.mark(new Date(t))));
-    chk(m.join('、') === '2026-10-07 day、2026-10-07 day、2026-10-07 dusk、2026-10-07 night、2026-10-07 night、2026-10-08 day', `一天三段：白天、黃昏、晚上，半夜算前一晚 ${m.join('、')}`);
-    await ctx.close();
-  }
+  // ── 每次打開都出（版本 742）；細節在 test-intro-742.js ──
   await br.close(); srv.close();
   console.log(fail ? `${fail} 項沒過` : '全部通過');
   process.exit(fail ? 1 : 0);

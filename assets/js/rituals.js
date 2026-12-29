@@ -356,20 +356,21 @@
       bar(); chips();
       if (openBox) openBox.update(d);
       if (d.ready && get('ritual-open') !== d.today) {
-        if (document.documentElement.hasAttribute('data-locked')) { waitUnlock(); return; }
+        if (notYet()) { waitUnlock(); return; }
         put('ritual-open', d.today);
         opening(d);
       }
     } catch (e) { console.error('儀式', e); }
   }
+  const notYet = () => document.documentElement.hasAttribute('data-locked') || !!(window.Epic && window.Epic.showing);   // 鎖著、或開場影片還在播（版本 742）：等它收掉
   let unlockTimer = 0;
   function waitUnlock() {
     if (unlockTimer) return;
     unlockTimer = setInterval(() => {
-      if (document.documentElement.hasAttribute('data-locked')) return;
+      if (notYet()) return;
       clearInterval(unlockTimer); unlockTimer = 0;
       if (D) tick(D);
-    }, 800);
+    }, 150);
   }
 
   window.Rituals = {
