@@ -20,6 +20,20 @@
 .sfilm:is([data-scene="city"]) .sf-win > i { width: max(1.3px, .16%); }
 .sf-bcn > i { width: max(1.2px, .1%); aspect-ratio: 1; border-radius: 50%; background: #ff5a48; box-shadow: 0 0 2px .5px rgba(255, 70, 50, .6); animation: sf-bcn 3.6s ease-in-out infinite; }
 @keyframes sf-bcn { 0%, 100% { opacity: .1; } 45%, 60% { opacity: 1; } }
+/* 工地與兩支塔吊（版本 731）：吊鉤慢慢上下、紅燈慢閃；下雨時壓暗一點跟天色一致 */
+.sf-site { opacity: 0; transition: opacity .8s ease; }
+.sf-site.is-on { opacity: 1; }
+.sf-site > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sf-site:not(.is-on) > img { visibility: hidden; }
+.sf-hook { position: absolute; width: 7%; translate: -50% 0; overflow: hidden; }
+.sf-hook > i { position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(50% - .5px), rgba(24, 26, 34, .75) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)); animation: sf-hook 26s ease-in-out infinite; }
+.sf-hook > i::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: 0; aspect-ratio: 3.4; border-radius: 1px; background: linear-gradient(#a2462a, #6d2a1b); }
+.sf-hook.b > i { animation-duration: 34s; animation-delay: -15s; }
+.sf-hook.b > i::after { left: 34%; right: 34%; aspect-ratio: .9; background: repeating-linear-gradient(135deg, #e0a21c 0 2px, #2a2620 2px 4px); }
+@keyframes sf-hook { 0%, 12% { transform: translateY(0); } 45%, 62% { transform: translateY(-72%); } 95%, 100% { transform: translateY(0); } }
+.sf-red > i { position: absolute; translate: -50% -50%; width: max(2px, 1.5%); aspect-ratio: 1; border-radius: 50%; background: #ff4a38; box-shadow: 0 0 4px 1px rgba(255, 60, 40, .65); animation: sf-bcn 3.6s ease-in-out infinite; }
+.sfilm[data-season="rain"] .sf-site > img { filter: brightness(.82) saturate(.7); }
+html:is(.no-motion, .is-still) .sf-hook > i, html:is(.no-motion, .is-still) .sf-red > i { animation-play-state: paused; }
 .sf-glow { opacity: 0; transition: opacity 1.2s ease; mix-blend-mode: screen; }
 .sfilm[data-tod="dusk"] .sf-glow { opacity: .5; }
 .sfilm[data-tod="night"] .sf-glow, .sfilm.is-lit .sf-glow { opacity: 1; }
@@ -73,7 +87,7 @@
 /* 停：捲出畫面、詳細頁打開、減少動態效果 */
 .sfilm.is-off *, html.is-still .sfilm *, html.no-motion .sfilm * { animation-play-state: paused !important; }
 html.no-motion .sf-ev, html.no-motion .sf-lane { display: none; }
-@media (prefers-reduced-motion: reduce) { .sf-ev, .sf-lane { display: none; } .sf-bcn > i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sf-ev, .sf-lane { display: none; } .sf-bcn > i, .sf-red > i, .sf-hook > i { animation: none; } }
 /* 最下面那張載照片的帆船、熱氣球：慢慢漂 */
 .sfilm > .sf-pic { z-index: 2; }
 .sf-pic.is-boat { animation: sf-sail 80s ease-in-out infinite alternate; }

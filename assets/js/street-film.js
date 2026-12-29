@@ -55,7 +55,13 @@
    * 場景跟著戰績（版本 703；使用者 2026/12/27「全都做」）：城市跟著這個月的拜訪進度長高（四個階段；月初前七天留一層上個月長到哪的淡影），
    * 黃昏起亮窗燈＝今天通數（最多 90），停的船＝本週拜訪場數（最多 7，只放在最下面那張，那裡沒有字）。數字由 app.js 給（stats）。
    */
-  const ST = { calls: 0, week: 0, stage: -1, ghost: -1 };
+  const ST = { calls: 0, week: 0, stage: -1, ghost: -1, floor: 0 };
+  /*
+   * 城市前面的工地（版本 731；使用者 2026/12/29「趕快做塔吊」）：兩支動臂式塔吊在蓋一棟樓，這個月每多一場拜訪多一層，到月目標蓋滿 18 層。
+   * [左緣、寬（佔圖寬）、水線比海平線低多少（佔圖高）]；放右邊：左邊是海報的字，中間是煙火跟停的船
+   */
+  const SITE = { m: [0.625, 0.36, 0.014], d: [0.8, 0.19, 0.014], w: [0.872, 0.072, 0.018] }; const FLOORS = 18;
+  const floors = (n, goal) => (!(n > 0) ? 0 : !(goal > 0) ? Math.min(FLOORS, n) : n >= goal ? FLOORS : Math.max(1, Math.min(FLOORS - 1, Math.round(n / goal * FLOORS))));
   const films = [];
   /** app.js 每次重畫名單頁時給：今天通數、本週拜訪場數、這個月與上個月的拜訪場數、月目標 */
   function stats(o) {
@@ -63,9 +69,9 @@
     const stage = (n, goal) => { const r = goal > 0 ? n / goal : 0; return r >= 1 ? 3 : r >= 0.6 ? 2 : r >= 0.25 ? 1 : 0; };
     const st = stage(num(o.month), num(o.goalMonth));
     const ghost = new Date().getDate() <= 7 ? stage(num(o.lastMonth), num(o.goalMonth)) : -1;
-    const calls = Math.min(90, num(o.calls)); const week = num(o.week); const gh = ghost > st ? ghost : -1;
-    if (calls === ST.calls && week === ST.week && st === ST.stage && gh === ST.ghost) return;
-    Object.assign(ST, { calls, week, stage: st, ghost: gh }); films.forEach((f) => f.recount());
+    const calls = Math.min(90, num(o.calls)); const week = num(o.week); const floor = floors(num(o.month), num(o.goalMonth)); const gh = ghost > st ? ghost : -1;
+    if (calls === ST.calls && week === ST.week && st === ST.stage && gh === ST.ghost && floor === ST.floor) return;
+    Object.assign(ST, { calls, week, stage: st, ghost: gh, floor }); films.forEach((f) => f.recount());
   }
   /* ── 讓圖動起來的顯示卡程式：k＝遮罩（紅＝水、綠＝會飄的天空、藍＝樹葉，越外面越大） ── */
   const FS = `precision highp float; varying vec2 v; uniform sampler2D I; uniform sampler2D K; uniform float t; uniform float hor; uniform float asp;
@@ -152,9 +158,9 @@
       const pic = document.createElement('img'); pic.alt = ''; pic.decoding = 'async';
       const bill = el('sf-bill is-empty', [pic, el('sf-frame')]);
       const signs = el('sf-signs'); const road = el('sf-road', [el('sf-lane a', [el('sf-car')]), el('sf-lane b', [el('sf-car')])]);
-      const mist = el('sf-mist', ['a', 'b', 'l'].map((k) => document.createElement('i')));
-      const box = el('sf-box', [cv, gl, mist, glow, win, bcn, life, bill, signs, road]); const cam = el('sf-cam', [box]); r.append(cam);
-      return { root: r, cam, box, cv, gl, mist, win, bcn, glow, life, bill, signs, road, t: '', sc: '', fmt: '', J: null, im: {}, photo: '', sign: '', look: 0, lookT: 0, raf: 0, visible: true, ask: 0, m: null, last: 0, t0: performance.now() };
+      const site = el('sf-site', [document.createElement('img'), ...['a', 'b'].map((k) => el(`sf-hook ${k}`, [document.createElement('i')])), el('sf-red')]); site.firstChild.alt = ''; const mist = el('sf-mist', ['a', 'b', 'l'].map((k) => document.createElement('i')));
+      const box = el('sf-box', [cv, gl, site, mist, glow, win, bcn, life, bill, signs, road]); const cam = el('sf-cam', [box]); r.append(cam);
+      return { root: r, cam, box, cv, gl, site, mist, win, bcn, glow, life, bill, signs, road, t: '', sc: '', fmt: '', J: null, im: {}, photo: '', sign: '', look: 0, lookT: 0, raf: 0, visible: true, ask: 0, m: null, last: 0, t0: performance.now() };
     }
     const running = () => !!F && !F.dead && F.visible && F.root.isConnected && !document.hidden && !root.classList.contains('is-still') && !root.classList.contains('no-motion') && !RM;
 
@@ -204,12 +210,13 @@
       const J = F.J; const { base, mask, key } = F.im; if (!J || !base) return;
       const st = F.se && F.se.fw ? 3 : Math.max(0, ST.stage); const gh = ST.ghost > st ? ST.ghost : 0; const n = moor && !(F.se && F.se.calm) ? Math.min(7, ST.week, (J.boats || []).length) : 0; const ask = F.ask;
       const opt = (f, need) => (need ? img(f).catch(() => null) : Promise.resolve(null));
-      Promise.all([opt(`${key}-c${st}`, st > 0 && J.city), opt(`${key}-c${gh}`, gh > 0 && J.city), opt(`${key}-b`, n > 0)]).then(([c, g, b]) => {
+      Promise.all([opt(`${key}-c${st}`, st > 0 && J.city), opt(`${key}-c${gh}`, gh > 0 && J.city), opt(`${key}-b`, n > 0), opt(`site-${F.t}-${ST.floor}`, F.sc === 'city'), F.sc === 'city' ? info('site').catch(() => null) : null]).then(([c, g, b, s, sj]) => {
         if (!F || F.dead || ask !== F.ask) return;
         const cv = F.cv; if (cv.width !== J.w || cv.height !== J.h) { cv.width = J.w; cv.height = J.h; }
         const x = cv.getContext('2d'); x.globalAlpha = 1; x.drawImage(base, 0, 0, J.w, J.h);
         const at = (im, q) => x.drawImage(im, q[0] * J.w, q[1] * J.h, (q[2] - q[0]) * J.w, (q[3] - q[1]) * J.h);
         if (c) at(c, J.cb); if (g) { x.globalAlpha = 0.18; at(g, J.cb); x.globalAlpha = 1; }
+        site(x, s, sj);
         const boats = (c2) => { const [bx, by, bx1, by1] = J.bb; const sx = b.naturalWidth / (bx1 - bx); const sy = b.naturalHeight / (by1 - by); J.boats.slice(0, n).forEach(([p, r, p1, r1]) => { c2.drawImage(b, (p - bx) * sx, (r - by) * sy, (p1 - p) * sx, (r1 - r) * sy, p * J.w, r * J.h, (p1 - p) * J.w, (r1 - r) * J.h); }); };
         if (b) boats(x);
         F.root.dataset.stage = String(st); F.root.dataset.ghost = gh ? String(gh) : ''; F.root.dataset.moor = String(b ? n : 0);
@@ -219,6 +226,18 @@
           if (e && F.se.fw) { x.fillStyle = 'rgba(14,16,58,.24)'; x.fillRect(0, 0, J.w, J.h); F.m.picture(cv); } F.m.season(e && F.se.wet ? 'rain' : e && F.se.fw ? 'fw' : '', e, front, e && F.se.fw ? window.Season.POS[F.sc][F.fmt] : null, F.fmt, TREES.includes(F.sc)); F.m.draw(clock(), J.hor); F.gl.classList.add('is-on'); } else F.gl.classList.remove('is-on');
         dots(); kick();
       });
+    }
+    /* 工地：圖疊在海上面（不會被雲、浪的動態拉歪），倒影畫進底圖，跟著水波晃 */
+    function site(x, im, sj) {
+      const J = F.J; const h = F.site; const on = !!(im && sj); h.classList.toggle('is-on', on); h.dataset.floor = on ? String(ST.floor) : ''; if (!on) return;
+      const [l, w, d] = SITE[F.fmt] || SITE.d; const hi = w * J.w * sj.h / sj.w / J.h; const top = J.hor + d - sj.base * hi; h.style.cssText = `left:${(l * 100).toFixed(2)}%;top:${(top * 100).toFixed(2)}%;width:${(w * 100).toFixed(2)}%;height:${(hi * 100).toFixed(2)}%`;
+      const pic = h.firstChild; if (pic.src !== im.src) pic.src = im.src;
+      const L = sj.lv[ST.floor]; [...h.querySelectorAll('.sf-hook')].forEach((e, i) => { const [a, b] = L.hook[i]; e.style.cssText = `left:${(a * 100).toFixed(2)}%;top:${(b * 100).toFixed(2)}%;height:${((sj.base - 0.045 - b) * 100).toFixed(2)}%`; });
+      const red = h.lastChild; red.textContent = ''; if (F.t !== 'day') L.bcn.forEach(([a, b], i) => { const p = document.createElement('i'); p.style.cssText = `left:${(a * 100).toFixed(2)}%;top:${(b * 100).toFixed(2)}%;animation-delay:${(-(i * 0.9) % 3.6).toFixed(2)}s`; red.append(p); });
+      const c = document.createElement('canvas'); c.width = Math.round(w * J.w); c.height = Math.round(Math.min(1 - J.hor - d, hi * 0.62) * J.h); if (c.height < 4) return;
+      const q = c.getContext('2d'); q.save(); q.translate(0, c.height); q.scale(1, -1); const full = hi * J.h * 0.62 / sj.base; q.drawImage(im, 0, c.height - full * sj.base, c.width, full); q.restore();
+      const g = q.createLinearGradient(0, 0, 0, c.height); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(0.35, 'rgba(0,0,0,.26)'); g.addColorStop(1, 'rgba(0,0,0,0)'); q.globalCompositeOperation = 'destination-in'; q.fillStyle = g; q.fillRect(0, 0, c.width, c.height);
+      x.drawImage(c, l * J.w, (J.hor + d) * J.h);
     }
     function dots() {
       const J = F.J; const night = F.t !== 'day'; const st = F.se && F.se.fw ? 3 : Math.max(0, ST.stage);
