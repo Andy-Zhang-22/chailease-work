@@ -1,4 +1,4 @@
-// 通話重點自動更新（版本 642）：挑誰重寫、送出去的資料、解析回覆、預算與到期都停。全部假資料。
+// 通話重點自動更新（版本 642）：挑誰重寫、送出去的資料、解析回覆、預算每期重算。全部假資料。
 const test = require('node:test');
 const assert = require('node:assert');
 
@@ -55,14 +55,25 @@ test('解析回覆：取最後一段 JSON、建議要是五種之一、長度與
   assert.ok(parseBrief(`{"v":"排後面","why":"${'很長'.repeat(80)}"}`).why.length <= 60);
 });
 
-test('預算：每日、總額到上限就 0；額度到期前就停', async () => {
-  const { budgetLeft, addSpend, STOP_AT } = await load();
+test('預算：每日、每期到上限就 0；到期不停、換期重算；換期那半天不跑', async () => {
+  const { budgetLeft, addSpend, cycleStart, cycleSpent, inCycleGap } = await load();
+  const at = (s) => Date.parse(`${s}+08:00`);
   assert.strictEqual(budgetLeft({ total: 0, days: {} }, NOW).usd, 6);
-  assert.strictEqual(budgetLeft({ total: 10, days: { '2026-12-28': 6 } }, NOW).usd, 0);
-  assert.strictEqual(budgetLeft({ total: 90, days: {} }, NOW).usd, 0);
-  assert.strictEqual(budgetLeft({ total: 87, days: {} }, NOW).usd, 3);
-  assert.strictEqual(budgetLeft({}, STOP_AT).usd, 0);
-  assert.ok(STOP_AT < Date.parse('2027-01-15T23:54:00+08:00'));
+  assert.strictEqual(budgetLeft({ days: { '2026-12-28': 6 } }, NOW).usd, 0);
+  assert.strictEqual(budgetLeft({ days: { '2026-12-20': 90 } }, NOW).usd, 0);
+  assert.strictEqual(budgetLeft({ days: { '2026-12-20': 87 } }, NOW).usd, 3);
+  // 週期：16 日～隔月 15 日，跨年也對
+  assert.strictEqual(cycleStart(at('2026-12-28T10:00:00')), '2026-12-16');
+  assert.strictEqual(cycleStart(at('2027-01-15T22:00:00')), '2026-12-16');
+  assert.strictEqual(cycleStart(at('2027-01-16T00:30:00')), '2027-01-16');
+  // 上一期用滿：到期前是 0，換期後從頭算；上一期的不算進來
+  const full = { total: 90, days: { '2026-12-20': 80, '2027-01-15': 10 } };
+  assert.strictEqual(budgetLeft(full, at('2027-01-15T18:00:00')).usd, 0);
+  assert.strictEqual(budgetLeft(full, at('2027-01-16T12:40:00')).usd, 6);
+  assert.strictEqual(cycleSpent(full, at('2027-01-16T12:40:00')), 0);
+  // 換期那半天
+  assert.ok(!inCycleGap(at('2027-01-15T22:59:00')) && inCycleGap(at('2027-01-15T23:00:00')) && inCycleGap(at('2027-01-16T11:59:00')) && !inCycleGap(at('2027-01-16T12:00:00')));
+  assert.strictEqual(budgetLeft({}, at('2027-01-16T04:00:00')).usd, 0);
   const s = addSpend(addSpend({ total: 1, days: { '2026-10-01': 1 } }, NOW, 0.5), NOW, 0.25);
   assert.strictEqual(s.total, 1.75); assert.strictEqual(s.days['2026-12-28'], 0.75); assert.ok(!('2026-10-01' in s.days));
 });
