@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261229-739';
+  const APP_VERSION = '20261229-740';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -705,7 +705,7 @@
   const todayAt = (hm) => { const [h, m] = String(hm).split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); return d.getTime(); };
   /** 這場什麼時候出發：自己填的出發優先，沒填用車程算的建議（版本 592；以前是抵達前固定 30 分） */
   function departOf(x) {
-    const leg = visitLeg(x.log && x.log.meetingDate ? x.log.meetingDate : todayISO(), x.v, x.arrive, x.depart);
+    const leg = visitLeg(x.log && x.log.meetingDate ? x.log.meetingDate : todayISO(), x.at || x.v, x.arrive, x.depart);
     return { hm: x.depart || (leg && leg.depart) || (x.arrive && window.Travel ? window.Travel.toHm(window.Travel.toMin(x.arrive) - 30) : ''), leg };
   }
   function todayVisits() {
@@ -725,13 +725,14 @@
       const { hm, leg } = departOf(x);
       const go = hm ? todayAt(hm) : 0;
       const due = go && now >= go - DEPART_LEAD;
-      const addr = x.v.addressActual || x.v.address || '';
+      const addr = visitAddr(x.at);
       // 沒填出發的，用車程算的建議出發（版本 592）
       const when = x.depart ? `${x.depart} 出發${x.arrive ? `・${x.arrive} 到` : ''}` : hm ? `建議 ${hm} 出發・${x.arrive} 到` : x.arrive ? `${x.arrive} 到` : '沒排時間';
       bar.append(el('div', { className: `depart-row${due ? ' is-due' : ''}` }, [
         el('b', { className: 'depart-time', textContent: when }),
         el('button', { className: 'link-btn depart-name', type: 'button', textContent: `${x.kind === 'errand' ? `${calIcon(x)} ` : ''}${x.v.company}`, onclick: () => openDetail(x.v.id) }),
         addr ? el('a', { className: 'btn btn-tiny', href: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}&travelmode=driving`, target: '_blank', rel: 'noopener', textContent: '導航' }) : '',
+        x.place ? el('small', { className: 'depart-place muted', textContent: `📍 約在 ${x.place.place}` }) : '',
         leg ? el('small', { className: 'depart-leg muted', textContent: `🚗 ${legText(leg, true)}${!x.depart && leg.depart ? `（多留 ${window.Travel.BUFFER} 分停車）` : ''}` }) : '',
       ]));
     });
@@ -2059,7 +2060,7 @@
       next.forEach(({ date, x }) => {
         const near = nearbyCustomers(x.v).filter((y) => y.tier <= 2).slice(0, 3);
         const row = el('div', { className: 'isle-row' }, [
-          el('button', { className: 'link-btn isle-co', type: 'button', textContent: `${calMd(date)} ${x.time ? `${x.time} ` : ''}${shortCo(x.v.company)}${x.v.district ? `（${x.v.district}）` : ''}`, onclick: () => openDetail(x.v.id) }),
+          el('button', { className: 'link-btn isle-co', type: 'button', textContent: `${calMd(date)} ${x.time ? `${x.time} ` : ''}${shortCo(x.v.company)}${(x.at || x.v).district ? `（${(x.at || x.v).district}）` : ''}`, onclick: () => openDetail(x.v.id) }),
           el('button', { className: 'btn btn-tiny isle-brief', type: 'button', textContent: '🧳 出門前小卡', onclick: () => openBrief(x.v, x) }),
         ]);
         box.append(row);
@@ -2131,10 +2132,10 @@
     const p = (t, cls) => el('p', { className: cls || '', textContent: t });
     const card = el('div', { className: 'brief-card' }, [
       el('h2', { textContent: shortCo(v.company) }),
-      p([b.when ? `🚗 ${b.when}` : '', v.addressActual || v.address || ''].filter(Boolean).join('　'), 'brief-when'),
+      p([b.when ? `🚗 ${b.when}` : '', `${x && x.place ? '📍 約在 ' : ''}${visitAddr((x && x.at) || v)}`].filter(Boolean).join('　'), 'brief-when'),
     ]);
     // 車程（版本 592）：從公司或前一場算，沒填出發的給建議出發
-    const leg = x ? visitLeg(x.log && x.log.meetingDate, v, x.arrive, x.depart) : null;
+    const leg = x ? visitLeg(x.log && x.log.meetingDate, x.at || v, x.arrive, x.depart) : null;
     if (leg) card.append(row('車程', [p(legText(leg))]));
     const base = [v.capital ? `資本額 ${v.capital}` : '', v.founded ? `${v.founded}${/^\d{4}$/.test(v.founded) ? ' 年' : ' '}成立` : '', v.owner ? `負責人 ${v.owner}` : '', v.keyman ? `窗口 ${v.keyman}` : ''].filter(Boolean);
     if (base.length) card.append(row('這家', [p(base.join('・'))]));
@@ -2450,7 +2451,7 @@
     if ('Notification' in window && Notification.permission === 'granted') {
       fresh.forEach((x) => {
         try {
-          const n = new Notification(`該出發了：${x.v.company}`, { body: [departOf(x).hm ? `${departOf(x).hm} 出發` : '', x.arrive ? `${x.arrive} 到` : '', x.v.addressActual || x.v.address || ''].filter(Boolean).join('　'), tag: `visit-${x.v.id}` });
+          const n = new Notification(`該出發了：${x.v.company}`, { body: [departOf(x).hm ? `${departOf(x).hm} 出發` : '', x.arrive ? `${x.arrive} 到` : '', visitAddr(x.at)].filter(Boolean).join('　'), tag: `visit-${x.v.id}` });
           n.onclick = () => { window.focus(); openDetail(x.v.id); };
         } catch (e) { /* 有些瀏覽器不給在網頁直接 new Notification */ }
       });
@@ -8796,18 +8797,49 @@
       seen.add(k);
       const done = past || went || stood;
       const noteText = String(l.text || '').replace(/\s+/g, ' ').trim();
-      push(l.meetingDate, { v, log: l, kind: l.errand ? 'errand' : stood ? 'stood' : 'visit', card: isCardLog(l), done, time: l.meetingArrive || l.meetingDepart || '', depart: l.meetingDepart || '', arrive: l.meetingArrive || '', note: noteText ? `${calMd(l.date || '')} 約的：${noteText.slice(0, 40)}` : '' });
+      push(l.meetingDate, { v, log: l, kind: l.errand ? 'errand' : stood ? 'stood' : 'visit', card: isCardLog(l), done, time: l.meetingArrive || l.meetingDepart || '', depart: l.meetingDepart || '', arrive: l.meetingArrive || '', ...tripSpot(v, l), note: noteText ? `${calMd(l.date || '')} 約的：${noteText.slice(0, 40)}` : '' });
     });
     // 一天裡：還沒去的在前，有抵達時間的照時間、再照區、路、門牌排；去過的在後
     const road = (v) => roadOf(v.addressActual || v.address);
     map.forEach((list) => list.sort((a, b) => Number(a.done) - Number(b.done)
       || (a.time || '99').localeCompare(b.time || '99')
-      || (a.v.district || '').localeCompare(b.v.district || '', 'zh-Hant') || road(a.v).localeCompare(road(b.v), 'zh-Hant')
-      || (a.v.addressActual || a.v.address || '').localeCompare(b.v.addressActual || b.v.address || '', 'zh-Hant', { numeric: true })
+      || (a.at.district || '').localeCompare(b.at.district || '', 'zh-Hant') || road(a.at).localeCompare(road(b.at), 'zh-Hant')
+      || (a.at.addressActual || a.at.address || '').localeCompare(b.at.addressActual || b.at.address || '', 'zh-Hant', { numeric: true })
       || a.v.company.localeCompare(b.v.company, 'zh-Hant')));
     calCache = { key, map };
     return map;
   }
+  /*
+   * 約在哪裡（版本 740；使用者 2026/12/29 對「日曆地點和出發時間照約的地方算」回「好」）。
+   * 紀錄寫了約在公司以外的地方（where.js 讀），行事曆的地點、導航、車程、順路都照那裡；他自己改過的（meetingPlaceBy: 'me'，清空＝公司）優先。
+   * 讀到的不另外存，紀錄改了就跟著變。at＝把地址換成約的地方的這家，跟地點有關的都用它；跟公司有關的（同一棟、詳細頁）照舊用 v。
+   */
+  const spotKey = (s) => String(s || '').replace(/台/g, '臺').replace(/\s+/g, '').replace(/^.*?(?:[縣市].{1,3}?[區鄉鎮市]|[區鄉鎮])/, '').replace(/號.*$/, '號');
+  function readSpot(text, v) {
+    const got = window.Where ? window.Where.read(text) : null;
+    if (!got) return null;
+    const own = v ? visitAddr(v) : '';
+    if (got.area ? v && got.district === (window.Normalize.parseAddress(own).district || v.district) : /號/.test(got.place) && spotKey(got.place) === spotKey(own)) return null;   // 就是公司那裡
+    return got;
+  }
+  /** 地點文字 → { place, city, district }；看不出哪一區的 district 空白 */
+  function spotOf(place) {
+    const p = String(place || '').trim();
+    if (!p) return null;
+    const a = window.Normalize.parseAddress(p);
+    const d = a.district ? a : (window.Where && window.Where.distOf(p)) || { city: '', district: '' };
+    return { place: p, city: d.city, district: d.district };
+  }
+  /** 這則約的地方：{ place, city, district, say?, mine? }；公司就是 null */
+  function placeOfLog(l, v) {
+    if (!l) return null;
+    if (l.meetingPlaceBy) { const s = spotOf(l.meetingPlace); return s ? { ...s, mine: true } : null; }
+    return readSpot(l.text, v);
+  }
+  const spotView = (v, place) => (v && place ? { ...v, address: place.place, addressActual: place.place, ...(place.district ? { city: place.city, district: place.district } : {}) } : v);
+  const tripSpot = (v, l) => { const place = placeOfLog(l, v); return { place, at: spotView(v, place) }; };
+  window.tripSpotOf = (id, date) => { const x = (calEvents().get(date) || []).find((e) => e.v.id === id); return x ? { place: x.place, address: visitAddr(x.at) } : null; };   // 測試用
+
   /** 從行事曆拿掉：把那則紀錄的「約到拜訪」取消（紀錄本身留著），下次聯絡日不動 */
   async function cancelVisit(x) {
     const what = TRIP_KIND[tripKindOf(x.log)].label;
@@ -8920,8 +8952,14 @@
     dateInput.onchange = () => { hintDate(); schedLeg.refresh(); }; hintDate();
     const depart = el('input', { type: 'time', value: x ? x.depart : '' });
     const arrive = el('input', { type: 'time', value: x ? x.arrive : '' });
-    const schedLeg = legHint(() => dateInput.value, () => picked, depart, arrive);   // 版本 592：車程、建議出發
+    // 版本 740：約在哪裡——紀錄裡讀到的先填好，可以改；清空＝去公司
+    const place0 = x && x.place ? x.place.place : '';
+    const placeIn = el('input', { type: 'text', className: 'cal-place-in', value: place0, placeholder: '空白＝去公司', autocomplete: 'off', maxLength: 80 });
+    const schedLeg = legHint(() => dateInput.value, () => spotView(picked, spotOf(placeIn.value)), depart, arrive);   // 版本 592：車程、建議出發
     const memo = x ? null : el('textarea', { rows: 2, placeholder: '一句備註（例如：帶設備融資方案、找王老闆；庶務：收對保文件）', value: '' });
+    placeIn.addEventListener('input', () => { clearTimeout(placeIn._t); placeIn._t = setTimeout(() => schedLeg.refresh(), 500); });
+    if (memo) memo.addEventListener('input', () => { if (placeIn.dataset.mine) return; const g = readSpot(memo.value, picked); const p = g ? g.place : ''; if (p !== placeIn.value) { placeIn.value = p; schedLeg.refresh(); } });
+    placeIn.addEventListener('input', () => { placeIn.dataset.mine = '1'; });
     const err = el('p', { className: 'save-err', hidden: true });
     const save = el('button', { className: 'btn btn-primary', type: 'button', textContent: x ? '改好了' : '排進行事曆' });
     save.onclick = async () => {
@@ -8932,14 +8970,14 @@
       save.disabled = true;
       try {
         if (x) {
-          await window.Store.updateLog(x.log.logId, { meetingDate: day, meetingDepart: depart.value || '', meetingArrive: arrive.value || '', ...tripPatch(trip) }, x.log.uid);
+          await window.Store.updateLog(x.log.logId, { meetingDate: day, meetingDepart: depart.value || '', meetingArrive: arrive.value || '', ...(placeIn.value.trim() !== place0 ? { meetingPlace: placeIn.value.trim(), meetingPlaceBy: 'me' } : {}), ...tripPatch(trip) }, x.log.uid);
           await saveState(picked.id, { nextDate: day, pinDate: false });
         } else {
           const text = (memo.value || '').trim() || `行事曆排${TRIP_KIND[trip].label} ${dateLabel(day)}`;
           const createdAt = Date.now();
           // 在行事曆排行程是自己排的事、不是一通電話：記成備註（kind note），不算通數。
           // 版本 632：排拜訪也一樣（以前只有庶務這樣記，排拜訪會多算一通撥出、一通接通）；拜訪場數照算，洽談狀態照舊改成已聯絡
-          await window.Store.addLog({ recordId: picked.id, date: todayISO(), text, outcome: '', kind: 'note', createdAt, meeting: true, meetingDate: day, meetingDepart: depart.value || '', meetingArrive: arrive.value || '', ...(isErr() ? { errand: true, ...(trip === 'card' ? { errandType: 'card' } : {}) } : {}) });
+          await window.Store.addLog({ recordId: picked.id, date: todayISO(), text, outcome: '', kind: 'note', createdAt, meeting: true, meetingDate: day, meetingDepart: depart.value || '', meetingArrive: arrive.value || '', ...(placeIn.dataset.mine ? { meetingPlace: placeIn.value.trim(), meetingPlaceBy: 'me' } : {}), ...(isErr() ? { errand: true, ...(trip === 'card' ? { errandType: 'card' } : {}) } : {}) });
           await saveState(picked.id, isErr() ? { nextDate: day, pinDate: false } : { outcome: 'contacted', nextDate: day, pinDate: false, cold: '' });
         }
         state.logs = await window.Store.allLogs();
@@ -8963,6 +9001,7 @@
     host.append(
       field('哪天去', dateInput, dateHint),
       el('div', { className: 'row meet-times' }, [el('span', { className: 'muted', textContent: '出發' }), depart, el('span', { className: 'muted', textContent: '抵達' }), arrive, schedLeg]),
+      field('約在哪裡', placeIn),
       memo ? field('備註（會記成一則通話紀錄）', memo) : '',
       err,
       el('div', { className: 'row' }, [save]),
@@ -9100,10 +9139,10 @@
   function routeOrder(items) {
     const timed = items.filter((x) => x.time);
     const rest = items.filter((x) => !x.time);
-    let here = timed.length ? stopXY(timed[timed.length - 1].v) : null;
+    let here = timed.length ? stopXY(timed[timed.length - 1].at || timed[timed.length - 1].v) : null;
     here = here || homeXY();
     const out = [...timed];
-    const pool = rest.map((x) => ({ x, xy: stopXY(x.v) }));
+    const pool = rest.map((x) => ({ x, xy: stopXY(x.at || x.v) }));
     while (pool.some((p) => p.xy)) {
       let best = -1; let bestD = Infinity;
       pool.forEach((p, i) => { if (!p.xy) return; const d = kmBetween(here, p.xy); if (d < bestD - 1e-9) { bestD = d; best = i; } });
@@ -9133,7 +9172,7 @@
     if (mark != null && dateISO) {
       const prev = (calEvents().get(dateISO) || []).filter((x) => (x.kind === 'visit' || x.kind === 'errand' || x.kind === 'stood') && !mine.has(x.v.id) && at(x) != null && at(x) < mark)
         .sort((p, q) => at(q) - at(p))[0];
-      if (prev) { from = visitAddr(prev.v) || from; fromXY = districtXY(prev.v) || fromXY; fromName = `上一場（${shortCo(prev.v.company)}）`; prevEnd = at(prev) + T.MEETING; }
+      if (prev) { from = visitAddr(prev.at) || from; fromXY = districtXY(prev.at) || fromXY; fromName = `上一場（${shortCo(prev.v.company)}）`; prevEnd = at(prev) + T.MEETING; }
     }
     const start = prevEnd != null ? prevEnd : d != null ? d : a != null ? a - 40 : null;
     const when = start != null && dateISO ? new Date(`${dateISO}T${T.toHm(start)}:00`).getTime() : null;
@@ -9242,10 +9281,11 @@
     const mine = new Map();
     allViews().forEach((v) => { const t = String(v.taxId || '').replace(/\D/g, ''); if (t.length === 8 && !mine.has(t)) mine.set(t, v); });
     const stops = planned.map((x) => {
-      const a = window.Normalize.parseAddress(visitAddr(x.v));
-      const city = String(a.city || x.v.city || '').replace(/台/g, '臺');
-      const dist = a.district || x.v.district || '';
-      return { v: x.v, city, dist, road: walkInRoad(visitAddr(x.v)), xy: walkInXY(city, dist) };
+      const at = x.at || x.v;   // 版本 740：約在別的地方，順路照那裡找
+      const a = window.Normalize.parseAddress(visitAddr(at));
+      const city = String(a.city || at.city || '').replace(/台/g, '臺');
+      const dist = a.district || at.district || '';
+      return { v: at, city, dist, road: walkInRoad(visitAddr(at)), xy: walkInXY(city, dist) };
     });
     const best = new Map();   // 統編 → 最近的那一站
     pool.forEach((c) => {
@@ -9622,7 +9662,7 @@
         el('span', { className: 'jr-cap' }, [
           el('b', { textContent: x.time || x.arrive || '時間未定' }),
           el('span', { className: 'jr-co', textContent: String(x.v.company || '').replace(/(股份)?有限公司$/, '') }),
-          x.v.district ? el('small', { textContent: `📍 ${x.v.district}` }) : '',
+          x.at.district ? el('small', { textContent: `📍 ${x.at.district}` }) : '',
         ]),
         x.done ? el('span', { className: 'jr-stamp' }, [el('b', { textContent: kind === 'stood' ? '放鳥' : '到此一遊' }), el('small', { textContent: calMd(iso) })]) : '',
       ]);
@@ -9659,7 +9699,7 @@
     // 沒填出發、有抵達：寫車程算的建議出發（版本 592）
     const timesBadge = (x) => {
       if (!x.depart && !x.arrive) return '';
-      const leg = !x.done ? visitLeg(iso, x.v, x.arrive, x.depart) : null;
+      const leg = !x.done ? visitLeg(iso, x.at, x.arrive, x.depart) : null;
       const dep = x.depart ? `出發 ${x.depart}` : leg && leg.depart ? `建議 ${leg.depart} 出發` : '';
       const b = el('span', { className: 'badge badge-pin', textContent: `${dep}${dep && x.arrive ? '・' : ''}${x.arrive ? `抵達 ${x.arrive}` : ''}` });
       if (leg) b.title = legText(leg);
@@ -9667,7 +9707,7 @@
     };
     // 整天導航：照下面的順序串起來；兩家以上才編號
     // 一家就只列那家（列上有導航），兩家以上才串整天導航、標同區（版本 329：一天多半只跑一家，排場留給真的要跑好幾家的日子）
-    const routes = planned.length > 1 ? routeLinks(planned.map((x) => addrOf(x.v))) : [];
+    const routes = planned.length > 1 ? routeLinks(planned.map((x) => addrOf(x.at))) : [];
     if (routes.length) {
       box.append(el('div', { className: 'cal-route' }, [
         ...routes.map((r) => el('a', { className: 'btn btn-tiny btn-primary', href: r.href, target: '_blank', rel: 'noopener', textContent: r.label, title: '從現在位置出發，照下面的順序一次串好（Google 地圖）' })),
@@ -9676,7 +9716,7 @@
     }
     let lastDist = null;
     planned.forEach((x, i) => {
-      const dist = x.v.district || '沒有區';
+      const dist = x.at.district || '沒有區';
       if (planned.length > 1 && dist !== lastDist) { box.append(el('div', { className: 'cal-cap', textContent: `🚗 ${dist}（同區排一起）` })); lastDist = dist; }
       box.append(el('div', { className: `cal-row is-visit${x.kind === 'errand' ? ' is-errand' : ''}` }, [
         planned.length > 1 ? el('span', { className: 'cal-no', textContent: String(i + 1) }) : '',
@@ -9684,8 +9724,8 @@
         nameBtn(x.v),
         timesBadge(x),
         ...telLinks(x.v, 1),
-        el('span', { className: 'muted', textContent: shortAddr(x.v) }),
-        addrOf(x.v) ? navLink('', addrOf(x.v)) : '',
+        el('span', { className: `muted${x.place ? ' cal-place' : ''}`, textContent: x.place ? `📍 約在 ${shortAddr(x.at)}` : shortAddr(x.v), title: x.place ? `${x.place.mine ? '你填的' : `照你寫的「${x.place.say}」`}；要改按「改期」` : '' }),
+        addrOf(x.at) ? navLink('', addrOf(x.at)) : '',
         logBtn(x.v),
         x.done ? '' : el('button', { className: 'btn btn-tiny', type: 'button', textContent: '🧳 小卡', title: '出門前十秒看完：誰接過、上次結果、講過什麼', onclick: () => openBrief(x.v, x) }),
         iso >= todayISO() ? fillBtn(iso, x) : '',
@@ -9944,7 +9984,7 @@
   /** 那天已經排的行程（還沒去的、有時間的）：[{ id, start, end, xy }] */
   function fillBusy(iso) {
     const T = window.Travel;
-    return (calEvents().get(iso) || []).filter((x) => !x.done).map((x) => ({ id: x.v.id, start: T ? T.toMin(x.arrive || x.depart) : null, xy: districtXY(x.v) }))
+    return (calEvents().get(iso) || []).filter((x) => !x.done).map((x) => ({ id: x.v.id, start: T ? T.toMin(x.arrive || x.depart) : null, xy: districtXY(x.at) }))
       .filter((b) => b.start != null).map((b) => ({ ...b, end: b.start + T.MEETING }));
   }
   /** 這家那天排得進去的時間（分鐘數，由早到晚） */
@@ -9990,17 +10030,18 @@
     const me = evs.find((x) => x.v.id === v.id) || null;
     const anchor = me && T ? T.toMin(me.arrive || me.depart) : null;
     const busy = fillBusy(iso);
-    const axy = districtXY(v);
-    const road = roadOf(visitAddr(v));
+    const at = (me && me.at) || v;   // 版本 740：約在別的地方就找那附近的
+    const axy = districtXY(at);
+    const road = roadOf(visitAddr(at));
     const today = todayISO();
     const taken = new Set();   // 那天已經排到的（連同老闆的幾家）
     evs.forEach((x) => { taken.add(x.v.id); groupMembers(x.v).forEach((m) => taken.add(m.id)); });
     groupMembers(v).forEach((m) => taken.add(m.id)); taken.add(v.id);
-    const place = v.district || '那';
+    const place = at.district || '那';
     const list = allViews()
       .filter((c) => !taken.has(c.id) && !offLimits(c) && !c.cold && c.phones.length && !(visitBooked(c) && c.nextDate >= today))
       .map((c) => {
-        const same = !!v.district && c.district === v.district && (!v.city || !c.city || c.city === v.city);
+        const same = !!at.district && c.district === at.district && (!at.city || !c.city || c.city === at.city);
         const xy = same ? axy : districtXY(c);
         const km = same ? 0 : (axy && xy ? kmBetween(axy, xy) : Infinity);
         return { v: c, same, km, xy, tier: nearbyTier(c), sameRoad: same && !!road && roadOf(visitAddr(c)) === road };
@@ -10013,7 +10054,7 @@
       x.picks = anchor != null ? fillPick(fillSlots(iso, x.xy, busy), anchor) : [];
       x.line = fillLine(iso, place, x.picks, anchor);
     });
-    return { place, anchor, busy, list };
+    return { at, place, anchor, busy, list };
   }
   window.fillTripOf = (iso, id) => { const v = allViews().find((r) => r.id === id); if (!v) return null; const f = fillTrip(iso, v); return { place: f.place, anchor: f.anchor, list: f.list.map((x) => ({ company: x.v.company, same: x.same, sameRoad: x.sameRoad, picks: x.picks.map((m) => window.Travel.toHm(m)), line: x.line })) }; };   // 測試用
   function openFill(iso, id) {
@@ -10058,20 +10099,20 @@
     host.append(more);
     if (f.list.length) draw(FILL_SHOW); else { more.hidden = true; host.append(el('p', { className: 'muted', textContent: `名單上沒有其他在${f.place}一帶、有電話又還沒約的客戶。` })); }
     // 名單池同區有電話的：按了才載（跟「附近可以順訪的」同一份來源）
-    if (v.district) {
+    if (f.at.district) {
       const pool = el('div', { className: 'nearby-leads' });
-      const btn = el('button', { className: 'btn btn-tiny fill-pool', type: 'button', textContent: `＋ 名單池裡${v.district}有電話的也列` });
+      const btn = el('button', { className: 'btn btn-tiny fill-pool', type: 'button', textContent: `＋ 名單池裡${f.at.district}有電話的也列` });
       btn.onclick = async () => {
         btn.disabled = true; btn.textContent = '載名單池中…';
         const got = [];
-        for (const mod of [window.Trade, window.Biz]) { if (mod && mod.nearby) { try { got.push(...await mod.nearby(v.district, 20)); } catch (err) { console.error('補滿這趟：名單池載不到', err); } } }
-        const road = roadOf(visitAddr(v));
+        for (const mod of [window.Trade, window.Biz]) { if (mod && mod.nearby) { try { got.push(...await mod.nearby(f.at.district, 20)); } catch (err) { console.error('補滿這趟：名單池載不到', err); } } }
+        const road = roadOf(visitAddr(f.at));
         const list = got.filter((c) => c.tel).map((c) => ({ c, sameRoad: !!road && roadOf(c.address) === road })).sort((a, b) => Number(b.sameRoad) - Number(a.sameRoad) || a.c.name.localeCompare(b.c.name, 'zh-Hant'));
         btn.remove();
-        if (!list.length) { pool.append(el('p', { className: 'muted', textContent: `名單池裡沒有在${v.district}、有電話又還不在名單上的。` })); return; }
-        const picks = f.anchor != null ? fillPick(fillSlots(iso, districtXY(v), f.busy), f.anchor) : [];
+        if (!list.length) { pool.append(el('p', { className: 'muted', textContent: `名單池裡沒有在${f.at.district}、有電話又還不在名單上的。` })); return; }
+        const picks = f.anchor != null ? fillPick(fillSlots(iso, districtXY(f.at), f.busy), f.anchor) : [];
         const line = fillLine(iso, f.place, picks, f.anchor);
-        pool.append(el('div', { className: 'cal-cap', textContent: `名單池（${v.district}，${list.length} 家，還沒打過的陌生公司）` }));
+        pool.append(el('div', { className: 'cal-cap', textContent: `名單池（${f.at.district}，${list.length} 家，還沒打過的陌生公司）` }));
         list.forEach(({ c, sameRoad }) => pool.append(el('div', { className: 'nearby-row fill-row' }, [
           el('span', { className: 'badge badge-ind', textContent: c.kind }),
           el('button', { className: 'link-btn walkin-name', type: 'button', textContent: `${c.name} ▸`, 'aria-expanded': 'false', title: '看這家的資料（負責人、資本額、成立幾年…）', onclick: (e) => toggleWalkInInfo(e.currentTarget, c) }),
@@ -11177,9 +11218,31 @@
       el('span', { className: 'muted', textContent: '出發' }), departInput,
       el('span', { className: 'muted', textContent: '抵達' }), arriveInput,
     ]);
-    const meetLeg = legHint(() => nextInput.value, () => r, departInput, arriveInput);   // 版本 592：車程、建議出發
+    /*
+     * 約在哪裡（版本 740）：寫到約在公司以外的地方才出現這一行，沒寫到就跟以前一樣什麼都沒有。
+     * 改過的優先（清空＝去公司）；改期沒再寫地點的，沿用原本約的那裡。
+     */
+    const spotIn = el('input', { type: 'text', className: 'meet-place', maxLength: 80, autocomplete: 'off', title: '約在哪裡：行事曆的地點、導航、出發時間照這裡算；清空就是去公司' });
+    const spotNote = el('small', { className: 'muted' });
+    const spotRow = el('div', { className: 'meet-spot', hidden: true }, [el('span', { className: 'muted', textContent: '📍 約在' }), spotIn, spotNote]);
+    let spotMine = false;   // 自己改過
+    let spotKept = false;   // 沿用原本約的那裡
+    let spotGot = null;
+    const spotNow = () => (spotRow.hidden ? null : spotOf(spotIn.value));
+    const meetLeg = legHint(() => nextInput.value, () => spotView(r, spotNow()), departInput, arriveInput);   // 版本 592：車程、建議出發
     meetTimes.append(meetLeg);
-    const syncMeetTimes = () => { meetTimes.hidden = !booking(); if (booking()) meetLeg.refresh(); };
+    meetTimes.append(spotRow);
+    const liveSpot = () => {
+      if (!booking()) return;
+      const text = memo.value;
+      spotGot = readSpot(text, r);
+      const old = groupVisit && !spotGot && !/(?:到|去|在|來|回)(?:他們?|貴)?公司/.test(text) ? placeOfLog(groupVisit.log, allViews().find((x) => x.id === groupVisit.owner)) : null;
+      if (!spotMine) { spotKept = !!old; spotIn.value = spotGot ? spotGot.place : old ? old.place : ''; }
+      spotRow.hidden = !spotMine && !spotIn.value;
+      const far = spotIn.value.trim() && !spotOf(spotIn.value).district ? '；看不出在哪一區，車程可能不準' : '';
+      spotNote.textContent = spotMine ? `${spotIn.value.trim() ? '照你改的' : '清空了，照公司地址算'}${far}` : spotKept ? `沿用原本約的地方，不對直接改${far}` : spotGot ? `照你寫的「${spotGot.say}」，不對直接改，清空就是去公司${far}` : '';
+    };
+    const syncMeetTimes = () => { meetTimes.hidden = !booking(); if (booking()) { liveSpot(); meetLeg.refresh(); } };
     /*
      * 整組約了、還沒過也還沒去過的那次拜訪（版本 397；使用者 10/28：「我要你幫我修正到不管是到客戶那或關企紀錄拜訪內容都可以做修改」）。
      * 自己或同老闆連結的哪一家約的都算：記錄欄寫出來；勾「約到拜訪」就是改這次拜訪（日期、出發、抵達先帶入原本的），
@@ -11423,7 +11486,7 @@
       return logDrafts.get(r.id) || null;
     };
     const writeDraft = () => {
-      const d = { text: memo.value, outcome: outcomeSel.value, nextDate: nextInput.value, meet: meet.checked, errand: errandChk.checked, card: cardChk.checked, depart: departInput.value, arrive: arriveInput.value, pin: pin.checked, objection, reply: replyIn.value, who, whoPicked, whoAuto, result, bossTime: bossTime.value, bossDay, at: Date.now() };
+      const d = { text: memo.value, outcome: outcomeSel.value, nextDate: nextInput.value, meet: meet.checked, errand: errandChk.checked, card: cardChk.checked, depart: departInput.value, arrive: arriveInput.value, ...(spotMine ? { spot: spotIn.value } : {}), pin: pin.checked, objection, reply: replyIn.value, who, whoPicked, whoAuto, result, bossTime: bossTime.value, bossDay, at: Date.now() };
       const keep = d.text.trim() || d.nextDate !== (r.nextDate || '') || d.meet || d.errand || d.card || d.pin !== !!r.pinDate || !!d.objection || !!d.who || !!d.result;
       if (keep) logDrafts.set(r.id, d); else logDrafts.delete(r.id);
       try {
@@ -11450,7 +11513,7 @@
       errandChk.checked = !draft.meet && !!draft.errand;
       cardChk.checked = !draft.meet && !draft.errand && !!draft.card;
       if (draft.bossTime) { bossTime.value = draft.bossTime; bossDay = draft.bossDay === 'next' ? 'next' : 'today'; paintBoss(); }
-      departInput.value = draft.depart || ''; arriveInput.value = draft.arrive || ''; syncMeetTimes();
+      departInput.value = draft.depart || ''; arriveInput.value = draft.arrive || ''; if (draft.spot !== undefined) { spotMine = true; spotIn.value = draft.spot; } syncMeetTimes();
       if (draft.pin !== undefined) pin.checked = !!draft.pin;
       if (CALL_RESULT[draft.result]) result = draft.result;
       if (WHO[draft.who] || draft.who === 'note') who = draft.who;
@@ -11460,7 +11523,7 @@
       paintWho();
       draftNote.hidden = !memo.value.trim() && !objection;
       const discard = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '丟掉草稿' });
-      discard.onclick = () => { memo.value = ''; replyIn.value = ''; setObjection(''); setWho(''); whoPicked = false; whoAuto = ''; whoNote.hidden = true; result = ''; paintWho(); nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); clearDraft(); draftNote.hidden = true; };
+      discard.onclick = () => { memo.value = ''; spotMine = false; replyIn.value = ''; setObjection(''); setWho(''); whoPicked = false; whoAuto = ''; whoNote.hidden = true; result = ''; paintWho(); nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); clearDraft(); draftNote.hidden = true; };
       draftNote.append(document.createTextNode(`還沒送出的草稿已填回來（${whenLabel(draft.at || Date.now())}）　`), discard);
     }
     memo.addEventListener('input', writeDraft);
@@ -11672,7 +11735,7 @@
           ...(boss ? { bossAt: bossTime.value, bossDate: boss.iso } : {}),
           ...(objection ? { objection, ...(replyIn.value.trim() ? { reply: replyIn.value.trim().slice(0, 80) } : {}) } : {}),
           // 約到見面：記在這則紀錄上，本週節奏算「約到幾個」、週三列拜訪名單用
-          ...(booking() ? { meeting: true, meetingDate: picked || '', meetingDepart: departInput.value || '', meetingArrive: arriveInput.value || '', ...(errandAny() ? { errand: true, ...(cardChk.checked ? { errandType: 'card' } : {}) } : {}) } : {}),
+          ...(booking() ? { meeting: true, meetingDate: picked || '', meetingDepart: departInput.value || '', meetingArrive: arriveInput.value || '', ...(spotMine || spotKept ? { meetingPlace: spotIn.value.trim(), meetingPlaceBy: 'me' } : {}), ...(errandAny() ? { errand: true, ...(cardChk.checked ? { errandType: 'card' } : {}) } : {}) } : {}),
         });
         state.logs = await window.Store.allLogs();
         if (!state.logs.some((l) => l.recordId === logTarget && l.createdAt === createdAt)) {
@@ -11838,6 +11901,9 @@
     outcomeSel.addEventListener('change', () => { whoOutcome = outcomeSel.value; });
     [meet, errandChk, cardChk].forEach((c) => c.addEventListener('change', liveWho));
     liveWho();
+    memo.addEventListener('input', () => { if (!booking()) return; const was = spotIn.value; liveSpot(); if (spotIn.value !== was) meetLeg.refresh(); });
+    let spotT = 0;
+    spotIn.addEventListener('input', () => { spotMine = true; liveSpot(); writeDraft(); clearTimeout(spotT); spotT = setTimeout(() => meetLeg.refresh(), 500); });
     memo.addEventListener('input', liveHint);
     nextInput.addEventListener('change', () => { if (nextInput.value !== liveIso) { liveIso = ''; liveNote.hidden = true; } });
     [meet, errandChk, cardChk, outcomeSel].forEach((c) => c.addEventListener('change', liveHint));
@@ -14722,7 +14788,7 @@ export default {
           logId: x.log.uid || x.log.logId, date: iso, kind: x.kind, card: !!x.card, company: shortCo(x.v.company),
           arrive: x.arrive || '', depart: (x.arrive || x.depart) ? (d.hm || '') : '',
           travelMin: leg ? leg.min : 0, travelHow: leg ? (leg.src === 'google' ? '照路況' : '照區估') : '',
-          address: visitAddr(x.v), phones, person, note: x.note || '',
+          address: visitAddr(x.at), phones, person, note: x.note || '',
           link: `${location.origin}${location.pathname}`,
         });
       });
