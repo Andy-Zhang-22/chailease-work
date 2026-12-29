@@ -25,6 +25,7 @@ const REC = (i) => ({ id: String(i), source: 'A.csv', company: `假名第${i}有
 
   const w = await open(WIN, { width: 1910, height: 1006 }); let s = await look(w.pg);
   chk(s.lite && !s.gl && s.pic, '公司電腦：風景的圖照樣在，但不叫顯示卡一直算'); chk(!s.loops.length, `公司電腦：沒有一直重複的動畫（${s.loops.slice(0, 5)}）`); chk(!s.fly, '公司電腦：不播空拍開場');
+  chk(await w.pg.evaluate(() => { const st = document.documentElement.style; for (let i = 0; i < st.length; i += 1) if (st[i].startsWith('--art-') && /%40keyframes/.test(st.getPropertyValue(st[i]))) return false; return true; }), '公司電腦：圖裡面自己的動畫也拿掉了（版本 733）');
   await w.pg.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('開工')); if (b) b.click(); }); await w.pg.waitForTimeout(800);
   await flip(w.pg, '關'); s = await look(w.pg); chk(!s.lite && s.loops.length > 0, '選單按一下：畫面動起來，重新整理後也記得');
   await flip(w.pg, '開'); s = await look(w.pg); chk(s.lite && !s.loops.length, '再按一下：又靜止'); chk(!w.pg.errs.length, `沒有錯誤 ${w.pg.errs}`); await w.ctx.close();

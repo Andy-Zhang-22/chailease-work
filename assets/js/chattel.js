@@ -443,6 +443,7 @@
   let current = [];
   function render() {
     if (!ready) return;
+    if (root && root.hidden) return;   // 版本 733：這一頁沒在看就不畫（切過來時 show 會畫）；以前開名單池，看不到的八頁也各畫一整頁
     const c = criteria();
     drawChips(c);
     current = visible(c);
