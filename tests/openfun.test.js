@@ -134,3 +134,14 @@ test('要不要重查：沒查過、超過 30 天、還沒看過營造牌的都�
   assert.equal(isStale('2026-12-25', now), false, '看過營造牌、30 天內');
   assert.equal(isStale('2026-12-25', Date.parse('2027-01-26T00:00:00Z')), true, '超過 30 天');
 });
+
+test('版本 744：從有變成 0、少掉一半以上就沿用上次；正常增減照收', async () => {
+  const { shrunk } = await import('../tools/fetch-openfun.mjs');
+  const m = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [String(i), 1]));
+  assert.ok(shrunk(m(0), m(5)));
+  assert.ok(shrunk(m(40), m(100)));
+  assert.equal(shrunk(m(60), m(100)), '');
+  assert.equal(shrunk(m(3), m(8)), '', '本來就很少的，減少不算壞');
+  assert.equal(shrunk(m(0), {}), '');
+  assert.equal(shrunk(m(5), undefined), '');
+});
