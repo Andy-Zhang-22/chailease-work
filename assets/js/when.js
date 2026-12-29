@@ -38,6 +38,7 @@
   const numOf = (s) => (CN[s] != null ? CN[s] : Number(s));
 
   const CONTACT_RE = /[再在].{0,3}(?:聯絡|連絡|聯繫|連繫|約|打|撥(?!款)|問|談|拜訪|追|查|討論|確認|申請)|再(?:說|看|試|去|找)|聯絡|連絡|聯繫|連繫|才會?回|才能?回|回來|回國|回台|才過|才有空|比較有空|跟他約|關心|跟進/;
+  const AGREED_RE = /[再在].{0,2}(?:聯絡|連絡|聯繫|連繫|約|打(?!算)|拜訪)/;
   const STRONG_RE = /需要資金|資金需求|要用錢|用錢|用[的得]到|缺錢|資金缺口|周轉|週轉|到期|過期|期滿/;
   const NOUN_RE = /買(?!賣)|廠房|設備|機台|機器|進.{0,4}台|頭期款|門市|訂單|案子|案場|大案|工程款|標案|增資|撥款|資金|貸款|融資|額度|擴廠|擴產|擴建|拓展|展店|開工|進貨|備貨|裝潢|搬遷|遷廠|設廠|開.{0,5}[間家店]|機會|需求/;
   const MODAL_RE = /預計|打算|要|會|想|希望|確定|規劃|計畫|計劃|準備|才|可以|可能|應該/;
@@ -92,7 +93,7 @@
       return { ...monthSpan(y, mo, m[1]), tok: m[0], level: m[1] ? 'part' : 'month' };
     }
     // Q1、第一季
-    m = /(明年度?|今年度?)?\s*(?:Q\s*([1-4])|第\s*([一二三四1-4])\s*季)/i.exec(c);
+    m = /(?:(明年度?|今年度?)\s*的?)?\s*(?:Q\s*([1-4])|第\s*([一二三四1-4])\s*季)/i.exec(c);
     if (m) {
       const q = QUARTER[m[2] || m[3]]; let y = /^明/.test(m[1] || '') ? Y + 1 : Y;
       if (!m[1] && isoOf(y, q * 3, monthEnd(y, q * 3)) < logDate) y += 1;
@@ -100,20 +101,24 @@
       return span.end < logDate ? null : { ...span, tok: m[0], level: 'quarter' };
     }
     // N月、N-M月、N月初、N月N號（可以帶 明年／今年／2027年）
-    const reMonth = /(明年度?|今年度?|後年|(20\d{2})\s*年)?\s*(\d{1,2}|十[一二]?|[一二三四五六七八九])\s*(?:[-~到至]\s*(\d{1,2})\s*)?月份?(?:(初|中旬?|底|上旬|下旬)|\s*(\d{1,2})\s*[號日])?/g;
+    // 版本 735：「明年的6月」「來年／隔年6月」「6、7月」「六七月」也認；沒認「的」的時候十二月寫「明年的12月」會當成今年
+    const reMonth = /(?:(明年度?|來年|隔年|今年度?|後年|(20\d{2})\s*年)\s*的?)?\s*(\d{1,2}|十[一二]?|[一二三四五六七八九])\s*(?:([-~到至或、]?)\s*(\d{1,2}|十[一二]?|[一二三四五六七八九])\s*)?月份?(?:(初|中旬?|底|上旬|下旬)|\s*(\d{1,2})\s*[號日])?/g;
     m = null;
     for (let x = reMonth.exec(c); x; x = reMonth.exec(c)) {
       const lead = x[0].length - x[0].replace(/^\s+/, '').length;
       const before = x[1] || lead ? '' : c[x.index - 1] || '';
       if (/[\d.\/個]/.test(before)) continue;   // 「112月」「3個月」「10/12月」這種不是月份
+      if (x[5] && !x[4] && /\d/.test(x[3] + x[5])) continue;   // 沒寫「到」的只認國字「六七月」
       m = x; break;
     }
     if (m && !/^個/.test(c.slice(m.index + m[0].length))) {
-      const m1 = numOf(m[3]); const m2 = m[4] ? +m[4] : 0;
+      let m1 = numOf(m[3]); let m2 = m[5] ? numOf(m[5]) : 0;
+      // 「1、6月再聯絡」多半是條列的編號，不是一月到六月；連著的兩個月（6、7月／六七月）才當範圍
+      if (m2 && !/[-~到至或]/.test(m[4] || '') && m2 !== m1 + 1) { m1 = m2; m2 = 0; }
       if (m1 >= 1 && m1 <= 12 && (!m2 || (m2 >= 1 && m2 <= 12))) {
         let y; let far = false; const fixedYear = !!m[1];
         if (m[2]) y = +m[2];
-        else if (/^明/.test(m[1] || '')) y = Y + 1;
+        else if (/^[明來隔]/.test(m[1] || '')) y = Y + 1;
         else if (/^後/.test(m[1] || '')) y = Y + 2;
         else if (/^今/.test(m[1] || '')) y = Y;
         else {
@@ -124,14 +129,14 @@
           if (m2 && m2 < m1 && m1 < LM && m2 >= LM) y = Y - 1;   // 一月寫「10-01月」：從去年十月開始
         }
         let span;
-        if (m[6]) { const d = Math.min(+m[6], monthEnd(y, m1)); span = { start: isoOf(y, m1, d), end: isoOf(y, m1, d) }; }
-        else span = monthSpan(y, m1, m[5]);
-        if (m2 && !m[6]) { const y2 = m2 < m1 ? y + 1 : y; span.end = isoOf(y2, m2, monthEnd(y2, m2)); }
+        if (m[7]) { const d = Math.min(+m[7], monthEnd(y, m1)); span = { start: isoOf(y, m1, d), end: isoOf(y, m1, d) }; }
+        else span = monthSpan(y, m1, m[6]);
+        if (m2 && !m[7]) { const y2 = m2 < m1 ? y + 1 : y; span.end = isoOf(y2, m2, monthEnd(y2, m2)); }
         if (span.end < logDate) return null;
         // 「5月後再看」「5月過後」「5月以後」：過了那個月才打 → 下個月一開始
-        const aft = !m[6] && !m[5] && /^\s*(?:之後|過後|以後|後)/.exec(c.slice(m.index + m[0].length));
+        const aft = !m[7] && !m[6] && /^\s*(?:之後|過後|以後|後)/.exec(c.slice(m.index + m[0].length));
         if (aft) { const nx = addDays(span.end, 1); return { start: nx, end: addDays(nx, 20), tok: m[0].trim() + aft[0], level: 'month', far }; }
-        return { ...span, tok: m[0].trim(), level: m[6] ? 'day' : m[5] ? 'part' : 'month', far };
+        return { ...span, tok: m[0].trim(), level: m[7] ? 'day' : m[6] ? 'part' : 'month', far };
       }
     }
     // 月底、月初（沒寫哪個月）
@@ -144,17 +149,17 @@
       return { ...monthSpan(+nx.slice(0, 4), +nx.slice(5, 7), m[1]), tok: m[0], level: 'part' };
     }
     // 年底、年初、下半年、明年
-    m = /(明年度?)?\s*年(底|初)/.exec(c);
+    m = /(?:(明年度?)\s*的?)?\s*年(底|初)/.exec(c);
     if (m && !/[\d幾多]$/.test(c.slice(0, m.index + (m[1] ? m[1].length : 0)))) {
       const next = !!m[1];
       if (m[2] === '底') { const y = next ? Y + 1 : Y; return { start: isoOf(y, 12, 15), end: isoOf(y, 12, 31), tok: m[0], level: 'part' }; }
       return { start: isoOf(Y + 1, 1, 1), end: isoOf(Y + 1, 1, 31), tok: m[0], level: 'month' };
     }
-    m = /(明年度?)?\s*年中/.exec(c);
+    m = /(?:(明年度?)\s*的?)?\s*年中/.exec(c);
     if (m && !/[\d幾多]$/.test(c.slice(0, m.index))) { let y = m[1] ? Y + 1 : Y; if (isoOf(y, 7, 31) < logDate) y += 1; return { start: isoOf(y, 6, 15), end: isoOf(y, 7, 31), tok: m[0], level: 'part' }; }
     m = /暑假\s*(?:之後|過後|以後|後|完|結束)/.exec(c);
     if (m) { const y = isoOf(Y, 9, 20) < logDate ? Y + 1 : Y; return { start: isoOf(y, 9, 1), end: isoOf(y, 9, 20), tok: m[0], level: 'part' }; }
-    m = /(明年度?)?\s*下半年/.exec(c);
+    m = /(?:(明年度?)\s*的?)?\s*下半年/.exec(c);
     if (m) { const y = m[1] || LM >= 7 ? Y + 1 : Y; return { start: isoOf(y, 7, 1), end: isoOf(y, 12, 31), tok: m[0], level: 'quarter' }; }
     m = /明年度?/.exec(c);
     if (m) return { start: isoOf(Y + 1, 1, 1), end: isoOf(Y + 1, 12, 31), tok: m[0], level: 'year' };
@@ -231,11 +236,14 @@
 
   /**
    * 一則紀錄最後採用哪一個時間點：最早該打的那個。
+   * 但有寫明哪個月「再聯絡／再約」的，以那句為準（版本 735）：「7-8月開始規劃資金…9月再連絡約訪」是約好九月打，不要照規劃資金提前到六月。
    * @returns null｜{ iso（還沒換成上班日）, kind, say, tok, start, end }
    */
   function pick(text, logDate, key) {
     let best = null;
-    scan(text, logDate).forEach((h) => { const iso = dayFor(h, logDate, key); if (iso && (!best || iso < best.iso)) best = { iso, kind: h.kind, say: h.say, tok: h.tok, start: h.start, end: h.end }; });
+    const hits = scan(text, logDate);
+    const said = hits.filter((h) => h.level !== 'year' && AGREED_RE.test(h.say) && (h.kind === 'contact' || h.both));
+    (said.length ? said : hits).forEach((h) => { const iso = dayFor(h, logDate, key); if (iso && (!best || iso < best.iso)) best = { iso, kind: h.kind, say: h.say, tok: h.tok, start: h.start, end: h.end }; });
     return best;
   }
 
