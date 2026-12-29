@@ -4,7 +4,8 @@
  * 跨年（12/24～1/8，12/31、1/1 前後各一週）：晚上（19:00～5:00）是煙火夜景、城市長滿，白天和黃昏照平常（版本 736；使用者 2026/12/29「白天別看到夜景吧」「這樣感覺很怪」，之前是整天）；三個煙火位置，水面倒影與樓面被照亮的那一層是 Blender 算的
  *   （scene.py ONLY=fw：天空與燈全關、只留煙火的光），這裡照每一朵的顏色與亮度疊上去；火花是顯示卡即時畫的，每一朵都不一樣，偶爾排出年份。
  * 下雨（天氣是下雨、雷雨）：路面積水反光的那一套底圖（檔名多 -rain），雨絲與水面的漣漪在 street-film.js 的顯示卡程式裡畫。
- * 只有畫面，不寫資料、沒有聲音。測試：window.__season = 'newyear'｜'newday'（跨年的白天、黃昏）｜'rain'｜''。
+ * 影片每個時段、下雨都有自己的一支（使用者 2026/12/29「所有影片都有早中晚的版本嗎」「天氣也都有嗎」→「全做」）：wet() 現在是不是下雨、film() 要播哪一支（epic.js、street-film.js、hud-art.js 共用），一次只載一支。
+ * 只有畫面，不寫資料、沒有聲音。測試：window.__season = 'newyear'｜'newday'（跨年的白天、黃昏）｜'rain'｜''，跨年再加 -rain 就是跨年遇到下雨。
  */
 (() => {
   const WET = ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'];   // 下雨版算好的場景
@@ -36,15 +37,19 @@
   const fest = (d) => { const k = near(d); return k && FEST[k][1] === 'night' && !dark(d) ? '' : k; };
   const on = (d, w) => fest(d) || (w === 'rain' || w === 'storm' ? 'rain' : '');   // 這一天、這個天氣要用哪一套
   const pick = () => {
-    if (typeof window.__season === 'string') return window.__season;
+    if (typeof window.__season === 'string') return window.__season === 'newday-rain' ? 'rain' : window.__season.replace(/-rain$/, '');
     return navigator.webdriver ? '' : on(new Date(), document.documentElement.dataset.weather);   // 自動化瀏覽器預設不換，別的測試才不會到了那幾天就看到夜景
   };
+  const wet = () => { if (typeof window.__season === 'string') return /rain$/.test(window.__season); const w = document.documentElement.dataset.weather; return !navigator.webdriver && (w === 'rain' || w === 'storm'); };   // 現在是不是下雨（節慶期間也算）
+  /* 播一支影片：names 由最合適的排到最普通的，前一支載不到就換下一支，全部載不到才叫 bad */
+  function film(v, names, src, bad) { const L = names.filter((n, i) => n && names.indexOf(n) === i); let i = 0; const go = () => { const k = i; v.dataset.film = L[i]; v.src = src(L[i]); const p = v.play(); if (p && p.catch) p.catch((e) => { if (k === i && e && e.name === 'NotAllowedError') bad(); }); }; v.addEventListener('error', () => { i += 1; if (i < L.length) go(); else bad(); }); go(); }
+  const DECO = '2027';   // 白天、黃昏的跨年氣球上寫的年份：過了這次跨年要重算才會再出現（deco.py 的 YEAR）
   const year = () => { const d = new Date(); return String(d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)); };
   /* 這個場景現在用哪一套：tod 要不要換時段、wet 底圖加 -rain、fw 有沒有煙火 */
   function of(scene) {
-    const k = pick(); const s = { key: '', tod: '', wet: false, fw: false, fest: '', calm: false };   // fest 底圖換節慶版、calm 海上已經有船或水燈，不停帆船也不開車船過去
-    if (POS[scene] && (k === 'newday' || (!k && !navigator.webdriver && typeof window.__season !== 'string' && near(new Date()) === 'newyear'))) s.key = 'newyear';   // 跨年的白天、黃昏：底圖照平常，上面疊跨年裝飾（street-film.js 的 festoon）；測試用 window.__season = 'newday'
-    if (k === 'newyear' && POS[scene]) { s.key = k; s.tod = 'night'; s.fw = true; } else if (k === 'rain' && WET.includes(scene)) { s.key = k; s.wet = true; } else if (FEST[k] && FEST[k][0] === scene) { s.key = k; s.tod = FEST[k][1]; s.fest = k; s.fw = k === 'guoqing'; s.calm = ['mazu', 'duanwu', 'zhongyuan'].includes(k); }
+    const k = pick(); const s = { key: '', tod: '', wet: false, fw: false, fest: '', calm: false, ny: false };   // fest 底圖換節慶版、calm 海上已經有船或水燈，不停帆船也不開車船過去
+    if (POS[scene] && (k === 'newday' || window.__season === 'newday-rain' || ((!k || k === 'rain') && !navigator.webdriver && typeof window.__season !== 'string' && near(new Date()) === 'newyear'))) { s.key = 'newyear'; s.ny = year() === DECO; }   // 跨年的白天、黃昏：底圖照平常，上面疊跨年裝飾（street-film.js 的 festoon）；測試用 window.__season = 'newday'
+    if (k === 'newyear' && POS[scene]) { s.key = k; s.tod = 'night'; s.fw = true; if (wet() && WET.includes(scene)) { s.key = 'newyear-rain'; s.wet = true; } } else if (k === 'rain' && WET.includes(scene)) { s.key = s.key ? 'newyear-rain' : k; s.wet = true; } else if (FEST[k] && FEST[k][0] === scene) { s.key = k; s.tod = FEST[k][1]; s.fest = k; s.fw = k === 'guoqing'; s.calm = ['mazu', 'duanwu', 'zhongyuan'].includes(k); }
     return s;
   }
 
@@ -138,5 +143,5 @@
       },
     };
   }
-  window.Season = { year, on, near, pick, of, scene, first, FEST, READY, fireworks, POS, WET, show };
+  window.Season = { year, wet, film, DECO, on, near, pick, of, scene, first, FEST, READY, fireworks, POS, WET, show };
 })();

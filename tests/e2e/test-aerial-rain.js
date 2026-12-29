@@ -24,8 +24,11 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
 
   { // 短片：每一支都在、夠小、大小跟程式寫的一樣
     const { ctx, pg } = await open({ width: 393, height: 852 }, true);
-    const F = await pg.evaluate(() => window.Epic.FLY); const bad = Object.keys(F).filter((k) => { const f = path.join(ROOT, `assets/img/real/cg/fly-${k}.mp4`); return !fs.existsSync(f) || fs.statSync(f).size > 1.9e6; });
-    chk(Object.keys(F).length > 0 && !bad.length, `空拍短片 ${Object.keys(F).length} 支都在、每支不到 1.9 MB ${bad.join('、')}`);
+    // 版本 739（使用者 2026/12/29「全做」）：每個場景 × 早中晚 × 有沒有下雨都有自己的一支，開場、收工各一；成交、約到拜訪、名單載入也是
+    const TT = ['day', 'dusk', 'night']; const F = await pg.evaluate(() => window.Epic.FLY); const L = F.flatMap((k) => TT.flatMap((t) => ['m', 'd'].flatMap((f) => ['', '-rain'].flatMap((w) => [`fly-${k}-${t}-${f}${w}`, `rise-${k}-${t}-${f}${w}`]))));
+    TT.forEach((t) => ['m', 'd'].forEach((f) => ['', '-rain'].forEach((w) => { L.push(`fly-city-${t}-${f}${w}-newyear`, `rise-city-${t}-${f}${w}-newyear`, t === 'night' && !w ? `deal-${f}` : `deal-${t}${w}-${f}`); }))); TT.forEach((t) => { L.push(`booked-${t}`, `booked-${t}-rain`, `load-${t}-rain`); if (t !== 'dusk') L.push(`load-${t}`); });
+    const bad = L.filter((k) => { const f = path.join(ROOT, `assets/img/real/cg/${k}.mp4`); return !fs.existsSync(f) || fs.statSync(f).size > (/^(deal|booked)/.test(k) ? 2.9e6 : 1.9e6); });
+    chk(F.length === 7 && !bad.length, `影片 ${L.length} 支都在、夠小 ${bad.slice(0, 8).join('、')}${bad.length > 8 ? `…共 ${bad.length} 支` : ''}`);
     // 真的播一次：落地時短片的左右跟首頁那張圖一樣、剪到三格的框
     await hudOn(pg, 'isles');
     const r = await pg.evaluate(async () => {

@@ -4,7 +4,7 @@ import sys, os, json, subprocess
 import numpy as np
 from scipy.ndimage import gaussian_filter as gauss, map_coordinates as warp, maximum_filter as big
 EDGE = {'palms': 151, 'road': 193, 'isles': 158}; SKIP = ('drive',); NEAR, UP = 6, 4   # 遠邊的位置（世界座標）；海岸公路那邊的浪在水面下，沒有這條線
-SRC, CAM, DST = sys.argv[1:4]; K = os.path.basename(SRC)[4:-4].split('-'); SC, F = K[0], K[2]; ye = EDGE.get(SC, 174); FG = SC in EDGE or (len(K) > 3 and K[3] != 'newyear'); J = json.load(open(CAM))['cam']
+SRC, CAM, DST = sys.argv[1:4]; K = os.path.basename(SRC)[4:-4].split('-'); SC, F = K[0], K[2]; ye = EDGE.get(SC, 174); FG = SC in EDGE or bool(set(K[3:]) - {'newyear', 'rain'}); J = json.load(open(CAM))['cam']
 W, H = [int(v) for v in subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', SRC]).decode().strip().split(',')]
 A = np.frombuffer(subprocess.check_output(['ffmpeg', '-loglevel', 'error', '-i', SRC, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']), 'u1').reshape(-1, H, W, 3); assert len(A) == len(J), (len(A), len(J))
 S3 = lambda t: t * t * (3 - 2 * t)

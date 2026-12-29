@@ -39,19 +39,23 @@
    * 空拍開場（使用者 2026/12/28 選「做」）：鏡頭從雲上面穿下來，停在三格今天那個場景平常的鏡位；最後縮進三格的框裡，跟底下那張圖對齊再淡掉。
    * 有這個場景、時段、直橫的短片才播（FLY），沒有、播不動、載太慢（3.5 秒還沒開始）就照原本那張平面片頭。點一下照樣跳過。
    */
-  const FLY = {};   // 短片檔名 fly-<場景>-<時段>-<m 直｜d 橫>.mp4：寬、高
-  ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'].forEach((s) => ['day', 'dusk', 'night'].forEach((t) => { FLY[`${s}-${t}-m`] = [640, 1388]; FLY[`${s}-${t}-d`] = [1280, 720]; }));
+  const FLY = ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'];   // 短片檔名 fly-<場景>-<時段>-<m 直 640×1388｜d 橫 1280×720>[-rain][-<節慶>].mp4
   const LAND = 0.62;   // 最後這幾秒邊飛邊縮進框裡
+  /* 底下那張圖現在是哪個場景、時段、直橫、下不下雨、哪個節慶 → 影片檔名，由最合適的排到最普通的（載不到就往下一支） */
+  function clips(F) {
+    const m = ((F && F.dataset.src) || '').match(/^(\w+)-(day|dusk|night)-([mdw])(-rain)?(?:-([a-z]+))?$/); if (!m) return null; const [, s, t, f0, r] = m; const f = f0 === 'w' ? 'd' : f0; const k = `${s}-${t}-${f}`;
+    const ny = /^newyear/.test(F.dataset.season || '') && s === 'city' && (t === 'night' || (window.Season && window.Season.year() === window.Season.DECO)); const fe = m[5] || (ny ? 'newyear' : ''); const wet = !!r || !!(m[5] && window.Season && window.Season.wet());
+    return { s, t, f, soft: f0 === 'w', wet, size: f === 'm' ? [640, 1388] : [1280, 720], names: [wet && fe && `${k}-rain-${fe}`, fe && `${k}-${fe}`, wet && `${k}-rain`, k].filter(Boolean) };
+  }
+  const damp = (v, wet) => { v.addEventListener('loadstart', () => v.classList.toggle('is-wet', wet && !/-rain/.test(v.dataset.film || ''))); };   // 下雨但只有晴天那一支可以播：調灰一點
   /* 三格還沒掛上去（剛打開）：先問 StreetFilm 第一張會是哪個場景，影片馬上開始載，不等名單（版本 742；以前等三格出來才載，1.2 秒內播不出來就放棄，網路上幾乎每次都來不及） */
   function flight() {
-    const G = document.querySelector('#hudBar > .sfilm'); const F = G || (window.StreetFilm && window.StreetFilm.begin && window.StreetFilm.begin()); const s = F && F.dataset.scene; if (!s) return null;
-    const src = F.dataset.src || ''; const t = (src.match(/-(day|dusk|night)-/) || [])[1] || tod(); const f = (src.match(/-([mdw])(-[a-z]+)?$/) || [])[1];   // 照底下那張圖的時段（跨年整天是夜景）與直橫，落地才對得上
-    const soft = f === 'w'; const k = `${s}-${t}-${soft ? 'd' : f}`; const fe = (src.match(/-[mdw]-(?!rain)([a-z]+)$/) || [])[1] || (F.dataset.season === 'newyear' && s === 'city' && t === 'night' ? 'newyear' : '');   // 節慶有自己那一支
-    return FLY[k] ? { k: fe ? `${k}-${fe}` : k, size: FLY[k], at: src.replace(/^(\w+-\w+-[mdw]).*$/, '$1'), soft, wet: /-rain$/.test(src) } : null;   // soft：三格是整條長的（今天沒有要打的），構圖不一樣，不縮進去，直接淡到首頁
+    const G = document.querySelector('#hudBar > .sfilm'); const F = G || (window.StreetFilm && window.StreetFilm.begin && window.StreetFilm.begin()); if (!F || !F.dataset.scene) return null;
+    const c = clips(F); return c && FLY.includes(c.s) ? { ...c, at: F.dataset.src.replace(/^(\w+-\w+-[mdw]).*$/, '$1') } : null;   // 照底下那張圖，落地才對得上。soft：三格是整條長的（今天沒有要打的），構圖不一樣，不縮進去，直接淡到首頁
   }
   let seen = false;   // 這次打開播過了（或自己點掉了）
   function takeoff(d, film, close, plain, fail) {
-    const v = document.createElement('video'); v.className = `ep-fly${film.wet ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
+    const v = document.createElement('video'); v.className = 'ep-fly'; damp(v, film.wet); v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
     const [w, hh] = film.size; let on = false; let land = false;
     const cover = () => { const c = Math.max(innerWidth / w, innerHeight / hh); return { x: (innerWidth - w * c) / 2, y: (innerHeight - hh * c) / 2, c }; };
     const put = (p) => { v.style.transform = `translate3d(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px,0) scale(${p.c.toFixed(5)})`; };
@@ -66,20 +70,20 @@
     };
     v.addEventListener('playing', () => { if (on || shown !== d) return; on = true; clearTimeout(plain); seen = true; d.classList.remove('is-wait'); d.classList.add('is-fly'); setTimeout(settle, Math.max(0, (v.duration || 3) - LAND) * 1000 + 40); d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: (v.duration || 3) * 1000 + 500, fill: 'forwards' });   // 電腦正忙、上面那個計時器晚到時，畫面照樣準時讓開
       setTimeout(close, 6000); }, { once: true });
-    v.addEventListener('ended', settle); v.addEventListener('error', () => { v.remove(); fail(); });
-    d.prepend(v); v.src = `assets/img/real/cg/fly-${film.k}.mp4`; const p = v.play(); if (p && p.catch) p.catch((e) => { if (e && e.name === 'AbortError') return; v.remove(); fail(); });
+    v.addEventListener('ended', settle);
+    d.prepend(v); window.Season.film(v, film.names, (n) => `assets/img/real/cg/fly-${n}.mp4`, () => { v.remove(); fail(); });
   }
   /*
    * 收工升空（使用者 2026/12/28 對「收工升空」等四項回「都做」）：按收工，鏡頭從三格今天那個場景往上拉、穿進雲裡，停在雲上面，收工那張卡浮在上面。
-   * 空拍開場倒過來的短片（rise-*.mp4，只有黃昏、晚上；下午早早收工也用黃昏，收工本來就是天色轉成夕陽）。載不到、太慢、減少動態就直接出那張卡。
+   * 空拍開場倒過來的短片（rise-*.mp4，跟開場一樣每個時段、下雨、節慶各一支）。載不到、太慢、減少動態就直接出那張卡。
    * done(層)：可以放卡片了；沒播成就給 null。點一下、按任何鍵直接跳到卡片。
    */
   function ascend(done) {
-    const F = document.querySelector('#hudBar > .sfilm'); const box = F && F.querySelector('.sf-box'); const src = (F && F.dataset.src) || ''; const m = src.match(/^(\w+)-(day|dusk|night)-([mdw])(-[a-z]+)?$/); const r = F && F.getBoundingClientRect();
+    const F = document.querySelector('#hudBar > .sfilm'); const box = F && F.querySelector('.sf-box'); const m = clips(F); const r = F && F.getBoundingClientRect();
     if (!m || !box || calm() || document.documentElement.classList.contains('is-lite') || shown || r.bottom < 60 || r.top > innerHeight * .8) { done(null); return; }
-    const soft = m[3] === 'w'; if (soft) m[3] = 'd';   // 三格是整條長的時候構圖不一樣：不從框裡拉出來，直接淡進來
-    const [w, hh] = m[3] === 'm' ? [640, 1388] : [1280, 720]; const d = h('div', 'ep-rise'); const v = document.createElement('video'); let on = false; let ok = false;
-    v.className = `ep-fly${m[4] === '-rain' ? ' is-wet' : ''}`; v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
+    const soft = m.soft;   // 三格是整條長的時候構圖不一樣：不從框裡拉出來，直接淡進來
+    const [w, hh] = m.size; const d = h('div', 'ep-rise'); const v = document.createElement('video'); let on = false; let ok = false;
+    v.className = 'ep-fly'; damp(v, m.wet); v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
     v.style.width = `${w}px`; v.style.height = `${hh}px`; d.append(v, h('i')); document.body.append(d);
     const finish = (play) => { if (ok) return; ok = true; document.removeEventListener('keydown', skip, true); d.removeEventListener('click', skip); if (!play) { d.remove(); done(null); return; } d.classList.add('is-top'); done(d); };
     const skip = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } if (on && v.duration) { try { v.currentTime = Math.max(0, v.duration - .05); } catch (x) { /* 還沒載完 */ } } finish(on); };
@@ -91,11 +95,11 @@
       d.classList.add('is-on'); v.style.transform = z; if (soft) d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: 'ease-out' }); else { v.animate([{ transform: a }, { transform: z }], o); d.animate([{ clipPath: clip }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], o); }
       setTimeout(() => finish(true), Math.max(600, (v.duration || 3) * 1000 - 750));   // 最後一段還在往上時，卡片就浮出來
     }, { once: true });
-    v.addEventListener('error', () => { clearTimeout(late); if (!on) finish(false); }); d.addEventListener('click', skip); document.addEventListener('keydown', skip, true);
-    v.src = `assets/img/real/cg/rise-${m[1]}-${m[4] && m[4] !== '-rain' ? `${m[2]}-${m[3]}${m[4]}` : `${m[2] === 'night' ? 'night' : 'dusk'}-${m[3]}`}.mp4`; const p = v.play(); if (p && p.catch) p.catch(() => { clearTimeout(late); if (!on) finish(false); });
+    d.addEventListener('click', skip); document.addEventListener('keydown', skip, true);
+    window.Season.film(v, m.names, (n) => `assets/img/real/cg/rise-${n}.mp4`, () => { clearTimeout(late); if (!on) finish(false); });
   }
   /*
-   * 成交大場面（使用者 2026/12/28 對四項新外觀回「都做」）：夜晚的海灣，遊艇靠過來，煙火照亮海面，下面寫公司名稱和金額。
+   * 成交大場面（使用者 2026/12/28 對四項新外觀回「都做」）：海灣裡遊艇靠過來，晚上放煙火、白天和黃昏放滿天氣球和彩帶，下面寫公司名稱和金額。
    * o：{ key, name, date（YYYY-MM-DD）, amount（仟元，沒填就是 0）, onAmount(仟元), onClose }。回傳有沒有播。
    * 同一筆（公司＋成交日）在這台裝置只播一次；補登以前的（超過 7 天）不播。短片 3 秒內放不出來、或關了動畫的，換成一張不會動的。
    */
@@ -107,8 +111,9 @@
     const age = (Date.now() - new Date(`${o.date}T00:00:00`).getTime()) / 864e5;
     if (!(age >= 0 && age < 8) || dealSeen(String(o.key), o.date) || document.querySelector('.ep-deal')) return false;
     try { const a = JSON.parse(localStorage.getItem(DEAL_KEY)) || []; a.push(id); localStorage.setItem(DEAL_KEY, JSON.stringify(a.slice(-200))); } catch (e) { /* 存不進去就算了 */ }
-    const f = innerWidth / innerHeight > 1 ? 'd' : 'm'; const base = `assets/img/real/cg/deal-${f}`;
-    const d = h('div', `ep-deal is-${f}`); d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', `成交：${o.name}`);
+    const f = innerWidth / innerHeight > 1 ? 'd' : 'm'; const t = tod(); const wet = !!(window.Season && window.Season.wet()); let base = '';
+    const L = [wet && `deal-${t}-rain-${f}`, t !== 'night' && `deal-${t}-${f}`, `deal-${f}`].filter(Boolean); const at = (n, x) => `assets/img/real/cg/${n}.${x}`;   // 晚上是煙火；白天、黃昏是滿天氣球（使用者說白天不要看到夜景）；下雨各有一支
+    const d = h('div', `ep-deal is-${f} is-${t}`); d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', `成交：${o.name}`);
     const tx = h('div', 'ep-deal-tx'); const nm = h('b', '', o.name); const n = [...o.name].length; if (n > 9) nm.classList.add(n > 16 ? 'is-xl' : 'is-long');
     const amt = h('div', 'ep-deal-amt'); const x = h('button', 'ep-deal-x', '關閉'); x.type = 'button';
     const show = (k) => { amt.replaceChildren(h('strong', '', k.toLocaleString('en-US')), document.createTextNode(' 仟元')); };
@@ -122,15 +127,15 @@
     tx.append(h('small', '', `${mo} 月 ${da} 日　成交`), nm, amt, x); d.append(tx); document.body.append(d);
     let v = null; let set = false;
     const go = () => { if (set) return; set = true; d.classList.add('is-on'); };
-    const still = () => { if (set) return; if (v) v.remove(); v = null; const im = new Image(); im.alt = ''; im.onload = go; im.onerror = go; im.src = `${base}.webp`; d.prepend(im); };
+    const still = () => { if (set) return; if (v) v.remove(); v = null; const im = new Image(); im.alt = ''; im.onload = go; im.onerror = () => { const n = L[L.indexOf(base) + 1]; if (n) { base = n; im.src = at(n, 'webp'); } else go(); }; base = L[0]; im.src = at(base, 'webp'); d.prepend(im); };
     const close = () => { if (d.classList.contains('is-out')) return; document.removeEventListener('keydown', key, true); d.classList.add('is-out'); setTimeout(() => { d.remove(); if (v) v.removeAttribute('src'); }, 520); if (o.onClose) o.onClose(); };
     const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
     document.addEventListener('keydown', key, true); x.addEventListener('click', close);
     d.addEventListener('click', (e) => { if (!e.target.closest('.ep-deal-tx')) { const i = d.querySelector('input'); if (i && document.activeElement === i) i.blur(); else close(); } });
     if (calm()) { still(); return true; }
     v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((k) => v.setAttribute(k, ''));
-    v.addEventListener('playing', go, { once: true }); v.addEventListener('error', still); setTimeout(still, 3000);
-    v.src = `${base}.mp4`; d.prepend(v); const p = v.play(); if (p && p.catch) p.catch(still);
+    v.addEventListener('playing', go, { once: true }); setTimeout(still, 3000);
+    d.prepend(v); window.Season.film(v, L, (n) => at(n, 'mp4'), still);
     return true;
   }
   let shown = null;

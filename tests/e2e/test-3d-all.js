@@ -34,7 +34,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     return s ? { drive: s.classList.contains('is-drive') || !el, muted: el ? el.muted && el.loop : true, src: el ? el.getAttribute('src') : '', poster: el ? el.poster : '', pe: el ? getComputedStyle(el).pointerEvents : 'none', oldHidden: el ? getComputedStyle(s.querySelector('.ls-car')).display === 'none' : true } : null;
   });
   chk(v && v.drive && v.muted && v.pe === 'none', `找名單載入中是 3D 跟拍影片（靜音、循環、不擋點擊）：${JSON.stringify(v)}`);
-  chk(v && (!v.src || (/drive\.mp4\?v=/.test(v.src) && /drive\.webp/.test(v.poster))), '影片網址帶版號、有第一格的圖');
+  chk(v && (!v.src || (/(drive|load-(day|night)|load-(day|dusk|night)-rain)\.mp4\?v=/.test(v.src) && /(drive|load-[a-z-]+)\.webp/.test(v.poster))), '影片網址帶版號、有第一格的圖');
   chk(v && v.oldHidden, '有影片時原本的紙車藏起來');
   // 回頂端：一眼看得懂的往上箭頭
   const top = await pg.evaluate(() => { const b = document.querySelector('#feelTop'); return b ? { t: b.textContent, arrow: !!b.querySelector('svg path[fill^="url(#ftG)"]') } : null; });

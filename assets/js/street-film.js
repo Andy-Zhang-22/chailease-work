@@ -61,7 +61,6 @@
    * 城市前面的工地（版本 731；使用者 2026/12/29「趕快做塔吊」）：兩支動臂式塔吊在蓋一棟樓，這個月每多一場拜訪多一層，到月目標蓋滿 18 層。
    * [左緣、寬（佔圖寬）、水線比海平線低多少（佔圖高）]；放右邊：左邊是海報的字，中間是煙火跟停的船
    */
-  const DECO_YEAR = '2027';
   const SITE = { m: [0.625, 0.36, 0.014], d: [0.8, 0.19, 0.014], w: [0.872, 0.072, 0.018] }; const FLOORS = 18;
   const floors = (n, goal) => (!(n > 0) ? 0 : !(goal > 0) ? Math.min(FLOORS, n) : n >= goal ? FLOORS : Math.max(1, Math.min(FLOORS - 1, Math.round(n / goal * FLOORS))));
   const films = [];
@@ -127,12 +126,12 @@
     const tex = [0, 1, 4].map((i) => { const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(([a, b]) => gl.texParameteri(gl.TEXTURE_2D, a, b)); return x; });
     const put = (i, src) => { gl.activeTexture(gl.TEXTURE0 + (i === 2 ? 4 : i)); gl.bindTexture(gl.TEXTURE_2D, tex[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src); };
     const o = { dead: false, picture: (c) => put(0, c), mask: (m) => put(1, m), draw: (t, hor) => {
-      if (o.dead) return; const { pr, U } = kind === 'rain' && rain ? rain : dry; gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      if (o.dead) return; const { pr, U } = kind.endsWith('rain') && rain ? rain : dry; gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       gl.uniform1i(U.I, 0); gl.uniform1i(U.K, 1); if (U.W) gl.uniform1i(U.W, 2 + 2); gl.uniform1f(U.t, t); gl.uniform1f(U.hor, hor); gl.uniform1f(U.asp, cv.width / cv.height); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      if (kind === 'fw' && fw) fw.draw(t, hor, cv.width / cv.height, Math.max(1.6, cv.height / 330) / cv.width);
+      if (kind.startsWith('fw') && fw) fw.draw(t, hor, cv.width / cv.height, Math.max(1.6, cv.height / 330) / cv.width);
     },
     /* 天氣與節慶：rain＋積水的位置、fw＋煙火的倒影；空的＝平常 */
-    season: (k, a, front, pos, fmt, trees) => { kind = k; if (k === 'rain') { rain = rain || mk('#define RAIN\n'); if (a) put(2, a); else kind = ''; } else if (k === 'fw') { fw = fw || window.Season.fireworks(gl); if (fw && a) fw.load(a, front, pos, fmt, trees); else kind = ''; } } };
+    season: (k, a, front, pos, fmt, trees, pool) => { kind = k; if (k === 'fw+rain') { rain = rain || mk('#define RAIN\n'); put(2, pool); } if (k === 'rain') { rain = rain || mk('#define RAIN\n'); if (a) put(2, a); else kind = ''; } else if (k.startsWith('fw')) { fw = fw || window.Season.fireworks(gl); if (fw && a) fw.load(a, front, pos, fmt, trees); else kind = ''; } } };
     cv.addEventListener('webglcontextlost', () => { o.dead = true; cv.classList.remove('is-on'); });
     return o;
   }
@@ -180,10 +179,10 @@
       F.root.dataset.tod = t; F.root.dataset.scene = sc; F.root.dataset.fmt = fmt; F.root.dataset.season = se.key; F.root.classList.toggle('is-drive', sc === 'drive');
       if (F.t === t && F.sc === sc && F.fmt === fmt && F.se && F.se.key === se.key) { layout(); return; }
       F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const key = `${sc}-${t}-${fmt}${se.wet ? '-rain' : se.fest ? `-${se.fest}` : ''}`; F.root.dataset.src = key;
-      Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k${se.fest ? `-${se.fest}` : ''}`).catch(() => null), se.wet ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null]).then(([base, J, mask, extra, front]) => {
+      Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k${se.fest ? `-${se.fest}` : ''}`).catch(() => null), se.wet && !se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null, se.wet && se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : null]).then(([base, J, mask, extra, front, pool]) => {
         if (!F || F.dead || ask !== F.ask) return;
         if (F.root.classList.contains('is-ready')) { const old = document.createElement('canvas'); old.className = 'sf-old'; old.width = F.cv.width; old.height = F.cv.height; old.getContext('2d').drawImage(F.cv, 0, 0); old.style.cssText = F.box.style.cssText; F.cam.append(old); setTimeout(() => old.remove(), 750); }
-        F.J = J; F.on = sc; misty(); F.im = { base, mask, key, extra, front }; stop();
+        F.J = J; F.on = sc; misty(); F.im = { base, mask, key, extra, front, pool }; stop();
         F.life.style.webkitMaskImage = F.life.style.maskImage = TREES.includes(sc) ? `url("${url(`${sc}-${fmt}-f`)}")` : 'none';
         F.life.querySelectorAll('.sf-ev').forEach((e) => { if (e.classList.contains('boat') || e.classList.contains('balloon')) e.style.backgroundImage = `url("${url(`o-${e.classList.contains('boat') ? 'boat' : 'balloon'}-${t}`)}")`; else if (e.classList.contains('gulls')) e.firstChild.style.backgroundImage = `url("${url(`o-gulls-${t}`)}")`; });
         F.bill.lastChild.style.backgroundImage = `url("${url(`o-board-${t}`)}")`;
@@ -225,7 +224,7 @@
         // 交給顯示卡（傳圖、編程式）那一下比較重：公司電腦等手停下來、要動了才做，一段一段來（wake）
         F.gear = () => { F.gear = null; if (!F.m || !mask) { F.gl.classList.remove('is-on'); return; } F.m.mask(mask); F.m.picture(cv); const e = F.im.extra; let front = F.im.front;
           if (e && F.se.fw && b) { front = document.createElement('canvas'); front.width = J.w; front.height = J.h; const y = front.getContext('2d'); if (F.im.front) y.drawImage(F.im.front, 0, 0, J.w, J.h); else y.fillRect(0, 0, J.w, J.h); y.globalCompositeOperation = 'destination-out'; boats(y); }   // 停著的船也要擋住後面的煙火（這張不透明的地方才看得到煙火）
-          if (e && F.se.fw) { x.fillStyle = 'rgba(14,16,58,.24)'; x.fillRect(0, 0, J.w, J.h); F.m.picture(cv); } F.m.season(e && F.se.wet ? 'rain' : e && F.se.fw ? 'fw' : '', e, front, e && F.se.fw ? window.Season.POS[F.sc][F.fmt] : null, F.fmt, TREES.includes(F.sc)); F.m.draw(clock(), J.hor); F.gl.classList.add('is-on'); };
+          if (e && F.se.fw) { x.fillStyle = 'rgba(14,16,58,.24)'; x.fillRect(0, 0, J.w, J.h); F.m.picture(cv); } F.m.season(e && F.se.fw ? (F.im.pool ? 'fw+rain' : 'fw') : e && F.se.wet ? 'rain' : '', e, front, e && F.se.fw ? window.Season.POS[F.sc][F.fmt] : null, F.fmt, TREES.includes(F.sc), F.im.pool); F.m.draw(clock(), J.hor); F.gl.classList.add('is-on'); };
         F.canGl = !!mask; if (R) { F.gl.classList.remove('is-on'); wake(); } else { if (mask && !F.m && !RM && !root.classList.contains('no-motion')) F.m = motion(F.gl); F.gear(); }
         dots(); kick();
       });
@@ -241,7 +240,7 @@
      * 晚上照舊是煙火夜景。海、遠山、沙洲前面沒有樹擋著，共用一張。圖上寫 2027，過了這次跨年要重算（deco.py 的 YEAR）才會再出現。
      */
     function festoon(ask) {
-      const e = F.deco; const on = F.se.key === 'newyear' && !F.se.fw && F.t !== 'night' && window.Season.year() === DECO_YEAR; const f = on ? `${{ hills: 'sea', isles: 'sea' }[F.sc] || F.sc}-${F.t}-${F.fmt}-ny` : ''; if (e.dataset.src !== f) { e.dataset.src = f; e.classList.remove('is-on'); } if (!on) return;   // 換場景先收掉，前一張的樹影不會留在新的風景上
+      const e = F.deco; const on = F.se.ny && F.t !== 'night'; const f = on ? `${{ hills: 'sea', isles: 'sea' }[F.sc] || F.sc}-${F.t}-${F.fmt}-ny` : ''; if (e.dataset.src !== f) { e.dataset.src = f; e.classList.remove('is-on'); } if (!on) return;   // 換場景先收掉，前一張的樹影不會留在新的風景上
       img(f).then((i) => { if (F && !F.dead && ask === F.ask) { e.src = i.src; e.classList.add('is-on'); } }).catch(() => e.classList.remove('is-on'));   // 載不到就是一般的白天
     }
     /* 工地：圖疊在海上面（不會被雲、浪的動態拉歪），倒影畫進底圖，跟著水波晃 */
@@ -481,7 +480,7 @@
   function paintStill(v) {
     const t = tod(); v.dataset.tod = t; let f;
     if (v.dataset.name === 'sky') {
-      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? 'sky-night' : fe ? `sky-${fe}` : `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
+      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
       v.classList.toggle('is-newyear', ny); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
       if (ny && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if (!ny && b) b.remove();
     } else {
@@ -506,8 +505,9 @@
     const end = (bad) => { if (bad) noClip = true; if (clip === v) clip = null; io.disconnect(); clearTimeout(late); v.classList.remove('is-in'); setTimeout(() => v.remove(), bad ? 0 : 900); };
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && v.paused && !v.ended) { const p = v.play(); if (p && p.catch) p.catch(() => { if (v.error) end(true); }); } });
     const late = setTimeout(() => { if (!v.currentTime) end(false); }, 90000);
-    v.addEventListener('playing', () => v.classList.add('is-in'), { once: true }); v.addEventListener('ended', () => end(false)); v.addEventListener('error', () => end(true));
-    v.src = url(`booked-${tod()}`, 'mp4'); put(bar); io.observe(v);
+    v.addEventListener('playing', () => v.classList.add('is-in'), { once: true }); v.addEventListener('ended', () => end(false));
+    const S = window.Season; const L = [S && S.wet() ? `booked-${tod()}-rain` : '', `booked-${tod()}`].filter(Boolean); let n = 0; const load = () => { v.src = url(L[n], 'mp4'); }; v.addEventListener('error', () => { n += 1; if (n < L.length) load(); else end(true); });   // 下雨有下雨的那一支，載不到就用平常的
+    load(); put(bar); io.observe(v);
     return true;
   }
   const put = (bar) => { const f = bar.querySelector(':scope > .sfilm'); if (f) f.after(clip); else bar.prepend(clip); };
