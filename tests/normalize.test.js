@@ -337,3 +337,43 @@ test('版本 693 sameIndustry：名單原本寫的跟紀錄讀到的是同一行
   assert.equal(Normalize.sameIndustry('海上運輸業', '海上探測'), false);
   assert.equal(Normalize.sameIndustry('', '軟體開發'), false);
 });
+
+/* ---- 電話被誤認成日期（版本 741） ---- */
+const PHONE_HEAD = ['公司名稱', '統一編號', '分級', '成立年', '資本額', '電話', '負責人', 'KEYMAN', '產業別', '下次聯絡日', '最近聯絡日期', '名單新增日期', '國家', '登記地址', '實際地址', '訪談內容'];
+const phoneRow = (tel, more = {}) => {
+  const v = { 公司名稱: '測試科技有限公司', 統一編號: '12345678', 成立年: '2023', 資本額: '10,800', 電話: tel, 下次聯絡日: '2026/12/30', 名單新增日期: '2026/12/29', 國家: '台灣', 登記地址: '新北市新莊區測試路1號', ...more };
+  return Normalize.toRecords([PHONE_HEAD, PHONE_HEAD.map((h) => v[h] || '')], '測試.csv').records[0];
+};
+
+test('沒寫區碼的電話不會變成最近聯絡日，也不會變成統編（版本 741）', () => {
+  ['22220101', '2222-0101', '2222 0101', '2222-01-01', '2222-1988', '22221988', '20220101', '2022-0101', '222-1234', '2221234'].forEach((tel) => {
+    const r = phoneRow(tel);
+    assert.equal(r.lastDate || null, null, `${tel} 不是聯絡日`);
+    assert.equal(r.nextDate, '2026-12-30', tel);
+    assert.equal(r.addedDate, '2026-12-29', tel);
+    assert.equal(r.taxId, '12345678', tel);
+    assert.equal(phoneRow(tel, { 統一編號: '' }).taxId || '', '', `${tel} 不是統編`);
+  });
+});
+
+test('沒有表頭認得的欄（例如傳真）放電話，也不會變成日期（版本 741）', () => {
+  const head = [...PHONE_HEAD, '傳真'];
+  ['02-2222-1988', '0222221988', '2222-1988', '22220101'].forEach((fax) => {
+    const cells = head.map((h) => ({ 公司名稱: '測試科技有限公司', 統一編號: '12345678', 電話: '02-2222-0000', 下次聯絡日: '2026/12/30', 名單新增日期: '2026/12/29', 登記地址: '新北市新莊區測試路1號', 傳真: fax }[h] || ''));
+    const r = Normalize.toRecords([head, cells], '測試.csv').records[0];
+    assert.equal(r.lastDate || null, null, fax);
+    assert.equal(r.phoneRaw, '02-2222-0000', fax);
+  });
+});
+
+test('真的日期照舊認得：西元、民國、連寫（版本 741）', () => {
+  [['2026/9/14', '2026-09-14'], ['20260914', '2026-09-14'], ['115/09/14', '2026-09-14'], ['1150914', '2026-09-14'], ['2026年9月14日', '2026-09-14']].forEach(([raw, iso]) => {
+    assert.equal(phoneRow('02-2222-0000', { 最近聯絡日期: raw }).lastDate, iso, raw);
+  });
+});
+
+test('整列平移：電話跑到別格、電話欄放的是日期或統編，照舊找得回來（版本 741）', () => {
+  const r = phoneRow('12345678', { 統一編號: '', 分級: '02-2222-0000' });
+  assert.equal(r.taxId, '12345678');
+  assert.equal(r.phoneRaw, '02-2222-0000');
+});
