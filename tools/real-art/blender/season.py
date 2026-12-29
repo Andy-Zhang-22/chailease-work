@@ -37,9 +37,12 @@ def rain(folder):
     if not os.path.exists(D(f'{s}-{f}-wet.webp')): Image.open(folder + '/wet.png').convert('L').resize((w // 2, h // 2), Image.BOX).save(D(f'{s}-{f}-wet.webp'), quality=70, method=6)
 
 
+FESTS = dict(lunar='dusk', yuanxiao='night', mazu='dusk', duanwu='day', qixi='night', zhongyuan='night', zhongqiu='night', guoqing='night', xmas='night')
+
+
 def fest(folder):
-    """ 節慶版（scene.py FEST=…）：底圖、城市、船照平常那一套的調色；水和雲的遮罩＝平常那張扣掉多出來的東西（天燈、船、水燈不會跟著水紋扭） """
-    k = os.path.basename(folder); s, t, f, n = k.split('-'); J = json.load(open(folder + '/info.json')); w, h = J['w'], J['h']; base = Image.open(folder + '/base.png').convert('RGB'); L = lift(f'{s}-{t}'); G = json.load(open(D(f'{s}-{f}.json'))); tone(base, lift=L).save(D(k + '.webp'), quality=86, method=6)
+    """ 節慶版（scene.py FEST=…，下雨再加 WX=rain，資料夾 <場景>-<時段>-<構圖>[-rain]-<節慶>）：底圖、城市、船照平常那一套的調色；水和雲的遮罩＝平常那張扣掉多出來的東西（天燈、船、水燈不會跟著水紋扭） """
+    k = os.path.basename(folder); s, t, f, *R, n = k.split('-'); J = json.load(open(folder + '/info.json')); w, h = J['w'], J['h']; base = Image.open(folder + '/base.png').convert('RGB'); L = (.74 if t == 'day' else .86) if R else lift(f'{s}-{t}'); G = json.load(open(D(f'{s}-{f}.json'))); tone(base, lift=L).save(D(k + '.webp'), quality=86, method=6)
     c = [round(v * q) for v, q in zip(G['cb'], (w, h, w, h))]
     for i in (1, 2, 3):
         m = base.copy(); m.paste(Image.open(f'{folder}/city{i}.png').convert('RGB').crop(c), c[:2]); g = tone(m, lift=L).crop(c); W, H = g.size; e = 10; yy, xx = np.mgrid[0:H, 0:W]
@@ -47,6 +50,7 @@ def fest(folder):
     if J['boats'] and 'bb' in G and n not in ('mazu', 'duanwu', 'zhongyuan'):   # 海上本來就有東西的，不再停帆船
         u = [round(v * q) for v, q in zip(G['bb'], (w, h, w, h))]; m = base.copy(); r = Image.open(folder + '/boats.png').convert('RGB'); m.paste(r.crop(u), u[:2]); g = tone(m, lift=L).crop(u); d = np.asarray(ImageChops.difference(r.crop(u), base.crop(u)).filter(ImageFilter.GaussianBlur(.8))).max(2).astype('f4').copy(); d[:4] = d[-4:] = 0; d[:, :4] = d[:, -4:] = 0
         g.putalpha(Image.fromarray((np.clip((d - 9) / 16, 0, 1) * 255).astype('u1')).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.7))); g.save(D(k + '-b.webp'), quality=84, method=6)
+    if os.path.exists(D(f'{s}-{f}-k-{n}.webp')) or t != FESTS[n]: return   # 遮罩每個時段共用，照原本那個時段的
     K = np.asarray(Image.open(D(f'{s}-{f}-k.webp')).convert('RGB')).astype('f4'); o = Image.open(folder + '/maskb.png').convert('RGB').getchannel('B').filter(ImageFilter.MaxFilter(5)).resize((K.shape[1], K.shape[0]), Image.BOX); o = np.asarray(o).astype('f4') / 255
     Image.fromarray((np.round(K * (1 - o)[..., None] / 255 * 7) / 7 * 255).astype('u1')).quantize(200).convert('RGB').save(D(f'{s}-{f}-k-{n}.webp'), lossless=True, method=6)
 
