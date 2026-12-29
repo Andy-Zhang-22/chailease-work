@@ -2,7 +2,7 @@
 臺北 12 區（使用者 2026/12/29「北北桃做吧」）。做法跟 areas.py 一樣：看得出是那一區的地形、橋、街屋、宮殿；不畫神像、不畫政治符號、不寫店名。
 """
 AREAS.update({'中正': 'zhongzheng', '大同': 'datong', '中山': 'zhongshan', '松山': 'songshan', '大安': 'daan', '萬華': 'wanhua', '信義': 'xinyi', '士林': 'shilin', '北投': 'beitou', '內湖': 'neihu', '南港': 'nangang', '文山': 'wenshan'})
-LIT = lambda n='wlit', c=(1, .62, .30): led(n, c, 0 if DAY and not WET else 4.5 if NIGHT else 2.0)
+LIT = lambda n='wlit', c=(1, .62, .30): led(n, c, 0 if DAY and not WET else 2.6 if NIGHT else 1.6)
 def boxes(L, m, name='bx'):   # 一堆方塊合成一個物件：(x, y, 寬, 深, 底, 頂)
     vs, fs = [], []; [box(*b, vs, fs) for b in L]; return mesh(name, vs, fs, m) if vs else None
 def lawn(f=None, y1=60, w=140): return land(f or (lambda x, y: .05 + .10 * noise.noise(Vector((x * .13, y * .13, 5)))), -w, w, -8, y1, 260, 120, grassmat())
@@ -13,7 +13,13 @@ def pond(P, z=.05, rim=None, rip=.07):   # 平靜的水池：P 是岸邊一圈
     mesh('pond', [(x, y, z) for x, y in P], [tuple(range(len(P)))], m)
     if rim: tube([[(x, y, z + .05) for x, y in list(P) + [P[0]]]], rim, bpy.data.materials.get('stone') or solidm('stone', (.50, .47, .42), (.23, .21, .19)), 8)
 def oval(cx, cy, rx, ry, n=72, wob=.12, sd=3): return [(cx + rx * math.cos(a) * (1 + wob * noise.noise(Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, sd)))), cy + ry * math.sin(a) * (1 + wob * noise.noise(Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, sd + 5))))) for a in [2 * math.pi * i / n for i in range(n)]]
-def end(m, d, w, f=.8): fog(FOGD * f); dusklight(); cam3(m, d, w)
+def end(m, d, w, f=.8, e=1): fog(FOGD * f); dusklight(); [setattr(l, 'energy', l.energy * 3 * e) for l in bpy.data.lights if NIGHT and l.name.startswith('fill')]; cam3(m, d, w)
+def posts(P, h=.55, e=1.0, c=(1, .72, .40)):   # 矮矮的步道燈：晚上沿著水邊、田邊一盞一盞
+    pm = solidm('bpost', (.10, .10, .11)); tube([[(x, y, z - .3), (x, y, z + h)] for x, y, z in P], .05, pm, 8); m = led('bplit', c, 14 if NIGHT else 5) if not DAY or WET else solidm('bpl', (.80, .78, .72))
+    for x, y, z in P: bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=.13, location=(x, y, z + h + .08)); bpy.context.object.data.materials.append(m); (glow(x, y - .1, z + h + .5, (90 if NIGHT else 25) * e, c, .15) if not DAY or WET else None)
+def uplit(P, e=1.0, c=(1, .78, .46)):   # 樹下往上打的燈
+    if not DAY or WET: [glow(x, y, z, (520 if NIGHT else 130) * e, c, .5) for x, y, z in P]
+def row(w, y, z=.1, n=(4, 6, 10)): k = pick(*n); return [((i / (k - 1) * 2 - 1) * pick(*w), y, z) for i in range(k)]
 def warm(P, e=1.0, c=(1, .66, .36)):
     if not DAY or WET: [glow(x, y, z, (130 if NIGHT else 45) * e, c) for x, y, z in P]
 def lantern_(P, r=.3):   # 一排紅燈籠
@@ -81,7 +87,7 @@ def sc_zhongzheng():
         a, q = R.uniform(0, 6.283), R.random() ** .5; x, y = rx * .93 * q * math.cos(a), 17 + 10.5 * q * math.sin(a)
         if noise.noise(Vector((x * .16, y * .2, 7))) > -.06 - .12 * (y < 12): P.append((x, y))
     lotus(P, 5); x = pick(2.6, 5.5, 11); pavilion(x, 31, 2.7, 3.6, ((.10, .30, .20), (.05, .12, .09)), .1); trees([(x_, 34 + R.uniform(-2, 16), 0, R.uniform(7, 11)) for x_ in [(-1 + 2 * i / 15) * pick(22, 34, 58) + R.uniform(-2, 2) for i in range(16)] if abs(x_ - x) > 5], 7); skyline(0, pick(240, 420, 800), 250, pick(14, 22, 40), 30, 66, 5); [lamp(x_, 5.4, .1, pick(4.6, 4.2, 3)) for x_ in pick([-3.4], [-7.6], [-12, 13])]
-    end(((0, -5, 2.6), 32, 4.8), ((0, -5, 2.6), 23, 3.0), ((0, -5, 2.6), 21, 1.4))
+    posts([(x, y, .2) for x, y in oval(0, 17, rx * 1.05, 12.1)[::pick(6, 5, 3)]]); uplit(row((17, 28, 50), 31, 1.4)); warm([(x, 27, 2.4)], 4); end(((0, -5, 2.6), 32, 4.8), ((0, -5, 2.6), 23, 3.0), ((0, -5, 2.6), 21, 1.4))
 
 
 # ── 大同：洋樓老街，一間接一間的騎樓 ──
@@ -120,7 +126,7 @@ def sc_daan():
     wt = mat('egret', (.92, .92, .90) if DAY else (.55, .52, .50), .7); wd = solidm('bench', (.38, .24, .14), (.16, .105, .07))
     for x in pick([2.6], [4.4], [-8, 9]): boxes([(x, 7.2, 1.7, .10, .50, .55), (x, 7.4, 1.7, .10, .50, .55), (x, 7.62, 1.7, .05, .68, .95)], wd, 'bench'); tube([[(x + s * .7, 7.2, 0), (x + s * .7, 7.2, .5), (x + s * .7, 7.65, .55), (x + s * .7, 7.68, .95)] for s in (-1, 1)], .03, steel('leg2', (.08, .08, .09)), 6)
     for x, y, s in pick([(3, 15, 1)], [(5, 15, 1), (7, 16.4, .9)], [(-6, 14, 1), (12, 15, .9)]): tube([[(x - .34 * s, y, .72 * s), (x - .1 * s, y, .84 * s), (x + .14 * s, y, .82 * s)]], (.05 * s, .13 * s), wt, 8); tube([[(x + .12 * s, y, .84 * s), (x + .26 * s, y, 1.0 * s), (x + .18 * s, y, 1.16 * s), (x + .27 * s, y, 1.30 * s)]], .032 * s, wt, 7); tube([[(x, y, .76 * s), (x, y, 0)]], .012 * s, solidm('leg', (.10, .09, .05)), 5)
-    [lamp(x, 6, .1, pick(4.8, 4.4, 3)) for x in pick([-1.8], [-4.4, 11], [-15, 1, 17])]; end(((0, -5, 2.4), 32, 5.6), ((0, -5, 2.4), 23, 3.4), ((0, -5, 2.4), 21, 1.8))
+    [lamp(x, 6, .1, pick(4.8, 4.4, 3)) for x in pick([-1.8], [-4.4, 11], [-15, 1, 17])]; posts([(x, y, .1) for x, y in oval(pick(1, 5, 8), 19, rx * 1.06, 9.6, wob=.3)[::pick(6, 5, 3)]]); uplit(row((20, 34, 64), 31, 1.4)); end(((0, -5, 2.4), 32, 5.6), ((0, -5, 2.4), 23, 3.4), ((0, -5, 2.4), 21, 1.8))
 
 
 # ── 萬華：廟前的廣場，重簷的屋頂、紅燈籠 ──
@@ -165,7 +171,7 @@ def hut(x, y, w, d, h, rz=0, roof=(.10, .10, .11), wall=(.34, .20, .11)):   # �
 
 def sc_beitou():
     lawn(lambda x, y: .05 + max(0, y - 30) * .12 + .2 * noise.noise(Vector((x * .1, y * .1, 5))), 120); rx = pick(9, 16, 28); jade = pond(oval(pick(1.5, 3, 4), 15.5, rx, 7.6, wob=.35), .28); b = bpy.data.materials['water'].node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = {'day': (.10, .42, .38, 1), 'dusk': (.06, .20, .18, 1), 'night': (.035, .12, .13, 1)}[TOD]; R = random.Random(8); rocks([(x + R.uniform(-.3, .3), y + R.uniform(-.3, .3), .05, R.uniform(.35, .95), .7) for x, y in oval(pick(1.5, 3, 4), 15.5, rx, 7.6, 56, .35)]); X = pick(3.4, 9, 17); hut(X, 27, 12, 5, 3.4); hut(X - 15.5, 30, 9, 5, 3.2); hut(X + 17, 31, 11, 5, 3.2); trees([(x, 36 + R.uniform(0, 26), 1, R.uniform(8, 13)) for x in [(i / 21 * 2 - 1) * pick(28, 46, 84) for i in range(22)]], 6); hills(*pick((-520, 520), (-900, 900), (-1500, 1500)), 330, pick(230, 200, 140), 11.2, (.085, .15, .07) if DAY else (.05, .07, .05), 620, .003)
-    steam([(pick(-2.5, -5, -11), 15, 0, 2.4, 7), (pick(3.4, 6, 9), 17, 0, 2.8, 8.5), (pick(-6, -12, -22), 18, 0, 2.2, 6), (pick(8, 15, 24), 15, 0, 2, 6)]); lantern_([(X + i * 3 - 4.5, 23, 2.9) for i in range(4)], .24); pave(2.6, 4.8, .16, (.38, .35, .31)); [lamp(x, 5.8, .1, pick(4.4, 4.2, 3)) for x in pick([-3.6], [-8], [-14, 14])]; end(((0, -5, 2.5), 32, 5.6), ((0, -5, 2.5), 23, 3.4), ((0, -5, 2.5), 21, 1.9))
+    uplit(row((18, 32, 60), 34, 2)); steam([(pick(-2.5, -5, -11), 15, 0, 2.4, 7), (pick(3.4, 6, 9), 17, 0, 2.8, 8.5), (pick(-6, -12, -22), 18, 0, 2.2, 6), (pick(8, 15, 24), 15, 0, 2, 6)]); lantern_([(X + i * 3 - 4.5, 23, 2.9) for i in range(4)], .24); pave(2.6, 4.8, .16, (.38, .35, .31)); [lamp(x, 5.8, .1, pick(4.4, 4.2, 3)) for x in pick([-3.6], [-8], [-14, 14])]; end(((0, -5, 2.5), 32, 5.6), ((0, -5, 2.5), 23, 3.4), ((0, -5, 2.5), 21, 1.9))
 
 
 # ── 內湖：湖上一座白色的拱橋，後面是山 ──
@@ -205,4 +211,4 @@ def sc_wenshan():
     f = lambda x, y: .1 + max(0, y - 8) * .13 + 1.8 * noise.noise(Vector((x * .03, y * .03, 9))) * min(1, max(0, (y - 8) / 20)); land(f, -170, 170, -8, 150, 300, 200, grassmat()); teahill(f, -120, 120, 13, 92); hills(*pick((-520, 520), (-900, 900), (-1500, 1500)), 260, pick(215, 185, 125), 9.1, (.085, .16, .06) if DAY else (.05, .075, .045), 620, .003); hills(-2200, 2200, 1300, 420, 4.1, (.10, .17, .09) if DAY else (.065, .085, .06), 900, .002); st = steel('gt', (.55, .57, .58) if DAY else (.27, .27, .28), .4); A, B = pick(((-60, 118, 56), (34, 34, 13)), ((-110, 130, 62), (46, 40, 14)), ((-190, 160, 58), (80, 46, 14))); P = lambda t, s: (A[0] + (B[0] - A[0]) * t + s * 1.0, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t - 9 * math.sin(math.pi * ((t * 2) % 1)) * .6)
     tube([[P(i / 60, s) for i in range(61)] for s in (-3, 3)], .06, st, 5)
     for t in (.5, .998): x, y, z = P(t, 0); tube([[(x, y, f(x, y) - 1), (x, y, z + 1)]], (.75, .45), st, 12); boxes([(x, y, 7.6, .7, z + .4, z + 1.0)], st)
-    [gondola(*P(t, s), c, 1.35) for t, s, c in ((.10, -3, (.80, .80, .78)), (.24, 3, (.12, .42, .44)), (.36, -3, (.78, .30, .08)), (.58, 3, (.80, .80, .78)), (.72, -3, (.12, .42, .44)), (.86, 3, (.78, .30, .08)))]; R = random.Random(3); trees([(R.uniform(-1, 1) * 120, 100 + R.uniform(0, 40), 13, R.uniform(7, 11)) for _ in range(40)], 5); pave(2.8, 5, .2); [lamp(x, 6.4, .1, pick(4.6, 4.2, 3)) for x in pick([-3.4], [-7.4], [-14, 13])]; trees(pick([(4.2, 8.4, 0, 4.4)], [(12.6, 8, 0, 5)], [(28, 8, 0, 3.8), (-29, 8, 0, 3.5)]), 3); end(((0, -5, 2.6), 32, 7.8), ((0, -5, 2.6), 23, 5.4), ((0, -5, 2.6), 21, 2.8))
+    [gondola(*P(t, s), c, 1.35) for t, s, c in ((.10, -3, (.80, .80, .78)), (.24, 3, (.12, .42, .44)), (.36, -3, (.78, .30, .08)), (.58, 3, (.80, .80, .78)), (.72, -3, (.12, .42, .44)), (.86, 3, (.78, .30, .08)))]; R = random.Random(3); trees([(R.uniform(-1, 1) * 120, 100 + R.uniform(0, 40), 13, R.uniform(7, 11)) for _ in range(40)], 5); pave(2.8, 5, .2); [lamp(x, 6.4, .1, pick(4.6, 4.2, 3)) for x in pick([-3.4], [-7.4], [-14, 13])]; trees(pick([(4.2, 8.4, 0, 4.4)], [(12.6, 8, 0, 5)], [(28, 8, 0, 3.8), (-29, 8, 0, 3.5)]), 3); posts([(x, y, f(x, y) + .3) for y in (14, 24, 38, 56, 78) for x, _, _ in row((8 + y * .5, 12 + y * .7, 20 + y * 1.2), y, 0, (4, 6, 9))], .9, 3.2); end(((0, -5, 2.6), 32, 7.8), ((0, -5, 2.6), 23, 5.4), ((0, -5, 2.6), 21, 2.8))
