@@ -42,6 +42,7 @@
 /* ---------- 2. 開場片頭（epic.js 放進來、播完拿掉） ---------- */
 .ep-title { position: fixed; inset: 0; z-index: 5000; overflow: hidden; background: #f1d8c8; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity .5s ease; }
 .ep-title.is-out { opacity: 0; pointer-events: none; }
+.ep-title.is-wait { visibility: hidden; }   /* 手停下來補播的空拍：影片真的動了才露出來 */
 .ep-title .ep-bg { position: absolute; inset: -4%; background: 38% 50% / auto 100% no-repeat; transform: scale(1.05); }
 .ep-title.ep-day .ep-bg { background-image: url("../img/real/cg/sea-day-d.webp"); }
 .ep-title.ep-dusk .ep-bg { background-image: url("../img/real/cg/sea-dusk-d.webp"); }

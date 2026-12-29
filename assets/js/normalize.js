@@ -1159,6 +1159,8 @@
       let m;
       let hit = null;
       while ((m = re.exec(text)) !== null) {
+        // 「7-8月」「3-5萬」「1-2年」是範圍，不是 7/8、3/5 那天（版本 735）：後面接單位的不當日期
+        if (!m[3] && /[-.]/.test(m[0]) && /^\s*(?:個|月|年|萬|億|千|百|成|%|趴|期|天|週|周|家|台|次|坪|人|點|倍)/.test(text.slice(re.lastIndex))) continue;
         let value = null;
         if (m[3]) {
           value = parseDate(m[0]);

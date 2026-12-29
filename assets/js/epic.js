@@ -21,6 +21,7 @@
   const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const get = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 無痕 */ } };
+  const put2 = put;   // takeoff 裡的 put 是擺影片的位置
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const locked = () => document.documentElement.hasAttribute('data-locked');
   const tod = () => {
@@ -46,7 +47,7 @@
   function flight() {
     const F = document.querySelector('#hudBar > .sfilm'); const s = F && F.dataset.scene; if (!s || document.documentElement.scrollTop > 40) return null;
     const src = F.dataset.src || ''; const t = (src.match(/-(day|dusk|night)-/) || [])[1] || tod(); const f = (src.match(/-([mdw])(-[a-z]+)?$/) || [])[1];   // 照底下那張圖的時段（跨年整天是夜景）與直橫，落地才對得上
-    const soft = f === 'w'; const k = `${s}-${t}-${soft ? 'd' : f}`; const fe = (src.match(/-[mdw]-(?!rain)([a-z]+)$/) || [])[1] || (F.dataset.season === 'newyear' && s === 'city' ? 'newyear' : '');   // 節慶有自己那一支
+    const soft = f === 'w'; const k = `${s}-${t}-${soft ? 'd' : f}`; const fe = (src.match(/-[mdw]-(?!rain)([a-z]+)$/) || [])[1] || (F.dataset.season === 'newyear' && s === 'city' && t === 'night' ? 'newyear' : '');   // 節慶有自己那一支
     return FLY[k] ? { k: fe ? `${k}-${fe}` : k, size: FLY[k], root: F, soft, wet: /-rain$/.test(src) } : null;   // soft：三格是整條長的（今天沒有要打的），構圖不一樣，不縮進去，直接淡到首頁
   }
   function takeoff(d, film, close, plain) {
@@ -62,8 +63,8 @@
       const end = `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round ${rd})`; d.style.clipPath = end; d.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: end }], { duration: ms, easing: ease }); d.classList.add('is-land');
       setTimeout(close, ms * .72);   // 快到定位時開始淡出：椰子樹、海平線已經對齊，只看到雲慢慢換成首頁那片
     };
-    v.addEventListener('playing', () => { if (on || shown !== d) return; on = true; clearTimeout(plain); d.classList.add('is-fly'); setTimeout(settle, Math.max(0, (v.duration || 3) - LAND) * 1000 + 40); setTimeout(close, 6000); }, { once: true });
-    v.addEventListener('ended', settle); v.addEventListener('error', () => v.remove()); setTimeout(() => { if (!on) v.remove(); }, 1200);
+    v.addEventListener('playing', () => { if (on || shown !== d) return; on = true; clearTimeout(plain); put2('epic-fly', mark()); d.classList.remove('is-wait'); d.classList.add('is-fly'); setTimeout(settle, Math.max(0, (v.duration || 3) - LAND) * 1000 + 40); setTimeout(close, 6000); }, { once: true });
+    v.addEventListener('ended', settle); v.addEventListener('error', () => v.remove()); setTimeout(() => { if (!on) v.remove(); }, d.classList.contains('is-wait') ? 8000 : 1200);   // 手停下來補播的：畫面還沒蓋上，可以慢慢載
     d.prepend(v); v.src = `assets/img/real/cg/fly-${film.k}.mp4`; const p = v.play(); if (p && p.catch) p.catch(() => v.remove());
   }
   /*
@@ -135,7 +136,7 @@
     const opt = o || {};
     if (shown || !document.body) return null;
     const now = new Date();
-    const d = h('div', `ep-title ep-${tod()}${calm() ? ' is-calm' : ''}`);
+    const d = h('div', `ep-title ep-${tod()}${calm() ? ' is-calm' : ''}${opt.idle ? ' is-wait' : ''}`);
     d.setAttribute('role', 'presentation');
     const tx = h('div', 'ep-tx');
     tx.append(h('small', '', `${now.getMonth() + 1} 月 ${now.getDate()} 日　星期${WD[now.getDay()]}`), h('b', '', '企業融資開發系統'), h('i'));
@@ -151,16 +152,21 @@
       tries += 1; if (tries < 12) setTimeout(fill, 120);
     };
     fill();
+    let off = null;
     const close = () => {
       if (shown !== d) return;
       shown = null;
       d.classList.add('is-out');
-      document.removeEventListener('keydown', close, true);
+      document.removeEventListener('keydown', close, true); if (off) off();
       setTimeout(() => d.remove(), 560);
     };
-    d.addEventListener('click', close);
+    d.addEventListener('click', close); d.addEventListener('wheel', close, { passive: true });   // 點、滑滾輪、按鍵都馬上讓開
     document.addEventListener('keydown', close, true);
-    const plain = setTimeout(close, opt.ms || 1700);
+    if (opt.idle) {   // 還在載、還沒露出來的時候手一動也算：取消，下次停手再播
+      let mv = 0; const ks = ['pointerdown', 'wheel', 'touchstart']; const o2 = { capture: true, passive: true }; const go = (e) => { mv += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); if (mv > 6) close(); };
+      ks.forEach((k) => window.addEventListener(k, close, o2)); window.addEventListener('pointermove', go, o2); off = () => { ks.forEach((k) => window.removeEventListener(k, close, o2)); window.removeEventListener('pointermove', go, o2); };
+    }
+    const plain = setTimeout(close, opt.idle ? 8000 : opt.ms || 1700);
     let n = 0; const seek = () => { if (shown !== d || calm()) return; const f = flight(); if (f) takeoff(d, f, close, plain); else if ((n += 1) < 9) setTimeout(seek, 100); }; seek();   // 三格的風景還沒掛上去就等一下
     return d;
   }
@@ -170,6 +176,14 @@
   }
   function boot() {
     if (AUTO()) return;
+    /*
+     * 版本 736：公司電腦剛打開時還在算名單，空拍常常來不及播（1.2 秒沒開始就只剩平面片頭）→ 這個時段還沒播到的，
+     * 等第一次手停下來、停在名單頁最上面時補播一次；播之前畫面照舊，滑鼠一動、點、按鍵、滾輪都馬上收掉。
+     */
+    let tries = 0; if (window.Rest) window.Rest.on((live) => {
+      if (!live || shown || calm() || get('epic-fly') === mark()) return; const b = document.getElementById('hudBar');
+      if (!b || !b.offsetParent || tries > 4 || !flight()) return; tries += 1; window.Rest.stop(); play({ idle: true });   // 真的播出來才記（takeoff）
+    });
     if (get('epic-title') === mark() && !window.__forceEpic) return;
     let waited = 0;
     const go = () => {
@@ -222,7 +236,7 @@
    */
   (function heroLook() {
     let tx = 0; let ty = 0; let x = 0; let y = 0; let raf = 0;
-    const ok = () => hero && !hero.hidden && !document.documentElement.classList.contains('is-still') && !document.documentElement.classList.contains('no-motion') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const ok = () => hero && !hero.hidden && !document.documentElement.classList.contains('is-still') && !document.documentElement.classList.contains('no-motion') && !(window.Rest && !window.Rest.live) && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
     const step = () => {
       raf = 0; if (!ok()) return;
       x += (tx - x) * 0.1; y += (ty - y) * 0.1;

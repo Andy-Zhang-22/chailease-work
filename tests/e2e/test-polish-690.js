@@ -41,8 +41,6 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
       return { mascotTop: m ? m.top : -1, searchBottom: s.bottom, menuBg: cs.backgroundColor, menuColor: cs.color, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
     chk(top.mascotTop < 0 || top.mascotTop >= top.searchBottom - 1, `還沒放吉祥物時那顆鈕不壓到搜尋欄 ${JSON.stringify(top)}`);
     chk(!/rgba\(0, 0, 0, 0\)|transparent/.test(top.menuBg) && lum(top.menuColor) > 200 && top.sw <= top.iw, '「⋯」有底色、白字，看得到；不撐破版面');
-    // 2 路牌
-    chk(await pg.evaluate(() => { const s = document.querySelector('#hudBar .sf-signs'); return !s || getComputedStyle(s).display === 'none'; }), '手機：三格後面不立路牌（不會壓在「下一個行程」的字底下）');
     // 9 頁首收合
     await pg.mouse.wheel(0, 900); await pg.waitForTimeout(500);
     const up = await pg.evaluate(() => ({ cls: document.documentElement.classList.contains('hdr-up'), tb: document.querySelector('.topbar').getBoundingClientRect().bottom, tabs: document.querySelector('#tabs').getBoundingClientRect().top }));
@@ -112,10 +110,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   // ── 電腦 ──
   {
     const { ctx, pg } = await open({ width: 1920, height: 1000 }, false);
-    const sign = await pg.evaluate(() => { window.StreetFilm.hud && window.StreetFilm.hud('road'); window.StreetFilm.signs(['假名第一有限公司', '假名第二', '假名第三']); const h = document.querySelector('#hudBar').getBoundingClientRect(); const s = [...document.querySelectorAll('#hudBar .sf-sign')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.getBoundingClientRect());
-      const txt = [...document.querySelectorAll('#hudBar .hud-cell')].map((c) => { const t = c.querySelector('.hud-txt') || c; const rs = [...t.children].map((x) => { const g = document.createRange(); g.selectNodeContents(x); return g.getBoundingClientRect(); }).filter((x) => x.width); return { l: Math.min(...rs.map((x) => x.left)), r: Math.max(...rs.map((x) => x.right)) }; });
-      return { n: s.length, hit: s.filter((b) => txt.some((t) => b.left < t.r - 2 && b.right > t.l + 2)).length, w: Math.round(h.width), s: s.map((b) => [Math.round(b.left - h.left), Math.round(b.right - h.left)]), t: txt.map((t) => [Math.round(t.l - h.left), Math.round(t.r - h.left)]) }; });
-    chk(sign.hit === 0, `電腦：路牌不壓到三格的字 ${JSON.stringify(sign)}`);
+    chk(await pg.evaluate(() => !document.querySelector('.sf-sign, .sf-signs')), '電腦：三格後面沒有寫公司名的路牌（版本 736 拿掉）');
     await pg.click('.tab[data-tab="cal"]'); await pg.waitForTimeout(600);
     const leg = await pg.evaluate(() => { const l = document.querySelector('.cal-legend').getBoundingClientRect(); const h = document.querySelector('.cal-head').getBoundingClientRect(); const w = document.querySelector('.cal-head > .s3d-win'); const wl = w ? w.getBoundingClientRect().left : h.right - Math.min(h.width * 0.46, 300); return { right: Math.round(l.right), picLeft: Math.round(wl) }; });
     chk(leg.right <= leg.picLeft + 2, `行事曆圖例不壓在右上角那張圖上 ${JSON.stringify(leg)}`);

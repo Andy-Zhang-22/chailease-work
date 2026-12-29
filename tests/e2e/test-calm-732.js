@@ -1,4 +1,4 @@
-// 版本 732（使用者 2026/12/29「現在在使用系統上會卡卡的」）：公司電腦（Windows）畫面預設靜止；Mac、手機照舊會動；⋯ → 進階 →「畫面動態」可以換，記在這台
+// 版本 732（使用者 2026/12/29「現在在使用系統上會卡卡的」）→ 736（「當我開啟名單來看時背景自動停，反之亦然」）：公司電腦（Windows）看名單時背景停、手停下來才動；Mac、手機照舊會動；⋯ → 進階 →「畫面動態」可以換，記在這台
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.resolve(__dirname, '../..'); const PORT = 9932;
@@ -23,12 +23,25 @@ const REC = (i) => ({ id: String(i), source: 'A.csv', company: `假名第${i}有
   const look = (pg) => pg.evaluate(() => { const f = document.querySelector('#hudBar > .sfilm'); const c = f.querySelector('.sf-cv'); return { lite: document.documentElement.classList.contains('is-lite'), gl: f.querySelector('.sf-gl').classList.contains('is-on'), pic: c.width > 300, loops: document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity).map((a) => a.animationName || 'waapi'), fly: !!document.querySelector('video') }; });
   const flip = async (pg, want) => { await pg.click('#btnMenu'); const t = await pg.textContent('#menu [data-act="motion"]'); chk(t.includes(want), `選單寫「${t}」`); await Promise.all([pg.waitForNavigation(), pg.evaluate(() => document.querySelector('#menu [data-act="motion"]').click())]); await ready(pg); };
 
-  const w = await open(WIN, { width: 1910, height: 1006 }); let s = await look(w.pg);
-  chk(s.lite && !s.gl && s.pic, '公司電腦：風景的圖照樣在，但不叫顯示卡一直算'); chk(!s.loops.length, `公司電腦：沒有一直重複的動畫（${s.loops.slice(0, 5)}）`); chk(!s.fly, '公司電腦：不播空拍開場');
-  chk(await w.pg.evaluate(() => { const st = document.documentElement.style; for (let i = 0; i < st.length; i += 1) if (st[i].startsWith('--art-') && /%40keyframes/.test(st.getPropertyValue(st[i]))) return false; return true; }), '公司電腦：圖裡面自己的動畫也拿掉了（版本 733）');
-  await w.pg.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('開工')); if (b) b.click(); }); await w.pg.waitForTimeout(800);
-  await flip(w.pg, '關'); s = await look(w.pg); chk(!s.lite && s.loops.length > 0, '選單按一下：畫面動起來，重新整理後也記得');
-  await flip(w.pg, '開'); s = await look(w.pg); chk(s.lite && !s.loops.length, '再按一下：又靜止'); chk(!w.pg.errs.length, `沒有錯誤 ${w.pg.errs}`); await w.ctx.close();
+  // 公司電腦（版本 736）：看名單時背景停在原地，手停下來才動
+  const live = (pg, ms) => pg.waitForFunction(() => window.Rest.live, null, { timeout: ms || 40000 }).then(() => true, () => false);
+  const stay = async (pg) => { for (let i = 0; i < 14; i += 1) { await pg.waitForTimeout(500); if (await pg.evaluate(() => window.Rest.live)) return false; } return true; };   // 7 秒都沒動起來
+  const w = await open(WIN, { width: 1910, height: 1006 }); const pg = w.pg; await pg.waitForSelector('.rt-sheet', { timeout: 8000 }).catch(() => {}); await pg.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('開工')); if (b) b.click(); }); await pg.waitForFunction(() => !document.querySelector('.rt-sheet'), null, { timeout: 10000 }).catch(() => {}); await pg.evaluate(() => window.Rest.stop()); await pg.waitForTimeout(300); let s = await look(pg);
+  chk(await pg.evaluate(() => document.documentElement.className.includes('is-auto')) && !s.lite && s.pic && !s.gl, '公司電腦：剛動過手，風景的圖在、不叫顯示卡一直算'); chk(!s.loops.length, `剛動過手：沒有一直重複的動畫（${s.loops.slice(0, 5)}）`);
+  chk(await pg.evaluate(() => { const st = document.documentElement.style; for (let i = 0; i < st.length; i += 1) if (st[i].startsWith('--art-') && /%40keyframes/.test(st.getPropertyValue(st[i]))) return false; return true; }), '公司電腦：圖裡面自己的動畫也拿掉了（版本 733）');
+  chk(await live(pg), '手停下來：背景自己動起來'); await pg.waitForFunction(() => localStorage.getItem('epic-fly') && !document.querySelector('.ep-title'), null, { timeout: 20000 }).catch(() => {});
+  chk(await pg.evaluate(() => !!localStorage.getItem('epic-fly') && !document.querySelector('.ep-title')), '沒在操作時補播空拍開場，播完自己收掉');
+  chk(await live(pg), '開場之後背景接著動'); await pg.waitForTimeout(600); s = await look(pg); chk(s.loops.length > 0, `動起來了（${[...new Set(s.loops)]}）`);
+  const cut = await pg.evaluate(() => { const at = () => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity).length; const a = at(); window.dispatchEvent(new WheelEvent('wheel')); return [a, at(), window.Rest.live]; });
+  chk(cut[0] > 0 && cut[1] === 0 && cut[2] === false, `一滑滾輪，當下就全部停住 ${cut}`);
+  const slide = await pg.evaluate(async () => { const t = document.querySelector('.ticker-track'); const x = () => new DOMMatrix(getComputedStyle(t).transform).e; await new Promise((r) => setTimeout(r, 300)); const a = x(); await new Promise((r) => setTimeout(r, 500)); return [a, x()]; }); chk(slide[0] === slide[1] && slide[0] !== 0, `停在原地，不跳回開頭 ${slide}`);
+  await live(pg); await pg.mouse.move(1300, 700); await pg.mouse.move(1310, 720); chk(!(await pg.evaluate(() => window.Rest.live)), '滑鼠在名單上移動：停'); await live(pg); await pg.mouse.move(500, 380); await pg.mouse.move(520, 390); await pg.waitForTimeout(100); chk(await pg.evaluate(() => window.Rest.live), '滑鼠在風景上晃：照樣動');
+  await pg.focus('.topbar input'); await pg.keyboard.type('假'); chk(await stay(pg), '游標在搜尋欄裡：一直停著'); await pg.fill('.topbar input', ''); await pg.evaluate(() => document.activeElement.blur());
+  await pg.waitForSelector('#remindBar .remind-name, #remindBar button'); await pg.evaluate(() => { const d = document.querySelector('.drawer'); d.hidden = false; }); chk(await stay(pg), '詳細頁開著：一直停著'); await pg.evaluate(() => { document.querySelector('.drawer').hidden = true; }); chk(await live(pg), '關掉、手停下來：又動起來');
+  chk(await pg.evaluate(() => !document.querySelector('.sf-sign, .sf-signs')), '風景裡沒有寫公司名的路牌');
+  const sel = async (want) => { await flip(pg, want); await pg.waitForTimeout(200); return look(pg); };
+  s = await sel('自動'); chk(!s.lite && !(await pg.evaluate(() => window.Rest.auto)) && s.loops.length > 0, '選單按一下：一直動，重新整理後也記得');
+  s = await sel('一直動'); chk(s.lite && !s.loops.length, '再按一下：一直停'); s = await sel('關'); chk(await pg.evaluate(() => window.Rest.auto), '再按一下：回到自動'); chk(!pg.errs.length, `沒有錯誤 ${pg.errs}`); await w.ctx.close();
   for (const [n, ua, vp] of [['Mac', MAC, { width: 2400, height: 1200 }], ['手機', PHONE, { width: 393, height: 852 }]]) { const m = await open(ua, vp); s = await look(m.pg); chk(!s.lite && s.loops.length > 0, `${n}：照舊會動`); chk(!m.pg.errs.length, `${n}：沒有錯誤 ${m.pg.errs}`); await m.ctx.close(); }
   await br.close(); console.log(fail ? `失敗 ${fail} 項` : '全部通過'); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

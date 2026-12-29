@@ -70,3 +70,12 @@
 /* 版本 732：這台電腦的風景設成靜止（html.is-lite；Windows 預設）→ 一直重複的小動態全部停，按下去才有的回饋照舊 */
 html.is-lite :is(.sfilm, .sf-still, .ticker, .topbar, .tabs, .hud, #remindBar, .mascot, .trip, .wx, .hud-art) :is(*, *::before, *::after), html.is-lite :is(.ticker-dot, .sky-fw > b, .wx-here, .fx-fire, .mascot) { animation: none !important; }
 html.is-lite .sky-fw > b { opacity: .9; }
+/*
+ * 版本 736：公司電腦（html.is-auto）看名單時背景停在原地、手停下來才動（rest.js）。這裡列的是一直重複的小動態，所在的那一塊有 .is-live 才走；
+ * 風景自己掛 .is-rest。按了才有的回饋不在這裡，照常播。新加一直重複的動態要記得列進來（test-calm-732.js 會抓）。
+ */
+html.is-auto :is(.sky-fw > b, .ticker-dot, .ticker-track, .mascot, .mascot-fig, .wx-drop, .wx-flash, .wx i, .st-lane, .fx-fire, .trip-fw i):not(.is-live *),
+html.is-auto .mascot:not(.is-live *)::after, html.is-auto .st-neon:not(.is-live *)::after, html.is-auto .sf-still-sky:not(.is-live *)::after, html.is-auto #remindBar:not(.is-live)::after,
+html.is-auto .sfilm.is-rest :is(*, *::before, *::after) { animation-play-state: paused !important; }
+html.is-auto :is(.load-scene i, .hud-art *), html.is-auto .leads-loading::after { animation: none !important; }   /* 載入中、插畫自己的動態：每一格都要重畫，這台不放 */
+html.is-auto .load-scene .ls-fold { display: none; }

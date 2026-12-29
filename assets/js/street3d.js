@@ -628,7 +628,7 @@ void main(){
       gl.uniform1f(U.LIT, st.lit); gl.uniform1f(U.FW, fw);
       gl.uniform1f(U.TOD, tod()); gl.uniform1f(U.WET, Math.max(wet(), 0.25));
       gl.uniform4f(U.CARA, carA[0], carA[1], carA[2], carA[3]); gl.uniform4f(U.CARB, carB[0], carB[1], carB[2], carB[3]);
-      gl.uniform4f(U.BOAT, ...sc.boat); gl.uniform4f(U.SKY1, ...sc.sky1); gl.uniform4f(U.SKY2, ...sc.sky2); gl.uniform1f(U.P3D, P3 ? 1 : 0); gl.uniform1f(U.PH, st.photo ? 1 : 0); gl.uniform1f(U.SIGNN, st.signs); gl.uniform1f(U.LAMP, isMain ? st.lamp : (main && !main.dead ? main.lamp : 0));
+      gl.uniform4f(U.BOAT, ...sc.boat); gl.uniform4f(U.SKY1, ...sc.sky1); gl.uniform4f(U.SKY2, ...sc.sky2); gl.uniform1f(U.P3D, P3 ? 1 : 0); gl.uniform1f(U.PH, st.photo ? 1 : 0); gl.uniform1f(U.SIGNN, 0); gl.uniform1f(U.LAMP, isMain ? st.lamp : (main && !main.dead ? main.lamp : 0));
       const a = performance.now(); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (!force) {
         // 太慢就降解析度；降到 0.5 還是慢就停在這一格
@@ -740,35 +740,6 @@ void main(){
     main.shot = { asked: performance.now(), t0: null }; main.kick();
     return true;
   }
-  /*
-   * 今天約到的客戶 → 路邊各開一間小店，招牌寫公司名（最多三家；名字只畫在這台裝置的畫面上）。
-   * 名字畫在一張 1024×384 的透明圖上，一列一家，著色器照列取。
-   */
-  function signs(names) {
-    if (filmBar) window.StreetFilm.signs(names);
-    if (!main || main.dead) return;
-    const list = (names || []).filter(Boolean).slice(0, 3).map((x) => String(x).slice(0, 14));
-    const key = list.join('|');
-    if (key === (main.signKey || '')) return;
-    main.signKey = key;
-    if (!list.length) { main.signs = 0; main.draw(true); return; }
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const g = c.getContext('2d');
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
-    list.forEach((n, i) => {
-      let fs = 92; const font = (z) => `700 ${z}px "Noto Serif TC","Noto Sans TC",serif`;
-      g.font = font(fs); while (g.measureText(n).width > 940 && fs > 30) { fs -= 4; g.font = font(fs); }
-      g.fillText(n, 512, i * 128 + 66);
-    });
-    const gl = main.gl; gl.activeTexture(gl.TEXTURE4);
-    if (!main.signTex) main.signTex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, main.signTex);
-    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach((k) => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-    gl.uniform1i(main.U.SIGN, 4);
-    main.signs = list.length; main.kick(); if (!main.raf) main.draw(true);
-  }
   // 本週拜訪達標／今天收工了 → 整條街點燈（窗全亮、路燈提早亮）
   function lights(on) {
     if (filmBar) window.StreetFilm.lights(on);
@@ -797,5 +768,5 @@ void main(){
     v.fit(); v.draw(true); v.kick();
     return true;
   }
-  window.Street3D = { attach, __live: (bar) => { filmBar = null; live(bar); }, stats, shot, photo, signs, lights, crane, view, views: () => Object.keys(views).filter((k) => !views[k].dead), get lamp() { return main ? main.lampT : 0; }, get signsOn() { return main ? main.signs : 0; }, get closed() { return !!(main && (main.closed || main.crane != null)); }, get hasPhoto() { return !!(main && main.photo); }, get on() { return !!main && !main.dead; }, get lit() { return main ? main.litT : 0; }, get shooting() { return !!(main && main.shot); }, get story() { return main ? main.story : null; } };
+  window.Street3D = { attach, __live: (bar) => { filmBar = null; live(bar); }, stats, shot, photo, lights, crane, view, views: () => Object.keys(views).filter((k) => !views[k].dead), get lamp() { return main ? main.lampT : 0; }, get closed() { return !!(main && (main.closed || main.crane != null)); }, get hasPhoto() { return !!(main && main.photo); }, get on() { return !!main && !main.dead; }, get lit() { return main ? main.litT : 0; }, get shooting() { return !!(main && main.shot); }, get story() { return main ? main.story : null; } };
 })();

@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261229-734';
+  const APP_VERSION = '20261229-737';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -2211,15 +2211,9 @@
             window.StreetFilm.stats({ calls: calls[today] || 0, week: p.week, month: p.month, goalMonth: p.goalMonth, lastMonth: visitTally().filter((x) => (x.date || '').slice(0, 7) === lastYm).length });
           }
         } catch (e) { console.error('場景細節', e); }
-        // 版本 645（使用者 2026/12/25「全部都換成3D規格」）：今天約到的客戶在大道旁各開一間小店（招牌是公司名）；本週拜訪達標或收工了整條街點燈；收工後鏡頭停在高處
+        // 版本 645（使用者 2026/12/25「全部都換成3D規格」）：（路邊寫公司名的牌子版本 736 拿掉）本週拜訪達標或收工了整條街點燈；收工後鏡頭停在高處
         try {
           if (window.Street3D) {
-            const names = []; const seen = new Set();
-            for (const l of statLogs()) {
-              if (!l || l.date !== today || !isVisitLog(l) || seen.has(l.recordId)) continue;
-              seen.add(l.recordId); const r = state.records.find((x) => x.id === l.recordId); if (r) names.push(shortCo(r.company));
-            }
-            window.Street3D.signs(names);
             const closed = !!(window.Rituals && window.Rituals.closedToday && window.Rituals.closedToday(today));
             window.Street3D.lights((p.goalWeek > 0 && p.week >= p.goalWeek) || closed);
             if (closed) window.Street3D.crane(false);
@@ -11280,12 +11274,16 @@
      * 「約到拜訪」跟「🚗 約到拜訪」那個勾是同一件事，按哪邊都一樣；選了「🗣 他說」哪一句又沒按結果，就當拒絕。
      */
     let who = '';      // boss｜fin｜desk｜none｜note
+    let whoPicked = false;   // 版本 735：自己點過誰接的（點掉也算），文字就不再幫他選
+    let whoAuto = '';        // 照文字選的那一個
+    let whoOutcome = '';     // 照文字選之前的狀態（選了會跟著變已聯絡／未接通），句子改掉時還原
+    const whoNote = el('p', { className: 'muted live-who', hidden: true });
     let result = '';   // meet｜again｜no
     const whoRow = el('div', { className: 'row tap-ask who-ask' }, [el('span', { className: 'muted', textContent: '📞 誰接的' })]);
     const whoBtns = [...Object.entries(WHO), ['note', `📝 ${WHO_NOTE}`]].map(([k, label]) => {
       const b = el('button', { className: 'btn btn-tiny', type: 'button', textContent: label, title: k === 'note' ? '待辦、查餘額這類不是打電話的備註：不算一通、不改洽談狀態' : '' });
       b.dataset.k = k;
-      b.onclick = () => { setWho(who === k ? '' : k); writeDraft(); };
+      b.onclick = () => { whoPicked = true; whoAuto = ''; whoNote.hidden = true; setWho(who === k ? '' : k); writeDraft(); };
       return b;
     });
     const resRow = el('div', { className: 'row tap-ask res-ask' }, [el('span', { className: 'muted', textContent: '結果' })]);
@@ -11381,7 +11379,7 @@
       return logDrafts.get(r.id) || null;
     };
     const writeDraft = () => {
-      const d = { text: memo.value, outcome: outcomeSel.value, nextDate: nextInput.value, meet: meet.checked, errand: errandChk.checked, card: cardChk.checked, depart: departInput.value, arrive: arriveInput.value, pin: pin.checked, objection, reply: replyIn.value, who, result, bossTime: bossTime.value, bossDay, at: Date.now() };
+      const d = { text: memo.value, outcome: outcomeSel.value, nextDate: nextInput.value, meet: meet.checked, errand: errandChk.checked, card: cardChk.checked, depart: departInput.value, arrive: arriveInput.value, pin: pin.checked, objection, reply: replyIn.value, who, whoPicked, whoAuto, result, bossTime: bossTime.value, bossDay, at: Date.now() };
       const keep = d.text.trim() || d.nextDate !== (r.nextDate || '') || d.meet || d.errand || d.card || d.pin !== !!r.pinDate || !!d.objection || !!d.who || !!d.result;
       if (keep) logDrafts.set(r.id, d); else logDrafts.delete(r.id);
       try {
@@ -11412,12 +11410,13 @@
       if (draft.pin !== undefined) pin.checked = !!draft.pin;
       if (CALL_RESULT[draft.result]) result = draft.result;
       if (WHO[draft.who] || draft.who === 'note') who = draft.who;
+      whoAuto = who && draft.whoAuto === who ? who : ''; whoPicked = !!draft.whoPicked || (!!who && !whoAuto);
       bossRow.hidden = who !== 'fin' && who !== 'desk';
       if (meet.checked) result = 'meet';
       paintWho();
       draftNote.hidden = !memo.value.trim() && !objection;
       const discard = el('button', { className: 'btn btn-tiny', type: 'button', textContent: '丟掉草稿' });
-      discard.onclick = () => { memo.value = ''; replyIn.value = ''; setObjection(''); who = ''; result = ''; paintWho(); nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); clearDraft(); draftNote.hidden = true; };
+      discard.onclick = () => { memo.value = ''; replyIn.value = ''; setObjection(''); setWho(''); whoPicked = false; whoAuto = ''; whoNote.hidden = true; result = ''; paintWho(); nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); clearDraft(); draftNote.hidden = true; };
       draftNote.append(document.createTextNode(`還沒送出的草稿已填回來（${whenLabel(draft.at || Date.now())}）　`), discard);
     }
     memo.addEventListener('input', writeDraft);
@@ -11623,7 +11622,7 @@
         await window.Store.addLog({
           recordId: logTarget, date: today, text, outcome: noteOnly ? '' : outcomeSel.value, createdAt,
           ...(noteOnly ? {} : { next: picked || '' }),   // 版本 630：這通電話存完，下次聯絡日是哪天（算拜訪場數時看約的那場有沒有被取消）
-          ...(noteOnly ? { kind: 'note' } : WHO[who] ? { who } : {}),
+          ...(noteOnly ? { kind: 'note' } : WHO[who] ? { who, ...(whoAuto === who && !whoPicked ? { whoAuto: true } : {}) } : {}),
           ...(!noteOnly && CALL_RESULT[result] ? { result } : {}),
           ...(askRef ? { askRef } : {}),
           ...(boss ? { bossAt: bossTime.value, bossDate: boss.iso } : {}),
@@ -11752,16 +11751,51 @@
       if (h && r.readSkip && r.readSkip.when === whenSig(today, h)) h = null;
       if (!h) { back(); return; }
       const untouched = !cur || cur === (r.nextDate || '') || cur === liveIso || cur === h.iso;
-      if (!untouched || (nextInput.dataset.longAuto && nextInput.dataset.longAuto === cur)) { liveIso = ''; liveNote.hidden = true; return; }
+      if (!untouched || (nextInput.dataset.longAuto && nextInput.dataset.longAuto === cur)) {
+        // 版本 735：以前這裡什麼都不寫，看起來像沒讀到
+        liveIso = ''; liveNote.textContent = `🗓 讀到「${h.say}」（${dShort(h.iso)}）：下次聯絡已經改成 ${dShort(cur)}，沒動`; liveNote.hidden = false; return;
+      }
       const why = hintBlock(r);
       if (why) { back(); liveNote.textContent = `🗓 讀到「${h.say}」（${dShort(h.iso)}）：${why}，要改直接改日期`; liveNote.hidden = false; return; }
       liveIso = h.iso;
       if (cur !== h.iso) { nextInput.value = h.iso; nextInput.dispatchEvent(new Event('change')); }
-      liveNote.textContent = `🗓 照你寫的「${h.say}」帶 ${dShort(h.iso)}，不對直接改日期`;
+      liveNote.textContent = `🗓 照你寫的「${h.say}」，下次聯絡帶 ${dShort(h.iso)}，不對直接改`;
       liveNote.hidden = false;
     };
+    /*
+     * 誰接的也照文字選好（版本 735；使用者 2026/12/29：「系統判讀的部分也要判斷是誰接的電話，不然我還要在自己點」）。
+     * 讀法在 who.js。跟自己按按鈕是同一個 setWho，所以老闆幾點會在、過總機小卡、沒接的狀態都一樣會跟著出來。
+     * 自己點過的（點掉也算）就不再動；按了約到拜訪／結果／他說哪句的不會被選成沒接；庶務、留名片不讀。讀不出來留空。
+     */
+    const liveWho = () => {
+      if (!window.Who || whoPicked) return;
+      const got = errandAny() || outcomeSel.value === 'blocked' ? null : window.Who.read(memo.value, r.owner);
+      let k = got ? got.who : '';
+      if (k === 'none' && (result || meet.checked || objection)) k = '';
+      if (k !== who) {
+        // 上面多出總機小卡、老闆幾點會在的時候，正在打字的那格不要被往下推
+        const top = memo.getBoundingClientRect().top;
+        if (!whoAuto) whoOutcome = outcomeSel.value;
+        setWho(k);
+        if (!k && whoOutcome) outcomeSel.value = whoOutcome;
+        const moved = memo.isConnected ? memo.getBoundingClientRect().top - top : 0;
+        if (moved) {
+          let sc = memo.parentElement;
+          while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+          if (sc) sc.scrollTop += moved;
+        }
+        whoAuto = k;
+        writeDraft();
+      }
+      whoNote.hidden = !k;
+      if (k) whoNote.textContent = `📞 照「${got.say}」選了「${WHO[k]}」，不對直接點`;
+    };
+    memo.addEventListener('input', liveWho);
+    outcomeSel.addEventListener('change', () => { whoOutcome = outcomeSel.value; });
+    [meet, errandChk, cardChk].forEach((c) => c.addEventListener('change', liveWho));
+    liveWho();
     memo.addEventListener('input', liveHint);
-    nextInput.addEventListener('change', () => { if (liveIso && nextInput.value !== liveIso) { liveIso = ''; liveNote.hidden = true; } });
+    nextInput.addEventListener('change', () => { if (nextInput.value !== liveIso) { liveIso = ''; liveNote.hidden = true; } });
     [meet, errandChk, cardChk, outcomeSel].forEach((c) => c.addEventListener('change', liveHint));
     liveHint();
     [meet, errandChk, cardChk].forEach((c) => c.addEventListener('change', () => { if (c.checked) { chipFor = ''; suggestWhen(); } }));
@@ -11788,9 +11822,9 @@
      * 沒有加任何欄位或選項；儲存鈕搬到表單最後，捲動時黏在畫面最下面。
      */
     quick.classList.add('log-quick');
-    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, voiceRow, draftNote, saveErr, el('div', { className: 'row log-main' }, [
+    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, whoNote, liveNote, voiceRow, draftNote, saveErr, el('div', { className: 'row log-main' }, [
       el('span', { className: 'muted log-lab', textContent: '狀態' }), outcomeSel,
-      el('span', { className: 'muted log-lab', textContent: '下次聯絡' }), withDateHint(nextInput, true), quick, liveNote,
+      el('span', { className: 'muted log-lab', textContent: '下次聯絡' }), withDateHint(nextInput, true), quick,
       el('div', { className: 'log-checks' }, [meetLabel, errandLabel, cardLabel, pinLabel]), meetTimes,
     ]));
     form.append(objRow);
@@ -12031,7 +12065,7 @@
                 // uid 一起傳：logId 同步過後會重新編號，對不到就靠 uid 找
                 const was = e.kind === 'note' ? 'note' : (WHO[e.who] ? e.who : '');
                 const whoPatch = e.kind === 'visit' || whoEdit.value === was ? {}
-                  : whoEdit.value === 'note' ? { kind: 'note', who: '' } : { who: whoEdit.value, ...(e.kind === 'note' ? { kind: '' } : {}) };
+                  : whoEdit.value === 'note' ? { kind: 'note', who: '' } : { who: whoEdit.value, whoAuto: false, ...(e.kind === 'note' ? { kind: '' } : {}) };
                 await window.Store.updateLog(e.logId, { text, date: when.value || e.date, ...whoPatch }, e.uid);
                 state.logs = await window.Store.allLogs();
               } catch (err) {
@@ -15559,16 +15593,16 @@ export default {
       t.textContent = open ? '進階 ▾' : '進階 ▸';
       t.setAttribute('aria-expanded', String(open));
     };
-    // 版本 732：這台電腦的風景要不要動（index.html 開頭讀 motion-mode；Windows 沒選過＝靜止）
-    const lite = () => document.documentElement.classList.contains('is-lite');
-    $('#btnMenu').onclick = () => { menuMore(false); $('#menu [data-act="motion"]').textContent = lite() ? '畫面動態：關（比較順）' : '畫面動態：開'; $('#menu').hidden = !$('#menu').hidden; };
+    // 版本 732、736：這台電腦的背景怎麼動（index.html 開頭讀 motion-mode；Windows 沒選過＝自動：看名單時停、沒在用才動）
+    const motion = () => { const c = document.documentElement.classList; return c.contains('is-lite') ? 'still' : c.contains('is-auto') ? 'auto' : 'move'; };
+    $('#btnMenu').onclick = () => { menuMore(false); $('#menu [data-act="motion"]').textContent = { auto: '畫面動態：自動（看名單時停）', move: '畫面動態：一直動', still: '畫面動態：關' }[motion()]; $('#menu').hidden = !$('#menu').hidden; };
     $('#menu').onclick = async (e) => {
       const act = e.target.dataset && e.target.dataset.act;
       if (!act) return;
       if (act === 'menu-more') { menuMore($('#menuMore').hidden); return; }
       $('#menu').hidden = true;
       if (act === 'export-xlsx') exportMenu();
-      if (act === 'motion') { try { localStorage.setItem('motion-mode', lite() ? 'move' : 'still'); } catch (err) { /* 存不了就只換這一次 */ } window.location.reload(); return; }
+      if (act === 'motion') { try { localStorage.setItem('motion-mode', { auto: 'move', move: 'still', still: 'auto' }[motion()]); } catch (err) { /* 存不了就只換這一次 */ } window.location.reload(); return; }
       if (act === 'mascot') { openMascot(); return; }
       if (act === 'stickers') { if (window.Effects) window.Effects.book(); return; }
       if (act === 'month-sheet') { openMonthSheet(); return; }   // 版本 609

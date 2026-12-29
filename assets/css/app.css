@@ -1671,9 +1671,9 @@ html.has-card-photo .card { background-position: right 8px bottom 8px; backgroun
 @keyframes fx-pane { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes fx-card-in { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
 /* 詳細頁、視窗打開時滑進來（關掉不延後） */
-html:not(.no-motion) .drawer:not([hidden]) > .drawer-backdrop { animation: fx-fade .2s ease-out; }
-html:not(.no-motion) .drawer:not([hidden]) > .drawer-panel { animation: fx-drawer-in .26s cubic-bezier(.2, .8, .3, 1); }
-html:not(.no-motion) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cubic-bezier(.2, .9, .3, 1.2); }
+html:not(.no-motion, .is-auto) .drawer:not([hidden]) > .drawer-backdrop { animation: fx-fade .2s ease-out; }
+html:not(.no-motion, .is-auto) .drawer:not([hidden]) > .drawer-panel { animation: fx-drawer-in .26s cubic-bezier(.2, .8, .3, 1); }
+html:not(.no-motion, .is-auto) .drawer:not([hidden]) > .modal { animation: fx-pop .22s cubic-bezier(.2, .9, .3, 1.2); }
 @keyframes fx-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fx-drawer-in { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
 @keyframes fx-pop { from { opacity: 0; transform: translate(-50%, calc(-50% + 14px)) scale(.97); } to { opacity: 1; transform: translate(-50%, -50%); } }
@@ -2285,7 +2285,7 @@ html.is-still .layout *, html.is-still .layout *::before, html.is-still .layout 
 .clear-body { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding: 14px 18px; min-width: 0; }
 .clear-title { font-family: var(--hud-font); font-style: italic; font-weight: 900; font-size: 22px; letter-spacing: .03em; color: var(--ink); padding-bottom: 8px; background: var(--sunset) left bottom / 88px 5px no-repeat; }
 .clear-sub { font-size: 13.5px; color: var(--muted); line-height: 1.6; }
-html:not(.no-motion) .day-clear.is-new { animation: fx-pop .32s cubic-bezier(.2, .9, .3, 1.2); }
+html:not(.no-motion, .is-auto) .day-clear.is-new { animation: fx-pop .32s cubic-bezier(.2, .9, .3, 1.2); }
 @media (max-width: 600px) { .day-clear { grid-template-columns: 1fr; box-shadow: 4px 4px 0 var(--primary); } .clear-art { min-height: 96px; border-right: 0; border-bottom: 2.5px solid var(--ink); } .clear-title { font-size: 20px; } .clear-body { padding: 12px 14px 14px; } .clear-sub { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .day-clear.is-new { animation: none !important; } }
 
@@ -2437,7 +2437,7 @@ a.credit-link { text-decoration: none; display: inline-flex; align-items: center
 .read-when .read-what { flex-basis: 100%; }
 
 /* 版本 695：打字時照內容講的時間點帶進下次聯絡，底下一行說明 */
-.logform .log-main > .live-hint { flex: 0 0 100%; margin: 0; font-size: .86em; line-height: 1.5; }
+.logform > .live-hint, .logform > .live-who { margin: 4px 0 6px; font-size: .86em; line-height: 1.5; }
 /* 補滿同一趟（版本 698）：行事曆那一列底下的名單，每家一句可以照念的話 */
 .fill-row { align-items: center; }
 .fill-line { flex: 1 1 100%; margin: 2px 0 0; padding: 6px 10px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 0 6px 6px 0; font-size: 14px; line-height: 1.55; color: var(--ink, inherit); overflow-wrap: anywhere; }

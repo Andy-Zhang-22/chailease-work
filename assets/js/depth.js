@@ -10,7 +10,7 @@
   'use strict';
   if (typeof window === 'undefined' || !window.document) return;
   const AUTO = () => !!navigator.webdriver && !window.__forceDepth;
-  const calm = () => !window.__forceDepth && ((window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || document.documentElement.classList.contains('no-motion'));
+  const calm = () => !window.__forceDepth && ((window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || /\b(no-motion|is-auto)\b/.test(document.documentElement.className));
   const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
   const live = new Set(); let look = [0, 0]; let raf = 0; let wired = false;
   const apply = () => {

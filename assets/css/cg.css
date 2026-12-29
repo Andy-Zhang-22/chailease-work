@@ -13,13 +13,18 @@
 .sf-gl.is-on { opacity: 1; }
 .sf-old { z-index: 5; animation: sf-out .7s ease both; }   /* 換場景：原本那張淡出 */
 @keyframes sf-out { to { opacity: 0; } }
-.sf-glow, .sf-win, .sf-bcn, .sf-life, .sf-road, .sf-signs { inset: 0; }
+.sf-glow, .sf-win, .sf-bcn, .sf-life, .sf-road { inset: 0; }
 /* 窗燈＝今天打了幾通；樓頂紅燈慢慢亮、慢慢暗，每顆錯開；路燈的光暈（黃昏、晚上，達標與收工時白天也亮） */
 .sf-win > i, .sf-bcn > i, .sf-glow > i { position: absolute; display: block; translate: -50% -50%; }
 .sf-win > i { width: max(1px, .11%); aspect-ratio: .8; background: #ffe6b0; box-shadow: 0 0 2px .4px rgba(255, 190, 100, .7); }
 .sfilm:is([data-scene="city"]) .sf-win > i { width: max(1.3px, .16%); }
 .sf-bcn > i { width: max(1.2px, .1%); aspect-ratio: 1; border-radius: 50%; background: #ff5a48; box-shadow: 0 0 2px .5px rgba(255, 70, 50, .6); animation: sf-bcn 3.6s ease-in-out infinite; }
 @keyframes sf-bcn { 0%, 100% { opacity: .1; } 45%, 60% { opacity: 1; } }
+/* 白天、黃昏的跨年裝飾：很慢地上下飄一點點（只動位置，不重畫） */
+.sf-deco { inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s ease; }
+.sf-deco.is-on { opacity: 1; animation: sf-deco 11s ease-in-out infinite; }
+.sf-deco:not(.is-on) { visibility: hidden; }
+@keyframes sf-deco { 0%, 100% { transform: translateY(-1.2%); } 50% { transform: translateY(.4%); } }
 /* 工地與兩支塔吊（版本 731）：吊鉤慢慢上下、紅燈慢閃；下雨時壓暗一點跟天色一致 */
 .sf-site { opacity: 0; transition: opacity .8s ease; }
 .sf-site.is-on { opacity: 1; }
@@ -33,7 +38,7 @@
 @keyframes sf-hook { 0%, 12% { transform: translateY(0); } 45%, 62% { transform: translateY(-72%); } 95%, 100% { transform: translateY(0); } }
 .sf-red > i { position: absolute; translate: -50% -50%; width: max(2px, 1.5%); aspect-ratio: 1; border-radius: 50%; background: #ff4a38; box-shadow: 0 0 4px 1px rgba(255, 60, 40, .65); animation: sf-bcn 3.6s ease-in-out infinite; }
 .sfilm[data-season="rain"] .sf-site > img { filter: brightness(.82) saturate(.7); }
-html:is(.no-motion, .is-still) .sf-hook > i, html:is(.no-motion, .is-still) .sf-red > i { animation-play-state: paused; }
+html:is(.no-motion, .is-still) .sf-hook > i, html:is(.no-motion, .is-still) .sf-red > i, html:is(.no-motion, .is-still) .sf-deco { animation-play-state: paused; }
 .sf-glow { opacity: 0; transition: opacity 1.2s ease; mix-blend-mode: screen; }
 .sfilm[data-tod="dusk"] .sf-glow { opacity: .5; }
 .sfilm[data-tod="night"] .sf-glow, .sfilm.is-lit .sf-glow { opacity: 1; }
@@ -72,13 +77,7 @@ html:is(.no-motion, .is-still) .sf-hook > i, html:is(.no-motion, .is-still) .sf-
 .sf-bill.is-empty, .sf-bill.is-off { display: none; }
 .sfilm[data-tod="dusk"] .sf-bill > img { filter: brightness(.94) saturate(.96); }
 .sfilm[data-tod="night"] .sf-bill > img { filter: brightness(.84); }
-.sfilm:not([data-scene="road"]):not([data-scene="drive"]) :is(.sf-bill, .sf-signs, .sf-road, .sf-glow) { display: none; }
-/* 今天約到的客戶：人行道上的小招牌 */
-.sf-signs { z-index: 1; }
-.sf-sign { position: absolute; bottom: 18%; height: 15%; display: flex; flex-direction: column; align-items: center; }
-.sf-sign.s0 { left: 22%; } .sf-sign.s1 { left: 40%; } .sf-sign.s2 { left: 82%; }
-.sf-sign b { display: block; padding: 3px 9px; border-radius: 3px; font: 700 12px/1.3 "Noto Serif TC", serif; letter-spacing: .06em; color: #f3dfb0; white-space: nowrap; background: linear-gradient(180deg, #4a2d6a, #2c1844); box-shadow: 0 0 0 1px rgba(201, 169, 106, .85), 0 4px 10px -4px rgba(20, 10, 30, .6); }
-.sf-sign::after { content: ""; flex: 1; width: 2px; background: #3a3a44; }
+.sfilm:not([data-scene="road"]):not([data-scene="drive"]) :is(.sf-bill, .sf-road, .sf-glow) { display: none; }
 /* 三格的壓暗在 #hudBar::after、海報的在 .ep-hero > .sfilm::after（epic.css）；最下面那張沒有字，不壓 */
 #hudBar .hud-cell::after { background: none !important; }
 /* 約到拜訪的運鏡短片：蓋在風景上、壓暗與字的下面 */
@@ -87,7 +86,7 @@ html:is(.no-motion, .is-still) .sf-hook > i, html:is(.no-motion, .is-still) .sf-
 /* 停：捲出畫面、詳細頁打開、減少動態效果 */
 .sfilm.is-off *, html.is-still .sfilm *, html.no-motion .sfilm * { animation-play-state: paused !important; }
 html.no-motion .sf-ev, html.no-motion .sf-lane { display: none; }
-@media (prefers-reduced-motion: reduce) { .sf-ev, .sf-lane { display: none; } .sf-bcn > i, .sf-red > i, .sf-hook > i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sf-ev, .sf-lane { display: none; } .sf-bcn > i, .sf-red > i, .sf-hook > i, .sf-deco.is-on { animation: none; } }
 /* 最下面那張載照片的帆船、熱氣球：慢慢漂 */
 .sfilm > .sf-pic { z-index: 2; }
 .sf-pic.is-boat { animation: sf-sail 80s ease-in-out infinite alternate; }
