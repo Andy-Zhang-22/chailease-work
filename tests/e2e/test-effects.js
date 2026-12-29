@@ -136,7 +136,7 @@ const SEED=['甲一','乙二','丙三','丁四','戊五','己六','庚七'].map(
    return true; });
  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(800);
  const g3=await pg.evaluate(()=>{ const g=window.goldenHours(new Date('2026-10-06T10:30:00')); const g0=window.goldenHours(new Date('2026-10-06T14:30:00')); return { n:g.n, slots:g.slots.map((x)=>`${x.wd}|${x.h}|${x.n}|${x.boss}`), now:!!g.now, not:!g0.now, line:document.querySelector('#goldenLine').textContent }; });
- chk(g3.n===90 && g3.slots.join()==='2|10|6|6' && g3.now && g3.not && /週二 10 點/.test(g3.line), `夠了才算：老闆最常自己接的是週二 10 點，事後補記的不算：${JSON.stringify(g3)}`);
+ chk(g1.n===2 && g3.n===90+g1.n /* 前面打的「會計接的」「老闆說」兩則，版本 735 起會自動標誰接的 */ && g3.slots.join()==='2|10|6|6' && g3.now && g3.not && /週二 10 點/.test(g3.line), `夠了才算：老闆最常自己接的是週二 10 點，事後補記的不算：${JSON.stringify(g3)}`);
  const g4=await pg.evaluate(()=>{ window.Effects.refresh({ golden:[[new Date().getDay(), new Date().getHours()]] }); const on=document.documentElement.dataset.golden==='1'; window.Effects.refresh({ golden:[] }); return { on, off:!document.documentElement.dataset.golden }; });
  chk(g4.on && g4.off, `黃金時段到了頁首亮金邊，過了就收：${JSON.stringify(g4)}`);
  // 版本 594（使用者在電腦上滑詳細頁「滑起來怪怪的」）：詳細頁打開時，背景圖換成不會動的、名單頁的動畫暫停；關掉再恢復
