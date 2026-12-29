@@ -4,11 +4,11 @@ permissions: { contents: read }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { mode: [k] } }
+    timeout-minutes: 50
+    strategy: { fail-fast: false, matrix: { mode: ["", "--no-openfun"] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
-      - run: node probe_reg/ty.mjs
+      - run: node tools/fetch-exclusion.mjs ${{ matrix.mode }} && node probe_reg/cmp.mjs
         env: { OPENFUN_TOKEN: '${{ secrets.OPENFUN_TOKEN }}' }
