@@ -1,9 +1,10 @@
 /*
  * 好萊塢等級的開場片頭（版本 694；使用者 2026/12/27 看了樣張選「三個都做」；海報與景深在 epic.css）。
  *
- * 每個時段第一次打開：全螢幕的海面（跟著天色：白天／黃昏／晚上）＋日期＋系統名字＋「今天幾家等你打、本週拜訪幾場」，
+ * 每次打開網站（版本 742；使用者 2026/12/30「請修正從每次開網站都要有」，之前是每個時段一次）：全螢幕的海面（跟著天色：白天／黃昏／晚上）＋日期＋系統名字＋「今天幾家等你打、本週拜訪幾場」，
  * 約 1.5 秒自己淡掉、上下遮幅往外收；點一下或按任何鍵馬上跳過。
- * 白天（5:00～16:30）、黃昏（～19:00）、晚上（～隔天 5:00）各出一次，跟三格換天色的時間一樣（使用者 2026/12/28 問每次都播會如何，說明後對「早上、下午、晚上各播一次」回「好啊」）；這台裝置記 localStorage epic-title。
+ * 切到別的 App 再切回來不算重新打開；離開超過一小時才算（iPhone 主畫面的 App 常常一直開著，不會重新載入）。
+ * 開工那張（rituals.js）一天一次，等片頭收掉才出來。
  * 鎖畫面還沒解開時不出，解開了才播。數字是從三格海報讀的（名單還沒畫出來就先不寫那一行，不等它）。
  * 只是畫面：不寫資料。只動 transform／opacity，播完整層拿掉。裝置設了減少動態效果就不動、照樣淡出。
  * 自動化的瀏覽器（測試、後台）不出；測試要看就設 window.__forceEpic。
@@ -19,9 +20,6 @@
   const WD = ['日', '一', '二', '三', '四', '五', '六'];
   const pad = (n) => String(n).padStart(2, '0');
   const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const get = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
-  const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 無痕 */ } };
-  const put2 = put;   // takeoff 裡的 put 是擺影片的位置
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const locked = () => document.documentElement.hasAttribute('data-locked');
   const tod = () => {
@@ -39,7 +37,7 @@
   }
   /*
    * 空拍開場（使用者 2026/12/28 選「做」）：鏡頭從雲上面穿下來，停在三格今天那個場景平常的鏡位；最後縮進三格的框裡，跟底下那張圖對齊再淡掉。
-   * 有這個場景、時段、直橫的短片才播（FLY），沒有、播不動、載太慢（1.2 秒還沒開始）就照原本那張平面片頭。點一下照樣跳過。
+   * 有這個場景、時段、直橫的短片才播（FLY），沒有、播不動、載太慢（3.5 秒還沒開始）就照原本那張平面片頭。點一下照樣跳過。
    */
   const FLY = ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'];   // 短片檔名 fly-<場景>-<時段>-<m 直 640×1388｜d 橫 1280×720>[-rain][-<節慶>].mp4
   const LAND = 0.62;   // 最後這幾秒邊飛邊縮進框裡
@@ -50,26 +48,30 @@
     return { s, t, f, soft: f0 === 'w' || area, wet, size: f === 'm' ? [640, 1388] : [1280, 720], names: [wet && fe && `${k}-rain-${fe}`, fe && `${k}-${fe}`, wet && `${k}-rain`, k].filter(Boolean) };
   }
   const damp = (v, wet) => { v.addEventListener('loadstart', () => v.classList.toggle('is-wet', wet && !/-rain/.test(v.dataset.film || ''))); };   // 下雨但只有晴天那一支可以播：調灰一點
+  /* 三格還沒掛上去（剛打開）：先問 StreetFilm 第一張會是哪個場景，影片馬上開始載，不等名單（版本 742；以前等三格出來才載，1.2 秒內播不出來就放棄，網路上幾乎每次都來不及） */
   function flight() {
-    const F = document.querySelector('#hudBar > .sfilm'); const s = F && F.dataset.scene; if (!s || document.documentElement.scrollTop > 40) return null;
-    const c = clips(F); return c && FLY.includes(s) ? { ...c, root: F } : null;   // 照底下那張圖，落地才對得上。soft：三格是整條長的（今天沒有要打的），構圖不一樣，不縮進去，直接淡到首頁
+    const G = document.querySelector('#hudBar > .sfilm'); const F = G || (window.StreetFilm && window.StreetFilm.begin && window.StreetFilm.begin()); if (!F || !F.dataset.scene) return null;
+    const c = clips(F); return c && FLY.includes(c.s) ? { ...c, at: F.dataset.src.replace(/^(\w+-\w+-[mdw]).*$/, '$1') } : null;   // 照底下那張圖，落地才對得上。soft：三格是整條長的（今天沒有要打的），構圖不一樣，不縮進去，直接淡到首頁
   }
-  function takeoff(d, film, close, plain) {
+  let seen = false;   // 這次打開播過了（或自己點掉了）
+  function takeoff(d, film, close, plain, fail) {
     const v = document.createElement('video'); v.className = 'ep-fly'; damp(v, film.wet); v.muted = true; v.playsInline = true; v.preload = 'auto'; ['muted', 'playsinline', 'disablepictureinpicture'].forEach((x) => v.setAttribute(x, ''));
     const [w, hh] = film.size; let on = false; let land = false;
     const cover = () => { const c = Math.max(innerWidth / w, innerHeight / hh); return { x: (innerWidth - w * c) / 2, y: (innerHeight - hh * c) / 2, c }; };
     const put = (p) => { v.style.transform = `translate3d(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px,0) scale(${p.c.toFixed(5)})`; };
     v.style.width = `${w}px`; v.style.height = `${hh}px`; put(cover());
     const settle = () => {   // 對齊三格：左右視角跟原圖一樣，所以寬度照原圖擺、上下以原圖的中間對齊
-      if (land || shown !== d) return; land = true; if (film.soft) { d.classList.add('is-land'); setTimeout(close, 120); return; } const box = film.root.querySelector('.sf-box'); const r = film.root.getBoundingClientRect(); if (!box || !r.height) { close(); return; }
-      const b = box.getBoundingClientRect(); const c = b.width / w; const to = { x: b.left, y: b.top + b.height / 2 - hh * c / 2, c }; const rd = getComputedStyle(film.root).borderRadius || '0px'; const ms = LAND * 1000; const ease = 'cubic-bezier(.6, 0, .2, 1)';
+      if (land || shown !== d) return; land = true; const root = document.querySelector('#hudBar > .sfilm'); const box = root && root.querySelector('.sf-box'); const r = root && root.getBoundingClientRect();
+      if (film.soft || !box || !r.height || document.documentElement.scrollTop > 40 || !(root.dataset.src || '').startsWith(film.at)) { d.classList.add('is-land'); setTimeout(close, 120); return; }   // 三格還沒出來、或構圖不一樣：直接淡到首頁
+      const b = box.getBoundingClientRect(); const c = b.width / w; const to = { x: b.left, y: b.top + b.height / 2 - hh * c / 2, c }; const rd = getComputedStyle(root).borderRadius || '0px'; const ms = LAND * 1000; const ease = 'cubic-bezier(.6, 0, .2, 1)';
       const a = cover(); put(to); v.animate([{ transform: `translate3d(${a.x}px,${a.y}px,0) scale(${a.c})` }, { transform: v.style.transform }], { duration: ms, easing: ease });
       const end = `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round ${rd})`; d.style.clipPath = end; d.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: end }], { duration: ms, easing: ease }); d.classList.add('is-land');
       setTimeout(close, ms * .72);   // 快到定位時開始淡出：椰子樹、海平線已經對齊，只看到雲慢慢換成首頁那片
     };
-    v.addEventListener('playing', () => { if (on || shown !== d) return; on = true; clearTimeout(plain); put2('epic-fly', mark()); d.classList.remove('is-wait'); d.classList.add('is-fly'); setTimeout(settle, Math.max(0, (v.duration || 3) - LAND) * 1000 + 40); setTimeout(close, 6000); }, { once: true });
-    v.addEventListener('ended', settle); setTimeout(() => { if (!on) v.remove(); }, d.classList.contains('is-wait') ? 8000 : 1200);   // 手停下來補播的：畫面還沒蓋上，可以慢慢載
-    d.prepend(v); window.Season.film(v, film.names, (n) => `assets/img/real/cg/fly-${n}.mp4`, () => v.remove());
+    v.addEventListener('playing', () => { if (on || shown !== d) return; on = true; clearTimeout(plain); seen = true; d.classList.remove('is-wait'); d.classList.add('is-fly'); setTimeout(settle, Math.max(0, (v.duration || 3) - LAND) * 1000 + 40); d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: (v.duration || 3) * 1000 + 500, fill: 'forwards' });   // 電腦正忙、上面那個計時器晚到時，畫面照樣準時讓開
+      setTimeout(close, 6000); }, { once: true });
+    v.addEventListener('ended', settle);
+    d.prepend(v); window.Season.film(v, film.names, (n) => `assets/img/real/cg/fly-${n}.mp4`, () => { v.remove(); fail(); });
   }
   /*
    * 收工升空（使用者 2026/12/28 對「收工升空」等四項回「都做」）：按收工，鏡頭從三格今天那個場景往上拉、穿進雲裡，停在雲上面，收工那張卡浮在上面。
@@ -162,40 +164,40 @@
       if (shown !== d) return;
       shown = null;
       d.classList.add('is-out');
-      document.removeEventListener('keydown', close, true); if (off) off();
+      document.removeEventListener('keydown', skip, true); if (off) off();
       setTimeout(() => d.remove(), 560);
     };
-    d.addEventListener('click', close); d.addEventListener('wheel', close, { passive: true });   // 點、滑滾輪、按鍵都馬上讓開
-    document.addEventListener('keydown', close, true);
+    const skip = () => { seen = true; close(); };
+    d.addEventListener('click', skip); d.addEventListener('wheel', skip, { passive: true });   // 點、滑滾輪、按鍵都馬上讓開
+    document.addEventListener('keydown', skip, true);
     if (opt.idle) {   // 還在載、還沒露出來的時候手一動也算：取消，下次停手再播
       let mv = 0; const ks = ['pointerdown', 'wheel', 'touchstart']; const o2 = { capture: true, passive: true }; const go = (e) => { mv += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); if (mv > 6) close(); };
       ks.forEach((k) => window.addEventListener(k, close, o2)); window.addEventListener('pointermove', go, o2); off = () => { ks.forEach((k) => window.removeEventListener(k, close, o2)); window.removeEventListener('pointermove', go, o2); };
     }
-    const plain = setTimeout(close, opt.idle ? 8000 : opt.ms || 1700);
-    let n = 0; const seek = () => { if (shown !== d || calm()) return; const f = flight(); if (f) takeoff(d, f, close, plain); else if ((n += 1) < 9) setTimeout(seek, 100); }; seek();   // 三格的風景還沒掛上去就等一下
+    /* 平面片頭 1.7 秒就收；空拍還在載就等它，最多 3.5 秒（手停下來補播的還沒蓋上畫面，等 8 秒）。載不到、不給播就照平面片頭的時間收 */
+    const t0 = performance.now(); const base = opt.ms || 1700; let plain = setTimeout(close, opt.idle ? 8000 : base);
+    let n = 0; const seek = () => {
+      if (shown !== d || calm()) return; const f = flight(); if (!f) { if ((n += 1) < 9) setTimeout(seek, 100); return; }
+      if (!opt.idle) { clearTimeout(plain); plain = setTimeout(close, Math.max(base, 3500)); }
+      takeoff(d, f, close, plain, () => { clearTimeout(plain); if (opt.idle) close(); else plain = setTimeout(close, Math.max(0, base - (performance.now() - t0))); });
+    }; seek();
     return d;
-  }
-  function mark(now) {   // 哪一天的哪一段；半夜 12 點到 5 點還算前一晚，不再播一次
-    const d = now || new Date(); const m = d.getHours() * 60 + d.getMinutes(); const s = m >= 1140 || m < 300 ? 'night' : m >= 990 ? 'dusk' : 'day';
-    return `${iso(m < 300 ? new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1) : d)} ${s}`;
   }
   function boot() {
     if (AUTO()) return;
-    /*
-     * 版本 736：公司電腦剛打開時還在算名單，空拍常常來不及播（1.2 秒沒開始就只剩平面片頭）→ 這個時段還沒播到的，
-     * 等第一次手停下來、停在名單頁最上面時補播一次；播之前畫面照舊，滑鼠一動、點、按鍵、滾輪都馬上收掉。
-     */
+    /* 公司電腦：剛打開時太忙、3.5 秒內還是播不出來的，等手停下來、停在名單頁最上面時補播；播之前畫面照舊，手一動就取消（版本 736） */
     let tries = 0; if (window.Rest) window.Rest.on((live) => {
-      if (!live || shown || calm() || get('epic-fly') === mark()) return; const b = document.getElementById('hudBar');
-      if (!b || !b.offsetParent || tries > 4 || !flight()) return; tries += 1; window.Rest.stop(); play({ idle: true });   // 真的播出來才記（takeoff）
+      if (!live || shown || seen || calm()) return; const b = document.getElementById('hudBar');
+      if (!b || !b.offsetParent || tries > 4 || document.documentElement.scrollTop > 40 || !flight()) return; tries += 1; window.Rest.stop(); play({ idle: true });
     });
-    if (get('epic-title') === mark() && !window.__forceEpic) return;
+    /* 離開超過一小時再回來，也算重新打開；詳細頁或別的視窗開著（事情做到一半）就不播 */
+    let left = 0; document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { left = Date.now(); return; }
+      if (left && Date.now() - left > 36e5 && !locked() && !document.querySelector('.drawer:not([hidden]), #filtersBackdrop:not([hidden]), #menu:not([hidden])') && flight()) { seen = false; tries = 0; play(); }
+      left = 0;
+    });
     let waited = 0;
-    const go = () => {
-      if (locked()) { waited += 1; if (waited < 600) setTimeout(go, 500); return; }   // 鎖著就等解開（最多等五分鐘）
-      put('epic-title', mark());
-      play();
-    };
+    const go = () => { if (!locked()) { play(); return; } waited += 1; if (waited < 600) setTimeout(go, 500); };   // 鎖著就等解開（最多等五分鐘）
     go();
   }
 
@@ -251,7 +253,7 @@
     };
     window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !ok()) return; tx = (e.clientX / innerWidth - 0.5) * 2; ty = (e.clientY / innerHeight - 0.5) * 2; if (!raf) raf = requestAnimationFrame(step); }, { passive: true });
   }());
-  window.Epic = { FLY, clips, play, ascend, deal, mark, counts, paintHero, get showing() { return !!shown; } };
+  window.Epic = { FLY, clips, play, ascend, deal, counts, paintHero, get showing() { return !!shown; } };
   const start = () => { watchTabs(); boot(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 }());
