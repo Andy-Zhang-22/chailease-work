@@ -42,7 +42,8 @@ jobs:
           node tools/fetch-openfun.mjs | tee fetch-openfun.log
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-openfun.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: 存回 repo
+      - name: 存回 repo   # 版本 744：有幾項沒抓到時這次算失敗，但抓到的那幾項照存
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
