@@ -1499,7 +1499,7 @@ body { background-image: var(--art-pattern); background-size: 168px 168px; }
 .fx-streak { position: absolute; z-index: 2; top: 7px; right: 30px; display: inline-flex; align-items: center; gap: 2px; padding: 1px 8px 1px 4px; background: #fff; color: var(--ink); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); transform: skewX(-8deg); font-style: italic; line-height: 1.2; }
 .fx-streak b { font-size: 15px; font-weight: 900; }
 .fx-streak i { font-size: 11px; font-weight: 800; font-style: normal; }
-@media (max-width: 600px) { .fx-streak { top: 5px; right: 16px; padding: 0 5px 0 2px; } .fx-streak .fx-fire { width: 15px; height: 17px; } .fx-streak b { font-size: 12px; } .fx-streak i { display: none; } }
+@media (max-width: 600px) { .fx-streak { top: 5px; right: 16px; padding: 0 5px 0 2px; } .fx-streak .fx-fire { width: 15px; height: 17px; } .fx-streak b { font-size: 12px; } .fx-streak i:not(.fx-fire) { display: none; } }
 
 /* 蓋章：蓋一下就往右滑走 */
 .fx-stamp { position: fixed; z-index: 2000; left: 0; right: 0; top: 34%; display: flex; justify-content: center; pointer-events: none; }
@@ -2327,6 +2327,19 @@ html.is-still .feel-top { display: none; }
 .call-brief-v1 { background: #f6d98a; }
 .call-brief-v4 { background: #bfe3c6; }
 .call-brief-foot { font-size: 12px; }
+/* ── 公司介紹與消息（版本 738） ── */
+.co-info { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border); border-left: 5px solid #22bdb6; border-radius: var(--radius); background: var(--surface); line-height: 1.55; }
+.co-info p { margin: 2px 0; overflow-wrap: anywhere; }
+.co-info-link { white-space: nowrap; margin-left: 6px; }
+.co-info-cap { font-weight: 700; }
+.co-info-day { font-weight: 700; white-space: nowrap; }
+.co-info-more { margin: 2px 0; }
+.co-info-more summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+.co-info-visit summary { color: var(--ink); font-weight: 700; }
+.co-info ul, .brief-list { margin: 2px 0 6px; padding-left: 1.2em; }
+.co-info li, .brief-list li { margin: 3px 0; overflow-wrap: anywhere; }
+.co-info-foot { font-size: 12px; }
+.brief-ask { font-weight: 700; }
 /* 能不能做（版本 666）：卡片小標只在要注意時出現；詳細頁小卡預設收成一行 */
 .badge-fit { border: 1px solid #c9772b; color: #9a4d0c; background: #fff4e6; font-weight: 600; }
 .badge-fit-no { border-color: #b3261e; color: #b3261e; background: #fdecea; }

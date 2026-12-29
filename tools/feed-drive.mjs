@@ -72,6 +72,7 @@ const FOUND_PHONES = opt('found-phones', '');
 // 版本 493：使用者給的成交客戶補記成交日。檔案是 [{ taxId, dealWon: 'YYYY-MM-DD', note?（版本 497：來源與用途，寫進訪談內容）}]
 const DEALS = opt('deals', '');
 const WEB_CHECK = opt('web-check', '');   // 版本 496：新名單上網查到在做什麼 [{ taxId, ok, what, opener, src, parent }]
+const COMPANY_INFO = opt('company-info', '');   // 版本 738：主力名單的公司介紹與消息 [{ taxId, ok, what, cust, news, src, deep }]，樣子見 assets/js/company-info.js
 const CREDIT_FILES = opt('credit-files', '');   // 版本 682：送件表帶回來的 [{ taxId｜id, url, name, rev, revNote, ask, docs, facts }]（整筆換掉；什麼都沒有或 clear＝拿掉），併進設定 credit-files
 const MASCOT = opt('mascot', '');   // 版本 712：吉祥物換成大尺寸的那張 { data, was }
 const FIT_RULES = opt('fit-rules', '');   // 版本 666：「能不能做」的規則（只在使用者的同步設定，不進 repo）
@@ -296,6 +297,35 @@ async function main() {
         await nap(6000);
         await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
         out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。明天挑新名單時，查不到的會跳過。`);
+      } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
+      if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
+      await writeSummary(summary);
+      return;
+    }
+
+    // 2-0000b. 主力名單的公司介紹與消息（版本 738）：併進設定 company-info 就寫回，其他都不跑。只印家數，不印公司
+    if (COMPANY_INFO) {
+      const list = JSON.parse(fs.readFileSync(COMPANY_INFO, 'utf8'));
+      if (!Array.isArray(list)) throw new Error('--company-info 的檔案要是陣列 [{ taxId, ok, what, cust, news, src, deep }]');
+      const res = await page.evaluate(async ({ rows }) => {
+        const C = window.CompanyInfo; const now = Date.now();
+        const old = C.all(); const before = Object.keys(old).length;
+        const { by, n } = C.merge(old, rows, now);
+        // 名單上已經沒有、又放了半年以上的拿掉，同步檔不會一直長大
+        const have = new Set(window.customerViews().map((v) => String(v.taxId || '').replace(/\D/g, '')));
+        for (const [k, v] of Object.entries(by)) if (!have.has(k) && !(now - Number(v && v.at || 0) < 183 * 86400000)) delete by[k];
+        const after = Object.keys(by).length;
+        if (n.set || n.cleared) await window.Store.setSetting(C.KEY, after ? JSON.stringify({ at: now, by }) : '');
+        return { before, after, ...n };
+      }, { rows: list });
+      out(`公司介紹與消息：檔裡 ${list.length} 家，寫進 ${res.set} 家（查得到 ${res.ok}、查不到 ${res.no}、有拜訪內容 ${res.deep}）${res.cleared ? `、拿掉 ${res.cleared}` : ''}${res.bad ? `、格式不對略過 ${res.bad}` : ''}；設定裡 ${res.before} → ${res.after} 家`);
+      if (MODE === 'write' && (res.set || res.cleared)) {
+        const pinned = await pinCurrentRevision(token, file.id);
+        const last = await page.evaluate(() => window.runSync({ quiet: true }).then((r) => !!r));
+        if (!last) throw new Error(`寫回雲端硬碟失敗${why()}`);
+        await nap(6000);
+        await page.waitForFunction(() => !document.querySelector('#btnSync.is-busy'), null, { timeout: 60000 }).catch(() => null);
+        out(`已寫回雲端硬碟${pinned ? '；寫回前的版本已釘在版本紀錄（可退回）' : ''}。打開詳細頁就看得到。`);
       } else out(MODE === 'write' ? '（沒有變動，沒有寫回。）' : '（report 模式：上傳都攔下來了，雲端硬碟沒動。）');
       if (pageErrors) out(`※ 網站跑的時候有 ${pageErrors} 個 JS 錯誤（內容不印）`);
       await writeSummary(summary);

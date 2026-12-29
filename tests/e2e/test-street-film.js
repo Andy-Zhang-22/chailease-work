@@ -106,6 +106,16 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     chk(wx && wx.size === 'cover' && /cg\/sky-dusk\.webp/.test(wx.dry.img) && +wx.dry.rain === 0 && /cg\/sky-dusk-rain\.webp/.test(wx.img) && +wx.wet > 0.7 && wx.anim === 'sf-rain', `頁首是天空到地平線的天氣圖、下雨換成雨雲那張再加雨絲 ${JSON.stringify(wx)}`);
     await c2.close();
   }
+  { // 版本 739：這台太慢、降三次後停下來的那一格不能再畫（以前會丟錯誤）。把每一格的時間假造成隔 100 毫秒
+    const c3 = await br.newContext({ viewport: { width: 1200, height: 800 } });
+    await c3.addInitScript(`window.__forceFilm=true;window.__forceMotion=true;window.__forceRitual=false;window.__tod=0.5;{ const raf=window.requestAnimationFrame.bind(window); let t=0; window.requestAnimationFrame=(f)=>raf(()=>f(t+=100)); }`);
+    await c3.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' }));
+    const p3 = await c3.newPage(); const e3 = []; p3.on('pageerror', (e) => e3.push(e.message));
+    await p3.goto(`http://localhost:${PORT}/index.html`); await p3.waitForSelector('#dropzone'); await p3.click('#importer .drawer-close');
+    await p3.waitForSelector('#hudBar .sfilm.is-ready', { timeout: 15000 });
+    const off = await p3.waitForFunction(() => !document.querySelector('#hudBar .sf-gl').classList.contains('is-on') && window.StreetFilm.detail.slow > 2, null, { timeout: 40000 }).then(() => true, () => false); await p3.waitForTimeout(300);
+    chk(off && !e3.length, `太慢：風景自己停下來，沒有程式錯誤（停了 ${off}，${e3.slice(0, 2)}）`); await c3.close();
+  }
   await br.close(); srv.close();
   console.log(fail ? `${fail} 項失敗` : '全部通過'); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
