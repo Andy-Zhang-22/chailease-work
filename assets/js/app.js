@@ -2104,7 +2104,7 @@
     if (!info.ok) box.append(el('p', { className: 'muted', textContent: `🔎 網路上查不到這家在做什麼${day ? `（${day} 查的）` : ''}` }));
     else {
       box.append(el('p', {}, [cap('🔎 在做：'), document.createTextNode(info.what), ...info.src.map((u, i) => infoLink(u, `來源${info.src.length > 1 ? ` ${i + 1}` : ''}`))]));
-      if (info.cust) box.append(el('p', {}, [cap('👥 客戶：'), document.createTextNode(info.cust)]));
+      if (info.cust) box.append(el('p', {}, [cap('🤝 客戶：'), document.createTextNode(info.cust)]));
       if (info.news.length) {
         const first = infoNews(info.news[0]); first.prepend(cap('📰 消息：'));
         box.append(first);
