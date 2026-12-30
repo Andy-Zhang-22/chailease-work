@@ -62,10 +62,35 @@
     wugu: [0.22, 'bryan...（CC BY-SA 2.0，有修改）', 'Wugu,_New_Taipei_City,_Taiwan.jpg'], tamsui: [0.64, 'Ludovic Lubeigt（CC BY-SA 2.0，有修改）', 'Tamsui_skyline,_New_Taipei,_Taiwan_20160213.jpg'], linkou: [0.62, '寺人孟子（CC BY-SA 4.0，有修改）', '新北市林口區南勢埔.jpg'],
     shulin: [0.13, '新北市政府', 'Cityscape_of_Shulin,_New_Taipei_City.jpg'], taishan: [0.46, 'lienyuan lee（CC BY 3.0，有修改）', 'Taishan_泰山_-_panoramio.jpg'],
     'taishan-night': [0.3, 'Yi-Ting Chen（CC BY-SA 2.0，有修改）', 'Taishan_Toll_Station_with_traffic_light_trail_20040902b.jpg'],
+    // 版本 757：新北其他區、臺北、桃園、基隆（信義用臺北 101 的實拍影片，見 SHOT）
+    banqiao: [0.78, 'Heeheemalu（CC BY-SA 4.0，有修改）', 'Banqiao,_New_Taipei_Skyline_20260804.jpg'], 'banqiao-night': [0.6, 'Heeheemalu（CC BY-SA 4.0，有修改）', 'Banqiao_skyline.jpg'],
+    zhonghe: [0.34, '陶 澤中（CC BY 2.0，有修改）', 'Cityscape_of_Zhonghe_2013.jpg'], 'zhonghe-dusk': [0.46, 'Ken Marshall（CC BY 2.0，有修改）', 'Zhonghe_skyline.jpg'],
+    tucheng: [0.27, 'Ken Marshall（CC BY 2.0，有修改）', 'Tucheng_Skyline_2018.jpg'],
+    xindian: [0.28, '新北市政府', 'Bitan_Weir_and_Bridges_on_Xindian_River.jpg'], 'xindian-night': [0.42, 'xiangyang17（CC BY 2.0，有修改）', 'Xindian,_New_Taipei_Night_Cityscape_20241005_(54044415661).jpg'],
+    sanxia: [0.43, '曾成訓（CC BY 2.0，有修改）', 'Sanxia_District_from_Yuanshan.jpg'], 'sanxia-dusk': [0.39, '台湾でSamuel in Taiwan（CC BY-SA 2.0，有修改）', '2014-07-20_Skyline_of_Sanxia_from_the_Yuanshan_(mountain),_New_Taipei.jpg'], 'sanxia-night': [0.53, 'Aaron TW（CC BY-SA 2.0，有修改）', 'Night_cityscape_of_Sanxia,_New_Taipei_2019.jpg'],
+    xizhi: [0.52, 'yc ku（CC BY 2.0，有修改）', 'Xizhi,_New_Taipei_Cityscape_2020.jpg'],
+    ruifang: [0.16, 'Taiwankengo（CC BY-SA 4.0，有修改）', '2014_Ruifang_New_Taipei_TAIWAN.jpg'],
+    yonghe: [0.5, 'midnightbreakfastcafe（CC BY 2.0，有修改）', 'Fuhe_Bridge_in_Taipei,_Taiwan_20230624.jpg'],
+    daan: [0.5, 'Heeheemalu（CC BY-SA 4.0，有修改）', 'Daan,_Taipei_Skyline_2026.jpg'],
+    beitou: [0.56, 'shih-chen yang（CC BY-SA 2.0，有修改）', '2018-01-13_Skyline_in_Beitou.jpg'],
+    shilin: [0.6, '迷惘的人生（CC BY-SA 2.0，有修改）', '20220926_Shuangxi_Riverside_Park.jpg'],
+    songshan: [0.42, 'Taiwankengo（CC BY-SA 4.0，有修改）', 'Minquan_Bridge2017_TAIWAN_(cropped).jpg'],
+    neihu: [0.6, 'Cheng-en Cheng（CC BY-SA 2.0，有修改）', 'Neihu_Skyline_from_Songshan_Airport.jpg'],
+    wanhua: [0.36, 'Jirka Matousek（CC BY 2.0，有修改）', 'Skyline_of_West_Taipei,_Taiwan_20220225.jpg'],
+    zhongshan: [0.6, '玄史生（CC BY 3.0，有修改）', 'National_No.1_Freeway_Viaduct_View_from_Taipei_Grand_Hotel_20100822.jpg'],
+    wenshan: [0.45, 'Felix Filnkoessl（CC BY-SA 2.0，有修改）', '2017-07-09_view_of_urban_Taipei_from_Maokong.jpg'],
+    datong: [0.42, "Bob Tan（CC BY 4.0，有修改）", "Aerial_panorama_of_Taipei's_west_from_the_perspective_of_Tamsui_River.jpg"], 'datong-dusk': [0.5, 'ynes95（CC BY-SA 2.0，有修改）', 'Taipei_Skyline_from_Zhongxiao_Wharf_2015.jpg'],
+    nangang: [0.45, 'brian25_tw（CC BY-SA 4.0，有修改）', 'Nangang,_Taipei_Skyline_20250928.jpg'],
+    taoyuan: [0.5, 'Heeheemalu（CC BY-SA 4.0，有修改）', 'Taoyuan_Zhonglu_Skyline_20231104.jpg'],
+    zhongli: [0.61, 'Tzuhsun Hsu（CC BY-SA 2.0，有修改）', 'Zhongli_Skyline.jpg'],
+    pingzhen: [0.63, 'Foxy1219（CC BY-SA 4.0，有修改）', 'Pingzhen_District_Scenery_2025-01-28.jpg'], 'pingzhen-night': [0.69, 'Foxy1219（CC BY-SA 4.0，有修改）', 'Longgang_Nightscene_2023-08-28_02.jpg'],
+    luzhu: [0.66, '毛貓大少爺（CC BY-SA 2.0，有修改）', '桃園大竹重劃區20201220.jpg'], 'luzhu-night': [0.45, 'L. Chang（公有領域）', 'Nankan_Creek_Night.jpg'],
+    keelung: [0.34, 'Taiwankengo（CC BY-SA 4.0，有修改）', '2022_Port_of_Keelung.jpg'],
   };
   const SHOT = {
     sanchong: ['sanchong', 'sanchong', 'sanchong', 'sanchong', 'sanchong'],   // 白天、白天下雨、黃昏、黃昏下雨、晚上
     city: ['taipei', 'city', 'taipei', 'city', 'taipei'], sea: ['ocean', 'ocean', 'ocean', 'ocean', 'bridge'], hills: ['cape', 'cape', 'cape', 'coast', 'hill'], isles: ['gulls', 'port', 'cliff', 'port', 'palm'],
+    xinyi: ['taipei', 'city', 'taipei', 'city', 'taipei'],   // 信義＝臺北 101 那幾支
     palms: ['lagoon', 'ocean', 'red', 'ocean', 'palm'], road: ['coast', 'coast', 'basin', 'coast', 'highway'], drive: ['drive', 'coast', 'red', 'city', 'highway'],
   };
   Object.entries(AREAS).forEach(([k, a]) => { if (k.includes('-')) { CLIP[k] = a[0]; return; } SHOT[k] = [k, k, k, k, k]; ['day', 'dusk', 'night'].forEach((t) => { if (!CLIP[`${k}-${t}`]) CLIP[`${k}-${t}`] = a[0]; }); });
@@ -583,7 +608,7 @@
     day: ['Taiwankengo（CC BY-SA 4.0，有修改）', 'Loochow_District_Banner.jpg'], night: ['品璉 江（CC BY 2.0，有修改）', 'Taipei_panorama.jpg'],
   };
   function creditArea() {   // 首頁放著那一區的照片影片時，在最下面多寫一行
-    const sc = HUD.sceneNow; const q = AREAS[`${sc}-${tod()}`] || AREAS[sc]; const k = q && realOf(sc, tod(), 'd').startsWith('r-') ? q[2] : ''; let a = footHost.querySelector(':scope > .sf-credit-area');
+    const sc = HUD.sceneNow; const f = realOf(sc, tod(), 'd'); const q = (!/dusk-rain/.test(f) && AREAS[`${sc}-${tod()}`]) || AREAS[sc]; const k = q && f.startsWith('r-') ? q[2] : ''; let a = footHost.querySelector(':scope > .sf-credit-area');
     if (!k) { if (a) a.remove(); return; } if (!a) { a = document.createElement('a'); a.className = 'sf-credit sf-credit-area'; a.target = '_blank'; a.rel = 'noopener'; footHost.append(a); }
     a.href = `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(k)}`; a.textContent = `首頁照片：${q[1]}`;
   }
