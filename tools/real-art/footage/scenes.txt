@@ -1,0 +1,27 @@
+# 平常的七種風景：來源 開始秒 輸出名 時段 dry|wet 速度 調色
+28405639 0 r-taipei-day day dry .5 null
+8669846 0 r-taipei-dusk dusk dry 1 null
+6528707 4.5 r-taipei-night night both 1 null
+34699634 0 r-ocean-day day dry 1 eq=saturation=1.1:gamma=1.05
+4068182 1 r-ocean-dusk dusk dry 1 null
+33859177 0 r-cape-day day dry 1 eq=saturation=1.05
+33859180 30 r-cape-dusk dusk dry 1 eq=gamma=1.10:saturation=1.1
+28405639 17.7 r-hill-night night both .45 null
+34699634 14 r-gulls-day day dry 1 eq=saturation=1.1:gamma=1.05
+33859180 95 r-cliff-dusk dusk dry 1 eq=gamma=1.10:saturation=1.1
+36550391 0 r-palm-night night both .9 eq=gamma=1.1
+33859176 14 r-drive-day day dry 1 eq=gamma=1.2:saturation=1.1
+10867353 8 r-red-dusk dusk dry 1 null
+32412193 18 r-highway-night night both 1 eq=gamma=1.12
+33049790 0 r-coast-day day both 1 eq=gamma=1.12:saturation=1.1
+8098523 9 r-basin-dusk dusk dry 1 null
+32341290 2 r-city-day-rain day wet 1 null
+6599475 5 r-ocean-day-rain day wet 1 null
+31708331 2 r-port-day-rain day wet 1 null
+33049790 45 r-cape-day-rain day wet 1 null
+32343884 14 r-city-dusk-rain dusk wet 1 eq=gamma=1.1
+6599475 30 r-ocean-dusk-rain dusk wet 1 null
+12021278 8 r-lagoon-day day dry 1 null
+32412190 0 r-bridge-night night both 1 null
+33049790 25 r-coast-dusk-rain dusk wet 1 eq=gamma=1.1
+31708331 2 r-port-dusk-rain dusk wet 1 eq=gamma=1.1

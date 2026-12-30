@@ -103,7 +103,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     chk(m.title && m.bill === 'none', '手機：系統名稱完整、三格不立照片看板');
     // 頁首是天氣圖：只有天空（不是大道），下雨時疊雨雲與雨絲
     const wx = await p2.evaluate(async () => { const v = document.querySelector('.topbar > .sf-still-sky'); if (!v) return null; const g = (ps) => getComputedStyle(v, ps); const dry = { img: v.style.backgroundImage, rain: g('::after').opacity }; document.documentElement.dataset.weather = 'rain'; for (let i = 0; i < 40 && !(+g('::after').opacity > 0.7); i++) await new Promise((r) => setTimeout(r, 250)); const out = { size: getComputedStyle(v).backgroundSize, dry, wet: g('::after').opacity, img: v.style.backgroundImage, anim: g('::after').animationName }; delete document.documentElement.dataset.weather; return out; });
-    chk(wx && wx.size === 'cover' && /cg\/sky-dusk\.webp/.test(wx.dry.img) && +wx.dry.rain === 0 && /cg\/sky-dusk-rain\.webp/.test(wx.img) && +wx.wet > 0.7 && wx.anim === 'sf-rain', `頁首是天空到地平線的天氣圖、下雨換成雨雲那張再加雨絲 ${JSON.stringify(wx)}`);
+    chk(wx && wx.size === 'cover' && /cg\/sky-r-dusk\.webp/.test(wx.dry.img) && +wx.dry.rain === 0 && /cg\/sky-r-dusk-rain\.webp/.test(wx.img) && +wx.wet > 0.7 && wx.anim === 'sf-rain', `頁首是天空到地平線的天氣圖、下雨換成雨雲那張再加雨絲 ${JSON.stringify(wx)}`);
     await c2.close();
   }
   { // 版本 739：這台太慢、降三次後停下來的那一格不能再畫（以前會丟錯誤）。把每一格的時間假造成隔 100 毫秒

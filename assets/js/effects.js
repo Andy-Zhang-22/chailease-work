@@ -325,13 +325,13 @@
    * 都是不會動的圖；只有剛約到新的一場那一下（問號掀開、吉祥物跳一下）與煙火那一站（兩層交替亮，只動 opacity）會動。
    */
   const TRIP_KIND = [
-    ['car', 'drive', ['海濱公路', '夕陽公路', '夜間公路']],
-    ['palm', 'palms', ['樹下看海', '椰影黃昏', '夜裡的椰林']],
-    ['isle', 'isles', ['無人沙洲', '黃昏沙洲', '星空沙洲']],
-    ['boat', 'sea', ['白帆出航', '黃昏歸航', '月下夜航']],
-    ['balloon', 'city', ['晴空熱氣球', '熱氣球升空', '夜空熱氣球']],
-    ['city', 'city', ['海灣城市', '黃昏的海灣城市', '']],
-    ['hills', 'hills', ['晴空遠山', '遠山落日', '遠山夜色']],
+    ['car', 'drive', ['海濱公路', '夕陽海岸', '夜間公路']],
+    ['palm', 'palms', ['椰林沙灘', '椰影黃昏', '夜裡的椰林']],
+    ['isle', 'isles', ['海鷗的海', '黃昏岬角', '公園夜景']],
+    ['boat', 'sea', ['海上小島', '海上落日', '三重夜景']],
+    ['balloon', 'city', ['三重河岸', '三重黃昏', '台北夜景']],
+    ['city', 'city', ['台北晴空', '台北夕陽', '']],
+    ['hills', 'hills', ['山海岬角', '盆地落日', '華燈初上']],
   ];
   const TRIP_TOD = ['day', 'dusk', 'night'];
   const tripImg = (f) => `assets/img/real/${f}.webp${EVER ? `?v=${EVER}` : ''}`;
@@ -339,7 +339,7 @@
     const out = [];
     TRIP_KIND.forEach(([card, , names], k) => TRIP_TOD.forEach((t, j) => {
       if (!names[j]) return;   // 夜晚的海灣城市留給終點
-      out.push({ name: names[j], tod: t, wide: `card/${card}-${t}`, thumb: `card/${card}-${t}`, pos: k === 3 ? '50% 97%' : k === 4 ? '50% 10%' : '50% 58%', tpos: '50% 50%' });   // 帆船留船身、熱氣球留整顆球
+      out.push({ name: names[j], tod: t, wide: `card/${card}-${t}`, thumb: `card/${card}-${t}`, pos: '50% 48%', tpos: '50% 50%' });   // 版本 754：都換成實拍影片裁的（tools/real-art/footage/cards.py）
     }));
     return out;
   })();
