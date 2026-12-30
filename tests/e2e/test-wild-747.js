@@ -38,5 +38,5 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   { const { ctx, pg } = await open(PC, false, '10:00', [], "window.__season='rain'; window.__wind='gale';", /-gale/); await F(pg, 'palms'); chk(await is(pg, '^palms-day-[dw]-rain$'), '颱風的圖載不到：用下雨那一套'); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '10:00', []); const g = await pg.evaluate(() => [window.Weather.galeOf(12, 18), window.Weather.galeOf(5, 25), window.Weather.galeOf(9, 20), window.Weather.galeOf(null, null)]); chk(g.join() === 'true,true,false,false', `颱風天的門檻 ${g}`); await ctx.close(); }
   { const D = path.join(ROOT, 'assets/img/real/cg'); const miss = []; ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'].forEach((s) => ['m', 'd', 'w'].forEach((f) => { [`${s}-${f}-k-gale.webp`].concat(['day', 'dusk', 'night'].map((t) => `${s}-${t}-${f}-gale.webp`), ['isles', 'palms', 'road', 'drive'].includes(s) ? [`${s}-${f}-f-gale.webp`] : []).forEach((n) => { if (!fs.existsSync(path.join(D, n))) miss.push(n); }); })); chk(!miss.length, `颱風天的圖都在 ${miss.slice(0, 5)}`); }
-  console.log(fail ? `FAIL ${fail}` : 'ALL PASS'); await br.close(); srv.close(); process.exit(fail ? 1 : 0);
+  console.log(fail ? `FAIL ${fail}` : '全部通過'); await br.close(); srv.close(); process.exit(fail ? 1 : 0);
 })();
