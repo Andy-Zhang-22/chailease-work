@@ -36,5 +36,5 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   { const { ctx, pg } = await open(PC, false, '09:00', go, '', /cg\/beitou-/); chk(await is(pg, '^(city|sea|palms|hills|isles|drive|road)-day-'), `那一區的圖載不到：照平常的場景（${await src(pg)}）`); chk(!pg.errs.length, `沒有錯誤 ${pg.errs}`); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '21:00', go, "window.__season='newyear';"); await pg.waitForTimeout(2500); chk(!/beitou/.test(await src(pg)), `晚上遇到節慶：節慶優先（${await src(pg)}）`); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '09:00', go, 'window.__areas=0;'); await pg.waitForTimeout(1500); chk(!/beitou/.test(await src(pg)), '自動化瀏覽器預設不換'); await ctx.close(); }
-  console.log(fail ? `FAIL ${fail}` : 'ALL PASS'); await br.close(); srv.close(); process.exit(fail ? 1 : 0);
+  console.log(fail ? `FAIL ${fail}` : '全部通過'); await br.close(); srv.close(); process.exit(fail ? 1 : 0);
 })();
