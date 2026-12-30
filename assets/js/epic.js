@@ -39,13 +39,14 @@
    * 空拍開場（使用者 2026/12/28 選「做」）：鏡頭從雲上面穿下來，停在三格今天那個場景平常的鏡位；最後縮進三格的框裡，跟底下那張圖對齊再淡掉。
    * 有這個場景、時段、直橫的短片才播（FLY），沒有、播不動、載太慢（3.5 秒還沒開始）就照原本那張平面片頭。點一下照樣跳過。
    */
-  const FLY = ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'];   // 短片檔名 fly-<場景>-<時段>-<m 直 640×1388｜d 橫 1280×720>[-rain][-<節慶>].mp4
+  const FLY = ['city', 'sea', 'palms', 'hills', 'isles', 'drive', 'road'];   // 短片檔名 fly-real-<時段>-<m 直 640×1388｜d 橫 1280×720>[-rain].mp4；節慶是 fly-<場景>-<時段>-<m｜d>[-rain]-<節慶>.mp4
   const LAND = 0.62;   // 最後這幾秒邊飛邊縮進框裡
   /* 底下那張圖現在是哪個場景、時段、直橫、下不下雨、哪個節慶 → 影片檔名，由最合適的排到最普通的（載不到就往下一支） */
   function clips(F) {   // 三格是今天去的那一區：那一區沒有影片，播最像的場景，再直接淡過去
     const m = ((F && F.dataset.src) || '').match(/^(\w+)-(day|dusk|night)-([mdw])(-rain)?(?:-([a-z]+))?$/); if (!m) return null; const [, s0, t, f0, r] = m; const area = !!(window.Area && window.Area.has(s0)); const s = area ? window.Area.like(s0) : s0; const f = f0 === 'w' ? 'd' : f0; const k = `${s}-${t}-${f}`;
-    const ny = /^newyear/.test(F.dataset.season || '') && s === 'city' && (t === 'night' || (window.Season && window.Season.year() === window.Season.DECO)); const fe = m[5] || (ny ? 'newyear' : ''); const wet = !!r || !!(m[5] && window.Season && window.Season.wet());
-    return { s, t, f, soft: f0 === 'w' || area || !!F.dataset.real, wet, size: f === 'm' ? [640, 1388] : [1280, 720], names: [wet && fe && `${k}-rain-${fe}`, fe && `${k}-${fe}`, wet && `${k}-rain`, k].filter(Boolean) };
+    const ny = /^newyear/.test(F.dataset.season || '') && s === 'city' && t === 'night'; const fe = m[5] || (ny ? 'newyear' : ''); const wet = !!r || !!(m[5] && window.Season && window.Season.wet());
+    const real = `real-${t}-${f}`;   // 版本 758：平常是真的雲海空拍，穿進雲裡、雲散開就是首頁（不縮進框裡）；跨年晚上、還沒換的節慶照舊播自己那一支
+    return { s, t, f, soft: f0 === 'w' || area || !fe || !!F.dataset.real, wet, size: f === 'm' ? [640, 1388] : [1280, 720], names: [wet && fe && `${k}-rain-${fe}`, fe && `${k}-${fe}`, wet && `${real}-rain`, real].filter(Boolean) };
   }
   const damp = (v, wet) => { v.addEventListener('loadstart', () => v.classList.toggle('is-wet', wet && !/-rain/.test(v.dataset.film || ''))); };   // 下雨但只有晴天那一支可以播：調灰一點
   /* 三格還沒掛上去（剛打開）：先問 StreetFilm 第一張會是哪個場景，影片馬上開始載，不等名單（版本 742；以前等三格出來才載，1.2 秒內播不出來就放棄，網路上幾乎每次都來不及） */
@@ -99,7 +100,7 @@
     window.Season.film(v, m.names, (n) => `assets/img/real/cg/rise-${n}.mp4`, () => { clearTimeout(late); if (!on) finish(false); });
   }
   /*
-   * 成交大場面（使用者 2026/12/28 對四項新外觀回「都做」）：海灣裡遊艇靠過來，晚上放煙火、白天和黃昏放滿天氣球和彩帶，下面寫公司名稱和金額。
+   * 成交大場面（使用者 2026/12/28 對四項新外觀回「都做」）：晚上是真的煙火、白天和黃昏是滿天熱氣球（版本 758 換成實拍），下面寫公司名稱和金額。
    * o：{ key, name, date（YYYY-MM-DD）, amount（仟元，沒填就是 0）, onAmount(仟元), onClose }。回傳有沒有播。
    * 同一筆（公司＋成交日）在這台裝置只播一次；補登以前的（超過 7 天）不播。短片 3 秒內放不出來、或關了動畫的，換成一張不會動的。
    */

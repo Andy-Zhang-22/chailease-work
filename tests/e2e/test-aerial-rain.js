@@ -25,23 +25,23 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   { // 短片：每一支都在、夠小、大小跟程式寫的一樣
     const { ctx, pg } = await open({ width: 393, height: 852 }, true);
     // 版本 739（使用者 2026/12/29「全做」）：每個場景 × 早中晚 × 有沒有下雨都有自己的一支，開場、收工各一；成交、約到拜訪、名單載入也是
-    const TT = ['day', 'dusk', 'night']; const F = await pg.evaluate(() => window.Epic.FLY); const L = F.flatMap((k) => TT.flatMap((t) => ['m', 'd'].flatMap((f) => ['', '-rain'].flatMap((w) => [`fly-${k}-${t}-${f}${w}`, `rise-${k}-${t}-${f}${w}`]))));
-    TT.forEach((t) => ['m', 'd'].forEach((f) => ['', '-rain'].forEach((w) => { L.push(`fly-city-${t}-${f}${w}-newyear`, `rise-city-${t}-${f}${w}-newyear`, t === 'night' && !w ? `deal-${f}` : `deal-${t}${w}-${f}`); }))); TT.forEach((t) => { L.push(`booked-${t}`, `booked-${t}-rain`, `load-${t}-rain`); if (t !== 'dusk') L.push(`load-${t}`); });
+    const TT = ['day', 'dusk', 'night']; const F = await pg.evaluate(() => window.Epic.FLY); const L = TT.flatMap((t) => ['m', 'd'].flatMap((f) => ['', '-rain'].flatMap((w) => [`fly-real-${t}-${f}${w}`, `rise-real-${t}-${f}${w}`])));   // 版本 758：平常的開場、收工換成真的雲海空拍，每個時段、晴雨、直橫各一支
+    TT.forEach((t) => ['m', 'd'].forEach((f) => ['', '-rain'].forEach((w) => { L.push(...(t === 'night' ? [`fly-city-${t}-${f}${w}-newyear`, `rise-city-${t}-${f}${w}-newyear`] : []), t === 'night' && !w ? `deal-${f}` : `deal-${t}${w}-${f}`); }))); TT.forEach((t) => { L.push(`booked-${t}`, `booked-${t}-rain`, `load-${t}-rain`, `load-${t}`); });
     const bad = L.filter((k) => { const f = path.join(ROOT, `assets/img/real/cg/${k}.mp4`); return !fs.existsSync(f) || fs.statSync(f).size > (/^(deal|booked)/.test(k) ? 2.9e6 : 1.9e6); });
     chk(F.length === 7 && !bad.length, `影片 ${L.length} 支都在、夠小 ${bad.slice(0, 8).join('、')}${bad.length > 8 ? `…共 ${bad.length} 支` : ''}`);
-    // 真的播一次：落地時短片的左右跟首頁那張圖一樣、剪到三格的框
+    // 真的播一次：穿進雲裡之後直接淡到首頁（版本 758；不縮進三格的框）
     await hudOn(pg, 'isles');
     const r = await pg.evaluate(async () => {
       const t0 = performance.now(); window.Epic.play(); let fly = false; let land = null;
       while (performance.now() - t0 < 9000) {
         await new Promise((q) => requestAnimationFrame(q)); const d = document.querySelector('.ep-title'); if (!d) break;
         if (d.classList.contains('is-fly')) fly = true;
-        if (d.classList.contains('is-land')) { const v = d.querySelector('.ep-fly'); const b = document.querySelector('#hudBar .sf-box').getBoundingClientRect(); const m = new DOMMatrix(v.style.transform); const w = parseFloat(v.style.width) * m.a; const hh = parseFloat(v.style.height) * m.a; land = { x: Math.abs(m.e - b.left), w: Math.abs(w - b.width), y: Math.abs(m.f + hh / 2 - (b.top + b.height / 2)) }; }
+        if (d.classList.contains('is-land')) { const v = d.querySelector('.ep-fly'); land = { film: v.dataset.film, clip: d.style.clipPath, full: v.getBoundingClientRect().width >= innerWidth - 1 }; }
       }
       return { fly, land, ms: performance.now() - t0, left: document.querySelectorAll('.ep-title').length };
     });
     chk(r.left === 0 && r.ms < 8000, `片頭自己會收掉 ${JSON.stringify(r)}`);
-    chk(!r.fly || (r.land && r.land.x < 1 && r.land.w < 1 && r.land.y < 1), r.fly ? '最後一格對準首頁那張圖' : '這台瀏覽器播不動短片：照原本的片頭');
+    chk(!r.fly || (r.land && /^real-/.test(r.land.film) && !r.land.clip && r.land.full), r.fly ? '從雲裡直接淡到首頁' : '這台瀏覽器播不動短片：照原本的片頭');
     await pg.evaluate(() => { window.Epic.play(); }); await pg.waitForTimeout(400); await pg.mouse.click(200, 300); await pg.waitForTimeout(900);
     chk(!(await pg.locator('.ep-title').count()), '點一下就跳過');
     chk(!pg.errs.length, `沒有程式錯誤 ${pg.errs.join('｜')}`); await ctx.close();
