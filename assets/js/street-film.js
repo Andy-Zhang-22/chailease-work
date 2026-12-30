@@ -47,8 +47,14 @@
    * 雲、河、車、塔吊、2027 氣球在動；晴、雨各一支（tools/real-art/photo/）。七個場景這段時間都放這一支，晚上照舊是煙火夜景。
    * 先放一張不會動的（webp），看得到、該動的時候才載影片；影片載不到、不能自動播，就停在那一張。hor＝直的裁切時對準哪裡。
    */
-  const REAL = { m: { real: 1, w: 972, h: 922, hor: 0.42 }, d: { real: 1, w: 1400, h: 690, hor: 0.36 }, w: { real: 1, w: 2160, h: 378, hor: 0.5 } }; let noReal = false;
-  const realOf = (sc, t, fmt) => { if (noReal || !window.Season) return ''; const se = window.Season.of(sc); return se.ny && t !== 'night' ? `ny-${t}-${fmt}${se.wet ? '-rain' : ''}` : ''; };
+  const REAL = { m: { real: 1, w: 972, h: 922, hor: 0.42 }, d: { real: 1, w: 1400, h: 690, hor: 0.36 }, w: { real: 1, w: 2160, h: 378, hor: 0.5 } }; const bad = new Set();
+  /* 真的實拍影片（版本 753 起，tools/real-art/footage）：r-<場景>-<時段>[-rain]，1600×900 一支三種構圖共用；數字是天際線在畫面多高的地方 */
+  const SHOT = { sanchong: { day: 0.27, dusk: 0.28, night: 0.3 } };
+  const realOf = (sc, t, fmt) => {
+    if (!window.Season) return ''; const se = window.Season.of(sc); const wet = se.wet ? '-rain' : ''; const ny = se.ny && t !== 'night' && !isArea(sc) ? `ny-${t}-${fmt}${wet}` : '';
+    const k = ny || (SHOT[sc] && SHOT[sc][t] ? `r-${sc}-${t}${wet}` : ''); return bad.has(k) ? '' : k;
+  };
+  const realJ = (k, sc, t, fmt) => (k.startsWith('ny-') ? REAL[fmt] : { real: 1, w: 1600, h: 900, hor: SHOT[sc][t] });
 
   /* ── 圖與位置資料：同一張只讀一次；久沒用的放掉，手機記憶體才不會越用越多 ── */
   const cache = new Map();
@@ -202,10 +208,10 @@
       misty(); const sc = F.scene || 'road'; const se = window.Season ? window.Season.of(sc) : { key: '' }; const t = se.tod || tod(); const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150; const fmt = fmtOf(w, h) === 'w' && isArea(sc) ? 'd' : fmtOf(w, h);   // 各區只在首頁三格，最寬約 3.4 比 1，沒有長條版
       F.root.dataset.tod = t; F.root.dataset.scene = sc; F.root.dataset.fmt = fmt; F.root.dataset.season = se.key; F.root.classList.toggle('is-drive', sc === 'drive');
       if (F.t === t && F.sc === sc && F.fmt === fmt && F.se && F.se.key === se.key) { layout(); return; }
-      F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const rf = foot === 'page' && fmt === 'd' ? 'w' : fmt; const real = realOf(sc, t, rf); F.fx = real && rf !== fmt ? 0.575 : 0;   // 海報：左邊是字，數字放右邊
+      F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const rf = foot === 'page' && fmt === 'd' ? 'w' : fmt; const real = realOf(sc, t, rf); F.fx = real.startsWith('ny-') && rf !== fmt ? 0.575 : 0;   // 海報：左邊是字，數字放右邊
        const key = `${sc}-${t}-${fmt}${se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : `${se.wet ? '-rain' : ''}${se.fest ? `-${se.fest}` : ''}`}`; if (real && F.J && F.im.real === real) { F.on = sc; F.root.dataset.src = key; layout(); return; }   // 換場景還是同一支：接著播
       F.root.dataset.src = key; const kk = se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : se.fest ? `-${se.fest}` : '';
-      (real ? img(real).then((b) => [b, REAL[rf]]) : Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k${kk}`).catch(() => null), se.wet && !se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null, se.wet && se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : null])).then(([base, J, mask, extra, front, pool]) => {
+      (real ? img(real).then((b) => [b, realJ(real, sc, t, rf)]) : Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k${kk}`).catch(() => null), se.wet && !se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null, se.wet && se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : null])).then(([base, J, mask, extra, front, pool]) => {
         if (!F || F.dead || ask !== F.ask) return;
         if (F.root.classList.contains('is-ready')) { const old = document.createElement('canvas'); old.className = 'sf-old'; old.width = F.cv.width; old.height = F.cv.height; old.getContext('2d').drawImage(F.cv, 0, 0); old.style.cssText = F.box.style.cssText; F.cam.append(old); setTimeout(() => old.remove(), 750); }
         F.J = J; F.on = sc; F.root.dataset.real = real; F.root.classList.toggle('is-real', !!real); reel(real); misty(); F.im = { real, base, mask, key, extra, front, pool }; stop();
@@ -213,7 +219,7 @@
         F.life.querySelectorAll('.sf-ev').forEach((e) => { if (e.classList.contains('boat') || e.classList.contains('balloon')) e.style.backgroundImage = `url("${url(`o-${e.classList.contains('boat') ? 'boat' : 'balloon'}-${t}`)}")`; else if (e.classList.contains('gulls')) e.firstChild.style.backgroundImage = `url("${url(`o-gulls-${t}`)}")`; });
         F.bill.lastChild.style.backgroundImage = `url("${url(`o-board-${t}`)}")`;
         layout(); compose(); festoon(ask); F.root.classList.add('is-ready'); if (!F.moved) { F.moved = true; setTimeout(() => drive('a'), 900); setTimeout(() => drive('b'), rnd(4000, 9000)); setTimeout(life, rnd(1500, 3500)); setTimeout(thunder, rnd(3000, 8000)); } kick();
-      }).catch((e) => { if (F && ask === F.ask && real) { noReal = true; F.sc = ''; paint(); return; }   // 真實影片的圖載不到：照平常的風景
+      }).catch((e) => { if (F && ask === F.ask && real) { bad.add(real); F.sc = ''; paint(); return; }   // 真實影片的圖載不到：照平常的風景
         if (F && ask === F.ask && isArea(sc)) { noArea.add(sc); F.sc = ''; hudNext(true); return; }   // 那一區的圖載不到：照平常換場景
         if (F && ask === F.ask && se.gale && F.calmed !== sc) { F.calmed = sc; F.sc = ''; paint(); return; } if (F && ask === F.ask && !F.root.classList.contains('is-ready')) { console.error('場景的圖', e); F.miss = (F.miss || 0) + 1; F.sc = ''; if (F.miss > 2) fail(); else setTimeout(() => { if (F && !F.dead) { F.scene = FOOTS.find((x) => x !== sc && x !== 'road') || 'sea'; paint(); } }, 1500); } });
     }
@@ -491,10 +497,10 @@
   let hudBag = [];
   /*
    * 今天去哪一區拜訪，三格後面就固定是那一區（版本 747；area.js）：app.js 每次重畫名單頁時給場景名字，沒有就是空的。
-   * 晚上遇到節慶（煙火那些）讓給節慶；那一區的圖載不到就照平常換場景。版本 749 起先關著（season.js 的 AREAS）。自動化瀏覽器預設不換（測試要就設 window.__areas）。
+   * 晚上遇到節慶（煙火那些）讓給節慶；那一區的圖載不到就照平常換場景。版本 753 起只放有實拍影片的區（SHOT）。自動化瀏覽器預設不換（測試要就設 window.__areas）。
    */
   let areaNow = ''; const noArea = new Set();
-  const areaOn = () => (areaNow && ((window.Season && window.Season.AREAS) || window.__areas) && !noArea.has(areaNow) && !(navigator.webdriver && !window.__areas) && !(tod() === 'night' && window.Season && window.Season.FEST[window.Season.pick()]) ? areaNow : '');
+  const areaOn = () => (areaNow && (SHOT[areaNow] || window.__areas) && !noArea.has(areaNow) && !(navigator.webdriver && !window.__areas) && !(tod() === 'night' && window.Season && window.Season.FEST[window.Season.pick()]) ? areaNow : '');
   function area(k) { if (k !== undefined) { areaNow = isArea(k) ? k : ''; try { localStorage.setItem('sf-area', `${new Date().toDateString()}|${areaNow}`); } catch (e) { /* 無痕 */ } } const on = areaOn(); if (on) { if (HUD.sceneNow !== on) HUD.scene(on); } else if (isArea(HUD.sceneNow)) hudNext(true); return on; }
   function hud(k) { if (isArea(k) || FOOTS.includes(k)) HUD.scene(k); return HUD.sceneNow; }
   let hudBegan = false;   // 跨年只有打開後的第一張固定放城市（接開場影片），之後照換
@@ -559,7 +565,7 @@
   function paintStill(v) {
     const t = tod(); v.dataset.tod = t; let f;
     if (v.dataset.name === 'sky') {
-      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : t !== 'night' && !noReal && window.Season && window.Season.of('city').ny ? `sky-ny-${t}${window.Season.wet() ? '-rain' : ''}` : `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
+      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : t !== 'night' && window.Season && window.Season.of('city').ny ? `sky-ny-${t}${window.Season.wet() ? '-rain' : ''}` : `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
       v.classList.toggle('is-newyear', ny); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
       if (ny && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if (!ny && b) b.remove();
     } else {

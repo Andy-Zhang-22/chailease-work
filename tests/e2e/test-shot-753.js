@@ -1,0 +1,38 @@
+// 版本 753：有實拍影片的區（先是三重）才放，時段、下雨都對；還沒有的區先不放。假名假地址
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const ROOT = path.resolve(__dirname, '../..'); const PORT = 9953;
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp4': 'video/mp4' };
+const srv = http.createServer((rq, rs) => { const f = path.join(ROOT, rq.url === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0])); fs.readFile(f, (e, b) => { if (e) { rs.writeHead(404); return rs.end(); } rs.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); rs.end(b); }); }).listen(PORT);
+const TODAY = '2026-10-07';
+const mk = (id, city, district) => ({ id, source: 'A.csv', company: `假名第${id}有限公司`, aliases: [], taxId: `3000001${id}`, grade: '', founded: '2018', capital: '8,000', phoneRaw: '02-2222-3333', phones: [{ digits: '0222223333', ext: '', note: '' }], owner: '王小明', keyman: '', industry: '', address: `${city}${district}測試路${id}號`, city, district, notesRaw: '', timeline: [], outcome: 'contacted', nextDate: '', lastDate: '2026-10-02', addedDate: '2026-09-01' });
+const SEED = [mk('1', '新北市', '三重區'), mk('2', '臺北市', '北投區'), mk('3', '臺中市', '大安區')];
+let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) fail += 1; };
+(async () => {
+  const br = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
+  const open = async (vp, mobile, HM, visits, init, block) => {
+    const ctx = await br.newContext({ viewport: vp, isMobile: !!mobile, hasTouch: !!mobile });
+    await ctx.addInitScript(`window.__forceRitual=false; window.__forceFilm=1; window.__areas=1; ${init || ''}`);
+    await ctx.addInitScript(`{ const real=Date; window.__now=new real('${TODAY}T${HM}:00').getTime(); class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; }`);
+    await ctx.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' })); if (block) await ctx.route(block, (r) => r.fulfill({ status: 404, body: '' }));
+    const pg = await ctx.newPage(); pg.errs = []; pg.on('pageerror', (e) => pg.errs.push(e.message)); pg.on('dialog', (d) => d.accept());
+    await pg.goto(`http://localhost:${PORT}/index.html`); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
+    await pg.evaluate(async ([r, visits, d]) => { await window.Store.saveRecords(r); for (const k of ['registry-auto', 'daily-feed-auto', 'auto-rebalance', 'leads-hunt']) localStorage.setItem(k, '0');
+      for (const [recordId, text, at] of visits) { await window.Store.addLog({ recordId, date: '2026-10-02', text, outcome: 'contacted', meeting: true, meetingDate: d, meetingArrive: at, meetingDepart: '', createdAt: Date.now() - 9000 + Number(recordId) }); await window.Store.setState({ recordId, nextDate: d, lastDate: '2026-10-02', outcome: 'contacted', updatedAt: Date.now() }); } }, [SEED, visits, TODAY]);
+    await pg.reload(); await pg.waitForSelector('#btnImport'); return { ctx, pg };
+  };
+  const src = (pg) => pg.evaluate(() => { const f = document.querySelector('#hudBar > .sfilm'); return f ? `${f.dataset.scene}|${f.dataset.src}` : ''; });
+  const is = async (pg, re) => { await pg.waitForFunction((s) => { const f = document.querySelector('#hudBar > .sfilm.is-ready'); return f && new RegExp(s).test(f.dataset.src || ''); }, re, { timeout: 9000 }).catch(() => {}); return new RegExp(re).test((await src(pg)).split('|')[1] || ''); };
+  const PC = { width: 1910, height: 1006 }; const go = [['1', '約週三上午到公司拜訪', '10:30']];
+
+  const real = (pg) => pg.evaluate(() => { const f = document.querySelector('#hudBar > .sfilm.is-ready'); return f ? [f.dataset.scene, f.dataset.real, f.classList.contains('is-real'), f.querySelector('.sf-vid').getAttribute('src') || ''].join('|') : ''; });
+  const isR = async (pg, re) => { for (let i = 0; i < 30; i += 1) { if (new RegExp(re).test(await real(pg))) return true; await pg.waitForTimeout(300); } return false; };
+  const ME = "Object.defineProperty(navigator,'webdriver',{get:()=>false}); window.__areas=0;";   // 照真的瀏覽器：只放有實拍影片的區
+  for (const [vp, m, hm, t] of [[PC, false, '09:00', 'day'], [{ width: 393, height: 852 }, true, '17:30', 'dusk'], [{ width: 2450, height: 1300 }, false, '21:00', 'night']]) {
+    const { ctx, pg } = await open(vp, m, hm, go, `${ME} window.__season='none';`); chk(await isR(pg, `^sanchong\\|r-sanchong-${t}\\|true\\|.*r-sanchong-${t}\\.mp4`), `今天去三重、${vp.width} 寬、${t}：放三重的實拍影片（${await real(pg)}）`); chk(!pg.errs.length, `沒有錯誤 ${pg.errs}`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '09:00', go, `${ME} window.__season='rain';`); chk(await isR(pg, '^sanchong\\|r-sanchong-day-rain\\|true'), `下雨放雨天那支（${await real(pg)}）`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '09:00', go, `${ME} window.__season='newday';`); chk(await isR(pg, '^sanchong\\|r-sanchong-day\\|true'), `跨年白天有拜訪：看要去的那一區（${await real(pg)}）`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '21:00', go, `${ME} window.__season='newyear';`); await pg.waitForTimeout(3000); chk(!/sanchong/.test(await real(pg)), `跨年晚上照舊是跨年晚上版（${await real(pg)}）`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '09:00', [['2', '約週三上午到公司拜訪', '10:30']], `${ME} window.__season='none';`); await pg.waitForTimeout(3000); chk(!(await pg.evaluate(() => window.Area.has(document.querySelector('#hudBar > .sfilm').dataset.scene))), `還沒有實拍影片的區先不放（${await real(pg)}）`); await ctx.close(); }
+  console.log(fail ? `FAIL ${fail}` : '全部通過'); await br.close(); srv.close(); process.exit(fail ? 1 : 0);
+})();
