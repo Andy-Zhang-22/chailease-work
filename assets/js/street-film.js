@@ -119,11 +119,12 @@
   Object.entries(AREAS).forEach(([k, a]) => { if (k.includes('-')) { CLIP[k] = a[0]; return; } SHOT[k] = [k, k, k, k, k]; ['day', 'dusk', 'night'].forEach((t) => { if (!CLIP[`${k}-${t}`]) CLIP[`${k}-${t}`] = a[0]; }); });
   const clipOf = (sc, t, wet) => `${SHOT[sc][t === 'night' ? 4 : (t === 'day' ? 0 : 2) + (wet ? 1 : 0)]}-${t}`;
   const realOf = (sc, t, fmt) => {
-    if (!window.Season) return ''; const se = window.Season.of(sc); const wet = se.wet ? '-rain' : ''; const ny = se.ny && t !== 'night' && !isArea(sc) ? `ny-${t}-${fmt}${wet}` : '';
+    if (!window.Season) return ''; const se = window.Season.of(sc); const wet = se.wet ? '-rain' : ''; const ny = se.ny && !isArea(sc) ? `ny-${t}-${fmt}${t === 'night' && window.Season.wet() ? '-rain' : wet}` : '';
     const has = SHOT[sc] && !se.fest && !se.fw && (isArea(sc) || !navigator.webdriver || window.__shots);   // 自動化瀏覽器平常照舊放算好的圖（鯨魚、車燈那些的測試要用），要測實拍就設 window.__shots
     const k = ny || (se.real ? (wet && (se.fest === 'qixi' || se.fest === 'zhongqiu') ? 'r-palm-night-rain' : `r-f-${se.fest}-${t}${wet}`) : has ? `r-${clipOf(sc, t, se.wet)}${wet}` : ''); return bad.has(k) ? '' : k;
   };
-  const realJ = (k, sc, t, fmt) => (k.startsWith('ny-') ? REAL[fmt] : { real: 1, w: 1600, h: 900, hor: CLIP[k.replace(/^r-|-rain$/g, '')] || 0.4 });
+  const REALN = { m: { real: 1, w: 972, h: 922, hor: 0.5 }, d: { real: 1, w: 1600, h: 500, hor: 0.52 }, w: { real: 1, w: 2160, h: 506, hor: 0.5 } };   // 跨年晚上（版本 760）：手機是臺北 101 近景，電腦是象山看出去的整片夜景
+  const realJ = (k, sc, t, fmt) => (k.startsWith('ny-night') ? REALN[fmt] : k.startsWith('ny-') ? REAL[fmt] : { real: 1, w: 1600, h: 900, hor: CLIP[k.replace(/^r-|-rain$/g, '')] || 0.4 });
 
   /* ── 圖與位置資料：同一張只讀一次；久沒用的放掉，手機記憶體才不會越用越多 ── */
   const cache = new Map();
@@ -651,7 +652,7 @@
   }
   function credit() {
     if (!footHost) return; creditArea(); const sky = [...stills].find((v) => v.dataset.name === 'sky' && v.isConnected); const s = (sky && sky.dataset.src) || '';
-    const k = realOf(footNow || 'road', tod(), 'd').startsWith('ny-') ? 'ny' : s.startsWith('sky-r-night') ? 'night' : s.startsWith('sky-r-') ? 'day' : '';
+    const k = /^ny-(day|dusk)/.test(realOf(footNow || 'road', tod(), 'd')) ? 'ny' : s.startsWith('sky-r-night') ? 'night' : s.startsWith('sky-r-') ? 'day' : '';
     let a = footHost.querySelector(':scope > .sf-credit:not(.sf-credit-area)'); if (!k) { if (a) a.remove(); return; } if (a && a.dataset.k === k) return;
     if (!a) { a = document.createElement('a'); a.className = 'sf-credit'; a.target = '_blank'; a.rel = 'noopener'; footHost.append(a); }
     a.dataset.k = k; a.href = `https://commons.wikimedia.org/wiki/File:${FROM[k][1]}`; a.textContent = `${k === 'ny' ? '照片' : '頁首照片'}：${FROM[k][0]}`;
@@ -660,7 +661,7 @@
   function paintStill(v) {
     const t = tod(); v.dataset.tod = t; let f;
     if (v.dataset.name === 'sky') {
-      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] && !window.Season.real(pk) && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : t !== 'night' && window.Season && window.Season.of('city').ny ? `sky-ny-${t}${window.Season.wet() ? '-rain' : ''}` : `sky-r-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
+      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const nyr = pk === 'newyear' && realOf('city', 'night', 'd').startsWith('ny-night'); const ny = pk === 'newyear' && !nyr; const fe = pk !== 'newyear' && pk !== 'rain' && window.Season && window.Season.FEST[pk] && !window.Season.real(pk) && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : t !== 'night' && window.Season && window.Season.of('city').ny ? `sky-ny-${t}${window.Season.wet() ? '-rain' : ''}` : `sky-r-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
       v.classList.toggle('is-newyear', ny); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
       if (ny && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if (!ny && b) b.remove();
     } else {
