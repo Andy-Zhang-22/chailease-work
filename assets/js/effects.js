@@ -92,10 +92,10 @@
         b.className = 'fx-streak';
         b.title = `連續 ${streak} 個上班日打到 ${STREAK_MIN} 通以上`;
         b.innerHTML = FLAME;   // 自己寫死的向量圖字串，沒有外來的內容
-        const t = document.createElement('b'); t.textContent = String(streak);
+        const t = document.createElement('span'); t.textContent = String(streak);
         const u = document.createElement('i'); u.textContent = '天';
         b.append(t, u);
-        a.append(b);
+        tagAt(a).append(b);
       }
       if (pending.bump) { const x = a.querySelector('.hud-sub > span:last-child'); if (x) x.classList.add('fx-bump'); }
     }
@@ -630,6 +630,8 @@
   }
   if (typeof window !== 'undefined') setInterval(() => { if (!document.hidden) try { clockTick(); } catch (e) { /* 畫面還沒好 */ } }, 15000);
   // 三格海報第一格：今天連擊 2 次以上掛「⏰ 連擊 ×N」
+  /* 火焰（連續天數）、連擊：跟在「今天要打」那行字後面，不再貼在圖上面（版本 746；使用者 2026/12/30「火焰怎麼會擋住圖呢」「火焰別放在那，換位置」） */
+  function tagAt(a) { return a.querySelector('.hud-txt > small') || a; }
   function comboChip(today) {
     const a = document.querySelector('#hudBar .hud-a');
     if (!a) return;
@@ -637,8 +639,8 @@
     let c = null; try { c = JSON.parse(localStorage.getItem('cine-combo') || 'null'); } catch (e) { c = null; }
     if (!c || c.d !== today || (c.n || 0) < 2) return;
     const b = document.createElement('span');
-    b.className = 'fx-combo'; b.title = `今天連續 ${c.n} 通準時回撥`; b.textContent = `⏰ 連擊 ×${c.n}`;
-    a.append(b);
+    b.className = 'fx-combo'; b.title = `今天連續 ${c.n} 通準時回撥`; b.append('⏰', Object.assign(document.createElement('i'), { textContent: ' 連擊 ×' }), String(c.n));
+    tagAt(a).append(b);
   }
 
   window.Effects = { ONTIME, clockTick, comboChip, refresh, fire, islands, skyOf, streakOf, STREAK_MIN, SUN_FULL, party, stamp, comfort, book, tally, react, page, BOOK: BOOK.map((b) => b.slice(0, 3)) };

@@ -76,9 +76,11 @@ const SEED=[mk('1','甲山拜訪有限公司'),mk('2','乙水回撥有限公司'
  await pg.setViewportSize({ width:390, height:844 }); await pg.mouse.move(5,800); await pg.waitForTimeout(200);
  const m=await pg.evaluate(()=>{ const k=document.querySelector('#ticker').getBoundingClientRect(); return { w:k.width, right:k.right, sw:document.documentElement.scrollWidth, h:k.height }; });
  chk(m.right<=390 && m.sw<=390 && m.h<=36, `手機寬度不撐破版面：${JSON.stringify(m)}`);
- // 版本 739：連續天數的火焰不被跑馬燈蓋住、手機上也看得到火焰（沒有連續天數就放一個假的量位置）
- const fk=await pg.evaluate(()=>{ let s=document.querySelector('#hudBar .fx-streak'); if(!s){ s=document.createElement('span'); s.className='fx-streak'; s.innerHTML='<i class="fx-fire"></i><b>2</b><i>天</i>'; document.querySelector('#hudBar .hud-a').append(s); } const k=document.querySelector('#ticker').getBoundingClientRect(); const r=s.getBoundingClientRect(); return { top:r.top, bar:k.bottom, fire:s.querySelector('.fx-fire').getBoundingClientRect().width, word:s.querySelector('i:not(.fx-fire)').getBoundingClientRect().width }; });
- chk(fk.top>=fk.bar && fk.fire>=12 && fk.word===0, `手機：連續天數的火焰在跑馬燈下面、火焰看得到：${JSON.stringify(fk)}`);
+ // 版本 746（使用者 2026/12/30「火焰怎麼會擋住圖呢」「火焰別放在那，換位置」）：火焰、連擊跟在「今天要打」那行字後面，在大數字上面、不貼在圖上；兩位數、加上連擊也不被切掉、不碰到隔壁那格
+ const fk=await pg.evaluate(()=>{ const lab=document.querySelector('#hudBar .hud-a .hud-txt > small'); lab.querySelectorAll('span').forEach((e)=>e.remove()); const s=document.createElement('span'); s.className='fx-streak'; s.innerHTML='<i class="fx-fire"></i><span>18</span><i>天</i>'; const c=document.createElement('span'); c.className='fx-combo'; c.innerHTML='⏰<i> 連擊 ×</i>3'; lab.append(s,c);
+   const r=s.getBoundingClientRect(); const q=c.getBoundingClientRect(); const num=document.querySelector('#hudBar .hud-a .hud-txt > b').getBoundingClientRect(); const next=document.querySelector('#hudBar .hud-b .hud-txt > small').getBoundingClientRect(); const bar=document.querySelector('#hudBar').getBoundingClientRect(); const cell=document.querySelector('#hudBar .hud-a'); const cs=getComputedStyle(cell);
+   return { above:r.bottom<=num.top+6 && num.top-r.top<34, low:(r.top-bar.top)/bar.height, fire:s.querySelector('.fx-fire').getBoundingClientRect().width, line:Math.abs((r.top+r.bottom)/2-(q.top+q.bottom)/2), free:q.right<=next.left || q.bottom<=next.top+1, whole:cs.overflow==='visible' && cs.clipPath==='none' && q.right<bar.right }; });
+ chk(fk.above && fk.low>0.5 && fk.fire>=12 && fk.line<4 && fk.free && fk.whole, `手機：火焰、連擊跟在「今天要打」後面，不擋圖、不碰到隔壁：${JSON.stringify(fk)}`);
  chk(errs.length===0, `沒有錯誤：${errs.join(' | ')}`);
  await ctx.close();
  // 減少動態：不跑，第二份藏起來，可以用手指滑
