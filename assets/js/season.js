@@ -35,12 +35,15 @@
   }
   /* 夜景的節慶（跨年、元宵、七夕、中元、中秋、國慶、聖誕）只在晚上用，白天、黃昏照平常的風景；過年、媽祖是黃昏、端午是白天，照舊整天。DAYLONG 裡的不受這條限制 */
   const dark = (d) => (typeof window.__tod === 'number' ? window.__tod >= 0.85 : d.getHours() >= 19 || d.getHours() < 5);
-  const fest = (d) => { const k = near(d); return k && FEST[k][1] === 'night' && !dark(d) && !DAYLONG.includes(k) ? '' : k; };
+  /* 過渡期（版本 748；使用者 2026/12/30「先把區域的拿掉換上跨年晚上版，等做完在上原本的」）：各區和跨年白天的新影片做好以前，跨年期間（到 1/8）整天都放跨年晚上版。做好了把 NIGHTLONG 清空、AREAS 改回 true */
+  const NIGHTLONG = ['newyear']; const AREAS = false;
+  const fest = (d) => { const k = near(d); return k && FEST[k][1] === 'night' && !dark(d) && !NIGHTLONG.includes(k) && !DAYLONG.includes(k) ? '' : k; };
   const on = (d, w) => fest(d) || (w === 'rain' || w === 'storm' ? 'rain' : '');   // 這一天、這個天氣要用哪一套
   const pick = () => {
     if (typeof window.__season === 'string') return window.__season === 'newday-rain' ? 'rain' : window.__season.replace(/-rain$/, '');
     return navigator.webdriver ? '' : on(new Date(), document.documentElement.dataset.weather);   // 自動化瀏覽器預設不換，別的測試才不會到了那幾天就看到夜景
   };
+  const allnight = () => NIGHTLONG.includes(pick());   // 現在是不是整天都放晚上版：頁首、海報、最下面、整頁的天色一起照晚上（street-film.js、street3d.js 的 tod）
   const wet = () => { if (typeof window.__season === 'string') return /rain$/.test(window.__season); const w = document.documentElement.dataset.weather; return !navigator.webdriver && (w === 'rain' || w === 'storm'); };   // 現在是不是下雨（節慶期間也算）
   /* 颱風天（使用者 2026/12/29「打雷、颱風天」回「做」）：平均風 6 級以上或陣風 8 級以上（weather.js 照真實的風寫在 html[data-wind]）。大浪、吹彎的椰子樹那一套底圖（檔名 -gale），載不到就用下雨那一套。測試 window.__wind = 'gale' */
   const gale = () => (typeof window.__wind === 'string' ? window.__wind === 'gale' : !navigator.webdriver && document.documentElement.dataset.wind === 'gale');
@@ -150,5 +153,5 @@
       },
     };
   }
-  window.Season = { year, wet, gale, bolt, film, DECO, on, near, pick, of, scene, first, FEST, READY, DAYLONG, fireworks, POS, WET, show };
+  window.Season = { AREAS, allnight, year, wet, gale, bolt, film, DECO, on, near, pick, of, scene, first, FEST, READY, DAYLONG, fireworks, POS, WET, show };
 })();
