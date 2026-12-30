@@ -17,6 +17,7 @@
   const FEST = { newyear: ['city', 'night'], lunar: ['drive', 'dusk'], yuanxiao: ['hills', 'night'], mazu: ['sea', 'dusk'], duanwu: ['sea', 'day'], qixi: ['isles', 'night'], zhongyuan: ['sea', 'night'], zhongqiu: ['palms', 'night'], guoqing: ['road', 'night'], xmas: ['palms', 'night'] };
   const READY = ['newyear', 'lunar', 'yuanxiao', 'mazu', 'duanwu', 'qixi', 'zhongyuan', 'zhongqiu', 'guoqing', 'xmas'];   // 圖和影片都裝好、可以上的
   /* 農曆的日子換成國曆：除夕、元宵、媽祖生日、端午、七夕、中元、中秋（2027 年對過公開的行事曆；瀏覽器內建的農曆在 2027、2030 年初會差一天，所以用表） */
+  const DAYLONG = [];   // 白天、黃昏、晚上 × 晴、雨都有自己的圖和影片的節慶：整天都用，跟著時間和天氣走（使用者 2026/12/29「全做」「沒做的都要」）
   const LUNAR = {
     2027: '0205 0220 0429 0609 0808 0816 0915', 2028: '0125 0209 0417 0528 0826 0903 1003', 2029: '0212 0227 0506 0616 0816 0824 0922', 2030: '0202 0217 0425 0605 0805 0813 0912', 2031: '0122 0206 0414 0624 0824 0901 1001',
     2032: '0210 0225 0502 0612 0812 0820 0919', 2033: '0130 0214 0422 0601 0801 0809 0908', 2034: '0218 0305 0511 0620 0820 0828 0927', 2035: '0207 0222 0430 0610 0810 0818 0916', 2036: '0127 0211 0419 0530 0828 0905 1004',
@@ -32,24 +33,30 @@
     [...spans(y - 1), ...spans(y)].forEach(([k, a, b]) => { const g = t < a ? a - t : t > b ? t - b : 0; if (g <= 7 && READY.includes(k) && (!best || g < best.g || (g === best.g && a > best.a))) best = { k, g, a }; });
     return best ? best.k : '';
   }
-  /* 夜景的節慶（跨年、元宵、七夕、中元、中秋、國慶、聖誕）只在晚上用，白天、黃昏照平常的風景；過年、媽祖是黃昏、端午是白天，照舊整天 */
+  /* 夜景的節慶（跨年、元宵、七夕、中元、中秋、國慶、聖誕）只在晚上用，白天、黃昏照平常的風景；過年、媽祖是黃昏、端午是白天，照舊整天。DAYLONG 裡的不受這條限制 */
   const dark = (d) => (typeof window.__tod === 'number' ? window.__tod >= 0.85 : d.getHours() >= 19 || d.getHours() < 5);
-  const fest = (d) => { const k = near(d); return k && FEST[k][1] === 'night' && !dark(d) ? '' : k; };
+  const fest = (d) => { const k = near(d); return k && FEST[k][1] === 'night' && !dark(d) && !DAYLONG.includes(k) ? '' : k; };
   const on = (d, w) => fest(d) || (w === 'rain' || w === 'storm' ? 'rain' : '');   // 這一天、這個天氣要用哪一套
   const pick = () => {
     if (typeof window.__season === 'string') return window.__season === 'newday-rain' ? 'rain' : window.__season.replace(/-rain$/, '');
     return navigator.webdriver ? '' : on(new Date(), document.documentElement.dataset.weather);   // 自動化瀏覽器預設不換，別的測試才不會到了那幾天就看到夜景
   };
   const wet = () => { if (typeof window.__season === 'string') return /rain$/.test(window.__season); const w = document.documentElement.dataset.weather; return !navigator.webdriver && (w === 'rain' || w === 'storm'); };   // 現在是不是下雨（節慶期間也算）
+  /* 颱風天（使用者 2026/12/29「打雷、颱風天」回「做」）：平均風 6 級以上或陣風 8 級以上（weather.js 照真實的風寫在 html[data-wind]）。大浪、吹彎的椰子樹那一套底圖（檔名 -gale），載不到就用下雨那一套。測試 window.__wind = 'gale' */
+  const gale = () => (typeof window.__wind === 'string' ? window.__wind === 'gale' : !navigator.webdriver && document.documentElement.dataset.wind === 'gale');
+  /* 打雷：天氣是雷雨 */
+  const bolt = () => (typeof window.__weather === 'string' || !navigator.webdriver) && document.documentElement.dataset.weather === 'storm';
   /* 播一支影片：names 由最合適的排到最普通的，前一支載不到就換下一支，全部載不到才叫 bad */
   function film(v, names, src, bad) { const L = names.filter((n, i) => n && names.indexOf(n) === i); let i = 0; const go = () => { const k = i; v.dataset.film = L[i]; v.src = src(L[i]); const p = v.play(); if (p && p.catch) p.catch((e) => { if (k === i && e && e.name === 'NotAllowedError') bad(); }); }; v.addEventListener('error', () => { i += 1; if (i < L.length) go(); else bad(); }); go(); }
   const DECO = '2027';   // 白天、黃昏的跨年氣球上寫的年份：過了這次跨年要重算才會再出現（deco.py 的 YEAR）
   const year = () => { const d = new Date(); return String(d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)); };
+  const area = (s) => !!(window.Area && window.Area.has(s));   // 北北基桃各區：晴、雨兩套，沒有節慶版
   /* 這個場景現在用哪一套：tod 要不要換時段、wet 底圖加 -rain、fw 有沒有煙火 */
   function of(scene) {
     const k = pick(); const s = { key: '', tod: '', wet: false, fw: false, fest: '', calm: false, ny: false };   // fest 底圖換節慶版、calm 海上已經有船或水燈，不停帆船也不開車船過去
     if (POS[scene] && (k === 'newday' || window.__season === 'newday-rain' || ((!k || k === 'rain') && !navigator.webdriver && typeof window.__season !== 'string' && near(new Date()) === 'newyear'))) { s.key = 'newyear'; s.ny = year() === DECO; }   // 跨年的白天、黃昏：底圖照平常，上面疊跨年裝飾（street-film.js 的 festoon）；測試用 window.__season = 'newday'
-    if (k === 'newyear' && POS[scene]) { s.key = k; s.tod = 'night'; s.fw = true; if (wet() && WET.includes(scene)) { s.key = 'newyear-rain'; s.wet = true; } } else if (k === 'rain' && WET.includes(scene)) { s.key = s.key ? 'newyear-rain' : k; s.wet = true; } else if (FEST[k] && FEST[k][0] === scene) { s.key = k; s.tod = FEST[k][1]; s.fest = k; s.fw = k === 'guoqing'; s.calm = ['mazu', 'duanwu', 'zhongyuan'].includes(k); }
+    if (k === 'newyear' && POS[scene]) { s.key = k; s.tod = 'night'; s.fw = true; if (wet() && WET.includes(scene)) { s.key = 'newyear-rain'; s.wet = true; } } else if (area(scene) ? wet() : k === 'rain' && WET.includes(scene)) { s.key = s.key ? 'newyear-rain' : k; s.wet = true; } else if (FEST[k] && FEST[k][0] === scene) { const all = DAYLONG.includes(k); s.wet = all && wet(); s.key = s.wet ? `${k}-rain` : k; s.tod = all ? '' : FEST[k][1]; s.fest = k; s.fw = k === 'guoqing' && (!all || dark(new Date())); s.calm = ['mazu', 'duanwu', 'zhongyuan'].includes(k); }
+    if (gale() && !s.fw && !s.fest && !s.ny && (WET.includes(scene) || area(scene))) { s.key = 'gale'; s.wet = true; s.gale = true; }
     return s;
   }
 
@@ -143,5 +150,5 @@
       },
     };
   }
-  window.Season = { year, wet, film, DECO, on, near, pick, of, scene, first, FEST, READY, fireworks, POS, WET, show };
+  window.Season = { year, wet, gale, bolt, film, DECO, on, near, pick, of, scene, first, FEST, READY, DAYLONG, fireworks, POS, WET, show };
 })();

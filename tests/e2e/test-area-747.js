@@ -1,0 +1,40 @@
+// 版本 747：今天去哪一區，三格後面就是哪一區（約在哪裡優先、沒寫看公司地址；晴、雨、時段都對；圖載不到就照平常；晚上節慶優先；開場影片借最像的場景）。假名假地址
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const ROOT = path.resolve(__dirname, '../..'); const PORT = 9944;
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp4': 'video/mp4' };
+const srv = http.createServer((rq, rs) => { const f = path.join(ROOT, rq.url === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0])); fs.readFile(f, (e, b) => { if (e) { rs.writeHead(404); return rs.end(); } rs.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); rs.end(b); }); }).listen(PORT);
+const TODAY = '2026-10-07';
+const mk = (id, city, district) => ({ id, source: 'A.csv', company: `假名第${id}有限公司`, aliases: [], taxId: `3000001${id}`, grade: '', founded: '2018', capital: '8,000', phoneRaw: '02-2222-3333', phones: [{ digits: '0222223333', ext: '', note: '' }], owner: '王小明', keyman: '', industry: '', address: `${city}${district}測試路${id}號`, city, district, notesRaw: '', timeline: [], outcome: 'contacted', nextDate: '', lastDate: '2026-10-02', addedDate: '2026-09-01' });
+const SEED = [mk('1', '臺北市', '北投區'), mk('2', '新北市', '新莊區'), mk('3', '臺中市', '大安區')];
+let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) fail += 1; };
+(async () => {
+  const br = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
+  const open = async (vp, mobile, HM, visits, init, block) => {
+    const ctx = await br.newContext({ viewport: vp, isMobile: !!mobile, hasTouch: !!mobile });
+    await ctx.addInitScript(`window.__forceRitual=false; window.__forceFilm=1; window.__areas=1; ${init || ''}`);
+    await ctx.addInitScript(`{ const real=Date; window.__now=new real('${TODAY}T${HM}:00').getTime(); class D extends real { constructor(...a){ if(!a.length) super(window.__now); else super(...a); } static now(){ return window.__now; } } Date=D; }`);
+    await ctx.route(/\/leads\//, (r) => r.fulfill({ status: 404, body: '' })); if (block) await ctx.route(block, (r) => r.fulfill({ status: 404, body: '' }));
+    const pg = await ctx.newPage(); pg.errs = []; pg.on('pageerror', (e) => pg.errs.push(e.message)); pg.on('dialog', (d) => d.accept());
+    await pg.goto(`http://localhost:${PORT}/index.html`); await pg.waitForSelector('#dropzone'); await pg.click('#importer .drawer-close');
+    await pg.evaluate(async ([r, visits, d]) => { await window.Store.saveRecords(r); for (const k of ['registry-auto', 'daily-feed-auto', 'auto-rebalance', 'leads-hunt']) localStorage.setItem(k, '0');
+      for (const [recordId, text, at] of visits) { await window.Store.addLog({ recordId, date: '2026-10-02', text, outcome: 'contacted', meeting: true, meetingDate: d, meetingArrive: at, meetingDepart: '', createdAt: Date.now() - 9000 + Number(recordId) }); await window.Store.setState({ recordId, nextDate: d, lastDate: '2026-10-02', outcome: 'contacted', updatedAt: Date.now() }); } }, [SEED, visits, TODAY]);
+    await pg.reload(); await pg.waitForSelector('#btnImport'); return { ctx, pg };
+  };
+  const src = (pg) => pg.evaluate(() => { const f = document.querySelector('#hudBar > .sfilm'); return f ? `${f.dataset.scene}|${f.dataset.src}` : ''; });
+  const is = async (pg, re) => { await pg.waitForFunction((s) => { const f = document.querySelector('#hudBar > .sfilm.is-ready'); return f && new RegExp(s).test(f.dataset.src || ''); }, re, { timeout: 9000 }).catch(() => {}); return new RegExp(re).test((await src(pg)).split('|')[1] || ''); };
+  const PC = { width: 1910, height: 1006 }; const go = [['1', '約週三上午到公司拜訪', '10:30']];
+
+  { const { ctx, pg } = await open(PC, false, '09:00', go); chk(await is(pg, '^beitou-day-[dw]$'), `公司電腦、白天：今天去北投就是北投（${await src(pg)}）`);
+    chk(await pg.evaluate(() => window.StreetFilm.area(undefined)) === 'beitou', '重畫名單頁還是北投');
+    chk(await pg.evaluate(() => { const f = document.querySelector('#hudBar > .sfilm'); const c = window.Epic.clips(f); return !!c && c.s === "hills" && c.soft; }), '開場影片借最像的場景、直接淡過去');
+    await pg.evaluate(() => { window.StreetFilm.area(''); }); await pg.waitForFunction(() => !window.Area.has(document.querySelector('#hudBar > .sfilm').dataset.scene), null, { timeout: 8000 }).catch(() => {});
+    chk(!/beitou/.test(await src(pg)), '沒有拜訪了就換回平常的場景'); chk(!pg.errs.length, `沒有錯誤 ${pg.errs}`); await ctx.close(); }
+  { const { ctx, pg } = await open({ width: 393, height: 852 }, true, '09:00', go, "window.__season='rain';"); chk(await is(pg, '^beitou-day-[mdw]-rain$'), `手機、下雨：北投的雨天（${await src(pg)}）`); chk(!pg.errs.length, `沒有錯誤 ${pg.errs}`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '09:00', [['2', '約週三上午訪場（在門市新北市三芝區測試街5號）', '10:30']]); chk(await is(pg, '^sanzhi-day-'), `約在別的地方：看約的那一區，不是公司那一區（${await src(pg)}）`); chk(!pg.errs.length, `沒有錯誤 ${pg.errs}`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '09:00', [['3', '約週三上午到公司拜訪', '10:30']]); await pg.waitForTimeout(2500); chk(!(await pg.evaluate(() => window.Area.has(document.querySelector('#hudBar > .sfilm').dataset.scene))), `臺中大安不會變成臺北大安（${await src(pg)}）`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '09:00', go, '', /cg\/beitou-/); chk(await is(pg, '^(city|sea|palms|hills|isles|drive|road)-day-'), `那一區的圖載不到：照平常的場景（${await src(pg)}）`); chk(!pg.errs.length, `沒有錯誤 ${pg.errs}`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '21:00', go, "window.__season='newyear';"); await pg.waitForTimeout(2500); chk(!/beitou/.test(await src(pg)), `晚上遇到節慶：節慶優先（${await src(pg)}）`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '09:00', go, 'window.__areas=0;'); await pg.waitForTimeout(1500); chk(!/beitou/.test(await src(pg)), '自動化瀏覽器預設不換'); await ctx.close(); }
+  console.log(fail ? `FAIL ${fail}` : '全部通過'); await br.close(); srv.close(); process.exit(fail ? 1 : 0);
+})();
