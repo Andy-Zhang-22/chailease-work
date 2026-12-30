@@ -157,3 +157,54 @@ def skyline(x0, x1, y, seed, k=1.0, z=-2, tall=.10):   # 對岸的街市：貼�
 
 def farwood(x0, x1, y, z, n, r, seed):   # 對岸堤邊的樹帶
     R = random.Random(seed); bushes([(R.uniform(x0, x1), y + R.uniform(-9, 9), z + R.uniform(0, .5) * r, r * R.uniform(.6, 1.35)) for _ in range(n)], seed)
+
+
+# ── 掃描的真東西（Poly Haven，CC0）：SCAN＝放素材的資料夾，一種一個子資料夾 ──
+SCAN = os.environ.get('SCAN', '/tmp/cg/ph3')
+
+
+def scan(asset, *names):   # 讀進指定的物件，只拿網格（材質、貼圖一起進來）
+    with bpy.data.libraries.load('%s/%s/%s.blend' % (SCAN, asset, asset)) as (f, t): t.objects = [n for n in f.objects if n in names]
+    return [o.data for o in sorted((o for o in t.objects if o), key=lambda o: names.index(o.name))]
+
+
+def stree(asset, x, y, z, h, h0, rot=0, amp=.004, name=None):   # 掃描的樹：h＝要多高，h0＝素材原本多高
+    k = (asset, name); _nat.setdefault('scan', {}); D_ = _nat['scan']
+    if k not in D_: D_[k] = scan(asset, name or asset + '_LOD1')[0]
+    inst(D_[k], Matrix.Translation((x, y, z)) @ Matrix.Rotation(rot, 4, 'Z') @ Matrix.Scale(h / h0, 4), amp, x)
+
+
+def sturf(h, x0, x1, y0, y1, keep, dens=60, seed=1, cam=(0, -5), hsv=(.0, 1.0, 1.0)):   # 掃描的草：一叢一叢種，遠的稀一點、大一點
+    L = [scan('grass_medium_01', *['grass_medium_01_%s_LOD%d' % (n, l) for n in ('mid_a', 'mid_b', 'mid_c', 'large_a', 'large_b', 'large_c', 'small_a', 'small_b', 'tall_a', 'tall_b', 'tall_c')]) for l in (0, 2)]; W = scan('weed_plant_02', *['weed_plant_02_%s_LOD2' % c for c in 'abcde']) + scan('dandelion_01', *['dandelion_01_%s_LOD0' % c for c in 'abcdef'])
+    R = random.Random(seed); n = 0; y = y0
+    while y < y1:
+        d = max(1.5, y - cam[1]); dn = dens * min(1, (9 / d) ** 1.1); sy = .25; k = 1 / math.sqrt(min(1, (9 / d) ** 1.1)); m = int((x1 - x0) * sy * dn)
+        for _ in range(m):
+            x, v = R.uniform(x0, x1), y + R.random() * sy
+            if not keep(x, v) or abs(x - cam[0]) > d * 1.0 + 1: continue
+            f = noise.noise(Vector((x * .4, v * .4, 4))); g = noise.noise(Vector((x * 1.3, v * 1.3, 9))); P = L[0] if d < 9 else L[1]
+            me = P[R.randrange(8, 11)] if R.random() < .10 + .25 * max(0, f) else P[R.randrange(8)]
+            if W and R.random() < .018: me = R.choice(W)
+            s = k * R.uniform(.7, 1.15) * (1 + .5 * g); n += 1; inst(me, Matrix.Translation((x, v, h(x, v) - .01)) @ Matrix.Rotation(R.uniform(0, 6.28), 4, 'Z') @ Matrix.Diagonal((s, s, s * R.uniform(.8, 1.1), 1)), .05 if d < 16 else 0, R.uniform(0, 6.28))
+        y += sy
+    for me in L[0] + L[1]:   # 掃描的草偏暗，調成臺灣河濱的亮綠
+        for m_ in me.materials:
+            if m_ and not m_.get('lit'):
+                m_['lit'] = 1; t = m_.node_tree
+                for b in [q for q in t.nodes if q.type == 'BSDF_PRINCIPLED']:
+                    c = b.inputs['Base Color']
+                    if c.links: f = c.links[0].from_socket; h_ = t.nodes.new('ShaderNodeHueSaturation'); h_.inputs['Value'].default_value = 2.8; h_.inputs['Saturation'].default_value = 1.05; h_.inputs['Hue'].default_value = .515; t.links.new(f, h_.inputs['Color']); t.links.new(h_.outputs[0], c)
+    print('STURF', n)
+
+
+def pbr(name, asset, size, tint=(1, 1, 1), rot=0):   # 掃描的地面、牆面：照世界座標鋪，size＝一張圖幾公尺
+    import glob
+    m = mat(name, (.5, .5, .5), .9); t = NT(m.node_tree); b = m.node_tree.nodes['Principled BSDF']; p = t.nd('ShaderNodeMapping'); t.t.links.new(t.pos(), p.inputs[0]); p.inputs['Scale'].default_value = (1 / size,) * 3; p.inputs['Rotation'].default_value = (0, 0, rot)
+    def tx(k, cs):
+        f = [q for q in glob.glob('%s/%s/textures/*' % (SCAN, asset)) if '_%s_' % k in q]
+        if not f: return None
+        i = t.nd('ShaderNodeTexImage'); i.image = bpy.data.images.load(f[0]); i.image.colorspace_settings.name = cs; t.t.links.new(p.outputs[0], i.inputs[0]); return i
+    c = tx('diff', 'sRGB'); s = t.noise(t.pos(), .3, 5, .6); t.t.links.new(t.MX(1.0, t.MX(1.0, c.outputs[0], tint, 'MULTIPLY'), t.MX(t.rng(s, .3, .7), (.8, .8, .8), (1.15, 1.15, 1.15)), 'MULTIPLY'), b.inputs['Base Color'])
+    r = tx('rough', 'Non-Color'); r and t.t.links.new(r.outputs[0], b.inputs['Roughness']); g = tx('nor_gl', 'Non-Color')
+    if g: q = t.nd('ShaderNodeNormalMap'); t.t.links.new(g.outputs[0], q.inputs['Color']); t.t.links.new(q.outputs[0], b.inputs['Normal'])
+    return m

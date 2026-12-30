@@ -13,7 +13,7 @@ E = os.environ.get
 SC = E('SC', 'palms'); TOD = E('TOD', 'dusk'); FMT = E('FMT', 'm'); OUT = E('OUT', '/tmp/cg/out'); SCALE = float(E('SCALE', '1')); SPP = int(E('SPP', '40')); ONLY = E('ONLY', ''); CLD = E('CLD', '/tmp/cg/clouds')
 MOON = E('MOON', '/tmp/cg/moon.jpg')
 PHOTOS = E('PHOTOS', '/tmp/cg/ph')
-PSKY = {('palms', 'dusk'): 'fire', ('drive', 'dusk'): 'fire2', ('city', 'dusk'): 'gold', ('palms', 'day'): 'puff', ('isles', 'day'): 'mack', ('city', 'day'): 'mack2', ('drive', 'day'): 'puff2', ('sea', 'day'): 'wisp'}.get((SC, TOD)) if 'NOPH' not in os.environ else None   # 哪幾景用照片裡的天空
+PSKY = E('PSKY') or {('palms', 'dusk'): 'fire', ('drive', 'dusk'): 'fire2', ('city', 'dusk'): 'gold', ('palms', 'day'): 'puff', ('isles', 'day'): 'mack', ('city', 'day'): 'mack2', ('drive', 'day'): 'puff2', ('sea', 'day'): 'wisp'}.get((SC, TOD)) if 'NOPH' not in os.environ else None   # 哪幾景用照片裡的天空
 HERE = os.path.dirname(os.path.abspath(__file__))
 SIZE = {'m': (1180, 1120), 'd': (1400, 690), 'w': (2520, 440), 'h': (3000, 200)}[FMT]
 W, H = [int(v * SCALE) for v in SIZE]

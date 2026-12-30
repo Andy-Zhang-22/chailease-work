@@ -6,7 +6,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); os.environ.setdefault('SUNAZ', '-78'); os.environ.setdefault('SKYSEED', '8')
 exec(open(os.path.join(HERE, 'scene.py'), encoding='utf8').read().split('# ── 主程式 ──')[0])
 for a in ('scenes', 'areas', 'areas_tpe', 'areas_ntp', 'areas_tyc', 'nature', 'live_areas'): exec(open(os.path.join(HERE, a + '.py'), encoding='utf8').read())
-if DAY and not WET: CLK *= 1.55; SUNE *= 1.12; S.view_settings.exposure += .30   # 白天要像出太陽：雲亮、影子清楚
+if DAY and not WET: CLK *= 1.55; SUNE *= 1.12; S.view_settings.exposure += .30 + .62 * bool(E('REAL'))   # 白天要像出太陽：雲亮、影子清楚
 t0 = time.time(); world(); globals()['sc_' + SC](); FPS, SEC, LAP = int(E('FPS', '24')), float(E('SEC', '8')), float(E('LAP', '1')); N = round(FPS * SEC); S.cycles.seed = 7; S.world.cycles.sampling_method = 'MANUAL'; S.world.cycles.sample_map_resolution = 512
 S.cycles.use_adaptive_sampling = True; S.cycles.transparent_max_bounces = 16
 OC = [o.modifiers['o'] for o in bpy.data.objects if o.type == 'MESH' and 'o' in o.modifiers]; WT = bpy.data.materials['water'].node_tree; NZ = [n for n in WT.nodes if n.type == 'TEX_NOISE']
@@ -18,7 +18,7 @@ def at(i):   # 第 i 格：會重複的（風、車）用 i/N；不會重複的�
     s = i / FPS; wind((i % N) / N)
     for m in OC: m.time = 4 + s * .8
     for n in NZ: n.inputs['W'].default_value = s * .55
-    ad.inputs[1].default_value = (-.25 - s * float(E('CLOUDV', '.26')) / 160, 0, 0); bpy.context.view_layer.update()
+    ad.inputs[1].default_value = ((0 if PSKY else -.25) - s * float(E('CLOUDV', '.26')) / 160, 0, 0); bpy.context.view_layer.update()
 
 
 print('BUILD', round(time.time() - t0, 1), len(bpy.data.objects), flush=True)
