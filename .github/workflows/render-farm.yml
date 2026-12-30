@@ -1,5 +1,5 @@
 # 暫時的分支，不會合併：把風景圖分給幾台免費機器同時算。算好的收在 claude/render-out。
-# 同時最多 7 台，留位給每天的排程與別的測試；不用任何金鑰，也不跟別的排程共用排隊群組。
+# 同時最多 5 台，留位給每天的排程與別的測試；不用任何金鑰，也不跟別的排程共用排隊群組。
 name: 算圖
 on:
   push:
@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: 5
       matrix:
         job: ${{ fromJson(needs.plan.outputs.jobs) }}
     steps:
