@@ -61,7 +61,7 @@ def fest(folder):
     if J['boats'] and 'bb' in G and n not in ('mazu', 'duanwu', 'zhongyuan'):   # 海上本來就有東西的，不再停帆船
         u = [round(v * q) for v, q in zip(G['bb'], (w, h, w, h))]; m = base.copy(); r = Image.open(folder + '/boats.png').convert('RGB'); m.paste(r.crop(u), u[:2]); g = tone(m, lift=L).crop(u); d = np.asarray(ImageChops.difference(r.crop(u), base.crop(u)).filter(ImageFilter.GaussianBlur(.8))).max(2).astype('f4').copy(); d[:4] = d[-4:] = 0; d[:, :4] = d[:, -4:] = 0
         g.putalpha(Image.fromarray((np.clip((d - 9) / 16, 0, 1) * 255).astype('u1')).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.7))); g.save(D(k + '-b.webp'), quality=84, method=6)
-    if os.path.exists(D(f'{s}-{f}-k-{n}.webp')) or t != FESTS[n]: return   # 遮罩每個時段共用，照原本那個時段的
+    if os.path.exists(D(f'{s}-{f}-k-{n}.webp')) or t != FESTS[n] or R: return   # 遮罩每個時段共用，照原本那個時段的
     K = np.asarray(Image.open(D(f'{s}-{f}-k.webp')).convert('RGB')).astype('f4'); o = Image.open(folder + '/maskb.png').convert('RGB').getchannel('B').filter(ImageFilter.MaxFilter(5)).resize((K.shape[1], K.shape[0]), Image.BOX); o = np.asarray(o).astype('f4') / 255
     Image.fromarray((np.round(K * (1 - o)[..., None] / 255 * 7) / 7 * 255).astype('u1')).quantize(200).convert('RGB').save(D(f'{s}-{f}-k-{n}.webp'), lossless=True, method=6)
 
