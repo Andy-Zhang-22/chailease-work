@@ -27,6 +27,7 @@
   // 時段：照真實時間（16:30～18:30 黃昏、19:00～5:00 夜晚）；__tod 可以指定（0 白天、0.5 黃昏、1 夜晚，跟 street3d 一樣）
   const tod = () => {
     if (typeof window.__tod === 'number') return window.__tod >= 0.85 ? 'night' : window.__tod >= 0.35 ? 'dusk' : 'day';
+    if (window.Season && window.Season.allnight()) return 'night';   // 過渡期：跨年整天都是晚上版（season.js）
     const d = new Date(); const hh = d.getHours() + d.getMinutes() / 60;
     if (hh >= 19 || hh < 5) return 'night'; if (hh >= 16.5) return 'dusk'; return 'day';
   };
@@ -475,10 +476,10 @@
   let hudBag = [];
   /*
    * 今天去哪一區拜訪，三格後面就固定是那一區（版本 747；area.js）：app.js 每次重畫名單頁時給場景名字，沒有就是空的。
-   * 晚上遇到節慶（煙火那些）讓給節慶；那一區的圖載不到就照平常換場景。自動化瀏覽器預設不換（測試要就設 window.__areas）。
+   * 晚上遇到節慶（煙火那些）讓給節慶；那一區的圖載不到就照平常換場景。版本 749 起先關著（season.js 的 AREAS）。自動化瀏覽器預設不換（測試要就設 window.__areas）。
    */
   let areaNow = ''; const noArea = new Set();
-  const areaOn = () => (areaNow && !noArea.has(areaNow) && !(navigator.webdriver && !window.__areas) && !(tod() === 'night' && window.Season && window.Season.FEST[window.Season.pick()]) ? areaNow : '');
+  const areaOn = () => (areaNow && ((window.Season && window.Season.AREAS) || window.__areas) && !noArea.has(areaNow) && !(navigator.webdriver && !window.__areas) && !(tod() === 'night' && window.Season && window.Season.FEST[window.Season.pick()]) ? areaNow : '');
   function area(k) { if (k !== undefined) { areaNow = isArea(k) ? k : ''; try { localStorage.setItem('sf-area', `${new Date().toDateString()}|${areaNow}`); } catch (e) { /* 無痕 */ } } const on = areaOn(); if (on) { if (HUD.sceneNow !== on) HUD.scene(on); } else if (isArea(HUD.sceneNow)) hudNext(true); return on; }
   function hud(k) { if (isArea(k) || FOOTS.includes(k)) HUD.scene(k); return HUD.sceneNow; }
   let hudBegan = false;   // 跨年只有打開後的第一張固定放城市（接開場影片），之後照換

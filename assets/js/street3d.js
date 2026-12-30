@@ -524,6 +524,7 @@ void main(){
     // 天色：照真實時間（16:30～18:30 黃昏、19:00 起入夜、6:00 天亮）；__tod 可以指定（預覽、錄動圖用）
     const tod = () => {
       if (typeof window.__tod === 'number') return window.__tod;
+      if (window.Season && window.Season.allnight()) return 1;
       const d = new Date(); const hh = d.getHours() + d.getMinutes() / 60;
       if (hh >= 19 || hh < 5) return 1; if (hh >= 18.5) return 0.62 + (hh - 18.5) * 0.76; if (hh >= 16) return ((hh - 16) / 2.5) * 0.62;
       if (hh < 6.5) return 1 - (hh - 5) / 1.5; return 0;
