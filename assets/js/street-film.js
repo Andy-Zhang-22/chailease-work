@@ -56,11 +56,19 @@
     'sanchong-day': 0.27, 'sanchong-dusk': 0.28, 'sanchong-night': 0.3, 'taipei-day': 0.55, 'taipei-dusk': 0.62, 'taipei-night': 0.7, 'ocean-day': 0.38, 'ocean-dusk': 0.57, 'cape-day': 0.33, 'cape-dusk': 0.36, 'gulls-day': 0.38, 'cliff-dusk': 0.34,
     'lagoon-day': 0.22, 'red-dusk': 0.5, 'coast-day': 0.24, 'drive-day': 0.2, 'basin-dusk': 0.52, 'hill-night': 0.5, 'palm-night': 0.4, 'highway-night': 0.26, 'bridge-night': 0.3, 'city-day': 0.24, 'port-day': 0.26, 'city-dusk': 0.5, 'coast-dusk': 0.24, 'port-dusk': 0.26,
   };
+  /* 沒有實拍影片的區用真的照片做成會動的（版本 755，live.py）：區 → [天際線高度, 誰拍的, 維基共享的檔名]。三個時段同一支名字，照片要寫出處 */
+  const AREAS = {
+    xinzhuang: [0.5, '新北市政府', 'Xinzhuang_Sub-city_Center_Skyline.jpg'], luzhou: [0.68, 'Taiwankengo（CC BY-SA 4.0，有修改）', 'Loochow_District_Banner.jpg'], bali: [0.8, 'Ludovic Lubeigt（CC BY-SA 2.0，有修改）', 'Cityscape_Bali_(New_Taipei_City,_Taiwan)_20160207.jpg'],
+    wugu: [0.22, 'bryan...（CC BY-SA 2.0，有修改）', 'Wugu,_New_Taipei_City,_Taiwan.jpg'], tamsui: [0.64, 'Ludovic Lubeigt（CC BY-SA 2.0，有修改）', 'Tamsui_skyline,_New_Taipei,_Taiwan_20160213.jpg'], linkou: [0.62, '寺人孟子（CC BY-SA 4.0，有修改）', '新北市林口區南勢埔.jpg'],
+    shulin: [0.13, '新北市政府', 'Cityscape_of_Shulin,_New_Taipei_City.jpg'], taishan: [0.46, 'lienyuan lee（CC BY 3.0，有修改）', 'Taishan_泰山_-_panoramio.jpg'],
+    'taishan-night': [0.3, 'Yi-Ting Chen（CC BY-SA 2.0，有修改）', 'Taishan_Toll_Station_with_traffic_light_trail_20040902b.jpg'],
+  };
   const SHOT = {
     sanchong: ['sanchong', 'sanchong', 'sanchong', 'sanchong', 'sanchong'],   // 白天、白天下雨、黃昏、黃昏下雨、晚上
     city: ['taipei', 'city', 'taipei', 'city', 'taipei'], sea: ['ocean', 'ocean', 'ocean', 'ocean', 'bridge'], hills: ['cape', 'cape', 'cape', 'coast', 'hill'], isles: ['gulls', 'port', 'cliff', 'port', 'palm'],
     palms: ['lagoon', 'ocean', 'red', 'ocean', 'palm'], road: ['coast', 'coast', 'basin', 'coast', 'highway'], drive: ['drive', 'coast', 'red', 'city', 'highway'],
   };
+  Object.entries(AREAS).forEach(([k, a]) => { if (k.includes('-')) { CLIP[k] = a[0]; return; } SHOT[k] = [k, k, k, k, k]; ['day', 'dusk', 'night'].forEach((t) => { if (!CLIP[`${k}-${t}`]) CLIP[`${k}-${t}`] = a[0]; }); });
   const clipOf = (sc, t, wet) => `${SHOT[sc][t === 'night' ? 4 : (t === 'day' ? 0 : 2) + (wet ? 1 : 0)]}-${t}`;
   const realOf = (sc, t, fmt) => {
     if (!window.Season) return ''; const se = window.Season.of(sc); const wet = se.wet ? '-rain' : ''; const ny = se.ny && t !== 'night' && !isArea(sc) ? `ny-${t}-${fmt}${wet}` : '';
@@ -514,7 +522,7 @@
    */
   let areaNow = ''; const noArea = new Set();
   const areaOn = () => (areaNow && (SHOT[areaNow] || window.__areas) && !noArea.has(areaNow) && !(navigator.webdriver && !window.__areas) && !(tod() === 'night' && window.Season && window.Season.FEST[window.Season.pick()]) ? areaNow : '');
-  function area(k) { if (k !== undefined) { areaNow = isArea(k) ? k : ''; try { localStorage.setItem('sf-area', `${new Date().toDateString()}|${areaNow}`); } catch (e) { /* 無痕 */ } } const on = areaOn(); if (on) { if (HUD.sceneNow !== on) HUD.scene(on); } else if (isArea(HUD.sceneNow)) hudNext(true); return on; }
+  function area(k) { if (k !== undefined) { areaNow = isArea(k) ? k : ''; try { localStorage.setItem('sf-area', `${new Date().toDateString()}|${areaNow}`); } catch (e) { /* 無痕 */ } } const on = areaOn(); if (on) { if (HUD.sceneNow !== on) { HUD.scene(on); credit(); } } else if (isArea(HUD.sceneNow)) hudNext(true); return on; }
   function hud(k) { if (isArea(k) || FOOTS.includes(k)) HUD.scene(k); return HUD.sceneNow; }
   let hudBegan = false;   // 跨年只有打開後的第一張固定放城市（接開場影片），之後照換
   /* 剛打開、三格還沒掛上去時先決定第一張是哪個場景，開場影片（epic.js）才能馬上載；三格出來就用這一張。今天要去的那一區：同一天前一次打開時記過就先用 */
@@ -574,10 +582,15 @@
     ny: ['Bob Tan（CC BY 4.0，有修改）', 'Aerial_panorama_of_Taipei%27s_west_from_the_perspective_of_Tamsui_River.jpg'],
     day: ['Taiwankengo（CC BY-SA 4.0，有修改）', 'Loochow_District_Banner.jpg'], night: ['品璉 江（CC BY 2.0，有修改）', 'Taipei_panorama.jpg'],
   };
+  function creditArea() {   // 首頁放著那一區的照片影片時，在最下面多寫一行
+    const sc = HUD.sceneNow; const q = AREAS[`${sc}-${tod()}`] || AREAS[sc]; const k = q && realOf(sc, tod(), 'd').startsWith('r-') ? q[2] : ''; let a = footHost.querySelector(':scope > .sf-credit-area');
+    if (!k) { if (a) a.remove(); return; } if (!a) { a = document.createElement('a'); a.className = 'sf-credit sf-credit-area'; a.target = '_blank'; a.rel = 'noopener'; footHost.append(a); }
+    a.href = `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(k)}`; a.textContent = `首頁照片：${q[1]}`;
+  }
   function credit() {
-    if (!footHost) return; const sky = [...stills].find((v) => v.dataset.name === 'sky' && v.isConnected); const s = (sky && sky.dataset.src) || '';
+    if (!footHost) return; creditArea(); const sky = [...stills].find((v) => v.dataset.name === 'sky' && v.isConnected); const s = (sky && sky.dataset.src) || '';
     const k = realOf(footNow || 'road', tod(), 'd').startsWith('ny-') ? 'ny' : s.startsWith('sky-r-night') ? 'night' : s.startsWith('sky-r-') ? 'day' : '';
-    let a = footHost.querySelector(':scope > .sf-credit'); if (!k) { if (a) a.remove(); return; } if (a && a.dataset.k === k) return;
+    let a = footHost.querySelector(':scope > .sf-credit:not(.sf-credit-area)'); if (!k) { if (a) a.remove(); return; } if (a && a.dataset.k === k) return;
     if (!a) { a = document.createElement('a'); a.className = 'sf-credit'; a.target = '_blank'; a.rel = 'noopener'; footHost.append(a); }
     a.dataset.k = k; a.href = `https://commons.wikimedia.org/wiki/File:${FROM[k][1]}`; a.textContent = `${k === 'ny' ? '照片' : '頁首照片'}：${FROM[k][0]}`;
   }
