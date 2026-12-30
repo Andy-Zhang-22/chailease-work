@@ -42,6 +42,14 @@
   const el = (cls, kids) => { const e = document.createElement('div'); e.className = cls; (kids || []).forEach((k) => e.append(k)); return e; };
   const fmtOf = (w, h) => { const r = w / Math.max(1, h); return r < 1.45 ? 'm' : r < 4 ? 'd' : 'w'; };
 
+  /*
+   * 跨年的白天、黃昏（版本 752；使用者 2026/12/30「我都要影片且真實度要高」→ 選「真實照片會動，跨年白天先上」）：真的淡水河空拍做成 8 秒接得起來的影片，
+   * 雲、河、車、塔吊、2027 氣球在動；晴、雨各一支（tools/real-art/photo/）。七個場景這段時間都放這一支，晚上照舊是煙火夜景。
+   * 先放一張不會動的（webp），看得到、該動的時候才載影片；影片載不到、不能自動播，就停在那一張。hor＝直的裁切時對準哪裡。
+   */
+  const REAL = { m: { real: 1, w: 972, h: 922, hor: 0.42 }, d: { real: 1, w: 1400, h: 690, hor: 0.36 }, w: { real: 1, w: 2160, h: 378, hor: 0.5 } }; let noReal = false;
+  const realOf = (sc, t, fmt) => { if (noReal || !window.Season) return ''; const se = window.Season.of(sc); return se.ny && t !== 'night' ? `ny-${t}-${fmt}${se.wet ? '-rain' : ''}` : ''; };
+
   /* ── 圖與位置資料：同一張只讀一次；久沒用的放掉，手機記憶體才不會越用越多 ── */
   const cache = new Map();
   function keep(k, make1) {
@@ -174,9 +182,10 @@
       const pic = document.createElement('img'); pic.alt = ''; pic.decoding = 'async';
       const bill = el('sf-bill is-empty', [pic, el('sf-frame')]);
       const road = el('sf-road', [el('sf-lane a', [el('sf-car')]), el('sf-lane b', [el('sf-car')])]);
-      const site = el('sf-site', [document.createElement('img'), ...['a', 'b'].map((k) => el(`sf-hook ${k}`, [document.createElement('i')])), el('sf-red')]); site.firstChild.alt = ''; const deco = document.createElement('img'); deco.className = 'sf-deco'; deco.alt = ''; const mist = el('sf-mist', ['a', 'b', 'l'].map((k) => document.createElement('i')));
-      const box = el('sf-box', [cv, gl, site, deco, mist, glow, win, bcn, el('sf-storm'), life, bill, road]); const cam = el('sf-cam', [box]); r.append(cam);
-      return { root: r, cam, box, cv, gl, site, deco, mist, win, bcn, glow, life, bill, road, t: '', sc: '', fmt: '', J: null, im: {}, photo: '', look: 0, lookT: 0, raf: 0, visible: true, ask: 0, m: null, last: 0, t0: performance.now() };
+      const site = el('sf-site', [document.createElement('img'), ...['a', 'b'].map((k) => el(`sf-hook ${k}`, [document.createElement('i')])), el('sf-red')]); site.firstChild.alt = ''; const deco = document.createElement('img'); deco.className = 'sf-deco'; deco.alt = ''; const vid = document.createElement('video'); vid.className = 'sf-vid'; vid.muted = true; vid.loop = true; vid.playsInline = true; vid.preload = 'none'; ['muted', 'loop', 'playsinline', 'disablepictureinpicture'].forEach((k) => vid.setAttribute(k, '')); vid.addEventListener('playing', () => { if (vid.dataset.src) vid.classList.add('is-in'); }); vid.addEventListener('error', () => vid.classList.remove('is-in'));
+      const mist = el('sf-mist', ['a', 'b', 'l'].map((k) => document.createElement('i')));
+      const box = el('sf-box', [cv, gl, vid, site, deco, mist, glow, win, bcn, el('sf-storm'), life, bill, road]); const cam = el('sf-cam', [box]); r.append(cam);
+      return { root: r, cam, box, cv, gl, vid, site, deco, mist, win, bcn, glow, life, bill, road, t: '', sc: '', fmt: '', J: null, im: {}, photo: '', look: 0, lookT: 0, raf: 0, visible: true, ask: 0, m: null, last: 0, t0: performance.now() };
     }
     const running = () => !!F && !F.dead && F.visible && F.root.isConnected && !document.hidden && !root.classList.contains('is-still') && !root.classList.contains('no-motion') && !RM && (!R || (R.live && F.much));
 
@@ -193,18 +202,24 @@
       misty(); const sc = F.scene || 'road'; const se = window.Season ? window.Season.of(sc) : { key: '' }; const t = se.tod || tod(); const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150; const fmt = fmtOf(w, h) === 'w' && isArea(sc) ? 'd' : fmtOf(w, h);   // 各區只在首頁三格，最寬約 3.4 比 1，沒有長條版
       F.root.dataset.tod = t; F.root.dataset.scene = sc; F.root.dataset.fmt = fmt; F.root.dataset.season = se.key; F.root.classList.toggle('is-drive', sc === 'drive');
       if (F.t === t && F.sc === sc && F.fmt === fmt && F.se && F.se.key === se.key) { layout(); return; }
-      F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const key = `${sc}-${t}-${fmt}${se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : `${se.wet ? '-rain' : ''}${se.fest ? `-${se.fest}` : ''}`}`; F.root.dataset.src = key; const kk = se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : se.fest ? `-${se.fest}` : '';
-      Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k${kk}`).catch(() => null), se.wet && !se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null, se.wet && se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : null]).then(([base, J, mask, extra, front, pool]) => {
+      F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const rf = foot === 'page' && fmt === 'd' ? 'w' : fmt; const real = realOf(sc, t, rf); F.fx = real && rf !== fmt ? 0.575 : 0;   // 海報：左邊是字，數字放右邊
+       const key = `${sc}-${t}-${fmt}${se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : `${se.wet ? '-rain' : ''}${se.fest ? `-${se.fest}` : ''}`}`; if (real && F.J && F.im.real === real) { F.on = sc; F.root.dataset.src = key; layout(); return; }   // 換場景還是同一支：接著播
+      F.root.dataset.src = key; const kk = se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : se.fest ? `-${se.fest}` : '';
+      (real ? img(real).then((b) => [b, REAL[rf]]) : Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k${kk}`).catch(() => null), se.wet && !se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null, se.wet && se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : null])).then(([base, J, mask, extra, front, pool]) => {
         if (!F || F.dead || ask !== F.ask) return;
         if (F.root.classList.contains('is-ready')) { const old = document.createElement('canvas'); old.className = 'sf-old'; old.width = F.cv.width; old.height = F.cv.height; old.getContext('2d').drawImage(F.cv, 0, 0); old.style.cssText = F.box.style.cssText; F.cam.append(old); setTimeout(() => old.remove(), 750); }
-        F.J = J; F.on = sc; misty(); F.im = { base, mask, key, extra, front, pool }; stop();
+        F.J = J; F.on = sc; F.root.dataset.real = real; F.root.classList.toggle('is-real', !!real); reel(real); misty(); F.im = { real, base, mask, key, extra, front, pool }; stop();
         const front2 = TREES.includes(sc) ? `url("${url(`${sc}-${fmt}-f${kk === '-gale' ? kk : ''}`)}")` : 'none'; [F.life, F.life.previousSibling].forEach((e) => { e.style.webkitMaskImage = e.style.maskImage = front2; });
         F.life.querySelectorAll('.sf-ev').forEach((e) => { if (e.classList.contains('boat') || e.classList.contains('balloon')) e.style.backgroundImage = `url("${url(`o-${e.classList.contains('boat') ? 'boat' : 'balloon'}-${t}`)}")`; else if (e.classList.contains('gulls')) e.firstChild.style.backgroundImage = `url("${url(`o-gulls-${t}`)}")`; });
         F.bill.lastChild.style.backgroundImage = `url("${url(`o-board-${t}`)}")`;
         layout(); compose(); festoon(ask); F.root.classList.add('is-ready'); if (!F.moved) { F.moved = true; setTimeout(() => drive('a'), 900); setTimeout(() => drive('b'), rnd(4000, 9000)); setTimeout(life, rnd(1500, 3500)); setTimeout(thunder, rnd(3000, 8000)); } kick();
-      }).catch((e) => { if (F && ask === F.ask && isArea(sc)) { noArea.add(sc); F.sc = ''; hudNext(true); return; }   // 那一區的圖載不到：照平常換場景
+      }).catch((e) => { if (F && ask === F.ask && real) { noReal = true; F.sc = ''; paint(); return; }   // 真實影片的圖載不到：照平常的風景
+        if (F && ask === F.ask && isArea(sc)) { noArea.add(sc); F.sc = ''; hudNext(true); return; }   // 那一區的圖載不到：照平常換場景
         if (F && ask === F.ask && se.gale && F.calmed !== sc) { F.calmed = sc; F.sc = ''; paint(); return; } if (F && ask === F.ask && !F.root.classList.contains('is-ready')) { console.error('場景的圖', e); F.miss = (F.miss || 0) + 1; F.sc = ''; if (F.miss > 2) fail(); else setTimeout(() => { if (F && !F.dead) { F.scene = FOOTS.find((x) => x !== sc && x !== 'road') || 'sea'; paint(); } }, 1500); } });
     }
+    /* 真實影片：換成哪一支（空的＝收掉）；看得到、該動的時候才載、才播 */
+    function reel(k) { const v = F.vid; if ((v.dataset.src || '') !== k) { v.dataset.src = k; v.classList.remove('is-in'); v.pause(); if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } } roll(); }
+    function roll() { const v = F.vid; const k = v.dataset.src; if (!k || !running()) { if (!v.paused) v.pause(); return; } if (!v.getAttribute('src')) v.src = url(k, 'mp4'); if (v.paused && !v.error) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } }
     function fail() {
       if (!F) return;
       F.root.remove(); F.dead = true; if (foot) return;   // 最下面、海報那一份掛掉：底下本來就有不會動的那張
@@ -215,7 +230,7 @@
     function layout() {
       const J = F.J; if (!J) return; const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150; const pad = 1.02;
       const sc = Math.max(w * pad / J.w, h * pad / J.h); const bw = J.w * sc; const bh = J.h * sc;
-      const x = (w - bw) * (FX[F.sc] || 0.5); const y = Math.max(h - bh * (1 - 0.01), Math.min(-bh * 0.01, h * (F.fmt === 'm' ? 0.56 : F.fmt === 'w' ? 0.58 : 0.54) - J.hor * bh));
+      const x = (w - bw) * (F.fx || (J.real ? 0.5 : FX[F.sc]) || 0.5); const y = Math.max(h - bh * (1 - 0.01), Math.min(-bh * 0.01, h * (F.fmt === 'm' ? 0.56 : F.fmt === 'w' ? 0.58 : 0.54) - J.hor * bh));
       F.g = { w, h, x, y, bw, bh }; F.box.style.cssText = `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${bw.toFixed(1)}px;height:${bh.toFixed(1)}px`;
       const q = (R ? [0.7, 0.5, 0.36, 0.36] : [1, 0.75, 0.55, 0.55])[slow]; const dpr = Math.min(window.devicePixelRatio || 1, 2); const gw = Math.round(Math.min(J.w, bw * dpr) * q); const gh = Math.round(gw * J.h / J.w);
       if (F.gl.width !== gw || F.gl.height !== gh) { F.gl.width = gw; F.gl.height = gh; if (F.m) F.m.draw(clock(), J.hor); }
@@ -227,7 +242,7 @@
       const J = F.J; const { base, mask, key } = F.im; if (!J || !base) return;
       const st = F.se && F.se.fw ? 3 : Math.max(0, ST.stage); const gh = ST.ghost > st ? ST.ghost : 0; const n = moor && !(F.se && F.se.calm) ? Math.min(7, ST.week, (J.boats || []).length) : 0; const ask = F.ask;
       const opt = (f, need) => (need ? img(f).catch(() => null) : Promise.resolve(null));
-      Promise.all([opt(`${key}-c${st}`, st > 0 && J.city), opt(`${key}-c${gh}`, gh > 0 && J.city), opt(`${key}-b`, n > 0), opt(`site-${F.t}-${ST.floor}`, F.sc === 'city'), F.sc === 'city' ? info('site').catch(() => null) : null]).then(([c, g, b, s, sj]) => {
+      Promise.all([opt(`${key}-c${st}`, st > 0 && J.city), opt(`${key}-c${gh}`, gh > 0 && J.city), opt(`${key}-b`, n > 0), opt(`site-${F.t}-${ST.floor}`, J.city && F.sc === 'city'), J.city && F.sc === 'city' ? info('site').catch(() => null) : null]).then(([c, g, b, s, sj]) => {
         if (!F || F.dead || ask !== F.ask) return;
         const cv = F.cv; if (cv.width !== J.w || cv.height !== J.h) { cv.width = J.w; cv.height = J.h; }
         const x = cv.getContext('2d'); x.globalAlpha = 1; x.drawImage(base, 0, 0, J.w, J.h);
@@ -256,7 +271,7 @@
      * 晚上照舊是煙火夜景。海、遠山、沙洲前面沒有樹擋著，共用一張。圖上寫 2027，過了這次跨年要重算（deco.py 的 YEAR）才會再出現。
      */
     function festoon(ask) {
-      const e = F.deco; const on = F.se.ny && F.t !== 'night'; const f = on ? `${{ hills: 'sea', isles: 'sea' }[F.sc] || F.sc}-${F.t}-${F.fmt}-ny` : ''; if (e.dataset.src !== f) { e.dataset.src = f; e.classList.remove('is-on'); } if (!on) return;   // 換場景先收掉，前一張的樹影不會留在新的風景上
+      const e = F.deco; const on = F.se.ny && F.t !== 'night' && !F.vid.dataset.src; const f = on ? `${{ hills: 'sea', isles: 'sea' }[F.sc] || F.sc}-${F.t}-${F.fmt}-ny` : ''; if (e.dataset.src !== f) { e.dataset.src = f; e.classList.remove('is-on'); } if (!on) return;   // 換場景先收掉，前一張的樹影不會留在新的風景上
       img(f).then((i) => { if (F && !F.dead && ask === F.ask) { e.src = i.src; e.classList.add('is-on'); } }).catch(() => e.classList.remove('is-on'));   // 載不到就是一般的白天
     }
     /* 工地：圖疊在海上面（不會被雲、浪的動態拉歪），倒影畫進底圖，跟著水波晃 */
@@ -374,7 +389,7 @@
       const o = { duration: 1500, fill: 'both' }; const a = cv.animate([{ opacity: 0 }, { opacity: 1, offset: 0.04 }, { opacity: 0.35, offset: 0.16 }, { opacity: 0.9, offset: 0.24 }, { opacity: 0, offset: 0.62 }, { opacity: 0 }], o); sky.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.05 }, { opacity: 0.4, offset: 0.17 }, { opacity: 0.75, offset: 0.25 }, { opacity: 0 }], o); a.onfinish = () => { h.textContent = ''; }; return true;
     }
     /* 停與走：捲出去、詳細頁打開、整頁停住時，車與會經過的東西停在原地 */
-    function sync() { if (!F || F.dead) return; const on = running(); if (R) { F.root.classList.toggle('is-rest', !on); if (on && F.nap) { F.t0 += performance.now() - F.nap; F.nap = 0; } else if (!on && !F.nap) F.nap = performance.now(); if (on) wake(); } [F.cara, F.carb].concat(F.ev || []).forEach((a) => { if (!a) return; if (on && a.playState === 'paused') a.play(); else if (!on && a.playState === 'running') a.pause(); }); if (on) kick(); else stop(); }
+    function sync() { if (!F || F.dead) return; const on = running(); if (R) { F.root.classList.toggle('is-rest', !on); if (on && F.nap) { F.t0 += performance.now() - F.nap; F.nap = 0; } else if (!on && !F.nap) F.nap = performance.now(); if (on) wake(); } [F.cara, F.carb].concat(F.ev || []).forEach((a) => { if (!a) return; if (on && a.playState === 'paused') a.play(); else if (!on && a.playState === 'running') a.pause(); }); roll(); if (on) kick(); else stop(); }
 
     function mount(bar) {
       if (!bar || !want() || (F && F.dead)) return false;
@@ -489,7 +504,7 @@
     if (navigator.webdriver && !window.__hudScenes) return null;
     if (!early) { if (!areaNow) try { const [d, a] = (localStorage.getItem('sf-area') || '').split('|'); if (d === new Date().toDateString() && isArea(a)) areaNow = a; } catch (e) { /* 無痕 */ } early = areaOn() || (window.Season && (window.Season.scene() || window.Season.first())) || one(FOOTS.filter((x) => x !== footNow)); }
     const se = window.Season ? window.Season.of(early) : {}; const t = se.tod || tod();
-    return { dataset: { scene: early, season: se.key || '', src: `${early}-${t}-${innerWidth < 900 ? 'm' : 'd'}${se.wet ? '-rain' : ''}${se.fest ? `-${se.fest}` : ''}` } };
+    return { dataset: { real: realOf(early, t, innerWidth < 900 ? 'm' : 'd'), scene: early, season: se.key || '', src: `${early}-${t}-${innerWidth < 900 ? 'm' : 'd'}${se.wet ? '-rain' : ''}${se.fest ? `-${se.fest}` : ''}` } };
   }
   function hudNext(must) {
     const here = areaOn(); if (here) { hudBegan = true; HUD.scene(here); return; }
@@ -533,20 +548,25 @@
   function footSync() {
     if (!footHost || !footHost.isConnected || !want()) return;
     FOOT.scene(footNow || 'road'); const ok = FOOT.mount(footHost); if (ok) { FOOT.photo(picUrl); placePic(); }
-    footHost.dataset.live = ok ? 'film' : ''; footHost.dataset.scene = footNow;
+    credit(); footHost.dataset.live = ok ? 'film' : ''; footHost.dataset.scene = footNow;
+  }
+  /* 真實影片的底圖是別人拍的（CC BY 4.0）：最下面那張的角落寫出處，放別的風景時收掉 */
+  function credit() {
+    if (!footHost) return; const t = tod(); const on = !!realOf(footNow || 'road', t, 'd'); let a = footHost.querySelector(':scope > .sf-credit'); if (!on) { if (a) a.remove(); return; } if (a) return;
+    a = document.createElement('a'); a.className = 'sf-credit'; a.target = '_blank'; a.rel = 'noopener'; a.href = 'https://commons.wikimedia.org/wiki/File:Aerial_panorama_of_Taipei%27s_west_from_the_perspective_of_Tamsui_River.jpg'; a.textContent = '照片：Bob Tan（CC BY 4.0，有修改）'; footHost.append(a);
   }
   function footLive(host) { if (host && want()) { footHost = host; footSync(); } }
   function paintStill(v) {
     const t = tod(); v.dataset.tod = t; let f;
     if (v.dataset.name === 'sky') {
-      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
+      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : t !== 'night' && !noReal && window.Season && window.Season.of('city').ny ? `sky-ny-${t}${window.Season.wet() ? '-rain' : ''}` : `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
       v.classList.toggle('is-newyear', ny); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
       if (ny && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if (!ny && b) b.remove();
     } else {
       if (v.dataset.name === 'shore') { if (!footNow) { footNow = one(FOOTS.filter((x) => x !== early)); try { hudNext(); } catch (e) { console.error('三格的場景', e); } } v.dataset.scene = footNow; }
-      f = `${v.dataset.name === 'shore' ? footNow : STILL[v.dataset.name]}-${t}-${fmtOf(v.clientWidth || 390, v.clientHeight || 150)}`;
+      const sc = v.dataset.name === 'shore' ? footNow : STILL[v.dataset.name]; const fm = fmtOf(v.clientWidth || 390, v.clientHeight || 150); f = realOf(sc, t, fm) || `${sc}-${t}-${fm}`;
     }
-    if (v.dataset.src !== f) { v.dataset.src = f; v.style.backgroundImage = `url("${url(f)}")`; }
+    if (v.dataset.src !== f) { v.dataset.src = f; v.style.backgroundImage = `url("${url(f)}")`; v.style.backgroundPosition = f.startsWith('sky-ny') ? '50% 86%' : ''; }
   }
   // 整頁的天色（real.css、epic.css 看 html[data-pano]）；天氣換了，頁首跟著換
   const sky = () => { try { const t = tod(); if (root.dataset.pano !== t) root.dataset.pano = t; } catch (e) { /* 算不出天色就用黃昏那張 */ } };
@@ -572,7 +592,7 @@
   const put = (bar) => { const f = bar.querySelector(':scope > .sfilm'); if (f) f.after(clip); else bar.prepend(clip); };
   const keepShot = (bar) => { if (clip && clip.parentNode !== bar) { put(bar); if (clip.currentTime && !clip.ended) clip.play().catch(() => {}); } };   // 三格重畫時放回去接著播
   if (window.MutationObserver) new MutationObserver(() => { films.forEach((o) => o.refresh()); stills.forEach((v) => { if (v.dataset.name === 'sky') paintStill(v); }); }).observe(root, { attributes: true, attributeFilter: ['data-weather'] });
-  setInterval(() => { sky(); area(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
+  setInterval(() => { sky(); area(); credit(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
   const on = (o) => { const F = o.F; return !!F && !F.dead && F.root.isConnected; };
-  window.StreetFilm = { begin, stats, area, shot, wild: (k) => films.map((o) => o.wild(k)), strike: () => films.map((o) => o.strike()), get detail() { return { ...ST, ready: !!(HUD.F && HUD.F.J), slow }; }, still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, want, page, get pageScene() { return PAGE.sceneNow; }, get pageOn() { return on(PAGE); }, refresh: () => { sky(); area(); films.forEach((o) => o.refresh()); stills.forEach(paintStill); }, get on() { return on(HUD); }, get tod() { const F = HUD.F; return F ? F.t : ''; }, get ready() { const F = HUD.F; return !!F && F.root.classList.contains('is-ready'); }, get footLive() { return footHost ? footHost.dataset.live : ''; }, hud, get hudScene() { return HUD.sceneNow; } };
+  window.StreetFilm = { begin, realOf,  stats, area, shot, wild: (k) => films.map((o) => o.wild(k)), strike: () => films.map((o) => o.strike()), get detail() { return { ...ST, ready: !!(HUD.F && HUD.F.J), slow }; }, still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, want, page, get pageScene() { return PAGE.sceneNow; }, get pageOn() { return on(PAGE); }, refresh: () => { sky(); area(); credit(); films.forEach((o) => o.refresh()); stills.forEach(paintStill); }, get on() { return on(HUD); }, get tod() { const F = HUD.F; return F ? F.t : ''; }, get ready() { const F = HUD.F; return !!F && F.root.classList.contains('is-ready'); }, get footLive() { return footHost ? footHost.dataset.live : ''; }, hud, get hudScene() { return HUD.sceneNow; } };
 })();

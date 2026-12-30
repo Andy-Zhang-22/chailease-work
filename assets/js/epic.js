@@ -45,7 +45,7 @@
   function clips(F) {   // 三格是今天去的那一區：那一區沒有影片，播最像的場景，再直接淡過去
     const m = ((F && F.dataset.src) || '').match(/^(\w+)-(day|dusk|night)-([mdw])(-rain)?(?:-([a-z]+))?$/); if (!m) return null; const [, s0, t, f0, r] = m; const area = !!(window.Area && window.Area.has(s0)); const s = area ? window.Area.like(s0) : s0; const f = f0 === 'w' ? 'd' : f0; const k = `${s}-${t}-${f}`;
     const ny = /^newyear/.test(F.dataset.season || '') && s === 'city' && (t === 'night' || (window.Season && window.Season.year() === window.Season.DECO)); const fe = m[5] || (ny ? 'newyear' : ''); const wet = !!r || !!(m[5] && window.Season && window.Season.wet());
-    return { s, t, f, soft: f0 === 'w' || area, wet, size: f === 'm' ? [640, 1388] : [1280, 720], names: [wet && fe && `${k}-rain-${fe}`, fe && `${k}-${fe}`, wet && `${k}-rain`, k].filter(Boolean) };
+    return { s, t, f, soft: f0 === 'w' || area || !!F.dataset.real, wet, size: f === 'm' ? [640, 1388] : [1280, 720], names: [wet && fe && `${k}-rain-${fe}`, fe && `${k}-${fe}`, wet && `${k}-rain`, k].filter(Boolean) };
   }
   const damp = (v, wet) => { v.addEventListener('loadstart', () => v.classList.toggle('is-wet', wet && !/-rain/.test(v.dataset.film || ''))); };   // 下雨但只有晴天那一支可以播：調灰一點
   /* 三格還沒掛上去（剛打開）：先問 StreetFilm 第一張會是哪個場景，影片馬上開始載，不等名單（版本 742；以前等三格出來才載，1.2 秒內播不出來就放棄，網路上幾乎每次都來不及） */

@@ -21,6 +21,11 @@
 .sf-bcn > i { width: max(1.2px, .1%); aspect-ratio: 1; border-radius: 50%; background: #ff5a48; box-shadow: 0 0 2px .5px rgba(255, 70, 50, .6); animation: sf-bcn 3.6s ease-in-out infinite; }
 @keyframes sf-bcn { 0%, 100% { opacity: .1; } 45%, 60% { opacity: 1; } }
 /* 白天、黃昏的跨年裝飾：很慢地上下飄一點點（只動位置，不重畫） */
+/* 跨年白天的真實影片（版本 752）：影片蓋在不會動的那張上面，載好才淡進來；算出來的那些小東西（船、車、看板、路燈）都收起來 */
+.sf-vid { inset: 0; width: 100%; height: 100%; object-fit: fill; opacity: 0; transition: opacity .6s ease; }
+.sf-vid.is-in { opacity: 1; }
+.sfilm.is-real :is(.sf-gl, .sf-site, .sf-deco, .sf-mist, .sf-glow, .sf-win, .sf-bcn, .sf-storm, .sf-life, .sf-bill, .sf-road), .sfilm.is-real > .sf-pic, .sfilm:not(.is-real) .sf-vid { display: none; }
+.sf-credit { pointer-events: auto; position: absolute; right: 10px; bottom: 6px; z-index: 3; font-size: 11px; line-height: 1.4; color: rgba(255, 255, 255, .86); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); text-decoration: none; }
 .sf-deco { inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s ease; }
 .sf-deco.is-on { opacity: 1; animation: sf-deco 11s ease-in-out infinite; }
 .sf-deco:not(.is-on) { visibility: hidden; }
