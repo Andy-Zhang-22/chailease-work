@@ -1,4 +1,4 @@
-# 每月抓排除訊號（版本 481）：政府採購拒絕往來廠商（data.gov.tw 5988）、臺北市／新北市違反勞基法第 22、23 條（121435、123116），
+# 每月抓排除訊號（版本 481）：政府採購拒絕往來廠商（data.gov.tw 5988）、臺北市／新北市違反勞基法第 22、23 條（121435、123116）、桃園市（31950，要公司名和負責人都對得上），
 # 寫成 leads/exclusion/index.json（只有統編與日期）。每日新名單直接剔除，名單卡片標「⚠」。記錄只印筆數。
 name: 每月排除訊號
 
@@ -35,6 +35,8 @@ jobs:
           node-version: '22'
 
       - name: 抓排除訊號
+        env:
+          OPENFUN_TOKEN: ${{ secrets.OPENFUN_TOKEN }}
         run: |
           node tools/fetch-exclusion.mjs | tee fetch-exclusion.log
           printf '```\n' >> "$GITHUB_STEP_SUMMARY"; cat fetch-exclusion.log >> "$GITHUB_STEP_SUMMARY"; printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"

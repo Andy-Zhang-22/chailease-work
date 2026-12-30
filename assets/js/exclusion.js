@@ -46,7 +46,7 @@
     if (!x) return '';
     return [
       x.reject ? `政府採購法刊登拒絕往來廠商${x.reject.until ? `，停權到 ${x.reject.until}` : ''}（工程會公告）` : '',
-      x.wage ? `${x.wage.city}勞工局公布違反勞動基準法第 22、23 條（工資給付、發放）${x.wage.n > 1 ? ` ${x.wage.n} 次` : ''}，最近一次 ${x.wage.d}` : '',
+      x.wage ? `${x.wage.city}政府公布違反勞動基準法第 22、23 條（工資給付、發放）${x.wage.n > 1 ? ` ${x.wage.n} 次` : ''}，最近一次 ${x.wage.d}` : '',
     ].filter(Boolean).join('；');
   }
   const info = () => (data ? { at: data.generatedAt, counts: data.counts || {} } : null);

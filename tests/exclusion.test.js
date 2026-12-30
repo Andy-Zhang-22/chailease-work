@@ -48,6 +48,60 @@ test('欠薪：只收第 22、23 條、期間內的，同名合併記最近一�
   assert.equal(bad.missing, true);
 });
 
+test('桃園：檔案說明看得出是哪個月，壞掉的檔回 null，只收第 22、23 條', async () => {
+  const { dataMonth, taoyuanRows, shopOf } = await tool();
+  assert.equal(shopOf('王小假即假甲企業社'), '假甲企業社');
+  assert.equal(shopOf('假即有限公司'), '假即有限公司');
+  assert.equal(dataMonth('桃園市115年10月公布115年9月份違反勞動基準法事業單位名單'), '2026-09');
+  assert.equal(dataMonth('桃園市115年1月公布114年12月份違反勞動基準法事業單位名單.csv'), '2025-12');
+  assert.equal(dataMonth('107年05月公布107年度3月份公布違反'), '2018-03');
+  assert.equal(dataMonth('說明'), '');
+  assert.equal(taoyuanRows('{"success":false,"code":500}', '2023-12-30'), null);
+  const csv = [
+    '編號,事業單位名稱,代表人,違反法令條,違反法規內容,處分書文號,處分日期',
+    '1,假甲股份有限公司,王假,勞基法第22條第2項,,,1150901',
+    '2,假乙有限公司,李假,勞基法第24條第1項,,,1150901',
+    '3,陳大假（即假丙商行）,陳○假,勞基法第23條第1項,,,114/05/02 ',
+    '4,假丁有限公司,林假,勞基法第23條第1項,,,110/05/02',
+  ].join('\n');
+  assert.deepEqual(taoyuanRows(csv, '2023-12-30'), [
+    { k: '假甲股份有限公司', owner: '王假', d: '2026-09-01' },
+    { k: '假丙商行', owner: '', d: '2025-05-02' },
+  ]);
+});
+
+test('桃園：公司名和負責人都對得上才算欠薪', async () => {
+  const { matchTaoyuan } = await tool();
+  const row = (k, owner, d) => ({ k, owner, d });
+  const rows = [
+    row('假甲有限公司', '王假', '2025-01-02'), row('假甲有限公司', '王假', '2026-01-02'),
+    row('假乙有限公司', '李假', '2025-01-02'),   // 同名，現在的負責人不是同一人
+    row('假丙有限公司', '陳假', '2025-01-02'),   // 歐噴是舊的負責人，官方才對
+    row('假丁有限公司', '', '2025-01-02'),       // 名單上的名字遮住了
+    row('假戊有限公司', '林假', '2025-01-02'),   // 稅籍檔沒有
+    row('假己有限公司', '周假', '2025-01-02'),   // 上次確認過
+    row('假庚商行', '吳假', '2025-01-02'),       // 同名兩家，看負責人分得出來
+    row('假辛有限公司', '鄭假', '2025-01-02'),   // 查不到負責人
+  ];
+  const found = new Map([['假甲有限公司', ['11111111']], ['假乙有限公司', ['22222222']], ['假丙有限公司', ['33333333']], ['假丁有限公司', ['44444444']],
+    ['假己有限公司', ['66666666']], ['假庚商行', ['77777777', '88888888']], ['假辛有限公司', ['99999999']]]);
+  const asked = [];
+  const ask = async (taxes, official) => {
+    asked.push([official, [...taxes].sort()]);
+    const src = official ? { 22222222: '別人', 33333333: '陳假' } : { 11111111: '王 假', 22222222: '別人', 33333333: '舊的', 77777777: '別人', 88888888: '吳假' };
+    return new Map(taxes.filter((t) => src[t]).map((t) => [t, src[t]]));
+  };
+  const { wage, stat } = await matchTaoyuan(rows, found, { 66666666: { d: '2025-01-02', n: 1, city: '桃園市' } }, ask);
+  assert.deepEqual(wage, {
+    11111111: { d: '2026-01-02', n: 2, city: '桃園市' },
+    33333333: { d: '2025-01-02', n: 1, city: '桃園市' },
+    66666666: { d: '2025-01-02', n: 1, city: '桃園市' },
+    88888888: { d: '2025-01-02', n: 1, city: '桃園市' },
+  });
+  assert.deepEqual(asked[1], [true, ['22222222', '33333333', '99999999']]);
+  assert.deepEqual([stat.ok, stat.kept, stat.differ, stat.unknown, stat.noOwner, stat.noTax], [3, 1, 1, 1, 1, 1]);
+});
+
 test('網站查詢：標籤以 ⚠ 開頭，沒資料或查不到回空', () => {
   const w = loadModules(['exclusion']);
   const E = w.Exclusion;

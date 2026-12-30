@@ -10,8 +10,10 @@ const REC = (i) => ({ id: String(i), source: 'A.csv', company: `假名第${i}有
 (async () => {
   const br = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined, args: ['--disable-blink-features=AutomationControlled', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const probe = await br.newPage(); const can = await probe.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"')); await probe.close();
-  const open = async (vp, ua, init) => {
+  const open = async (vp, ua, init, slow) => {
     const ctx = await br.newContext({ viewport: vp, userAgent: ua, timezoneId: 'Asia/Taipei' });
+    // 影片 3.5 秒內沒開始播，網站就直接讓開（下面「影片一直沒來」另外驗）。測試機器忙的時候常常超過，這裡把那個時限放寬，驗的是順序不是機器快慢
+    if (slow) await ctx.addInitScript('{ const st=window.setTimeout; window.setTimeout=(f,ms,...a)=>st(f,ms===3500||ms===1700?ms*4:ms,...a); }');
     await ctx.addInitScript(`{ const real=Date; let off=new real('2026-10-07T10:00:00').getTime()-real.now(); window.__shift=(m)=>{ off+=m; };
       class D extends real { constructor(...a){ if(!a.length) super(real.now()+off); else super(...a); } static now(){ return real.now()+off; } } Date=D; }
       window.__ev=[]; window.__t=[]; new MutationObserver((l)=>l.forEach((m)=>{ m.addedNodes.forEach((n)=>{ if(n.nodeType===1&&n.matches('.ep-title')) __t[0]=performance.now(); }); m.removedNodes.forEach((n)=>{ if(n.nodeType===1&&n.matches('.ep-title')) __t[1]=performance.now(); }); })).observe(document,{childList:true,subtree:true}); new MutationObserver((l)=>l.forEach((m)=>m.addedNodes.forEach((n)=>{ if(n.nodeType!==1) return; if(n.matches('.ep-title')) __ev.push('片頭'); if(n.matches('.rt-sheet.is-open')) __ev.push(document.querySelector('.ep-title:not(.is-out)')?'開工蓋在影片上':'開工');
@@ -28,7 +30,7 @@ const REC = (i) => ({ id: String(i), source: 'A.csv', company: `假名第${i}有
   const played = (r) => r.ok && r.ev.filter((x) => x === '片頭').length === 1 && (!can || r.ev.includes('播'));
   if (!can) console.log('這台瀏覽器播不動短片：只驗片頭');
   for (const [name, vp, ua] of [['手機', { width: 393, height: 852 }, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'], ['公司電腦', { width: 1910, height: 1006 }, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0'], ['Mac', { width: 2400, height: 1250 }, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/140.0']]) {
-    const { ctx, pg } = await open(vp, ua);
+    const { ctx, pg } = await open(vp, ua, '', true);
     const a = await again(pg); chk(played(a) && a.ev.filter((x) => x === '開工').length === 1 && !a.ev.includes('開工蓋在影片上'), `${name}：今天第一次打開，影片播完才出開工那張 ${a.ev}`);
     const b = await again(pg); chk(played(b) && !b.ev.some((x) => x.startsWith('開工')), `${name}：再打開，影片照播、開工那張不再出 ${b.ev}`);
     await pg.evaluate(() => window.scrollTo(0, 500)); await pg.waitForTimeout(300); const d = await again(pg); chk(played(d), `${name}：捲到下面再重新整理，一樣播 ${d.ev}`); await pg.evaluate(() => window.scrollTo(0, 0));
