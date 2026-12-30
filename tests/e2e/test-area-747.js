@@ -35,6 +35,18 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   { const { ctx, pg } = await open(PC, false, '09:00', [['3', '約週三上午到公司拜訪', '10:30']]); await pg.waitForTimeout(2500); chk(!(await pg.evaluate(() => window.Area.has(document.querySelector('#hudBar > .sfilm').dataset.scene))), `臺中大安不會變成臺北大安（${await src(pg)}）`); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '09:00', go, '', /cg\/(r-)?beitou-/); chk(await is(pg, '^(city|sea|palms|hills|isles|drive|road)-day-'), `那一區的圖載不到：照平常的場景（${await src(pg)}）`); chk(!pg.errs.length, `沒有錯誤 ${pg.errs}`); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '21:00', go, "window.__season='newyear';"); await pg.waitForTimeout(2500); chk(!/beitou/.test(await src(pg)), `晚上遇到節慶：節慶優先（${await src(pg)}）`); await ctx.close(); }
+  // 版本 759：人在哪一區就是哪一區（真的定位或自己選的）；先後＝人在哪裡 → 今天拜訪的區 → 平常
+  { const { ctx, pg } = await open(PC, false, '09:00', go); await is(pg, '^beitou-day-'); const wx = (o) => pg.evaluate(async (v) => { localStorage.removeItem('weather-place'); localStorage.setItem('weather-now', JSON.stringify({ at: Date.now(), kind: 'clear', ...v })); await window.Weather.refresh(); }, o);
+    await wx({ near: true, area: '新北市板橋區' }); chk(await is(pg, '^banqiao-day-'), `人在板橋：換成板橋，不是今天要去的北投（${await src(pg)}）`);
+    await wx({ near: true, area: '基隆市仁愛區' }); chk(await is(pg, '^keelung-day-'), `移動到基隆：跟著換（${await src(pg)}）`);
+    chk(/^\d+\|keelung$/.test(await pg.evaluate(() => localStorage.getItem('sf-here'))), '這台裝置只記區的代號，沒有座標');
+    await wx({ why: 'timeout' }); chk(await pg.evaluate(() => window.StreetFilm.area()) === 'keelung', '這次等不到定位：先照上一次的');
+    await wx({ why: 'rough' }); chk(await is(pg, '^beitou-day-'), `電腦定位不準（天氣用預設新莊）：不當成人在新莊，照今天拜訪的區（${await src(pg)}）`);
+    await wx({ near: true, area: '臺中市大安區' }); chk(await is(pg, '^beitou-day-') && await pg.evaluate(() => window.StreetFilm.area()) === 'beitou', '人在外縣市：照今天拜訪的區');
+    await pg.evaluate(async () => { localStorage.setItem('weather-place', '新北市淡水區'); localStorage.setItem('weather-now', JSON.stringify({ at: Date.now(), kind: 'clear', near: true, area: '新北市淡水區', pick: '新北市淡水區' })); await window.Weather.refresh(); });
+    chk(await is(pg, '^tamsui-day-'), `自己選了淡水：就是淡水（${await src(pg)}）`); await pg.reload(); chk(await is(pg, '^tamsui-day-'), `重開一打開就是那一區（${await src(pg)}）`);
+    chk(!pg.errs.length, `沒有錯誤 ${pg.errs}`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '21:00', [], "window.__season='newyear'; localStorage.setItem('sf-here', window.__now + '|banqiao');"); await pg.waitForTimeout(2500); chk(!/banqiao/.test(await src(pg)), `晚上遇到節慶：節慶還是優先（${await src(pg)}）`); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '09:00', go, 'window.__areas=0;'); await pg.waitForTimeout(1500); chk(!/beitou/.test(await src(pg)), '自動化瀏覽器預設不換'); await ctx.close(); }
   console.log(fail ? `FAIL ${fail}` : '全部通過'); await br.close(); srv.close(); process.exit(fail ? 1 : 0);
 })();

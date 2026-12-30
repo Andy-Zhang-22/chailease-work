@@ -15,7 +15,8 @@ while len(fr) < int(fps * 7):
     fr.append(cv2.resize(x[y0:y0 + ch, x0:x0 + cw], (int(W * 1.25), int(H * 1.25)), interpolation=cv2.INTER_AREA if s > 1.25 else cv2.INTER_CUBIC))
 def grade(x):
     g = x.mean(2, keepdims=True); 
-    if tod == 'night': x = g + (x - g) * .25; k = np.clip(x, 0, 1) ** 1.5; x = k * np.array([.62, .43, .33]) + np.array([.045, .022, .015])
+    if tod == 'night': x = np.clip(x, 0, 1) ** .72 * (1 if not wet else .8); return np.clip((x if not wet else x.mean(2, keepdims=True) * .35 + x * .65) + np.array([.075, .035, .016]), 0, 1)   # 本來就是晚上拍的，只提亮一點
+    if tod == 'cloudnight': x = g + (x - g) * .25; k = np.clip(x, 0, 1) ** 1.5; x = k * np.array([.62, .43, .33]) + np.array([.045, .022, .015])
     elif tod == 'dusk':
         if g.mean() > 0: x = g + (x - g) * 1.12; x = x ** 1.12 * np.array([.94, .955, 1.08])
     else: x = np.clip(g + (x - g) * .80, 0, 1) ** (1.0 if wet else 1.25); x = x * np.array([.98, .985, 1.03])
@@ -43,7 +44,9 @@ for i in range(N):
         s = 1 + 2.2 * (u - .5); A = cv2.warpAffine(C1, np.float32([[s, 0, W / 2 * (1 - s)], [0, s, H / 2 * (1 - s) - 260 * (u - .5)]]), (W, H), borderMode=cv2.BORDER_REFLECT)
         s = 1 + 4 * (u - .5); B = cv2.warpAffine(C2, np.float32([[s, 0, W / 2 * (1 - s)], [0, s, H / 2 * (1 - s) - 520 * (u - .5)]]), (W, H), borderMode=cv2.BORDER_REFLECT)
         d = np.clip(m * 1.9 - (1 - (.55 * A + .45 * B)) * .9, 0, 1)[..., None]
-        col = np.percentile(x.reshape(-1, 3), 72, axis=0); lum = (.90 + .16 * B)[..., None]; x = x * (1 - d) + np.clip(col * lum, 0, 1) * d
+        col = np.percentile(x.reshape(-1, 3), 72, axis=0); lum = (.90 + .16 * B)[..., None]
+        if tod == 'night': col = np.array([.36, .25, .19]); lum = (.7 + .6 * B)[..., None]   # 夜裡的霧：深藍灰，不用城市的燈光色
+        x = x * (1 - d) + np.clip(col * lum, 0, 1) * d
         k = int(m * 10) * 2 + 1
         if k > 1: x = cv2.GaussianBlur(x, (k, k), 0)
     if wet:
