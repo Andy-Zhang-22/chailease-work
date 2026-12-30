@@ -476,7 +476,7 @@
   let hudBag = [];
   /*
    * 今天去哪一區拜訪，三格後面就固定是那一區（版本 747；area.js）：app.js 每次重畫名單頁時給場景名字，沒有就是空的。
-   * 晚上遇到節慶（煙火那些）讓給節慶；那一區的圖載不到就照平常換場景。版本 748 起先關著（season.js 的 AREAS）。自動化瀏覽器預設不換（測試要就設 window.__areas）。
+   * 晚上遇到節慶（煙火那些）讓給節慶；那一區的圖載不到就照平常換場景。版本 749 起先關著（season.js 的 AREAS）。自動化瀏覽器預設不換（測試要就設 window.__areas）。
    */
   let areaNow = ''; const noArea = new Set();
   const areaOn = () => (areaNow && ((window.Season && window.Season.AREAS) || window.__areas) && !noArea.has(areaNow) && !(navigator.webdriver && !window.__areas) && !(tod() === 'night' && window.Season && window.Season.FEST[window.Season.pick()]) ? areaNow : '');
