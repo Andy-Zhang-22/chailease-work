@@ -18,10 +18,10 @@ test('今天看下一場還沒去的；都去完了留在最後一場；庶務�
   assert.equal(A.today([x('visit', true, '三重區'), x('visit', true, '林口區')]), 'linkou');
   assert.equal(A.today([x('stood', false, '三重區')]), ''); assert.equal(A.today([x('visit', false, '竹北市', '新竹縣')]), '');
 });
-test('每一區都有白天、黃昏、晚上 × 晴、雨 × 三種構圖的圖', () => {
+test('每一區都有白天、黃昏、晚上 × 晴、雨 × 電腦、手機的圖', () => {
   const D = path.join(__dirname, '../assets/img/real/cg'); const miss = [];
   const need = (n) => { if (!fs.existsSync(path.join(D, n))) miss.push(n); };
-  Object.keys(A.NAME).forEach((s) => ['d', 'm', 'w'].forEach((f) => { ['-f.webp', '-k.webp', '-wet.webp', '.json'].forEach((e) => need(`${s}-${f}${e}`)); ['day', 'dusk', 'night'].forEach((t) => ['', '-rain'].forEach((r) => need(`${s}-${t}-${f}${r}.webp`))); }));
+  Object.keys(A.NAME).forEach((s) => ['d', 'm'].forEach((f) => { ['-f.webp', '-k.webp', '-wet.webp', '.json'].forEach((e) => need(`${s}-${f}${e}`)); ['day', 'dusk', 'night'].forEach((t) => ['', '-rain'].forEach((r) => need(`${s}-${t}-${f}${r}.webp`))); }));
   assert.deepEqual(miss, []);
 });
 test('空拍開場借用的場景都是有影片的', () => { Object.keys(A.NAME).forEach((s) => assert.ok(['city', 'sea', 'palms', 'hills', 'road'].includes(A.like(s)), s)); });

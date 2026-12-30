@@ -189,7 +189,7 @@
 
     /* 該畫哪一張：場景、時段、構圖變了才重讀；讀好之前留著原本那張，讀好再淡過去 */
     function paint() {
-      misty(); const sc = F.scene || 'road'; const se = window.Season ? window.Season.of(sc) : { key: '' }; const t = se.tod || tod(); const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150; const fmt = fmtOf(w, h);
+      misty(); const sc = F.scene || 'road'; const se = window.Season ? window.Season.of(sc) : { key: '' }; const t = se.tod || tod(); const w = F.root.clientWidth || 400; const h = F.root.clientHeight || 150; const fmt = fmtOf(w, h) === 'w' && isArea(sc) ? 'd' : fmtOf(w, h);   // 各區只在首頁三格，最寬約 3.4 比 1，沒有長條版
       F.root.dataset.tod = t; F.root.dataset.scene = sc; F.root.dataset.fmt = fmt; F.root.dataset.season = se.key; F.root.classList.toggle('is-drive', sc === 'drive');
       if (F.t === t && F.sc === sc && F.fmt === fmt && F.se && F.se.key === se.key) { layout(); return; }
       F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const key = `${sc}-${t}-${fmt}${se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : `${se.wet ? '-rain' : ''}${se.fest ? `-${se.fest}` : ''}`}`; F.root.dataset.src = key; const kk = se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : se.fest ? `-${se.fest}` : '';
