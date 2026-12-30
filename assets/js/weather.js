@@ -12,7 +12,7 @@
   const KEY = 'weather-now';
   const TTL = 10 * 60 * 1000;   // 版本 665：30 → 10 分鐘（雨停了要跟得上）
   const LAT = 25.036; const LON = 121.45;   // 新莊分公司一帶（沒有定位時用這裡）
-  const urlOf = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,precipitation,temperature_2m&timezone=Asia%2FTaipei`;
+  const urlOf = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,precipitation,temperature_2m,wind_speed_10m,wind_gusts_10m&wind_speed_unit=ms&timezone=Asia%2FTaipei`;
   /*
    * 跟著人在哪裡（版本 589；使用者 2026/12/20「天氣能隨著我在的地區改變嗎？」）：用手機／瀏覽器的定位，第一次會跳出「允許取用位置」。
    * 只取大概的區域（經緯度四捨五入到小數一位，約 10 公里一格），只拿來查天氣：不存進裝置、不同步、不送去別的地方。
@@ -187,6 +187,9 @@
     if (best) best.rain = best.mm10 > 0;
     return best;
   }
+  /* 颱風天的風：平均 6 級以上（10.8 公尺／秒）而且陣風 8 級以上（17.2），或陣風 10 級以上（24.5）；平常的陣雨、東北季風不算 */
+  const galeOf = (w, g) => (Number(w) >= 10.8 && Number(g) >= 17.2) || Number(g) >= 24.5;
+  const blow = (on) => { document.documentElement.dataset.wind = on ? 'gale' : ''; if (window.StreetFilm && blow.was !== undefined && blow.was !== !!on) window.StreetFilm.refresh(); blow.was = !!on; };
   // 雨量站說了算：量到雨＝下雨（模型說雷雨就留雷雨）；沒量到＝不畫雨（模型說雨／雷雨的改多雲）
   function byGauge(kind, g) {
     if (!g) return kind;
@@ -222,7 +225,7 @@
         const was = c.area; const p = await placeNow();
         if (p && area && area !== was) moved = true; else area = was;
       }
-      if (!moved) { gauge = c.g || null; nearMe = !!c.near; area = (c.near && c.area) || ''; why = c.why || ''; temp = Number.isFinite(c.temp) ? c.temp : null; return c.kind; }
+      if (!moved) { gauge = c.g || null; nearMe = !!c.near; area = (c.near && c.area) || ''; why = c.why || ''; temp = Number.isFinite(c.temp) ? c.temp : null; blow(c.gale); return c.kind; }
     }
     if (typeof navigator !== 'undefined' && navigator.webdriver) return c ? c.kind : 'clear';   // 自動化瀏覽器（測試）一律不連網
     try {
@@ -242,9 +245,9 @@
       let kind = kindOf(cur.weather_code, cur.precipitation);
       // 版本 665：有氣象署授權碼就用最近雨量站「實際量到的」決定有沒有下雨（沒有、抓不到、附近沒站就照上面模型算的）
       gauge = await gaugeNow(spot || { lat: LAT, lon: LON });
-      kind = byGauge(kind, gauge);
+      kind = byGauge(kind, gauge); const strong = galeOf(cur.wind_speed_10m, cur.wind_gusts_10m); blow(strong);
       temp = Number.isFinite(Number(cur.temperature_2m)) && cur.temperature_2m !== null ? Math.round(Number(cur.temperature_2m)) : null;
-      save({ at: Date.now(), kind, near: nearMe, temp, area: nearMe ? area : '', why: nearMe ? '' : why, pick: pk, g: gauge ? { name: gauge.name, km: gauge.km, mm10: gauge.mm10, rain: gauge.rain } : null });   // 只記天氣、「是不是用定位查的」和區名，不記座標
+      save({ at: Date.now(), kind, gale: strong, near: nearMe, temp, area: nearMe ? area : '', why: nearMe ? '' : why, pick: pk, g: gauge ? { name: gauge.name, km: gauge.km, mm10: gauge.mm10, rain: gauge.rain } : null });   // 只記天氣、「是不是用定位查的」和區名，不記座標
       return kind;
     } catch (e) {
       save({ at: Date.now(), kind: c ? c.kind : 'clear', why });   // 失敗也等一下再試（沒定位 5 分鐘），不要一直打
@@ -518,5 +521,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
-  window.Weather = { kindOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where, chip, setup, picked, townOf, loadTowns, sayDry, dryNow, gaugeOf, byGauge, cwaKey, cwaUrl };
+  window.Weather = { kindOf, galeOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where, chip, setup, picked, townOf, loadTowns, sayDry, dryNow, gaugeOf, byGauge, cwaKey, cwaUrl };
 })();

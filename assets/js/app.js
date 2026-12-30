@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261230-747';
+  const APP_VERSION = '20261230-748';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -2247,6 +2247,7 @@
         try { if (window.Street3D) window.Street3D.stats({ calls: calls[today] || 0 }); } catch (e) { console.error('3D 大道', e); }   // 版本 637：打一通亮一扇窗
         // 版本 703：場景裡的細節跟著戰績——遠方城市亮的窗＝今天通數、海上停的帆船＝本週拜訪場數、城市跟這個月拜訪進度長高（月初留上個月的淡影）
         try {
+          if (window.StreetFilm && window.StreetFilm.area && window.Area) window.StreetFilm.area(window.Area.today((calEvents().get(today) || []).map((x) => { const a = window.Normalize.parseAddress(visitAddr(x.at)); return { kind: x.kind, done: x.done, at: { city: a.city || x.at.city, district: a.district || x.at.district } }; })));   // 版本 745：今天去哪一區，後面就是哪一區
           if (window.StreetFilm && window.StreetFilm.stats) {
             const d0 = new Date(`${today.slice(0, 8)}01T00:00:00`); d0.setDate(0);
             const lastYm = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}`;

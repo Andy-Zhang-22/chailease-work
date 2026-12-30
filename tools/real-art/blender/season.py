@@ -37,6 +37,17 @@ def rain(folder):
     if not os.path.exists(D(f'{s}-{f}-wet.webp')): Image.open(folder + '/wet.png').convert('L').resize((w // 2, h // 2), Image.BOX).save(D(f'{s}-{f}-wet.webp'), quality=70, method=6)
 
 
+
+def gale(folder):
+    """ 颱風版（scene.py WX=gale，資料夾 <場景>-<時段>-<構圖>-gale）：底圖照下雨版；樹彎了，前景剪影 -f-gale、遮罩 -k-gale 另外一份（mask/<場景>-<構圖>/ 是 ONLY=mask、ONLY=fg 算的） """
+    k = os.path.basename(folder); s, t, f, _ = k.split('-'); rain(folder); q = f'{SRC}/mask/{s}-{f}'
+    if os.path.exists(D(f'{s}-{f}-k-gale.webp')) or not os.path.exists(q + '/mask.png'): return
+    K = np.asarray(Image.open(D(f'{s}-{f}-k.webp')).convert('RGB')).astype('f4') / 255; h, w = K.shape[:2]; C = Image.open(q + '/mask.png').convert('RGB').resize((w, h), Image.BOX); fg = Image.open(q + '/fg.png').convert('L'); F = np.asarray(fg.resize((w, h), Image.BOX).filter(ImageFilter.MaxFilter(3))).astype('f4') / 255
+    sway = np.clip(np.asarray(C.getchannel('G').resize((w // 2, h // 2), Image.BOX).filter(ImageFilter.GaussianBlur(w * .011)).resize((w, h), Image.BICUBIC)).astype('f4') / 255 * 1.5, 0, 1); hor = json.load(open(D(f'{s}-{f}.json')))['hor']; yy = (np.arange(h) / h)[:, None]
+    K = np.stack([np.asarray(C.getchannel('R')).astype('f4') / 255, (yy < hor - .004) * (1 - F), sway], 2); Image.fromarray((np.round(K * 7) / 7 * 255).astype('u1')).quantize(200).convert('RGB').save(D(f'{s}-{f}-k-gale.webp'), lossless=True, method=6)
+    if s in ('isles', 'palms', 'road', 'drive'): W, H = fg.size; z = Image.new('RGBA', fg.size); z.putalpha(ImageChops.invert(fg)); z.resize((W * 2 // 3, H * 2 // 3), Image.LANCZOS).save(D(f'{s}-{f}-f-gale.webp'), quality=20, alpha_quality=55, method=6)
+
+
 FESTS = dict(lunar='dusk', yuanxiao='night', mazu='dusk', duanwu='day', qixi='night', zhongyuan='night', zhongqiu='night', guoqing='night', xmas='night')
 
 
@@ -70,4 +81,6 @@ def head():
 
 
 if __name__ == '__main__':
+    [gale(p) for p in sorted(glob.glob(SRC + '/out/*-gale')) if os.path.exists(p + '/info.json')]
+    if len(sys.argv) > 3 and sys.argv[3] == 'gale': sys.exit()
     fw(); head(); [rain(p) for p in sorted(glob.glob(SRC + '/out/*-rain')) if not os.path.basename(p).startswith('sky') and os.path.exists(p + '/info.json')]
