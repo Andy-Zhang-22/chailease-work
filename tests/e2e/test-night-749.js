@@ -11,7 +11,7 @@ let bad = 0; const chk = (ok, m) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${m}`
     ['公司電腦晚上 20 點', { width: 1910, height: 1006 }, '2026-12-30T20:00:00', '', { tod: 'night', season: 'newyear', sky: 'sky-night' }],
     ['手機黃昏 17 點', { width: 393, height: 852 }, '2027-01-08T17:00:00', '', { tod: 'dusk', season: 'newyear', sky: 'sky-ny-dusk' }],
     ['公司電腦白天下雨', { width: 1910, height: 1006 }, '2026-12-30T10:00:00', 'rain', { tod: 'day', season: 'newyear-rain', sky: 'sky-ny-day-rain' }],
-    ['1/9 白天', { width: 1910, height: 1006 }, '2027-01-09T10:00:00', '', { tod: 'day', season: '', sky: 'sky-day' }],
+    ['1/9 白天', { width: 1910, height: 1006 }, '2027-01-09T10:00:00', '', { tod: 'day', season: '', sky: 'sky-r-day' }],
   ]) {
     const ctx = await br.newContext({ viewport: vp });
     // 當成真人的瀏覽器（自動化預設不換節慶）；今天要去三重、前一次打開也記了三重

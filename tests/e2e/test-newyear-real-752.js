@@ -29,7 +29,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     const { ctx, pg } = await open({ width: 1910, height: 1006 }, false, '2026-12-31T10:00:00');
     const miss = await pg.evaluate(async () => { const bad = []; for (const t of ['day', 'dusk']) for (const r of ['', '-rain']) { for (const f of ['m', 'd', 'w']) for (const x of ['mp4', 'webp']) { const q = await fetch(`assets/img/real/cg/ny-${t}-${f}${r}.${x}`); const n = q.ok ? (await q.arrayBuffer()).byteLength : 0; if (!n || n > 3e6) bad.push(`ny-${t}-${f}${r}.${x} ${n}`); } if (!(await fetch(`assets/img/real/cg/sky-ny-${t}${r}.webp`)).ok) bad.push(`sky-ny-${t}${r}`); } return bad; });
     chk(!miss.length, `白天、黃昏 × 晴、雨 × 三種寬度的影片都在，每支 3 MB 以內 ${miss.join('、')}`);
-    const r = await look(pg, 'city', 'city-day-w'); chk(!r.real && r.vid === 'none' && !r.credit && r.sky === 'sky-day', `平常的日子不放 ${JSON.stringify(r)}`); await ctx.close();
+    const r = await look(pg, 'city', 'city-day-w'); chk(!r.real && r.vid === 'none' && !/Bob Tan/.test(r.credit) && r.sky === 'sky-r-day', `平常的日子不放 ${JSON.stringify(r)}`); await ctx.close();
   }
   for (const [name, vp, mob, when, tod, wet] of [['手機白天', { width: 393, height: 852 }, true, '2026-12-31T10:00:00', 'day', ''], ['公司電腦黃昏', { width: 1910, height: 1006 }, false, '2026-12-31T17:30:00', 'dusk', ''], ['公司電腦白天下雨', { width: 1910, height: 1006 }, false, '2026-12-31T10:00:00', 'day', '-rain']]) {
     const { ctx, pg } = await open(vp, mob, when, `window.__season='newday${wet}';`); const got = []; pg.on('request', (q) => { if (/ny-.*\.mp4/.test(q.url())) got.push(q.url()); });
@@ -49,7 +49,7 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   }
   { // 別的年份：影片裡寫的不是那一年，就不放
     const { ctx, pg } = await open({ width: 1910, height: 1006 }, false, '2027-12-31T10:00:00', "window.__season='newday';");
-    const r = await look(pg, 'city', 'city-day-w'); chk(!r.real && r.sky === 'sky-day', `下一個跨年還沒重做之前不會放錯年份 ${JSON.stringify(r)}`); await ctx.close();
+    const r = await look(pg, 'city', 'city-day-w'); chk(!r.real && r.sky === 'sky-r-day', `下一個跨年還沒重做之前不會放錯年份 ${JSON.stringify(r)}`); await ctx.close();
   }
   await br.close(); srv.close(); console.log(fail ? `有 ${fail} 項沒過` : '全部通過'); process.exit(fail ? 1 : 0);
 })();
