@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261230-754';
+  const APP_VERSION = '20261230-756';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3081,7 +3081,7 @@
     out.remindAt = (mine && mine.remindAt) || 0;
     // 提醒列上按過「完成」的那一天，當天就不再列出來（見 remindItems）
     out.dueDoneOn = (mine && mine.dueDoneOn) || '';
-    // 固定日期：使用者講明「這天一定要打」，照上限重排、挪到下個上班日、移到下週、關係企業連動都不動它
+    // 固定日期：使用者講明「這天一定要打」，照上限重排、挪到下個上班日、移到下週都不動它（關係企業整組看同一個日期，見 linkGroupDates，版本 756）
     out.pinDate = !!(mine && mine.pinDate && out.nextDate);
     // 冷名單：連續未接太多次自動移出每日名單（哪天移的）；打通一次就清掉
     out.cold = (mine && mine.cold) || '';
@@ -5445,23 +5445,41 @@
       if (banned) live.forEach((m) => { m.groupBlocked = true; m.groupBlockedFrom = banned.company; m.groupBlockedAt = banned.blockedAt || ''; });
       const lead = (live.length ? live : members).reduce((a, b) => ((b.lastDate || '') > (a.lastDate || '') ? b : a));
       const lastDate = lead.lastDate || null;
-      const nextDate = lead.nextDate || (live.length ? live : members).map((m) => m.nextDate).filter(Boolean).sort().pop() || null;
+      /*
+       * 下次聯絡日整組一起動（版本 756；使用者 2026/12/30關係企業「下次聯絡日沒一起動」）。
+       * 以前固定日期（📌）的那家不跟組走；版本 620 起自己選的日期都會自動固定，等於只要在兩家各記過一次，就再也不會連動，
+       * 去過、打過的那一家還停在舊日期，繼續掛在今天要打。
+       * 現在整組看同一個日期：自己定的（固定的、約了拜訪還沒去的）裡面最後改的那一家；都沒有才照最近聯絡的那家。
+       * 定的那天之後（或同一天）整組已經聯絡過的，那個約定就算完成了，不再拿來用——除非是聯絡完才定的。
+       * 改的時間看 fieldAt.nextDate：系統重排（soft）不會動到它，只有自己改的會。
+       */
+      const pool = live.length ? live : members;
+      const today = todayISO();
+      const groupIds = members.map((x) => x.id);
+      const bookedOn = (m) => { const b = latestMeetLog(m.id); return !!(b && !isStoodLog(b) && m.nextDate && b.meetingDate === m.nextDate && m.nextDate >= today && !visitWent(b, groupIds)); };
+      const setAt = (m) => { const st = state.userStates.get(m.id); return (st && st.fieldAt && st.fieldAt.nextDate) || 0; };
+      const setter = pool.filter((m) => m.nextDate && (m.pinDate || bookedOn(m)) && (!lastDate || m.nextDate > lastDate || m.id === lead.id || setAt(m) > setAt(lead)))
+        .reduce((a, b) => (!a || setAt(b) > setAt(a) || (setAt(b) === setAt(a) && b.id === lead.id) ? b : a), null);
+      const src = setter || lead;
+      const nextDate = src.nextDate || (setter ? null : pool.filter((m) => !m.pinDate || m.nextDate > (lastDate || '')).map((m) => m.nextDate).filter(Boolean).sort().pop()) || null;
+      const srcPin = !!src.pinDate;
       members.forEach((m) => {
         if (m.blocked) return;   // 禁止推廣的那家：狀態、日期都不跟組（不會再排它）
         // 撥打狀態也跟著最近聯絡的那家：打給老闆談完，整組都算已聯絡
         if (lastDate && m.outcome !== lead.outcome) { m.outcome = lead.outcome; m.groupDatesFrom = lead.company; }
-        if ((m.lastDate || null) === lastDate && (m.nextDate || null) === nextDate) return;
-        m.groupDatesFrom = lead.company;
+        if (m.id === src.id) { m.lastDate = lastDate; return; }
+        if ((m.lastDate || null) === lastDate && (m.nextDate || null) === nextDate && !!m.pinDate === srcPin) return;
+        m.groupDatesFrom = src.company;
         m.lastDate = lastDate;
-        if (m.pinDate) return;   // 這家固定了日期：最近聯絡跟著組，下次聯絡日留自己的
         /*
          * 這家約了拜訪（最近一則勾約到拜訪的、約的那天就是它自己的下次聯絡日、還沒過）：跟固定日期一樣，下次聯絡日留自己的（版本 396）。
          * 不然在關係企業那家記一通、填了別天，整組的下次聯絡日跟著換，「約的那天＝下次聯絡日」對不上，
          * 行事曆與今天要打就看不到這次拜訪（使用者 10/28：「我明明今天有約訪的客戶，我只是透過他的關企去修改拜訪內容，就被刪掉了」）。
          * 存起來的資料本來就沒動，只是顯示時不再被組蓋掉。
          */
-        const booked = latestMeetLog(m.id);
-        if (booked && !isStoodLog(booked) && m.nextDate && booked.meetingDate === m.nextDate && m.nextDate >= todayISO() && !visitWent(booked, members.map((x) => x.id))) return;
+        if (bookedOn(m)) return;
+        m.pinDate = !!(srcPin && nextDate);   // 跟著的那天是固定的就一起固定，重排、挪日才不會只動到其中一家
+        if (m.timeHint && m.timeHint.due !== nextDate) m.timeHint = null;
         m.nextDate = nextDate;
         m.bucket = dueBucket(nextDate);
       });
@@ -11274,7 +11292,7 @@
     })();
     /*
      * 固定這天：使用者「打完這通電話，我確定一定要下週二再撥，但我怕會因為每天上線通數洗掉」。
-     * 勾了就記 pinDate：照上限重排、「今天的 N 家挪到下個上班日」、週五「未跟完的移到下週」、關係企業日期連動
+     * 勾了就記 pinDate：照上限重排、「今天的 N 家挪到下個上班日」、週五「未跟完的移到下週」
      * 都跳過這家；卡片標 📌。下次再記一通沒勾就解除。
      */
     const pin = el('input', { type: 'checkbox', className: 'pin-check', checked: !!r.pinDate });
