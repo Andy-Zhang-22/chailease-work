@@ -35,7 +35,8 @@ def frame(i):
         for F, (px, py, pw, dt, fl) in zip(Fs, spots):
             y = F.at(f0 + dt + t).astype(np.float32) / 255; h, w = y.shape[:2]; y = y[:int(h * .82), int(w * .16):int(w * .84)]      # 只要煙火，岸邊的燈和招牌不要
             y = np.clip((y - .055) / .945, 0, 1); hh, ww = y.shape[:2]; q = cv2.resize(cv2.GaussianBlur(cv2.resize(y, (ww // 8, hh // 8), interpolation=cv2.INTER_AREA), (0, 0), ww / 8 / 22), (ww, hh)); gy = y.max(2, keepdims=True); y = np.clip(y * np.clip((gy - q.max(2, keepdims=True) * .55) / np.maximum(gy, .02), 0, 1) * 1.25, 0, 1); a = np.linspace(0, 1, ww); b = np.linspace(0, 1, hh); s = lambda v: v * v * (3 - 2 * v)
-            y *= (s(np.clip(np.minimum(a, 1 - a) / .14, 0, 1))[None] * s(np.clip(np.minimum(b / .22, (1 - b) / .2), 0, 1))[:, None])[..., None]
+            wo = (y.min(2) > .8).astype(np.float32); wo = cv2.resize(cv2.GaussianBlur(cv2.resize(wo, (ww // 8, hh // 8), interpolation=cv2.INTER_AREA), (0, 0), ww / 8 / 26), (ww, hh)); y *= (1 - .85 * np.clip((wo - .18) / .4, 0, 1))[..., None]   # 地面齊放那一下白成一片的壓下來
+            y *= (s(np.clip(np.minimum(a, 1 - a) / .14, 0, 1))[None] * s(np.clip(np.minimum(b / .22, (1 - b) / .42), 0, 1))[:, None])[..., None]
             if fl: y = y[:, ::-1]   # 煙的底光拿掉（不然看得到方框），下面再照煙火自己散開
             k = pw * W / ww; M = np.float32([[k, 0, px * W - ww * k / 2], [0, k, py * H - hh * k / 2]]); y = cv2.warpAffine(y, M, (W, H), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC); g = y.mean(2, keepdims=True); L = 1 - (1 - L) * (1 - np.clip(g + (y - g) * 1.35, 0, 1) * np.array([.92, .97, 1.0], np.float32))
         glow = cv2.resize(cv2.GaussianBlur(cv2.resize(L.astype(np.float32), (W // 8, H // 8), interpolation=cv2.INTER_AREA), (0, 0), W / 220), (W, H)); far = cv2.resize(cv2.GaussianBlur(cv2.resize(L.astype(np.float32), (W // 16, H // 16), interpolation=cv2.INTER_AREA), (0, 0), W / 130), (W, H))
