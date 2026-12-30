@@ -26,7 +26,7 @@ const hud = (pg, s) => pg.evaluate(async (k) => { window.StreetFilm.hud(k); for 
     const miss = await pg.evaluate(async () => {
       const no = []; const S = window.Season; const has = async (u) => (await fetch(`assets/img/real/cg/${u}`, { method: 'HEAD' })).ok;
       for (const k of S.READY) { const [s, t] = S.FEST[k]; const L = [`fly-${s}-${t}-m-${k}.mp4`, `fly-${s}-${t}-d-${k}.mp4`]; if (k !== 'newyear') { L.push(`sky-${k}.webp`); for (const f of ['m', 'd', 'w']) L.push(`${s}-${t}-${f}-${k}.webp`, `${s}-${f}-k-${k}.webp`, `${s}-${t}-${f}-${k}-c1.webp`, `${s}-${t}-${f}-${k}-c2.webp`, `${s}-${t}-${f}-${k}-c3.webp`); } for (const u of L) if (!(await has(u))) no.push(u); }
-      for (const s of Object.keys(S.POS)) for (const t of ['day', 'dusk', 'night']) for (const f of ['m', 'd']) if (!(await has(`rise-${s}-${t}-${f}.mp4`)) && t !== 'day') no.push(`rise-${s}-${t}-${f}.mp4`); return no;
+      for (const t of ['day', 'dusk', 'night']) for (const f of ['m', 'd']) if (!(await has(`rise-real-${t}-${f}.mp4`))) no.push(`rise-real-${t}-${f}.mp4`); return no;
     });
     chk(!miss.length, `已上線的節慶、收工升空的圖和短片都在 ${miss.slice(0, 5).join('、')}${miss.length > 5 ? `…共 ${miss.length}` : ''}`);
     for (const k of await pg.evaluate(() => window.Season.READY.filter((x) => x !== 'newyear'))) {

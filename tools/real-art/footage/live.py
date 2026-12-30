@@ -52,19 +52,35 @@ AREA.update({
     'keelung': dict(ph='a_keelung', c=(.0, .10, 1.0), hz=.34, win=(.32, .97), mist=.03, sky=(1, 1, 2), keep=1, rf=0, water=[(.22, .47), (.60, .43), (.61, .56), (.78, .64), (.95, .72), (.95, .76), (.60, .67), (.42, .64), (.22, .60)]),
 })
 AREA.update({   # 第三批
-    'shiding': dict(ph='s_shiding', c=(.14, .02, .98), hz=.28, lim=.36, win=(.20, .55), mist=.03, sky=(1, 2, 0), solid=[[(.652, .115), (.76, -.05), (1, -.05), (1, .45), (.652, .45)]], wp=[[(0, .37), (.20, .42), (.40, .55), (.40, .63), (0, .66)], [(.65, .20), (.80, .20), (.80, .85), (.65, .80)]], water=[(.33, .55), (.42, .55), (.40, .95), (.30, 1), (.12, 1), (.22, .80)], rf=.3),
-    'pinglin': dict(ph='s_pinglin', c=(.0, .0, 1.0), hz=.16, win=(.0, .2), mist=.02, sky=(0, 0, 0), nosky=1, rf=.12, wl=40, wp=[[(0, 0), (1, 0), (1, .22), (0, .22)]], water=[(.0, .74), (.25, .69), (.50, .58), (.62, .43), (.76, .45), (.77, .64), (.86, .82), (1, .86), (1, 1), (0, 1)]),
+    'shiding': dict(ph='s_shiding', c=(.14, .02, .98), hz=.28, lim=.36, win=(.20, .55), mist=.03, sky=(1, 2, 0), solid=[[(.652, .115), (.76, -.05), (1, -.05), (1, .45), (.652, .45)]], wp=[[(0, .37), (.20, .42), (.40, .55), (.40, .63), (0, .66)]], water=[(.33, .55), (.42, .55), (.40, .95), (.30, 1), (.12, 1), (.22, .80)], rf=.3),
+    'pinglin': dict(ph='s_pinglin', c=(.0, .0, 1.0), hz=.16, win=(.0, .2), mist=.02, sky=(0, 0, 0), nosky=1, rf=.12, wl=60, wp=[[(0, .035), (.95, .02), (.95, .085), (0, .11)], [(.68, .12), (.86, .10), (.86, .22), (.68, .22)]], water=[(.0, .74), (.25, .69), (.50, .58), (.62, .43), (.76, .45), (.77, .64), (.86, .82), (1, .86), (1, 1), (0, 1)]),
     'shenkeng': dict(ph='s_shenkeng', c=(.0, .10, 1.0), hz=.16, win=(.30, .72), mist=.02, sky=(0, 0, 0), nosky=1, gain=1.15, wl=60),
     'sanzhi': dict(ph='s_sanzhi', c=(.0, .0, 1.0), hz=.24, win=(.30, .55), mist=.04, sky=(0, 1, 2), rf=.35, water=[(.50, .62), (.86, .63), (.80, .70), (.40, 1), (.18, 1), (.24, .84)]),
     'sanzhi@dusk': dict(ph='s_sanzhi_d', c=(.0, .13, 1.0), hz=.30, real=1),
     'shimen': dict(ph='s_shimen', c=(.0, .0, .94), hz=.385, win=(0, 0), mist=.02, sky=(1, 0, 0), keep=1, water=[(0, .39), (1, .395), (1, .52), (.80, .56), (.62, .62), (.48, .72), (.47, .84), (.36, .94), (.0, 1)]),
     'shimen@dusk': dict(ph='s_shimen_d', c=(.0, .10, 1.0), hz=.42, real=1),
-    'jinshan': dict(ph='s_jinshan', c=(.0, .15, 1.0), hz=.50, win=(.48, .57), mist=.04, sky=(1, 1, 0), keep=1, water=[(0, .545), (.55, .55), (.80, .56), (1, .575), (.92, .62), (.65, .68), (.30, .76), (0, .82)]),
-    'wanli': dict(ph='s_wanli', c=(.0, .0, 1.0), hz=.38, win=(.44, .59), mist=.04, sky=(0, 0, 1), keep=1, water=[(0, .60), (1, .60), (1, .90), (.80, .92), (.74, 1), (.62, 1), (.55, .97), (.35, .94), (.20, .93), (0, .92)]),
-    'gongliao': dict(ph='s_gongliao', c=(.0, .20, 1.0), hz=.50, win=(0, 0), mist=.04, sky=(2, 1, 2), keep=1, water=[(.02, .72), (.20, .62), (.40, .56), (.42, .63), (.50, .68), (.75, .74), (1, .80), (1, 1), (0, 1)]),
-    'shuangxi': dict(ph='s_shuangxi', c=(.0, .0, .93), hz=.34, win=(.44, .98), mist=.04, sky=(0, 2, 0), keep=1),
-    'pingxi': dict(ph='s_pingxi', c=(.0, .15, 1.0), hz=.16, win=(0, 0), mist=.02, sky=(0, 0, 0), nosky=1, fall=[(.21, .37), (.72, .35), (.83, .42), (.80, .97), (.60, .95), (.32, .75)]),
-    'yingge': dict(ph='s_yingge', c=(.0, .0, .97), hz=.36, win=(.20, .30), mist=.05, sky=(0, 0, 1), rf=.5, water=[(0, .69), (.40, .64), (.72, .60), (.72, .63), (.40, .72), (0, .75)]),
+    'jinshan': dict(ph='s_jinshan', c=(.0, .15, 1.0), hz=.50, win=(.40, .46), wp=[[(0, .405), (1, .405), (1, .455), (0, .465)]], mist=.04, sky=(1, 1, 0), keep=1, water=[(0, .545), (.55, .55), (.80, .56), (1, .575), (.92, .62), (.65, .68), (.30, .76), (0, .82)]),
+    'wanli': dict(ph='s_wanli', c=(.0, .0, 1.0), hz=.38, win=(.44, .59), wp=[[(0, .54), (.33, .54), (.34, .46), (.42, .46), (.42, .53), (.52, .50), (.66, .50), (.68, .56), (.85, .51), (1, .52), (1, .59), (0, .59)]], mist=.04, sky=(0, 0, 1), keep=1, rf=.55, water=[(0, .60), (1, .60), (1, .90), (.80, .92), (.74, 1), (.62, 1), (.55, .97), (.35, .94), (.20, .93), (0, .92)]),
+    'gongliao': dict(ph='s_gongliao', c=(.0, .20, 1.0), hz=.50, win=(0, 0), mist=.04, sky=(2, 1, 2), keep=1, rf=.25, water=[(.02, .72), (.20, .62), (.40, .56), (.42, .63), (.50, .68), (.75, .74), (1, .80), (1, 1), (0, 1)]),
+    'shuangxi': dict(ph='s_shuangxi', c=(.0, .0, .93), hz=.34, win=(.44, .72), wp=[[(0, .46), (1, .46), (1, .58), (.55, .62), (.55, .72), (0, .72)]], mist=.04, sky=(0, 2, 0), keep=1),
+    'pingxi': dict(ph='s_pingxi', c=(.0, .15, 1.0), hz=.16, win=(0, 0), mist=.02, sky=(0, 0, 0), nosky=1, gain=.92, fall=[(.21, .37), (.72, .35), (.83, .42), (.80, .97), (.60, .95), (.32, .75)]),
+    'yingge': dict(ph='s_yingge', c=(.0, .0, .97), hz=.36, solid=[[(-.1, -.1), (.27, -.1), (.27, .045), (.40, .20), (.40, .6), (-.1, .6)]], win=(.20, .30), mist=.05, sky=(0, 0, 1), rf=.5, water=[(0, .69), (.40, .64), (.72, .60), (.72, .63), (.40, .72), (0, .75)]),
+    'guishan': dict(ph='s_guishan', c=(.0, .14, .88), hz=.62, lim=.88, win=(.42, .92), mist=.03, sky=(1, 0, 0), keep=1),
+    'dayuan': dict(ph='s_dayuan', c=(.0, .12, 1.0), hz=.255, lim=.20, win=(0, 0), mist=.03, sky=(0, 0, 1), keep=1, rf=.1, water=[(0.35, 0.314), (0.65, 0.320), (0.8, 0.415), (1, 0.474), (1, 1.000), (0.77, 1.000), (0.7, 0.877), (0.55, 0.806), (0.45, 0.889), (0.3, 1.000), (0, 1.000), (0, 0.533), (0.2, 0.450)]),
+    'dayuan@night': dict(ph='s_dayuan_d', c=(.0, .10, 1.0), hz=.44, real=1, sat=.5),
+    'guanyin': dict(ph='s_guanyin', c=(.0, .10, 1.0), hz=.33, win=(.24, .29), wp=[[(0, .235), (.30, .235), (.30, .28), (0, .28)]], mist=.03, sky=(0, 2, 2), keep=1, rf=.3, water=[(0, 0.367), (0.3, 0.367), (0.33, 0.427), (0.6, 0.450), (0.66, 0.592), (0.55, 0.711), (0.35, 0.806), (0, 0.782)]),
+    'xinwu': dict(ph='s_xinwu', c=(.0, .02, 1.0), hz=.19, lim=.195, win=(0, 0), mist=.05, sky=(3, 1, 1), rf=.1, keep=1, gain=.9, sat=.85, water=[(0, 0.201), (1, 0.201), (1, 0.355), (0.85, 0.391), (0.62, 0.450), (0.35, 0.486), (0, 0.569)]),
+    'fuxing': dict(ph='s_fuxing', c=(.0, .15, 1.0), hz=.52, wp=[[(.18, .56), (.50, .54), (1, .58), (1, .80), (.80, .78), (.5, .74), (.2, .68)]], win=(.54, .80), mist=.04, sky=(0, 2, 0), keep=1),
+    'yangmei': dict(ph='s_yangmei', c=(.0, .10, 1.0), hz=.44, win=(.34, .43), wp=[[(0, .35), (1, .35), (1, .425), (0, .425)]], mist=.03, sky=(0, 0, 2), keep=1),
+    'yangmei@night': dict(ph='s_yangmei_n', c=(.0, .10, 1.0), hz=.42, real=1, sat=.75, wb=(1.15, 1, .95)),
+    'bade': dict(ph='s_bade', c=(.10, .05, 1.0), hz=.92, lim=.95, blue=55, win=(.10, .92), mist=.008, sky=(1, 2, 0), keep=1),
+    'bade@dusk': dict(ph='a_bade', c=(.0, .05, 1.0), hz=.33, real=1),
+    'longtan': dict(ph='s_longtan', c=(.0, .02, 1.0), hz=.17, win=(.10, .50), mist=.03, sky=(2, 1, 0), keep=1, rf=.4, wp=[[(0, 0.147), (0.22, 0.240), (0.35, 0.413), (0.45, 0.533), (1, 0.880), (1, 0.933), (0.35, 0.747), (0, 0.533)]], water=[(0.36, 0.320), (0.56, 0.327), (1, 0.360), (1, 0.800), (0.92, 0.853), (0.47, 0.707), (0.45, 0.560), (0.33, 0.507)]),
+    'longtan@dusk': dict(ph='s_longtan_d', c=(.0, .08, .97), hz=.56, real=1),
+    'wulai': dict(ph='s_wulai', c=(.0, .155, 1.0), hz=.16, nosky=1, win=(.0, .62), mist=.02, sky=(0, 0, 0), wp=[[(0.14, 0.020), (0.55, 0.020), (1, 0.000), (1, 0.753), (0.76, 0.673), (0.6, 0.460), (0.14, 0.380)]], rf=.3, water=[(0, 0.540), (0.25, 0.553), (0.42, 0.620), (0.5, 0.780), (0.7, 0.900), (0.85, 1.000), (0.2, 1.000), (0.1, 0.860), (0, 0.833)]),
+    'wulai@night': dict(ph='s_wulai_n', c=(.0, .06, 1.0), hz=.30, real=1, gain=1.25),
+    'daxi': dict(ph='s_daxi', c=(.0, .0, 1.0), hz=.27, ridge=[(0, .295), (.06, .31), (.061, .295), (.2, .28), (.35, .275), (.45, .25), (.5, .24), (.57, .245), (.583, .16), (.60, .155), (.605, .17), (.66, .17), (.665, .155), (.68, .155), (.69, .23), (.75, .235), (.85, .245), (.95, .265), (1, .27)], wl=60, wp=[[(.10, .64), (.55, .50), (.78, .43), (.78, .47), (.55, .56), (.10, .74)], [(.60, .40), (.90, .40), (.90, .46), (.60, .46)]], win=(.38, .74), mist=.03, sky=(1, 0, 2), keep=1, rf=.3, water=[(0.3, 0.829), (0.55, 0.794), (1, 0.806), (1, 0.972), (0.8, 0.936), (0.55, 0.829), (0.34, 0.877)]),
+    'zhongzheng': dict(ph='s_zhongzheng', c=(.10, .02, .66), hz=.92, lim=.97, br=140, win=(0, 0), mist=.008, sky=(1, 1, 2), keep=1),
 })
 if f'{K}@{TOD}' in AREA and not (WET and TOD == 'dusk'): AREA[K] = dict(dict(win=(0, 0), mist=.01, sky=(0, 0, 0)), **AREA[f'{K}@{TOD}'])
 SMALL = K not in ('xinzhuang', 'luzhou', 'bali', 'wugu', 'tamsui', 'linkou', 'shulin', 'taishan')   # 第二批起少放一點大小：1280×720
@@ -87,6 +103,8 @@ for it in range(6):
     d = np.abs(im - np.where(have, loc, ref[:, None])).max(2); ok = ((d < A.get('th', 34)) & (grad < 13) & (v < A.get('lim', hz + .03))).astype(np.uint8); ok = cv2.morphologyEx(ok, cv2.MORPH_CLOSE, np.ones((3, 3))); n, lab = cv2.connectedComponents(ok); keep = np.unique(lab[: max(3, int(H2 * .02))]); sk = np.isin(lab, keep[keep > 0])
 sk = sk | ((cv2.dilate(sk.astype(np.uint8), np.ones((9, 9))) > 0) & (d < A.get('th', 34) * .55))   # 樓邊那一圈補回來
 if RG is not None: sk = yy < RG
+if 'blue' in A: sk = cv2.morphologyEx(((im[..., 0] - im[..., 2] > A['blue']) & (v < A.get('lim', hz))).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3))) > 0   # 藍天前面有很多陽台、樹葉：直接看夠不夠藍
+if 'br' in A: sk = (g > A['br']) & (v < A.get('lim', hz))   # 樹葉縫裡的天空：直接看夠不夠亮
 if 'lim' in A: sk = sk & (v < A['lim'])   # 霧裡的遠樓跟天空一樣白：天空最低到這裡
 for key, val in (('solid', False), ('clear', True)):   # 手動圈：這塊一定不是天空／一定是天空
     for P in A.get(key, []): m = np.zeros((H2, W2), np.uint8); cv2.fillPoly(m, [np.array([(a * W2, b * H2) for a, b in P], np.int32)], 1); sk = np.where(m > 0, val, sk)
@@ -189,7 +207,7 @@ def frame(i):
     if 'roads' in A and TOD != 'day': q = q + LAMP + lights(t) * (1 if TOD == 'night' else .7)
     if TOD != 'day': q = q + WIN * (1 - TWI * (.35 + .35 * np.sin(2 * np.pi * t * 3 + PHA)))[..., None]
     if 'water' in A:
-        r = rip(t); my = np.clip(2 * wy - yy + r * 15 * pw, 0, H2 - 1); a = AL[..., None]; comp = q * (1 - a) + S * a; rf = RM(bl(comp, 2.2), xx + r * 10 * pw, my.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        r = rip(t) * np.clip((pw - .03) / .12, 0, 1); my = np.clip(2 * wy - yy + r * 15 * pw, 0, H2 - 1); a = AL[..., None]; comp = q * (1 - a) + S * a; rf = RM(bl(comp, 2.2), xx + r * 10 * pw, my.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
         sh = RM(q, xx + r * 3.4 * pw, yy + r * 1.6 * pw, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); k = A.get('rf', 1) * {'day': .30, 'dusk': .62, 'night': .70}[TOD]; wt = (sh * (1 - k) + rf * k * (.92 if TOD != 'night' else .85)) * (1 + .10 * r)[..., None]; q = q * (1 - WM[..., None]) + wt * WM[..., None]
     q = q * (1 - AL[..., None]) + S * AL[..., None]; s, c = np.sin(2 * np.pi * t), (1 - np.cos(2 * np.pi * t)) / 2   # 鏡頭：左右飄一點、往前推一點，近的動得多
     z = 1 - .022 * c; ux, uy = (X - W / 2) * z + W / 2 + ox, (Y - H * hz) * z + H * hz + oy; dp = RM(dep, ux, uy, cv2.INTER_LINEAR); o = RM(q, ux + 13 * s * dp, uy - 5 * c * dp, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)

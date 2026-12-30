@@ -7,8 +7,8 @@ const srv = http.createServer((rq, rs) => { const f = path.join(ROOT, rq.url ===
 let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) fail += 1; };
 (async () => {
   const br = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
-  chk(fs.statSync(path.join(ROOT, 'assets/img/real/drive.mp4')).size < 400 * 1024, '跟拍影片在、而且不大（400KB 以內）');
-  chk(fs.existsSync(path.join(ROOT, 'assets/img/real/drive.webp')), '影片的第一格（還沒播或不能播時顯示）在');
+  chk(fs.statSync(path.join(ROOT, 'assets/img/real/cg/load-dusk.mp4')).size < 1024 * 1024, '跟拍影片在、而且不大（1MB 以內）');
+  chk(fs.existsSync(path.join(ROOT, 'assets/img/real/cg/load-dusk.webp')), '影片的第一格（還沒播或不能播時顯示）在');
   // 一般（像後台、CI 的自動化瀏覽器）：不放影片，照舊是原本的載入小動畫
   {
     const ctx = await br.newContext({ viewport: { width: 390, height: 760 } });
@@ -33,8 +33,8 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     const el = s && s.querySelector('.ls-drive');
     return s ? { drive: s.classList.contains('is-drive') || !el, muted: el ? el.muted && el.loop : true, src: el ? el.getAttribute('src') : '', poster: el ? el.poster : '', pe: el ? getComputedStyle(el).pointerEvents : 'none', oldHidden: el ? getComputedStyle(s.querySelector('.ls-car')).display === 'none' : true } : null;
   });
-  chk(v && v.drive && v.muted && v.pe === 'none', `找名單載入中是 3D 跟拍影片（靜音、循環、不擋點擊）：${JSON.stringify(v)}`);
-  chk(v && (!v.src || (/(drive|load-(day|night)|load-(day|dusk|night)-rain)\.mp4\?v=/.test(v.src) && /(drive|load-[a-z-]+)\.webp/.test(v.poster))), '影片網址帶版號、有第一格的圖');
+  chk(v && v.drive && v.muted && v.pe === 'none', `找名單載入中是實拍影片（靜音、循環、不擋點擊）：${JSON.stringify(v)}`);
+  chk(v && (!v.src || (/load-(day|dusk|night)(-rain)?\.mp4\?v=/.test(v.src) && /load-[a-z-]+\.webp/.test(v.poster))), '影片網址帶版號、有第一格的圖');
   chk(v && v.oldHidden, '有影片時原本的紙車藏起來');
   // 回頂端：一眼看得懂的往上箭頭
   const top = await pg.evaluate(() => { const b = document.querySelector('#feelTop'); return b ? { t: b.textContent, arrow: !!b.querySelector('svg path[fill^="url(#ftG)"]') } : null; });

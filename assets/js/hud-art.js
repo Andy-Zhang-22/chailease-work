@@ -185,9 +185,9 @@ ${at('umbrella', 190, 52, 0.95)}${at('ball', 286, 84, 0.46, 14)}${at('flamingo',
    * 播不了（不支援 H.264、省電模式不自動播、減少動態效果）就停在第一格，或退回原本的藏寶圖小車。
    */
   const VER = (() => { try { const s = document.currentScript && document.currentScript.src; return (s && s.split('?v=')[1]) || ''; } catch (e) { return ''; } })();
-  /* 跟著時段和下雨換（load-<時段>[-rain]，film.py 的 SHOT=load）；黃昏沒下雨的就是原本那支。載不到就用原本那支 */
-  const DRIVE = REAL ? 'assets/img/real/drive' : '';
-  const driveNow = () => { const t = document.documentElement.dataset.pano || 'dusk'; const wet = window.Season && window.Season.wet(); return t === 'dusk' && !wet ? DRIVE : `assets/img/real/cg/load-${t}${wet ? '-rain' : ''}`; };
+  /* 跟著時段和下雨換（load-<時段>[-rain]）；版本 758 換成真的實拍：海邊的車、晚上是新北的快速道路。載不到就用黃昏那支 */
+  const DRIVE = REAL ? 'assets/img/real/cg/load-dusk' : '';
+  const driveNow = () => { const t = document.documentElement.dataset.pano || 'dusk'; const wet = window.Season && window.Season.wet(); return `assets/img/real/cg/load-${t}${wet ? '-rain' : ''}`; };
   const file = (b, x) => `${b}.${x}${VER ? `?v=${VER}` : ''}`;
   let warm = null;
   if (DRIVE && !AUTO && typeof window !== 'undefined') {

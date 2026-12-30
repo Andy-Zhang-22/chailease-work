@@ -1,4 +1,4 @@
-// 版本 753：有實拍影片的區（先是三重）才放，時段、下雨都對；還沒有的區先不放。假名假地址
+// 版本 753～758：北北基桃每一區都放自己的實拍影片，時段、下雨都對；別的縣市照平常。假名假地址
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.resolve(__dirname, '../..'); const PORT = 9953;
@@ -33,9 +33,9 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   { const { ctx, pg } = await open(PC, false, '09:00', go, `${ME} window.__season='rain';`); chk(await isR(pg, '^sanchong\\|r-sanchong-day-rain\\|true'), `下雨放雨天那支（${await real(pg)}）`); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '09:00', go, `${ME} window.__season='newday';`); chk(await isR(pg, '^sanchong\\|r-sanchong-day\\|true'), `跨年白天有拜訪：看要去的那一區（${await real(pg)}）`); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '21:00', go, `${ME} window.__season='newyear';`); await pg.waitForTimeout(3000); chk(!/sanchong/.test(await real(pg)), `跨年晚上照舊是跨年晚上版（${await real(pg)}）`); await ctx.close(); }
-  { const { ctx, pg } = await open(PC, false, '09:00', [['2', '約週三上午到公司拜訪', '10:30']], `${ME} window.__season='none';`); await pg.waitForTimeout(3000); chk(!(await pg.evaluate(() => window.Area.has(document.querySelector('#hudBar > .sfilm').dataset.scene))), `還沒有實拍影片的區先不放（${await real(pg)}）`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '09:00', [['3', '約週三上午到公司拜訪', '10:30']], `${ME} window.__season='none';`); await pg.waitForTimeout(3000); chk(!(await pg.evaluate(() => window.Area.has(document.querySelector('#hudBar > .sfilm').dataset.scene))), `北北基桃以外照平常的風景（${await real(pg)}）`); await ctx.close(); }
   { // 版本 755：其他八區
-    const E = ['xinzhuang', 'luzhou', 'bali', 'wugu', 'tamsui', 'linkou', 'shulin', 'taishan', 'banqiao', 'zhonghe', 'tucheng', 'xindian', 'sanxia', 'xizhi', 'ruifang', 'yonghe', 'daan', 'beitou', 'shilin', 'songshan', 'neihu', 'wanhua', 'zhongshan', 'wenshan', 'datong', 'nangang', 'taoyuan', 'zhongli', 'pingzhen', 'luzhu', 'keelung']; const { ctx, pg } = await open(PC, false, '17:30', [['4', '約週三上午到公司拜訪', '10:30']], `${ME} window.__season='none';`);
+    const E = ['xinzhuang', 'luzhou', 'bali', 'wugu', 'tamsui', 'linkou', 'shulin', 'taishan', 'banqiao', 'zhonghe', 'tucheng', 'xindian', 'sanxia', 'xizhi', 'ruifang', 'yonghe', 'daan', 'beitou', 'shilin', 'songshan', 'neihu', 'wanhua', 'zhongshan', 'wenshan', 'datong', 'nangang', 'taoyuan', 'zhongli', 'pingzhen', 'luzhu', 'keelung', 'yingge', 'shenkeng', 'shiding', 'pinglin', 'wulai', 'sanzhi', 'shimen', 'jinshan', 'wanli', 'gongliao', 'shuangxi', 'pingxi', 'zhongzheng', 'bade', 'yangmei', 'daxi', 'longtan', 'guishan', 'dayuan', 'guanyin', 'xinwu', 'fuxing']; const { ctx, pg } = await open(PC, false, '17:30', [['4', '約週三上午到公司拜訪', '10:30']], `${ME} window.__season='none';`);
     const miss = []; for (const k of E) for (const t of ['day', 'dusk', 'night']) for (const w of ['', '-rain']) for (const x of ['mp4', 'webp']) if (!fs.existsSync(path.join(ROOT, `assets/img/real/cg/r-${k}-${t}${w}.${x}`))) miss.push(`${k}-${t}${w}.${x}`);
     chk(!miss.length, `${E.length} 區的影片檔都在（缺 ${miss.join('、') || '0'}）`);
     const all = await pg.evaluate((E) => E.map((k) => window.StreetFilm.realOf(k, 'dusk', 'd')), E); chk(all.every((k, i) => k === `r-${E[i]}-dusk`), `${E.length} 區都放自己的（${all.filter((k, i) => k !== `r-${E[i]}-dusk`).join('、') || '都對'}）`);
