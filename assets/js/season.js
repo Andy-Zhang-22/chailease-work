@@ -35,8 +35,8 @@
   }
   /* 夜景的節慶（跨年、元宵、七夕、中元、中秋、國慶、聖誕）只在晚上用，白天、黃昏照平常的風景；過年、媽祖是黃昏、端午是白天，照舊整天。DAYLONG 裡的不受這條限制 */
   const dark = (d) => (typeof window.__tod === 'number' ? window.__tod >= 0.85 : d.getHours() >= 19 || d.getHours() < 5);
-  /* 過渡期（版本 749；使用者 2026/12/30「先把區域的拿掉換上跨年晚上版，等做完在上原本的」）：各區的新影片做好以前先不放各區，做好了把 AREAS 改回 true。跨年白天的新影片做好了（版本 752），NIGHTLONG 清空＝晚上才放夜景 */
-  const NIGHTLONG = []; const AREAS = false;
+  /* 過渡期（版本 749；使用者 2026/12/30「先把區域的拿掉換上跨年晚上版，等做完在上原本的」）：各區有實拍影片的才放（版本 753，street-film.js 的 SHOT）。跨年白天的新影片做好了（版本 752），NIGHTLONG 清空＝晚上才放夜景 */
+  const NIGHTLONG = [];
   const fest = (d) => { const k = near(d); return k && FEST[k][1] === 'night' && !dark(d) && !NIGHTLONG.includes(k) && !DAYLONG.includes(k) ? '' : k; };
   const on = (d, w) => fest(d) || (w === 'rain' || w === 'storm' ? 'rain' : '');   // 這一天、這個天氣要用哪一套
   const pick = () => {
@@ -153,5 +153,5 @@
       },
     };
   }
-  window.Season = { AREAS, allnight, year, wet, gale, bolt, film, DECO, on, near, pick, of, scene, first, FEST, READY, DAYLONG, fireworks, POS, WET, show };
+  window.Season = { allnight, year, wet, gale, bolt, film, DECO, on, near, pick, of, scene, first, FEST, READY, DAYLONG, fireworks, POS, WET, show };
 })();
