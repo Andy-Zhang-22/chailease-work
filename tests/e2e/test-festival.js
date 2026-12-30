@@ -30,7 +30,7 @@ const hud = (pg, s) => pg.evaluate(async (k) => { window.StreetFilm.hud(k); for 
     });
     chk(!miss.length, `已上線的節慶、收工升空的圖和短片都在 ${miss.slice(0, 5).join('、')}${miss.length > 5 ? `…共 ${miss.length}` : ''}`);
     for (const k of await pg.evaluate(() => window.Season.READY.filter((x) => x !== 'newyear'))) {
-      const s = await pg.evaluate((x) => { window.__season = x; window.StreetFilm.refresh(); return window.Season.FEST[x][0]; }, k); const src = await hud(pg, s); chk(src.endsWith(`-${k}`), `${k}：三格換成節慶版 ${src}`);
+      const s = await pg.evaluate((x) => { window.__season = x; window.__tod = { day: 0, dusk: 0.6, night: 1 }[window.Season.FEST[x][1]]; window.StreetFilm.refresh(); return window.Season.FEST[x][0]; }, k); const src = await hud(pg, s); chk(src.endsWith(`-${k}`), `${k}：三格換成節慶版 ${src}`);
       chk(await pg.evaluate(() => document.querySelector('.sf-still-sky').dataset.src) === `sky-${k}`, `${k}：頁首跟著換`);
     }
     const gone = await pg.evaluate(async () => { const no = []; const S = window.Season; for (const k of S.DAYLONG) { const s = S.FEST[k][0]; for (const t of ['day', 'dusk', 'night']) for (const r of ['', '-rain']) for (const u of ['m', 'd', 'w'].flatMap((f) => [`${s}-${t}-${f}${r}-${k}.webp`, ...[1, 2, 3].map((i) => `${s}-${t}-${f}${r}-${k}-c${i}.webp`)]).concat(['m', 'd'].flatMap((f) => [`fly-${s}-${t}-${f}${r}-${k}.mp4`, `rise-${s}-${t}-${f}${r}-${k}.mp4`]))) if (!(await fetch(`assets/img/real/cg/${u}`, { method: 'HEAD' })).ok) no.push(u); } return no; });
