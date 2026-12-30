@@ -129,6 +129,12 @@
   function picked() { try { const k = localStorage.getItem(PICK) || ''; return /^.{2}[縣市].+/.test(k) ? k : ''; } catch (e) { return ''; } }
   function pick(k) { try { if (k) localStorage.setItem(PICK, k); else localStorage.removeItem(PICK); } catch (e) { /* 無痕 */ } }
   const where = () => (nearMe ? (area || '目前位置') : '新北市新莊區');
+  /* 版本 759：首頁風景跟著人在哪一區（street-film.js here()）。只有真的定位到、或他自己選的那一區才算；電腦猜不準、不允許、預設的新莊回 ''，這次剛好等不到回 null */
+  function place() {
+    const m = /^(.{2}[縣市])(.+)$/.exec(nearMe ? area : '');
+    if (m) return { city: m[1], district: m[2] };
+    return !nearMe && (why === 'timeout' || why === 'fail') ? null : '';
+  }
   const AUTO = typeof navigator !== 'undefined' && navigator.webdriver && !window.__forceMotion;
 
   // WMO 天氣代碼 → 我們的四種
@@ -250,7 +256,7 @@
       save({ at: Date.now(), kind, gale: strong, near: nearMe, temp, area: nearMe ? area : '', why: nearMe ? '' : why, pick: pk, g: gauge ? { name: gauge.name, km: gauge.km, mm10: gauge.mm10, rain: gauge.rain } : null });   // 只記天氣、「是不是用定位查的」和區名，不記座標
       return kind;
     } catch (e) {
-      save({ at: Date.now(), kind: c ? c.kind : 'clear', why });   // 失敗也等一下再試（沒定位 5 分鐘），不要一直打
+      save({ at: Date.now(), kind: c ? c.kind : 'clear', why, ...(nearMe && area ? { near: true, area, pick: picked() } : {}) });   // 失敗也等一下再試（沒定位 5 分鐘），不要一直打
       return c ? c.kind : 'clear';
     }
   }
@@ -330,7 +336,7 @@
     const old = document.querySelector('.wx-help'); if (old) old.remove();
     const d = document.createElement('div'); d.className = 'wx-help wx-setup'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', '天氣要看哪裡');
     const dev = isPhone() ? '手機' : '電腦';
-    const p = document.createElement('p'); p.textContent = `天氣要看哪裡？現在是「${where()}」${picked() ? '（你自己選的）' : nearMe ? `（${dev}定位${accText() ? `，${accText()}` : ''}）` : why === 'rough' ? `（${dev}猜的位置不準，${accText() || '誤差太大'}，所以沒採用）` : `（沒拿到${dev}的位置）`}${!isPhone() && !picked() ? '。電腦沒有衛星定位，常會猜錯區；不對就在下面自己選一區，這台會記住' : ''}`;
+    const p = document.createElement('p'); p.textContent = `天氣要看哪裡？現在是「${where()}」${picked() ? '（你自己選的）' : nearMe ? `（${dev}定位${accText() ? `，${accText()}` : ''}）` : why === 'rough' ? `（${dev}猜的位置不準，${accText() || '誤差太大'}，所以沒採用）` : `（沒拿到${dev}的位置）`}${!isPhone() && !picked() ? '。電腦沒有衛星定位，常會猜錯區；不對就在下面自己選一區，這台會記住' : ''}。首頁的風景也會跟著這一區換（北北基桃）`;
     const g = document.createElement('button'); g.type = 'button'; g.className = 'wx-geo'; g.textContent = `📍 用${dev}定位`;
     g.addEventListener('click', () => { pick(''); d.remove(); askHere(); });
     const sel = document.createElement('select'); sel.setAttribute('aria-label', '自己選一區');
@@ -450,6 +456,7 @@
     try {
       const forced = window.__weather;
       apply(forced !== undefined ? seen(forced) : seen(await fetchNow()));
+      try { if (window.StreetFilm && window.StreetFilm.here) window.StreetFilm.here(place()); } catch (e) { console.error('風景跟著定位', e); }
       if (forced === undefined) offer();
     } finally { busy = false; }
   }
@@ -521,5 +528,5 @@
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
-  window.Weather = { kindOf, galeOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where, chip, setup, picked, townOf, loadTowns, sayDry, dryNow, gaugeOf, byGauge, cwaKey, cwaUrl };
+  window.Weather = { kindOf, galeOf, refresh, apply, LABEL, duskOf, tick, street, placeNow, urlOf, tempFeel, areaOf, askHere, where, place, chip, setup, picked, townOf, loadTowns, sayDry, dryNow, gaugeOf, byGauge, cwaKey, cwaUrl };
 })();

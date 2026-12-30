@@ -1,13 +1,12 @@
 # 節慶：來源 開始秒 輸出名 時段 dry|wet|both 速度 調色（跟 scenes.txt 同一種寫法）
-# 夜裡的黑色墊成深藍（colorlevels）；七夕下雨看不到銀河，用平常夜裡下雨那一支
-6308043 2 r-f-lunar-day day dry 1 eq=saturation=1.02:gamma=1.04
-6308043 4 r-f-lunar-dusk dusk dry .9 eq=saturation=1.0:gamma=.82,colorbalance=rs=.08:bs=-.02:rm=.08:bm=-.06:rh=.06:bh=-.12
+# 夜裡的黑色墊成深藍（colorlevels）；七夕、中秋下雨看不到銀河和月亮，用平常夜裡下雨那一支。國慶在 deals.sh。src-fu＝29146104 正放接倒放（福字燈籠）
+34372704 37 r-f-lunar-day day dry .85 eq=saturation=1.12:gamma=1.06
+src-fu 0 r-f-lunar-dusk dusk dry 1 eq=saturation=1.25:gamma=.92,colorbalance=rs=.05:bs=-.04:rm=.12:gm=.02:bm=-.12:rh=.10:bh=-.14
 35182262 0 r-f-lunar-night night both 1 eq=gamma=1.12,colorlevels=romin=.03:gomin=.045:bomin=.115
-39333459 0 r-f-lunar-day-rain day wet 1 eq=saturation=1.25:gamma=1.05
-39333459 3 r-f-lunar-dusk-rain dusk wet 1 eq=saturation=1.3:gamma=1.02
+src-fu 0 r-f-lunar-day-rain day wet 1 eq=saturation=1.5:gamma=1.05
+src-fu 0 r-f-lunar-dusk-rain dusk wet 1 eq=saturation=2:gamma=1.1,colorbalance=rm=.08:bm=-.06
 39613123 0 r-f-yuanxiao-night night both .9 eq=gamma=1.2,colorlevels=romin=.03:gomin=.045:bomin=.115
 11724190 0 r-f-qixi-night night dry .9 eq=gamma=1.05
-39181592 8 r-f-zhongyuan-night night both 1 eq=gamma=1.25,colorlevels=romin=.03:gomin=.045:bomin=.115
-9342081 0 r-f-zhongqiu-night night both 1 eq=gamma=1.1,colorlevels=romin=.03:gomin=.045:bomin=.115
-6011446 3 r-f-guoqing-night night both 1 eq=gamma=1.12:saturation=1.05,colorlevels=romin=.03:gomin=.045:bomin=.115
-3249513 0 r-f-xmas-night night both 1 eq=gamma=1.1,colorlevels=romin=.03:gomin=.045:bomin=.115
+39181592 6 r-f-zhongyuan-night night both .7 eq=gamma=1.25,colorlevels=romin=.03:gomin=.045:bomin=.115
+854739 0 r-f-zhongqiu-night night dry .62 eq=gamma=1.15,colorlevels=romin=.03:gomin=.045:bomin=.115
+35282426 0 r-f-xmas-night night both 1 eq=gamma=1.1:saturation=1.08

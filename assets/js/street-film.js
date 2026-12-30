@@ -53,8 +53,8 @@
    * SHOT 是哪個場景、什麼時候放哪一支（day｜day-rain｜dusk｜dusk-rain｜night｜night-rain，夜裡下雨同一個名字）。節慶還是節慶自己的圖，跨年照舊。
    */
   const CLIP = {
-    'sanchong-day': 0.27, 'sanchong-dusk': 0.28, 'sanchong-night': 0.3, 'taipei-day': 0.55, 'taipei-dusk': 0.62, 'taipei-night': 0.7, 'ocean-day': 0.38, 'ocean-dusk': 0.57, 'cape-day': 0.33, 'cape-dusk': 0.36, 'gulls-day': 0.38, 'cliff-dusk': 0.34,
-    'lagoon-day': 0.22, 'red-dusk': 0.5, 'coast-day': 0.24, 'drive-day': 0.2, 'basin-dusk': 0.52, 'hill-night': 0.5, 'palm-night': 0.4, 'highway-night': 0.26, 'bridge-night': 0.3, 'city-day': 0.24, 'port-day': 0.26, 'city-dusk': 0.5, 'coast-dusk': 0.24, 'port-dusk': 0.26,
+    'sanchong-day': 0.27, 'sanchong-dusk': 0.28, 'sanchong-night': 0.3, 'taipei-day': 0.55, 'taipei-dusk': 0.62, 'taipei-night': 0.7, 'ocean-day': 0.38, 'ocean-dusk': 0.57, 'cape-day': 0.33, 'cape-dusk': 0.36, 'gulls-day': 0.37, 'cliff-dusk': 0.34,
+    'lagoon-day': 0.22, 'red-dusk': 0.46, 'coast-day': 0.24, 'drive-day': 0.2, 'basin-dusk': 0.52, 'hill-night': 0.5, 'palm-night': 0.4, 'highway-night': 0.26, 'bridge-night': 0.3, 'city-day': 0.24, 'port-day': 0.26, 'city-dusk': 0.5, 'coast-dusk': 0.24, 'port-dusk': 0.26, 'f-zhongyuan-night': 0.7, 'f-zhongqiu-night': 0.36,
   };
   /* 沒有實拍影片的區用真的照片做成會動的（版本 755，live.py）：區 → [天際線高度, 誰拍的, 維基共享的檔名]。三個時段同一支名字，照片要寫出處 */
   const AREAS = {
@@ -121,7 +121,7 @@
   const realOf = (sc, t, fmt) => {
     if (!window.Season) return ''; const se = window.Season.of(sc); const wet = se.wet ? '-rain' : ''; const ny = se.ny && t !== 'night' && !isArea(sc) ? `ny-${t}-${fmt}${wet}` : '';
     const has = SHOT[sc] && !se.fest && !se.fw && (isArea(sc) || !navigator.webdriver || window.__shots);   // 自動化瀏覽器平常照舊放算好的圖（鯨魚、車燈那些的測試要用），要測實拍就設 window.__shots
-    const k = ny || (se.real ? (se.fest === 'qixi' && wet ? 'r-palm-night-rain' : `r-f-${se.fest}-${t}${wet}`) : has ? `r-${clipOf(sc, t, se.wet)}${wet}` : ''); return bad.has(k) ? '' : k;
+    const k = ny || (se.real ? (wet && (se.fest === 'qixi' || se.fest === 'zhongqiu') ? 'r-palm-night-rain' : `r-f-${se.fest}-${t}${wet}`) : has ? `r-${clipOf(sc, t, se.wet)}${wet}` : ''); return bad.has(k) ? '' : k;
   };
   const realJ = (k, sc, t, fmt) => (k.startsWith('ny-') ? REAL[fmt] : { real: 1, w: 1600, h: 900, hor: CLIP[k.replace(/^r-|-rain$/g, '')] || 0.4 });
 
@@ -569,7 +569,21 @@
    * 晚上遇到節慶（煙火那些）讓給節慶；那一區的圖載不到就照平常換場景。版本 753 起只放有實拍影片的區（SHOT）。自動化瀏覽器預設不換（測試要就設 window.__areas）。
    */
   let areaNow = ''; const noArea = new Set();
-  const areaOn = () => (areaNow && (SHOT[areaNow] || window.__areas) && !noArea.has(areaNow) && !(navigator.webdriver && !window.__areas) && !(tod() === 'night' && window.Season && window.Season.FEST[window.Season.pick()]) ? areaNow : '');
+  /*
+   * 版本 759（使用者 2026/12/30「另外我想要首頁的風景跟著我的定位來換」）：人在北北基桃哪一區，後面就是哪一區；移動了就跟著換。
+   * 位置是天氣那邊問到的（weather.js place()：真的定位、或他自己選的那一區；猜不準、沒拿到、預設的新莊都不算），不另外問一次。
+   * 先後：人在哪裡 → 今天要去拜訪的那一區 → 平常換場景。只記區的代號在這台裝置兩小時（一打開就先放那一區，不用等定位），不存座標、不送出去。
+   */
+  const HERE = 'sf-here'; const HERE_MS = 2 * 60 * 60 * 1000; let hereNow = ''; let hereAt = 0;
+  try { const [t, k] = (localStorage.getItem(HERE) || '').split('|'); if (Date.now() - Number(t) < HERE_MS && Date.now() >= Number(t) && isArea(k)) { hereNow = k; hereAt = Number(t); } } catch (e) { /* 無痕 */ }
+  /** p＝weather.js place()：{ city, district }；null＝這次等不到（兩小時內照用上一次的）；''＝沒有位置可用 */
+  function here(p) {
+    if (p === null) { if (hereNow && Date.now() - hereAt > HERE_MS) hereNow = ''; else return areaOn(); } else { const k = p && window.Area ? window.Area.of(p.city, p.district) : ''; hereNow = isArea(k) ? k : ''; hereAt = Date.now(); }
+    try { if (hereNow) localStorage.setItem(HERE, `${hereAt}|${hereNow}`); else localStorage.removeItem(HERE); } catch (e) { /* 無痕 */ }
+    return area();
+  }
+  const areaKey = () => (hereNow && (SHOT[hereNow] || window.__areas) && !noArea.has(hereNow) ? hereNow : areaNow);
+  const areaOn = () => (areaKey() && (SHOT[areaKey()] || window.__areas) && !noArea.has(areaKey()) && !(navigator.webdriver && !window.__areas) && !(tod() === 'night' && window.Season && window.Season.FEST[window.Season.pick()]) ? areaKey() : '');
   function area(k) { if (k !== undefined) { areaNow = isArea(k) ? k : ''; try { localStorage.setItem('sf-area', `${new Date().toDateString()}|${areaNow}`); } catch (e) { /* 無痕 */ } } const on = areaOn(); if (on) { if (HUD.sceneNow !== on) { HUD.scene(on); credit(); } } else if (isArea(HUD.sceneNow)) hudNext(true); return on; }
   function hud(k) { if (isArea(k) || FOOTS.includes(k)) HUD.scene(k); return HUD.sceneNow; }
   let hudBegan = false;   // 跨年只有打開後的第一張固定放城市（接開場影片），之後照換
@@ -681,5 +695,5 @@
   if (window.MutationObserver) new MutationObserver(() => { films.forEach((o) => o.refresh()); stills.forEach((v) => { if (v.dataset.name === 'sky') paintStill(v); }); }).observe(root, { attributes: true, attributeFilter: ['data-weather'] });
   setInterval(() => { sky(); area(); credit(); stills.forEach((v) => { if (!v.isConnected) stills.delete(v); else if (!document.hidden) paintStill(v); }); }, 60000);
   const on = (o) => { const F = o.F; return !!F && !F.dead && F.root.isConnected; };
-  window.StreetFilm = { begin, realOf,  stats, area, shot, wild: (k) => films.map((o) => o.wild(k)), strike: () => films.map((o) => o.strike()), get detail() { return { ...ST, ready: !!(HUD.F && HUD.F.J), slow }; }, still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, want, page, get pageScene() { return PAGE.sceneNow; }, get pageOn() { return on(PAGE); }, refresh: () => { sky(); area(); credit(); films.forEach((o) => o.refresh()); stills.forEach(paintStill); }, get on() { return on(HUD); }, get tod() { const F = HUD.F; return F ? F.t : ''; }, get ready() { const F = HUD.F; return !!F && F.root.classList.contains('is-ready'); }, get footLive() { return footHost ? footHost.dataset.live : ''; }, hud, get hudScene() { return HUD.sceneNow; } };
+  window.StreetFilm = { begin, realOf,  stats, area, here, shot, wild: (k) => films.map((o) => o.wild(k)), strike: () => films.map((o) => o.strike()), get detail() { return { ...ST, ready: !!(HUD.F && HUD.F.J), slow }; }, still, foot, FOOTS, scenePhoto, todNow: tod, mount, photo, lights, want, page, get pageScene() { return PAGE.sceneNow; }, get pageOn() { return on(PAGE); }, refresh: () => { sky(); area(); credit(); films.forEach((o) => o.refresh()); stills.forEach(paintStill); }, get on() { return on(HUD); }, get tod() { const F = HUD.F; return F ? F.t : ''; }, get ready() { const F = HUD.F; return !!F && F.root.classList.contains('is-ready'); }, get footLive() { return footHost ? footHost.dataset.live : ''; }, hud, get hudScene() { return HUD.sceneNow; } };
 })();
