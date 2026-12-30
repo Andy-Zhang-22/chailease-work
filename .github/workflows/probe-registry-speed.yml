@@ -10,5 +10,5 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: '22' }
-      - run: node tools/fetch-exclusion.mjs && node probe_reg/cmp.mjs
+      - run: node probe_reg/law.mjs
         env: { OPENFUN_TOKEN: '${{ secrets.OPENFUN_TOKEN }}' }
