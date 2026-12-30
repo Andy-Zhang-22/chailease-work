@@ -16,6 +16,9 @@ import sys, os; o = sys.argv[1]; sys.path.insert(0, 'tools/real-art/blender'); s
 P
   done; done; git status --short -uall assets | awk '{print $2}' | xargs -I{} cp {} farm-out/; ls -la farm-out; exit 0
 fi
+if [ $K = live ]; then IFS=_ read s t f n <<< "${1#live_}"; export SC=$s TOD=$t FMT=$f SPP=14; o=/tmp/o; mkdir -p $o   # live_<區>_<時段>_<構圖>_<第幾段>：會動的首頁影片，一段 44 格
+  try env FROM=$((n * 44)) TO=$((n * 44 + 44 < 216 ? n * 44 + 44 : 216)) OUT=$o python $H/live.py | grep -E 'RENDER|Error'; for x in $o/[0-9]*.png; do ffmpeg -y -loglevel error -i $x -q:v 1 -pix_fmt yuvj444p farm-out/live-$s-$t-$f-$(basename $x .png).jpg; done; ls farm-out | wc -l; exit 0
+fi
 if [ $K = area ]; then bash $H/area_all.sh $A /tmp/o; test $(git status --short -uall assets | grep -c "$A-") -ge 30; git status --short -uall assets | awk '{print $2}' | xargs -I{} cp {} farm-out/; ls -la farm-out; exit 0; fi   # area_<區>：那一區全部的圖
 if [ $K = gale ]; then export WX=gale CWX=cloud SC=$A FMT=$B; R=$PWD; mkdir -p /tmp/o/mask/$A-$B   # gale_<場景>_<構圖>：颱風天三個時段＋遮罩
   for y in mask fg; do try env TOD=day ONLY=$y OUT=/tmp/o/mask/$A-$B python $H/scene.py | grep -E 'RENDER|Error'; done

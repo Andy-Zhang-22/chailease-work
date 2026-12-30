@@ -41,6 +41,7 @@ AZ += {'road': 2, 'drive': 3, 'hills': -4, 'isles': 4}.get(SC, 0) if not DAY els
 if FMT != 'm' and not DAY: AZ += 3
 if DAY and SC == 'city': AZ = -98   # 白天的城市：太陽在鏡頭後面，樓的正面才亮
 if NIGHT and FMT != 'm': EL = 11 if FMT == 'd' else 6.5
+if DAY and E('SUNAZ'): AZ = float(E('SUNAZ'))   # 會動的各區影片：太陽從側後方照，樹和橋才有明暗
 if WET: SUNE *= {'day': .30, 'dusk': .5, 'night': .5}[TOD]; EXP += {'day': .12, 'dusk': 1.0, 'night': .35}[TOD]; EXP += .45 * (GALE and NIGHT); FOGD *= {'day': 3, 'dusk': 1.3, 'night': 1.8}[TOD]
 EL, AZ = math.radians(EL), math.radians(AZ); S.view_settings.exposure = EXP
 SD = Vector((math.sin(AZ) * math.cos(EL), math.cos(AZ) * math.cos(EL), math.sin(EL)))
@@ -120,7 +121,7 @@ def world():
             if hasattr(sky, a): setattr(sky, a, v)
         base = sky.outputs[0]
     # 雲：clouds.py 算好的有體積的雲（同一個太陽），貼在天空上
-    seed = {'road': 7, 'drive': 12, 'sea': 21, 'city': 31, 'hills': 41, 'isles': 52, 'palms': 3, 'sky': 60}.get(SC, 3); cw = 1600 if SCALE < .7 else 3200
+    seed = {'road': 7, 'drive': 12, 'sea': 21, 'city': 31, 'hills': 41, 'isles': 52, 'palms': 3, 'sky': 60}.get(SC, int(E('SKYSEED', '3'))); cw = 1600 if SCALE < .7 else 3200
     f = os.path.join(CLD, 'c-%s%s-%d-%.1f-%.1f-%d.npy' % (TOD, E('CWX', E('WX', '')), seed, math.degrees(EL), math.degrees(AZ), cw))
     if not os.path.exists(f) and not PSKY: os.makedirs(CLD, exist_ok=True); import subprocess, sys; subprocess.run([sys.executable, os.path.join(HERE, 'clouds.py'), f, TOD, str(math.degrees(EL)), str(math.degrees(AZ)), str(seed), str(cw), str(cw * 31 // 80)], check=True, env={**os.environ, 'WX': E('CWX', E('WX', ''))})
     if not PSKY: c = np.load(f).astype(np.float32)
