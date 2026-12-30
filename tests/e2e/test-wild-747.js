@@ -1,4 +1,4 @@
-// 版本 745：偶爾才看得到的鯨魚、海豚；雷雨的閃電；颱風天換成大浪、吹彎的樹（載不到用下雨那一套）
+// 版本 747：偶爾才看得到的鯨魚、海豚；雷雨的閃電；颱風天換成大浪、吹彎的樹（載不到用下雨那一套）
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.resolve(__dirname, '../..'); const PORT = 9945;

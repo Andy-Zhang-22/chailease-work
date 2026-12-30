@@ -1,4 +1,4 @@
-// 版本 745：今天去哪一區，三格後面就是哪一區（約在哪裡優先、沒寫看公司地址；晴、雨、時段都對；圖載不到就照平常；晚上節慶優先；開場影片借最像的場景）。假名假地址
+// 版本 747：今天去哪一區，三格後面就是哪一區（約在哪裡優先、沒寫看公司地址；晴、雨、時段都對；圖載不到就照平常；晚上節慶優先；開場影片借最像的場景）。假名假地址
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.resolve(__dirname, '../..'); const PORT = 9944;
