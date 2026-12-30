@@ -35,8 +35,8 @@
   }
   /* 夜景的節慶（跨年、元宵、七夕、中元、中秋、國慶、聖誕）只在晚上用，白天、黃昏照平常的風景；過年、媽祖是黃昏、端午是白天，照舊整天。DAYLONG 裡的不受這條限制 */
   const dark = (d) => (typeof window.__tod === 'number' ? window.__tod >= 0.85 : d.getHours() >= 19 || d.getHours() < 5);
-  /* 過渡期（版本 749；使用者 2026/12/30「先把區域的拿掉換上跨年晚上版，等做完在上原本的」）：各區和跨年白天的新影片做好以前，跨年期間（到 1/8）整天都放跨年晚上版。做好了把 NIGHTLONG 清空、AREAS 改回 true */
-  const NIGHTLONG = ['newyear']; const AREAS = false;
+  /* 過渡期（版本 749；使用者 2026/12/30「先把區域的拿掉換上跨年晚上版，等做完在上原本的」）：各區的新影片做好以前先不放各區，做好了把 AREAS 改回 true。跨年白天的新影片做好了（版本 752），NIGHTLONG 清空＝晚上才放夜景 */
+  const NIGHTLONG = []; const AREAS = false;
   const fest = (d) => { const k = near(d); return k && FEST[k][1] === 'night' && !dark(d) && !NIGHTLONG.includes(k) && !DAYLONG.includes(k) ? '' : k; };
   const on = (d, w) => fest(d) || (w === 'rain' || w === 'storm' ? 'rain' : '');   // 這一天、這個天氣要用哪一套
   const pick = () => {
@@ -57,7 +57,7 @@
   /* 這個場景現在用哪一套：tod 要不要換時段、wet 底圖加 -rain、fw 有沒有煙火 */
   function of(scene) {
     const k = pick(); const s = { key: '', tod: '', wet: false, fw: false, fest: '', calm: false, ny: false };   // fest 底圖換節慶版、calm 海上已經有船或水燈，不停帆船也不開車船過去
-    if (POS[scene] && (k === 'newday' || window.__season === 'newday-rain' || ((!k || k === 'rain') && !navigator.webdriver && typeof window.__season !== 'string' && near(new Date()) === 'newyear'))) { s.key = 'newyear'; s.ny = year() === DECO; }   // 跨年的白天、黃昏：底圖照平常，上面疊跨年裝飾（street-film.js 的 festoon）；測試用 window.__season = 'newday'
+    if (POS[scene] && (k === 'newday' || window.__season === 'newday-rain' || ((!k || k === 'rain') && !navigator.webdriver && typeof window.__season !== 'string' && near(new Date()) === 'newyear'))) { s.key = 'newyear'; s.ny = year() === DECO; }   // 跨年的白天、黃昏：放真實影片（street-film.js 的 REAL），載不到才是平常的風景＋裝飾（festoon）；測試用 window.__season = 'newday'
     if (k === 'newyear' && POS[scene]) { s.key = k; s.tod = 'night'; s.fw = true; if (wet() && WET.includes(scene)) { s.key = 'newyear-rain'; s.wet = true; } } else if (area(scene) ? wet() : k === 'rain' && WET.includes(scene)) { s.key = s.key ? 'newyear-rain' : k; s.wet = true; } else if (FEST[k] && FEST[k][0] === scene) { const all = DAYLONG.includes(k); s.wet = all && wet(); s.key = s.wet ? `${k}-rain` : k; s.tod = all ? '' : FEST[k][1]; s.fest = k; s.fw = k === 'guoqing' && (!all || dark(new Date())); s.calm = ['mazu', 'duanwu', 'zhongyuan'].includes(k); }
     if (gale() && !s.fw && !s.fest && !s.ny && (WET.includes(scene) || area(scene))) { s.key = 'gale'; s.wet = true; s.gale = true; }
     return s;

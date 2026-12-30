@@ -1,4 +1,4 @@
-// 過渡期：跨年期間白天也放跨年晚上版（頁首、三格、其他分頁、最下面一起），各區風景先收起來；1/9 起回到平常的白天風景，不會跑回各區
+// 跨年期間白天、黃昏放真實影片、晚上放跨年晚上版（版本 752；749 過渡期是整天晚上版），頁首、三格、其他分頁、最下面一起；各區風景先收起來；1/9 起回到平常的白天風景，不會跑回各區
 const { chromium } = require('playwright'); const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '../..'); const PORT = 9748;
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp4': 'video/mp4' };
@@ -7,9 +7,10 @@ let bad = 0; const chk = (ok, m) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${m}`
 (async () => {
   await new Promise((r) => srv.listen(PORT, r)); const br = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   for (const [name, vp, at, wx, want] of [
-    ['公司電腦白天 10 點', { width: 1910, height: 1006 }, '2026-12-30T10:00:00', '', { tod: 'night', season: 'newyear', sky: 'sky-night' }],
-    ['手機黃昏 17 點', { width: 393, height: 852 }, '2027-01-08T17:00:00', '', { tod: 'night', season: 'newyear', sky: 'sky-night' }],
-    ['公司電腦白天下雨', { width: 1910, height: 1006 }, '2026-12-30T10:00:00', 'rain', { tod: 'night', season: 'newyear-rain', sky: 'sky-night-rain' }],
+    ['公司電腦白天 10 點', { width: 1910, height: 1006 }, '2026-12-30T10:00:00', '', { tod: 'day', season: 'newyear', sky: 'sky-ny-day' }],
+    ['公司電腦晚上 20 點', { width: 1910, height: 1006 }, '2026-12-30T20:00:00', '', { tod: 'night', season: 'newyear', sky: 'sky-night' }],
+    ['手機黃昏 17 點', { width: 393, height: 852 }, '2027-01-08T17:00:00', '', { tod: 'dusk', season: 'newyear', sky: 'sky-ny-dusk' }],
+    ['公司電腦白天下雨', { width: 1910, height: 1006 }, '2026-12-30T10:00:00', 'rain', { tod: 'day', season: 'newyear-rain', sky: 'sky-ny-day-rain' }],
     ['1/9 白天', { width: 1910, height: 1006 }, '2027-01-09T10:00:00', '', { tod: 'day', season: '', sky: 'sky-day' }],
   ]) {
     const ctx = await br.newContext({ viewport: vp });
