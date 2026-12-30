@@ -51,6 +51,12 @@
   const bolt = () => (typeof window.__weather === 'string' || !navigator.webdriver) && document.documentElement.dataset.weather === 'storm';
   /* 播一支影片：names 由最合適的排到最普通的，前一支載不到就換下一支，全部載不到才叫 bad */
   function film(v, names, src, bad) { const L = names.filter((n, i) => n && names.indexOf(n) === i); let i = 0; const go = () => { const k = i; v.dataset.film = L[i]; v.src = src(L[i]); const p = v.play(); if (p && p.catch) p.catch((e) => { if (k === i && e && e.name === 'NotAllowedError') bad(); }); }; v.addEventListener('error', () => { i += 1; if (i < L.length) go(); else bad(); }); go(); }
+  /*
+   * 真的實拍的節慶（版本 758；使用者 2026/12/30「我都要影片且真實度要高」）：r-f-<節慶>-<時段>[-rain]。過年白天、黃昏、晚上都有，跟著時間走；其他的是夜景，只在晚上。
+   * 影片載不到（unreal）就退回原本算好的那一張；自動化瀏覽器平常也用原本的，要測實拍就設 window.__shots。
+   */
+  const REAL = { lunar: ['day', 'dusk', 'night'], yuanxiao: ['night'], qixi: ['night'], zhongyuan: ['night'], zhongqiu: ['night'], guoqing: ['night'], xmas: ['night'] };
+  const dead = new Set(); const real = (k) => !!REAL[k] && !dead.has(k) && (!navigator.webdriver || !!window.__shots); const unreal = (k) => dead.add(k);
   const DECO = '2027';   // 白天、黃昏的跨年氣球上寫的年份：過了這次跨年要重算才會再出現（deco.py 的 YEAR）
   const year = () => { const d = new Date(); return String(d.getFullYear() + (d.getMonth() === 11 ? 1 : 0)); };
   const area = (s) => !!(window.Area && window.Area.has(s));   // 北北基桃各區：晴、雨兩套，沒有節慶版
@@ -58,7 +64,7 @@
   function of(scene) {
     const k = pick(); const s = { key: '', tod: '', wet: false, fw: false, fest: '', calm: false, ny: false };   // fest 底圖換節慶版、calm 海上已經有船或水燈，不停帆船也不開車船過去
     if (POS[scene] && (k === 'newday' || window.__season === 'newday-rain' || ((!k || k === 'rain') && !navigator.webdriver && typeof window.__season !== 'string' && near(new Date()) === 'newyear'))) { s.key = 'newyear'; s.ny = year() === DECO; }   // 跨年的白天、黃昏：放真實影片（street-film.js 的 REAL），載不到才是平常的風景＋裝飾（festoon）；測試用 window.__season = 'newday'
-    if (k === 'newyear' && POS[scene]) { s.key = k; s.tod = 'night'; s.fw = true; if (wet() && WET.includes(scene)) { s.key = 'newyear-rain'; s.wet = true; } } else if (area(scene) ? wet() : k === 'rain' && WET.includes(scene)) { s.key = s.key ? 'newyear-rain' : k; s.wet = true; } else if (FEST[k] && FEST[k][0] === scene) { const all = DAYLONG.includes(k); s.wet = all && wet(); s.key = s.wet ? `${k}-rain` : k; s.tod = all ? '' : FEST[k][1]; s.fest = k; s.fw = k === 'guoqing' && (!all || dark(new Date())); s.calm = ['mazu', 'duanwu', 'zhongyuan'].includes(k); }
+    if (k === 'newyear' && POS[scene]) { s.key = k; s.tod = 'night'; s.fw = true; if (wet() && WET.includes(scene)) { s.key = 'newyear-rain'; s.wet = true; } } else if (area(scene) ? wet() : k === 'rain' && WET.includes(scene)) { s.key = s.key ? 'newyear-rain' : k; s.wet = true; } else if (FEST[k] && FEST[k][0] === scene && real(k)) { s.wet = wet(); s.key = s.wet ? `${k}-rain` : k; s.tod = REAL[k].length > 1 ? '' : REAL[k][0]; s.fest = k; s.real = true; s.calm = true; } else if (FEST[k] && FEST[k][0] === scene) { const all = DAYLONG.includes(k); s.wet = all && wet(); s.key = s.wet ? `${k}-rain` : k; s.tod = all ? '' : FEST[k][1]; s.fest = k; s.fw = k === 'guoqing' && (!all || dark(new Date())); s.calm = ['mazu', 'duanwu', 'zhongyuan'].includes(k); }
     if (gale() && !s.fw && !s.fest && !s.ny && (WET.includes(scene) || area(scene))) { s.key = 'gale'; s.wet = true; s.gale = true; }
     return s;
   }
@@ -153,5 +159,5 @@
       },
     };
   }
-  window.Season = { allnight, year, wet, gale, bolt, film, DECO, on, near, pick, of, scene, first, FEST, READY, DAYLONG, fireworks, POS, WET, show };
+  window.Season = { REAL, real, unreal, allnight, year, wet, gale, bolt, film, DECO, on, near, pick, of, scene, first, FEST, READY, DAYLONG, fireworks, POS, WET, show };
 })();

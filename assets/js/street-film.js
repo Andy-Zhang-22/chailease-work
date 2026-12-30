@@ -121,7 +121,7 @@
   const realOf = (sc, t, fmt) => {
     if (!window.Season) return ''; const se = window.Season.of(sc); const wet = se.wet ? '-rain' : ''; const ny = se.ny && t !== 'night' && !isArea(sc) ? `ny-${t}-${fmt}${wet}` : '';
     const has = SHOT[sc] && !se.fest && !se.fw && (isArea(sc) || !navigator.webdriver || window.__shots);   // 自動化瀏覽器平常照舊放算好的圖（鯨魚、車燈那些的測試要用），要測實拍就設 window.__shots
-    const k = ny || (has ? `r-${clipOf(sc, t, se.wet)}${wet}` : ''); return bad.has(k) ? '' : k;
+    const k = ny || (se.real ? (se.fest === 'qixi' && wet ? 'r-palm-night-rain' : `r-f-${se.fest}-${t}${wet}`) : has ? `r-${clipOf(sc, t, se.wet)}${wet}` : ''); return bad.has(k) ? '' : k;
   };
   const realJ = (k, sc, t, fmt) => (k.startsWith('ny-') ? REAL[fmt] : { real: 1, w: 1600, h: 900, hor: CLIP[k.replace(/^r-|-rain$/g, '')] || 0.4 });
 
@@ -279,7 +279,7 @@
       if (F.t === t && F.sc === sc && F.fmt === fmt && F.se && F.se.key === se.key) { layout(); return; }
       F.t = t; F.sc = sc; F.fmt = fmt; F.se = se; const ask = F.ask += 1; const rf = foot === 'page' && fmt === 'd' ? 'w' : fmt; const real = realOf(sc, t, rf); F.fx = real.startsWith('ny-') && rf !== fmt ? 0.575 : 0;   // 海報：左邊是字，數字放右邊
        const key = `${sc}-${t}-${fmt}${se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : `${se.wet ? '-rain' : ''}${se.fest ? `-${se.fest}` : ''}`}`; if (real && F.J && F.im.real === real) { F.on = sc; F.root.dataset.src = key; layout(); return; }   // 換場景還是同一支：接著播
-      F.root.dataset.src = key; const kk = se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : se.fest ? `-${se.fest}` : '';
+      F.root.dataset.src = key; const fk = se.real ? se.fest : ''; const kk = se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : se.fest ? `-${se.fest}` : '';
       (real ? img(real).then((b) => [b, realJ(real, sc, t, rf)]) : Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k${kk}`).catch(() => null), se.wet && !se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null, se.wet && se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : null])).then(([base, J, mask, extra, front, pool]) => {
         if (!F || F.dead || ask !== F.ask) return;
         if (F.root.classList.contains('is-ready')) { const old = document.createElement('canvas'); old.className = 'sf-old'; old.width = F.cv.width; old.height = F.cv.height; old.getContext('2d').drawImage(F.cv, 0, 0); old.style.cssText = F.box.style.cssText; F.cam.append(old); setTimeout(() => old.remove(), 750); }
@@ -288,7 +288,7 @@
         F.life.querySelectorAll('.sf-ev').forEach((e) => { if (e.classList.contains('boat') || e.classList.contains('balloon')) e.style.backgroundImage = `url("${url(`o-${e.classList.contains('boat') ? 'boat' : 'balloon'}-${t}`)}")`; else if (e.classList.contains('gulls')) e.firstChild.style.backgroundImage = `url("${url(`o-gulls-${t}`)}")`; });
         F.bill.lastChild.style.backgroundImage = `url("${url(`o-board-${t}`)}")`;
         layout(); compose(); festoon(ask); F.root.classList.add('is-ready'); if (!F.moved) { F.moved = true; setTimeout(() => drive('a'), 900); setTimeout(() => drive('b'), rnd(4000, 9000)); setTimeout(life, rnd(1500, 3500)); setTimeout(thunder, rnd(3000, 8000)); } kick();
-      }).catch((e) => { if (F && ask === F.ask && real) { bad.add(real); F.sc = ''; paint(); return; }   // 真實影片的圖載不到：照平常的風景
+      }).catch((e) => { if (F && ask === F.ask && real) { bad.add(real); if (fk) window.Season.unreal(fk); F.sc = ''; paint(); return; }   // 真實影片的圖載不到：照平常的風景
         if (F && ask === F.ask && isArea(sc)) { noArea.add(sc); F.sc = ''; hudNext(true); return; }   // 那一區的圖載不到：照平常換場景
         if (F && ask === F.ask && se.gale && F.calmed !== sc) { F.calmed = sc; F.sc = ''; paint(); return; } if (F && ask === F.ask && !F.root.classList.contains('is-ready')) { console.error('場景的圖', e); F.miss = (F.miss || 0) + 1; F.sc = ''; if (F.miss > 2) fail(); else setTimeout(() => { if (F && !F.dead) { F.scene = FOOTS.find((x) => x !== sc && x !== 'road') || 'sea'; paint(); } }, 1500); } });
     }
@@ -646,7 +646,7 @@
   function paintStill(v) {
     const t = tod(); v.dataset.tod = t; let f;
     if (v.dataset.name === 'sky') {
-      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : t !== 'night' && window.Season && window.Season.of('city').ny ? `sky-ny-${t}${window.Season.wet() ? '-rain' : ''}` : `sky-r-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
+      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] && !window.Season.real(pk) && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : t !== 'night' && window.Season && window.Season.of('city').ny ? `sky-ny-${t}${window.Season.wet() ? '-rain' : ''}` : `sky-r-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
       v.classList.toggle('is-newyear', ny); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
       if (ny && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if (!ny && b) b.remove();
     } else {

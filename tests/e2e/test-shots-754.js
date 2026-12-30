@@ -1,4 +1,4 @@
-// 版本 754：平常的七種風景、頁首、最下面、其他分頁都放實拍影片；節慶與跨年晚上照舊；載不到退回原本的圖。假名假地址
+// 版本 754：平常的七種風景、頁首、最下面、其他分頁都放實拍影片；跨年晚上照舊；載不到退回原本的圖。假名假地址
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const ROOT = path.resolve(__dirname, '../..'); const PORT = 9954;
@@ -40,6 +40,9 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
     chk(!pg.errs.length, `${name}：沒有錯誤 ${pg.errs}`); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '09:00', [], `${ME} window.__season='none';`, /\/r-[a-z]+-day\.(webp|mp4)/); await pg.waitForFunction(() => document.querySelector('#hudBar > .sfilm.is-ready'), null, { timeout: 15000 }).catch(() => {}); const g = await real(pg); chk(/^\w+\|\|false/.test(g), `影片載不到：退回原本的風景，不會空白（${g}）`); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '21:00', [], `${ME} window.__season='newyear';`); const g = await pg.evaluate(() => ['city', 'sea'].map((s) => window.StreetFilm.realOf(s, 'night', 'd')).join('') + document.querySelector('.sf-still-sky').dataset.src); chk(g === 'sky-night', `跨年晚上照舊是跨年晚上版（${g}）`); await ctx.close(); }
-  { const { ctx, pg } = await open(PC, false, '17:30', [], `${ME} window.__season='lunar';`); const g = await pg.evaluate(() => window.StreetFilm.realOf('drive', 'dusk', 'd')); chk(g === '', '節慶的那個場景還是節慶的圖'); await ctx.close(); }
+  // 版本 758：節慶也是真的實拍；過年白天、黃昏、晚上、下雨都有，其他的是夜景；載不到退回原本算好的那一張
+  for (const [f, hm, t, sc] of [['lunar', '09:00', 'day', 'drive'], ['lunar-rain', '17:30', 'dusk', 'drive'], ['lunar', '21:00', 'night', 'drive'], ['yuanxiao', '21:00', 'night', 'hills'], ['xmas-rain', '21:00', 'night', 'palms']]) { const { ctx, pg } = await open(PC, false, hm, [], `${ME} window.__season='${f}';`); const k = `r-f-${f.replace('-rain', '')}-${t}${/rain/.test(f) ? '-rain' : ''}`; const ok = await isR(pg, `^${sc}\\|${k}\\|true\\|.*\\.mp4`); const fly = await pg.evaluate(() => window.Season.real(window.Season.pick())); chk(ok && fly && have(k) && !pg.errs.length, `節慶 ${f} ${t}：三格放 ${k}（${await real(pg)}）${pg.errs}`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '17:30', [], ME, null); const miss = await pg.evaluate(() => Object.entries(window.Season.REAL).flatMap(([k, L]) => L.flatMap((t) => ['', '-rain'].map((r) => `r-f-${k}-${t}${r}`)))); const no = miss.filter((k) => k !== 'r-f-qixi-night-rain' && !have(k)); chk(!no.length, `節慶的影片 ${miss.length - 1} 支都在 ${no}`); await ctx.close(); }
+  { const { ctx, pg } = await open(PC, false, '17:30', [], `${ME} window.__season='lunar';`, /\/r-f-.*\.(webp|mp4)/); await pg.waitForFunction(() => { const f = document.querySelector('#hudBar > .sfilm.is-ready'); return f && /drive-dusk-.-lunar/.test(f.dataset.src); }, null, { timeout: 15000 }).catch(() => {}); const g = `${await real(pg)}｜${await src(pg)}`; chk(/^drive\|\|false.*drive-dusk-.-lunar$/.test(g), `節慶影片載不到：退回原本的過年那一張（${g}）`); await ctx.close(); }
   console.log(fail ? `FAIL ${fail}` : '全部通過'); await br.close(); srv.close(); process.exit(fail ? 1 : 0);
 })();
