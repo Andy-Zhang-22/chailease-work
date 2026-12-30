@@ -6,7 +6,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', 
 const srv = http.createServer((rq, rs) => { const f = path.join(ROOT, rq.url === '/' ? 'index.html' : decodeURIComponent(rq.url.split('?')[0])); fs.readFile(f, (e, b) => { if (e) { rs.writeHead(404); return rs.end(); } rs.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); rs.end(b); }); }).listen(PORT);
 const TODAY = '2026-10-07';
 const mk = (id, city, district) => ({ id, source: 'A.csv', company: `假名第${id}有限公司`, aliases: [], taxId: `3000001${id}`, grade: '', founded: '2018', capital: '8,000', phoneRaw: '02-2222-3333', phones: [{ digits: '0222223333', ext: '', note: '' }], owner: '王小明', keyman: '', industry: '', address: `${city}${district}測試路${id}號`, city, district, notesRaw: '', timeline: [], outcome: 'contacted', nextDate: '', lastDate: '2026-10-02', addedDate: '2026-09-01' });
-const SEED = [mk('1', '新北市', '三重區'), mk('2', '臺北市', '北投區'), mk('3', '臺中市', '大安區')];
+const SEED = [mk('1', '新北市', '三重區'), mk('2', '臺北市', '北投區'), mk('3', '臺中市', '大安區'), mk('4', '新北市', '八里區')];
 let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${msg}`); if (!ok) fail += 1; };
 (async () => {
   const br = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
@@ -34,5 +34,12 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   { const { ctx, pg } = await open(PC, false, '09:00', go, `${ME} window.__season='newday';`); chk(await isR(pg, '^sanchong\\|r-sanchong-day\\|true'), `跨年白天有拜訪：看要去的那一區（${await real(pg)}）`); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '21:00', go, `${ME} window.__season='newyear';`); await pg.waitForTimeout(3000); chk(!/sanchong/.test(await real(pg)), `跨年晚上照舊是跨年晚上版（${await real(pg)}）`); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '09:00', [['2', '約週三上午到公司拜訪', '10:30']], `${ME} window.__season='none';`); await pg.waitForTimeout(3000); chk(!(await pg.evaluate(() => window.Area.has(document.querySelector('#hudBar > .sfilm').dataset.scene))), `還沒有實拍影片的區先不放（${await real(pg)}）`); await ctx.close(); }
+  { // 版本 755：其他八區
+    const E = ['xinzhuang', 'luzhou', 'bali', 'wugu', 'tamsui', 'linkou', 'shulin', 'taishan']; const { ctx, pg } = await open(PC, false, '17:30', [['4', '約週三上午到公司拜訪', '10:30']], `${ME} window.__season='none';`);
+    const miss = []; for (const k of E) for (const t of ['day', 'dusk', 'night']) for (const w of ['', '-rain']) for (const x of ['mp4', 'webp']) if (!fs.existsSync(path.join(ROOT, `assets/img/real/cg/r-${k}-${t}${w}.${x}`))) miss.push(`${k}-${t}${w}.${x}`);
+    chk(!miss.length, `八區的影片檔都在（缺 ${miss.join('、') || '0'}）`);
+    const all = await pg.evaluate((E) => E.map((k) => window.StreetFilm.realOf(k, 'dusk', 'd')), E); chk(all.every((k, i) => k === `r-${E[i]}-dusk`), `八區都放自己的（${all.join('、')}）`);
+    chk(await isR(pg, '^bali\\|r-bali-dusk\\|true'), `今天去八里：放八里的影片（${await real(pg)}）`); await pg.evaluate(() => { window.scrollTo(0, document.body.scrollHeight); window.StreetFilm.refresh(); }); const c = await pg.evaluate(() => { const a = document.querySelector('.sf-credit-area'); return a ? `${a.textContent}|${a.href}` : ''; });
+    chk(/^首頁照片：Ludovic.+CC BY-SA.+commons\.wikimedia/.test(c), `寫出處（${c}）`); chk(!pg.errs.length, `沒有錯誤 ${pg.errs}`); await ctx.close(); }
   console.log(fail ? `FAIL ${fail}` : '全部通過'); await br.close(); srv.close(); process.exit(fail ? 1 : 0);
 })();
