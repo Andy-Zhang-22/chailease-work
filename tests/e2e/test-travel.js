@@ -51,6 +51,26 @@ const mk=(id,company,addr,district)=>({id,source:'測試',company,aliases:[],tax
  chk((await pg.inputValue('#drawerBody .meet-depart'))===dep('10:30',tsEst), '改抵達，幫忙帶的出發跟著改');
  await pg.fill('#drawerBody .meet-depart','09:00'); await pg.fill('#drawerBody .meet-arrive','11:00'); await pg.waitForTimeout(100);
  chk((await pg.inputValue('#drawerBody .meet-depart'))==='09:00' && !(await pg.textContent('#drawerBody .meet-leg')).includes('幫你填好了'), '自己改過的出發不動');
+ // 版本 751：系統帶的出發，之後補了實際地址要照新地址重算；下面那行跟出發對得上
+ chk(/比約的早很多，建議 \d\d:\d\d 出發/.test(await pg.textContent('#drawerBody .meet-leg')), '自己填得早很多：寫出建議');
+ const reopen=async(addr)=>{ await pg.evaluate(async(ad)=>{ document.querySelector('#drawer .drawer-close').click(); const v=(await window.Store.allRecords()).find((x)=>x.company.includes('泰山還沒約')); const st=(await window.Store.allStates()).find((x)=>x.recordId===v.id)||{recordId:v.id}; await window.Store.setState({...st,edits:{...(st.edits||{}),addressActual:ad},updatedAt:Date.now()}); },addr);
+  await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(600); await pg.evaluate(()=>window.switchTab('all')); await pg.waitForTimeout(300); await pg.locator('#cards .card:has-text("泰山還沒約") .card-name').click(); await pg.waitForSelector('#drawerBody h2'); await pg.waitForTimeout(300); };
+ const drag=()=>pg.evaluate(()=>['.meet-depart','.meet-arrive'].map((q)=>document.querySelector('#drawerBody '+q).value));
+ await reopen('新北市鶯歌區測試路1號'); chk((await drag())[0]==='09:00','草稿填回來：自己填的出發還是不動');
+ await pg.fill('#drawerBody .meet-depart',''); await pg.fill('#drawerBody .meet-arrive','14:00'); await pg.dispatchEvent('#drawerBody .meet-arrive','change'); await pg.waitForTimeout(100);
+ const ygEst=await pg.evaluate(()=>window.Travel.estimate([25.036,121.450],[24.955,121.354]));
+ chk((await drag())[0]===dep('14:00',ygEst),`照實際地址帶出發：${await drag()}`);
+ await reopen('新北市泰山區測試路1號'); hint=await pg.textContent('#drawerBody .meet-leg');
+ chk((await drag())[0]===dep('14:00',tsEst)&&tsEst!==ygEst&&hint.includes(`約 ${tsEst} 分`)&&hint.includes('幫你填好了'),`改了實際地址，草稿帶回來的出發跟著重算：${await drag()}｜${hint}`);
+ await pg.evaluate(()=>{ const n=document.querySelector('#drawerBody .logform textarea'); n.value='約好了'; n.dispatchEvent(new Event('input',{bubbles:true})); }); await pg.locator('#drawerBody button:has-text("儲存紀錄")').click(); await pg.waitForTimeout(900);
+ const saved=()=>pg.evaluate(async()=>(await window.Store.allLogs()).filter((l)=>l.text==='約好了').map((l)=>[l.meetingDepart,l.meetingDepartAuto,l.meetingDate])[0]);
+ chk((await saved())[1]===true,`存了記得是系統帶的：${await saved()}`);
+ await reopen('新北市鶯歌區測試路1號'); await pg.evaluate((d)=>{ document.querySelector('#drawer .drawer-close').click(); window.openCalendar(d); },(await saved())[2]); await pg.waitForTimeout(400);
+ const rowT=await pg.locator('.cal-row.is-visit:has-text("泰山還沒約")').first().innerText();
+ chk(rowT.includes(`建議 ${dep('14:00',ygEst)} 出發`),`存好之後改地址，行事曆也重算：${rowT.replace(/\n/g,' ').slice(0,60)}`);
+ await pg.evaluate(async()=>{ const l=(await window.Store.allLogs()).find((x)=>x.text==='約好了'); await window.Store.updateLog(l.logId,{meeting:false,meetingDate:''},l.uid); });
+ await pg.reload(); await pg.waitForSelector('#btnImport'); await pg.waitForTimeout(600); await pg.evaluate(()=>window.switchTab('all')); await pg.waitForTimeout(300);
+ await pg.locator('#cards .card:has-text("泰山還沒約") .card-name').click(); await pg.waitForSelector('#drawerBody h2'); await pg.check('#drawerBody .meet-check');
  // 同一天有別場：從上一場算
  await pg.fill('#drawerBody .meet-depart',''); await pg.fill('#drawerBody .logform input[type="date"]','2026-10-06'); await pg.dispatchEvent('#drawerBody .logform input[type="date"]','change');
  await pg.fill('#drawerBody .meet-arrive','15:00'); await pg.waitForTimeout(100);

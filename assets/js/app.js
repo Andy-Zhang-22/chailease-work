@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261230-749';
+  const APP_VERSION = '20261230-751';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -8798,7 +8798,7 @@
       seen.add(k);
       const done = past || went || stood;
       const noteText = String(l.text || '').replace(/\s+/g, ' ').trim();
-      push(l.meetingDate, { v, log: l, kind: l.errand ? 'errand' : stood ? 'stood' : 'visit', card: isCardLog(l), done, time: l.meetingArrive || l.meetingDepart || '', depart: l.meetingDepart || '', arrive: l.meetingArrive || '', ...tripSpot(v, l), note: noteText ? `${calMd(l.date || '')} 約的：${noteText.slice(0, 40)}` : '' });
+      push(l.meetingDate, { v, log: l, kind: l.errand ? 'errand' : stood ? 'stood' : 'visit', card: isCardLog(l), done, time: l.meetingArrive || l.meetingDepart || '', depart: l.meetingDepartAuto && l.meetingArrive && !done ? '' : l.meetingDepart || '', arrive: l.meetingArrive || '', ...tripSpot(v, l), note: noteText ? `${calMd(l.date || '')} 約的：${noteText.slice(0, 40)}` : '' });
     });
     // 一天裡：還沒去的在前，有抵達時間的照時間、再照區、路、門牌排；去過的在後
     const road = (v) => roadOf(v.addressActual || v.address);
@@ -8971,14 +8971,14 @@
       save.disabled = true;
       try {
         if (x) {
-          await window.Store.updateLog(x.log.logId, { meetingDate: day, meetingDepart: depart.value || '', meetingArrive: arrive.value || '', ...(placeIn.value.trim() !== place0 ? { meetingPlace: placeIn.value.trim(), meetingPlaceBy: 'me' } : {}), ...tripPatch(trip) }, x.log.uid);
+          await window.Store.updateLog(x.log.logId, { meetingDate: day, meetingDepart: depart.value || '', meetingArrive: arrive.value || '', meetingDepartAuto: schedLeg.isAuto(), ...(placeIn.value.trim() !== place0 ? { meetingPlace: placeIn.value.trim(), meetingPlaceBy: 'me' } : {}), ...tripPatch(trip) }, x.log.uid);
           await saveState(picked.id, { nextDate: day, pinDate: false });
         } else {
           const text = (memo.value || '').trim() || `行事曆排${TRIP_KIND[trip].label} ${dateLabel(day)}`;
           const createdAt = Date.now();
           // 在行事曆排行程是自己排的事、不是一通電話：記成備註（kind note），不算通數。
           // 版本 632：排拜訪也一樣（以前只有庶務這樣記，排拜訪會多算一通撥出、一通接通）；拜訪場數照算，洽談狀態照舊改成已聯絡
-          await window.Store.addLog({ recordId: picked.id, date: todayISO(), text, outcome: '', kind: 'note', createdAt, meeting: true, meetingDate: day, meetingDepart: depart.value || '', meetingArrive: arrive.value || '', ...(placeIn.dataset.mine ? { meetingPlace: placeIn.value.trim(), meetingPlaceBy: 'me' } : {}), ...(isErr() ? { errand: true, ...(trip === 'card' ? { errandType: 'card' } : {}) } : {}) });
+          await window.Store.addLog({ recordId: picked.id, date: todayISO(), text, outcome: '', kind: 'note', createdAt, meeting: true, meetingDate: day, meetingDepart: depart.value || '', meetingArrive: arrive.value || '', ...(schedLeg.isAuto() ? { meetingDepartAuto: true } : {}), ...(placeIn.dataset.mine ? { meetingPlace: placeIn.value.trim(), meetingPlaceBy: 'me' } : {}), ...(isErr() ? { errand: true, ...(trip === 'card' ? { errandType: 'card' } : {}) } : {}) });
           await saveState(picked.id, isErr() ? { nextDate: day, pinDate: false } : { outcome: 'contacted', nextDate: day, pinDate: false, cold: '' });
         }
         state.logs = await window.Store.allLogs();
@@ -9179,7 +9179,9 @@
     const when = start != null && dateISO ? new Date(`${dateISO}T${T.toHm(start)}:00`).getTime() : null;
     const m = T.minutes(from, to, fromXY, toXY, when);
     if (!m) return null;
-    // 自己填了出發：照填的算幾點到；沒填：給建議出發
+    // 自己填了出發：照填的算幾點到；沒填：給建議出發。填的比建議早很多（版本 751）也把建議寫出來，看得出哪裡不對
+    const best = a != null ? T.departFor(arriveHm, m.min) : '';
+    const early = d != null && a != null ? a - d - m.min : 0;
     let depart = a != null && d == null ? T.departFor(arriveHm, m.min) : '';
     let late = 0;
     if (d != null) { if (a != null && d + m.min > a) late = d + m.min - a; } else if (prevEnd != null && a != null) {
@@ -9187,7 +9189,7 @@
       if (depart && T.toMin(depart) < prevEnd) depart = T.toHm(prevEnd);   // 談完才能走
     }
     const eta = d != null ? T.toHm(d + m.min) : '';
-    return { fromName, min: m.min, src: m.src, depart, eta, late, prevEnd: prevEnd != null ? T.toHm(prevEnd) : '' };
+    return { fromName, min: m.min, src: m.src, depart, eta, late, early: early > 40 && (prevEnd == null || T.toMin(best) >= prevEnd) ? best : '', prevEnd: prevEnd != null ? T.toHm(prevEnd) : '' };
   }
   function legText(leg, short) {
     if (!leg) return '';
@@ -9196,6 +9198,7 @@
       `從${leg.fromName}開車約 ${leg.min} 分${leg.src === 'est' ? '（照區估）' : ''}`,
       leg.depart && !short ? `建議 ${leg.depart} 出發（多留 ${T.BUFFER} 分停車）` : '',
       leg.eta ? `照填的出發約 ${leg.eta} 到` : '',
+      leg.early ? `比約的早很多，建議 ${leg.early} 出發` : '',
       leg.late ? (leg.eta ? `⚠ 會晚 ${leg.late} 分到` : `⚠ 上一場談到 ${leg.prevEnd}，會晚 ${leg.late} 分到`) : '',
     ].filter(Boolean).join('，');
   }
@@ -9222,6 +9225,13 @@
     const hook = () => { if (!hint.isConnected) { travelHooks.delete(hook); return; } paint(); };
     travelHooks.add(hook);
     hint.refresh = paint;
+    /*
+     * 出發是不是系統帶的（版本 751；使用者 2026/12/30：「這時間計算的基準怎麼不正確」）。
+     * 以前只記在這個畫面上：填好後改了實際地址，詳細頁重畫、草稿把舊的出發填回來，就被當成他自己填的，不再重算。
+     * 現在草稿、紀錄都記著（meetingDepartAuto），填回來時用 markAuto 認回來，照現在的地點重算。
+     */
+    hint.isAuto = () => !!departInput.value && departInput.value === lastAuto;
+    hint.markAuto = () => { lastAuto = departInput.value; };
     return hint;
   }
   if (window.Travel) {
@@ -9631,7 +9641,7 @@
     const btn = e.currentTarget; const row = btn.closest('.cal-row');
     const open = row.nextElementSibling && row.nextElementSibling.classList.contains('bldg-panel') ? row.nextElementSibling : null;
     if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
-    row.after(sameBldgPanel(x.v)); btn.setAttribute('aria-expanded', 'true');
+    row.after(sameBldgPanel(/號/.test(visitAddr(x.at)) ? x.at : x.v));   // 版本 751：約在別的門牌就找那一棟 btn.setAttribute('aria-expanded', 'true');
   } });
 
   /*
@@ -11487,7 +11497,7 @@
       return logDrafts.get(r.id) || null;
     };
     const writeDraft = () => {
-      const d = { text: memo.value, outcome: outcomeSel.value, nextDate: nextInput.value, meet: meet.checked, errand: errandChk.checked, card: cardChk.checked, depart: departInput.value, arrive: arriveInput.value, ...(spotMine ? { spot: spotIn.value } : {}), pin: pin.checked, objection, reply: replyIn.value, who, whoPicked, whoAuto, result, bossTime: bossTime.value, bossDay, at: Date.now() };
+      const d = { text: memo.value, outcome: outcomeSel.value, nextDate: nextInput.value, meet: meet.checked, errand: errandChk.checked, card: cardChk.checked, depart: departInput.value, arrive: arriveInput.value, departAuto: meetLeg.isAuto(), ...(spotMine ? { spot: spotIn.value } : {}), pin: pin.checked, objection, reply: replyIn.value, who, whoPicked, whoAuto, result, bossTime: bossTime.value, bossDay, at: Date.now() };
       const keep = d.text.trim() || d.nextDate !== (r.nextDate || '') || d.meet || d.errand || d.card || d.pin !== !!r.pinDate || !!d.objection || !!d.who || !!d.result;
       if (keep) logDrafts.set(r.id, d); else logDrafts.delete(r.id);
       try {
@@ -11514,7 +11524,7 @@
       errandChk.checked = !draft.meet && !!draft.errand;
       cardChk.checked = !draft.meet && !draft.errand && !!draft.card;
       if (draft.bossTime) { bossTime.value = draft.bossTime; bossDay = draft.bossDay === 'next' ? 'next' : 'today'; paintBoss(); }
-      departInput.value = draft.depart || ''; arriveInput.value = draft.arrive || ''; if (draft.spot !== undefined) { spotMine = true; spotIn.value = draft.spot; } syncMeetTimes();
+      departInput.value = draft.depart || ''; if (draft.departAuto) meetLeg.markAuto(); arriveInput.value = draft.arrive || ''; if (draft.spot !== undefined) { spotMine = true; spotIn.value = draft.spot; } syncMeetTimes();
       if (draft.pin !== undefined) pin.checked = !!draft.pin;
       if (CALL_RESULT[draft.result]) result = draft.result;
       if (WHO[draft.who] || draft.who === 'note') who = draft.who;
@@ -11535,7 +11545,7 @@
     // 整組已經約了：先帶入原本約的日期與時間（拜訪、庶務都一樣）
     const fillFromGroup = () => {
       if (!groupVisit) return;
-      if (!departInput.value) departInput.value = groupVisit.log.meetingDepart || '';
+      if (!departInput.value) { departInput.value = groupVisit.log.meetingDepart || ''; if (groupVisit.log.meetingDepartAuto) meetLeg.markAuto(); }
       if (!arriveInput.value) arriveInput.value = groupVisit.log.meetingArrive || '';
       if (nextInput.value === (r.nextDate || '') && nextInput.value !== groupVisit.log.meetingDate) { nextInput.value = groupVisit.log.meetingDate; nextInput.dispatchEvent(new Event('change')); }
     };
@@ -11551,7 +11561,7 @@
       if (meet.checked) setResult('meet'); else if (result === 'meet') setResult('');
       // 整組已經約了：先帶入原本約的日期與時間，要改哪個改哪個（版本 397）
       if (meet.checked && groupVisit) {
-        if (!departInput.value) departInput.value = groupVisit.log.meetingDepart || '';
+        if (!departInput.value) { departInput.value = groupVisit.log.meetingDepart || ''; if (groupVisit.log.meetingDepartAuto) meetLeg.markAuto(); }
         if (!arriveInput.value) arriveInput.value = groupVisit.log.meetingArrive || '';
         if (nextInput.value === (r.nextDate || '') && nextInput.value !== groupVisit.log.meetingDate) { nextInput.value = groupVisit.log.meetingDate; nextInput.dispatchEvent(new Event('change')); }
       }
@@ -11736,7 +11746,7 @@
           ...(boss ? { bossAt: bossTime.value, bossDate: boss.iso } : {}),
           ...(objection ? { objection, ...(replyIn.value.trim() ? { reply: replyIn.value.trim().slice(0, 80) } : {}) } : {}),
           // 約到見面：記在這則紀錄上，本週節奏算「約到幾個」、週三列拜訪名單用
-          ...(booking() ? { meeting: true, meetingDate: picked || '', meetingDepart: departInput.value || '', meetingArrive: arriveInput.value || '', ...(spotMine || spotKept ? { meetingPlace: spotIn.value.trim(), meetingPlaceBy: 'me' } : {}), ...(errandAny() ? { errand: true, ...(cardChk.checked ? { errandType: 'card' } : {}) } : {}) } : {}),
+          ...(booking() ? { meeting: true, meetingDate: picked || '', meetingDepart: departInput.value || '', meetingArrive: arriveInput.value || '', ...(meetLeg.isAuto() ? { meetingDepartAuto: true } : {}), ...(spotMine || spotKept ? { meetingPlace: spotIn.value.trim(), meetingPlaceBy: 'me' } : {}), ...(errandAny() ? { errand: true, ...(cardChk.checked ? { errandType: 'card' } : {}) } : {}) } : {}),
         });
         state.logs = await window.Store.allLogs();
         if (!state.logs.some((l) => l.recordId === logTarget && l.createdAt === createdAt)) {
@@ -11943,7 +11953,7 @@
       el('span', { className: 'muted', textContent: r.longTrack ? `長期追蹤中（${dateLabel(r.longTrack.since)} 起）` : '被拒絕、送件沒過就選，到期自動排回來' })]));
     form.append(refRow);
     if (groupVisit) {
-      const t = [groupVisit.log.meetingDepart ? `${groupVisit.log.meetingDepart} 出發` : '', groupVisit.log.meetingArrive ? `${groupVisit.log.meetingArrive} 抵達` : ''].filter(Boolean).join('・');
+      const t = [groupVisit.log.meetingDepart && !groupVisit.log.meetingDepartAuto ? `${groupVisit.log.meetingDepart} 出發` : '', groupVisit.log.meetingArrive ? `${groupVisit.log.meetingArrive} 抵達` : ''].filter(Boolean).join('・');
       form.append(el('p', { className: 'muted meet-current', textContent: `🚗 ${groupVisit.owner === r.id ? '這家' : `同老闆的「${groupVisit.company}」`}約了 ${dateLabel(groupVisit.log.meetingDate)}${t ? ` ${t}` : ''} 拜訪；勾「約到拜訪」改的就是這次，拜訪完在這裡記一筆就算去過了。` }));
     }
     if (members.length) {
