@@ -30,7 +30,7 @@ const SCENES = ['road', 'sea', 'city', 'hills', 'isles', 'palms', 'drive'];
     const t = await pg.evaluate(() => { const f = (s, w) => window.Season.on(new Date(s), w); return [f('2026-12-29T10:00:00'), f('2026-12-29T17:00:00'), f('2026-12-29T18:59:00'), f('2026-12-29T19:00:00'), f('2026-12-30T04:59:00'), f('2026-12-30T05:00:00'), f('2026-12-29T10:00:00', 'rain'), f('2026-12-25T10:00:00'), f('2026-12-25T21:00:00'), f('2027-02-06T10:00:00'), f('2027-06-09T10:00:00')].join(','); });
     chk(t === ',,,newyear,newyear,,rain,,xmas,lunar,duanwu', `夜景的節慶只在晚上 19:00～5:00，跨年的白天、黃昏另外放真實影片 ${t}`);
     chk(await pg.evaluate(() => window.Season.pick() === '') && (await head(pg)).n === 0, '自動化瀏覽器預設不換');
-    const day = await head(pg); chk(day.src === 'sky-day', `平常的頁首照舊 ${day.src}`);
+    const day = await head(pg); chk(day.src === 'sky-r-day', `平常的頁首照舊 ${day.src}`);
     const miss = await pg.evaluate(async (S) => { const bad = []; for (const s of S) for (const f of ['m', 'd', 'w']) { const p = (window.Season.POS[s] || {})[f]; if (!p || p.length !== 3) bad.push(`${s}-${f} 位置`); const r = await fetch(`assets/img/real/cg/${s}-${f}-fw.webp`); if (!r.ok) bad.push(`${s}-${f}-fw`); } for (const x of ['sky-fw', 'fw-1', 'fw-2', 'fw-3', 'sky-night']) if (!(await fetch(`assets/img/real/cg/${x}.webp`)).ok) bad.push(x); return bad; }, SCENES);
     chk(!miss.length, `七個場景三種寬度的煙火都有圖、有位置 ${miss.join('、')}`);
     chk(!pg.errs.length, `沒有程式錯誤 ${pg.errs.join('｜')}`); await ctx.close();
@@ -45,7 +45,7 @@ const SCENES = ['road', 'sea', 'city', 'hills', 'isles', 'palms', 'drive'];
     }
     // 換回平常：頁首要收乾淨
     await pg.evaluate(() => { window.__season = ''; window.StreetFilm.refresh(); });
-    const b = await head(pg); chk(b.src === 'sky-day' && b.n === 0 && b.h === h.h, `${name}：過了就換回來 ${JSON.stringify(b)}`);
+    const b = await head(pg); chk(b.src === 'sky-r-day' && b.n === 0 && b.h === h.h, `${name}：過了就換回來 ${JSON.stringify(b)}`);
     chk(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}：沒有撐破版面`);
     chk(!pg.errs.length, `${name}：沒有程式錯誤 ${pg.errs.join('｜')}`); await ctx.close();
   }

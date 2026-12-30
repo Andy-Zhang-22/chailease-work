@@ -48,13 +48,26 @@
    * 先放一張不會動的（webp），看得到、該動的時候才載影片；影片載不到、不能自動播，就停在那一張。hor＝直的裁切時對準哪裡。
    */
   const REAL = { m: { real: 1, w: 972, h: 922, hor: 0.42 }, d: { real: 1, w: 1400, h: 690, hor: 0.36 }, w: { real: 1, w: 2160, h: 378, hor: 0.5 } }; const bad = new Set();
-  /* 真的實拍影片（版本 753 起，tools/real-art/footage）：r-<場景>-<時段>[-rain]，1600×900 一支三種構圖共用；數字是天際線在畫面多高的地方 */
-  const SHOT = { sanchong: { day: 0.27, dusk: 0.28, night: 0.3 } };
+  /*
+   * 真的實拍影片（版本 753 起，tools/real-art/footage）：r-<影片>-<時段>[-rain]，1600×900 一支三種構圖共用。CLIP 的數字是天際線、海平線在畫面多高的地方；
+   * SHOT 是哪個場景、什麼時候放哪一支（day｜day-rain｜dusk｜dusk-rain｜night｜night-rain，夜裡下雨同一個名字）。節慶還是節慶自己的圖，跨年照舊。
+   */
+  const CLIP = {
+    'sanchong-day': 0.27, 'sanchong-dusk': 0.28, 'sanchong-night': 0.3, 'taipei-day': 0.55, 'taipei-dusk': 0.62, 'taipei-night': 0.7, 'ocean-day': 0.38, 'ocean-dusk': 0.57, 'cape-day': 0.33, 'cape-dusk': 0.36, 'gulls-day': 0.38, 'cliff-dusk': 0.34,
+    'lagoon-day': 0.22, 'red-dusk': 0.5, 'coast-day': 0.24, 'drive-day': 0.2, 'basin-dusk': 0.52, 'hill-night': 0.5, 'palm-night': 0.4, 'highway-night': 0.26, 'bridge-night': 0.3, 'city-day': 0.24, 'port-day': 0.26, 'city-dusk': 0.5, 'coast-dusk': 0.24, 'port-dusk': 0.26,
+  };
+  const SHOT = {
+    sanchong: ['sanchong', 'sanchong', 'sanchong', 'sanchong', 'sanchong'],   // 白天、白天下雨、黃昏、黃昏下雨、晚上
+    city: ['taipei', 'city', 'taipei', 'city', 'taipei'], sea: ['ocean', 'ocean', 'ocean', 'ocean', 'bridge'], hills: ['cape', 'cape', 'cape', 'coast', 'hill'], isles: ['gulls', 'port', 'cliff', 'port', 'palm'],
+    palms: ['lagoon', 'ocean', 'red', 'ocean', 'palm'], road: ['coast', 'coast', 'basin', 'coast', 'highway'], drive: ['drive', 'coast', 'red', 'city', 'highway'],
+  };
+  const clipOf = (sc, t, wet) => `${SHOT[sc][t === 'night' ? 4 : (t === 'day' ? 0 : 2) + (wet ? 1 : 0)]}-${t}`;
   const realOf = (sc, t, fmt) => {
     if (!window.Season) return ''; const se = window.Season.of(sc); const wet = se.wet ? '-rain' : ''; const ny = se.ny && t !== 'night' && !isArea(sc) ? `ny-${t}-${fmt}${wet}` : '';
-    const k = ny || (SHOT[sc] && SHOT[sc][t] ? `r-${sc}-${t}${wet}` : ''); return bad.has(k) ? '' : k;
+    const has = SHOT[sc] && !se.fest && !se.fw && (isArea(sc) || !navigator.webdriver || window.__shots);   // 自動化瀏覽器平常照舊放算好的圖（鯨魚、車燈那些的測試要用），要測實拍就設 window.__shots
+    const k = ny || (has ? `r-${clipOf(sc, t, se.wet)}${wet}` : ''); return bad.has(k) ? '' : k;
   };
-  const realJ = (k, sc, t, fmt) => (k.startsWith('ny-') ? REAL[fmt] : { real: 1, w: 1600, h: 900, hor: SHOT[sc][t] });
+  const realJ = (k, sc, t, fmt) => (k.startsWith('ny-') ? REAL[fmt] : { real: 1, w: 1600, h: 900, hor: CLIP[k.replace(/^r-|-rain$/g, '')] || 0.4 });
 
   /* ── 圖與位置資料：同一張只讀一次；久沒用的放掉，手機記憶體才不會越用越多 ── */
   const cache = new Map();
@@ -556,23 +569,30 @@
     FOOT.scene(footNow || 'road'); const ok = FOOT.mount(footHost); if (ok) { FOOT.photo(picUrl); placePic(); }
     credit(); footHost.dataset.live = ok ? 'film' : ''; footHost.dataset.scene = footNow;
   }
-  /* 真實影片的底圖是別人拍的（CC BY 4.0）：最下面那張的角落寫出處，放別的風景時收掉 */
+  /* 照片是別人拍的（CC 授權要寫出處）：最下面的角落寫這時候用到的那幾張——跨年的淡水河、頁首的全景；都沒用到就收掉。實拍影片（Pexels）不用寫 */
+  const FROM = {
+    ny: ['Bob Tan（CC BY 4.0，有修改）', 'Aerial_panorama_of_Taipei%27s_west_from_the_perspective_of_Tamsui_River.jpg'],
+    day: ['Taiwankengo（CC BY-SA 4.0，有修改）', 'Loochow_District_Banner.jpg'], night: ['品璉 江（CC BY 2.0，有修改）', 'Taipei_panorama.jpg'],
+  };
   function credit() {
-    if (!footHost) return; const t = tod(); const on = !!realOf(footNow || 'road', t, 'd'); let a = footHost.querySelector(':scope > .sf-credit'); if (!on) { if (a) a.remove(); return; } if (a) return;
-    a = document.createElement('a'); a.className = 'sf-credit'; a.target = '_blank'; a.rel = 'noopener'; a.href = 'https://commons.wikimedia.org/wiki/File:Aerial_panorama_of_Taipei%27s_west_from_the_perspective_of_Tamsui_River.jpg'; a.textContent = '照片：Bob Tan（CC BY 4.0，有修改）'; footHost.append(a);
+    if (!footHost) return; const sky = [...stills].find((v) => v.dataset.name === 'sky' && v.isConnected); const s = (sky && sky.dataset.src) || '';
+    const k = realOf(footNow || 'road', tod(), 'd').startsWith('ny-') ? 'ny' : s.startsWith('sky-r-night') ? 'night' : s.startsWith('sky-r-') ? 'day' : '';
+    let a = footHost.querySelector(':scope > .sf-credit'); if (!k) { if (a) a.remove(); return; } if (a && a.dataset.k === k) return;
+    if (!a) { a = document.createElement('a'); a.className = 'sf-credit'; a.target = '_blank'; a.rel = 'noopener'; footHost.append(a); }
+    a.dataset.k = k; a.href = `https://commons.wikimedia.org/wiki/File:${FROM[k][1]}`; a.textContent = `${k === 'ny' ? '照片' : '頁首照片'}：${FROM[k][0]}`;
   }
   function footLive(host) { if (host && want()) { footHost = host; footSync(); } }
   function paintStill(v) {
     const t = tod(); v.dataset.tod = t; let f;
     if (v.dataset.name === 'sky') {
-      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : t !== 'night' && window.Season && window.Season.of('city').ny ? `sky-ny-${t}${window.Season.wet() ? '-rain' : ''}` : `sky-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
+      const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const ny = pk === 'newyear'; const fe = !ny && pk !== 'rain' && window.Season && window.Season.FEST[pk] && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : t !== 'night' && window.Season && window.Season.of('city').ny ? `sky-ny-${t}${window.Season.wet() ? '-rain' : ''}` : `sky-r-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
       v.classList.toggle('is-newyear', ny); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
       if (ny && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if (!ny && b) b.remove();
     } else {
       if (v.dataset.name === 'shore') { if (!footNow) { footNow = one(FOOTS.filter((x) => x !== early)); try { hudNext(); } catch (e) { console.error('三格的場景', e); } } v.dataset.scene = footNow; }
       const sc = v.dataset.name === 'shore' ? footNow : STILL[v.dataset.name]; const fm = fmtOf(v.clientWidth || 390, v.clientHeight || 150); f = realOf(sc, t, fm) || `${sc}-${t}-${fm}`;
     }
-    if (v.dataset.src !== f) { v.dataset.src = f; v.style.backgroundImage = `url("${url(f)}")`; v.style.backgroundPosition = f.startsWith('sky-ny') ? '50% 86%' : ''; }
+    if (v.dataset.src !== f) { v.dataset.src = f; v.style.backgroundImage = `url("${url(f)}")`; v.style.backgroundPosition = f.startsWith('sky-ny') ? '50% 86%' : f.startsWith('sky-r-night') ? '50% 92%' : f.startsWith('sky-r') ? '50% 52%' : ''; }
   }
   // 整頁的天色（real.css、epic.css 看 html[data-pano]）；天氣換了，頁首跟著換
   const sky = () => { try { const t = tod(); if (root.dataset.pano !== t) root.dataset.pano = t; } catch (e) { /* 算不出天色就用黃昏那張 */ } };
