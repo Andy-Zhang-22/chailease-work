@@ -1,9 +1,9 @@
 {
- "dailyAt": "2026-12-30T22:36:58.094Z",
+ "dailyAt": "2026-12-31T02:51:14.691Z",
  "newsAt": "2026-12-30",
- "newsCount": 5727,
+ "newsCount": 5722,
  "revenueYm": "2026-11",
- "generatedAt": "2026-12-30T22:36:34.356Z",
+ "generatedAt": "2026-12-31T02:47:56.678Z",
  "total": 2382,
  "markets": {
   "上市": 1102,
@@ -28,7 +28,7 @@
   },
   {
    "path": "news.json",
-   "rows": 5727
+   "rows": 5722
   },
   {
    "path": "revenue.json",
