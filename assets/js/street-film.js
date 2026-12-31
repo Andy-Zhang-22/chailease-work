@@ -592,7 +592,7 @@
   }
   const areaKey = () => (hereNow && (SHOT[hereNow] || window.__areas) && !noArea.has(hereNow) ? hereNow : areaNow);
   const areaOn = () => (areaKey() && (SHOT[areaKey()] || window.__areas) && !noArea.has(areaKey()) && !(navigator.webdriver && !window.__areas) && !(tod() === 'night' && window.Season && window.Season.FEST[window.Season.pick()]) ? areaKey() : '');
-  function area(k) { if (k !== undefined) { areaNow = isArea(k) ? k : ''; try { localStorage.setItem('sf-area', `${new Date().toDateString()}|${areaNow}`); } catch (e) { /* 無痕 */ } } const on = areaOn(); if (on) { if (HUD.sceneNow !== on) { HUD.scene(on); credit(); } } else if (isArea(HUD.sceneNow)) hudNext(true); return on; }
+  function area(k) { if (k !== undefined) { areaNow = isArea(k) ? k : ''; try { localStorage.setItem('sf-area', `${new Date().toDateString()}|${areaNow}`); } catch (e) { /* 無痕 */ } } const on = areaOn(); if (on) { if (HUD.sceneNow !== on) { HUD.scene(on); credit(); } } else if (isArea(HUD.sceneNow)) hudNext(true); stills.forEach((v) => { if (v.dataset.name === 'sky' && v.isConnected) paintStill(v); }); credit(); return on; }
   function hud(k) { if (isArea(k) || FOOTS.includes(k)) HUD.scene(k); return HUD.sceneNow; }
   let hudBegan = false;   // 跨年只有打開後的第一張固定放城市（接開場影片），之後照換
   /* 剛打開、三格還沒掛上去時先決定第一張是哪個場景，開場影片（epic.js）才能馬上載；三格出來就用這一張。今天要去的那一區：同一天前一次打開時記過就先用 */
@@ -669,13 +669,15 @@
     const t = tod(); v.dataset.tod = t; let f;
     if (v.dataset.name === 'sky') {
       const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const nyr = pk === 'newyear' && realOf('city', 'night', 'd').startsWith('ny-night'); const ny = pk === 'newyear' && !nyr; const fe = pk !== 'newyear' && pk !== 'rain' && window.Season && window.Season.FEST[pk] && !window.Season.real(pk) && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : t !== 'night' && window.Season && window.Season.of('city').ny ? `sky-ny-${t}${window.Season.wet() ? '-rain' : ''}` : `sky-r-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
-      v.classList.toggle('is-newyear', ny); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
-      if (ny && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if (!ny && b) b.remove();
+      const ar = areaOn(); const af = ar ? realOf(ar, t, 'd') : ''; const here = af.startsWith('r-'); if (here) f = af;   // 人在哪一區（或今天去哪一區），頁首也放那一區（版本 762）
+      v.dataset.hz = here ? String(CLIP[af.slice(2).replace(/-rain$/, '')] || CLIP[`${ar}-${t}`] || 0.45) : '';
+      v.classList.toggle('is-newyear', ny && !here); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
+      if (ny && !here && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if ((!ny || here) && b) b.remove();
     } else {
       if (v.dataset.name === 'shore') { if (!footNow) { footNow = one(FOOTS.filter((x) => x !== early)); try { hudNext(); } catch (e) { console.error('三格的場景', e); } } v.dataset.scene = footNow; }
       const sc = v.dataset.name === 'shore' ? footNow : STILL[v.dataset.name]; const fm = fmtOf(v.clientWidth || 390, v.clientHeight || 150); f = realOf(sc, t, fm) || `${sc}-${t}-${fm}`;
     }
-    if (v.dataset.src !== f) { v.dataset.src = f; v.style.backgroundImage = `url("${url(f)}")`; v.style.backgroundPosition = f.startsWith('sky-ny') ? '50% 86%' : f.startsWith('sky-r-night') ? '50% 92%' : f.startsWith('sky-r') ? '50% 52%' : ''; }
+    if (v.dataset.src !== f) { v.dataset.src = f; v.style.backgroundImage = `url("${url(f)}")`; v.style.backgroundPosition = v.dataset.hz ? `50% ${Math.round(Math.max(0.08, Number(v.dataset.hz) - 0.2) * 100)}%` : f.startsWith('sky-ny') ? '50% 86%' : f.startsWith('sky-r-night') ? '50% 92%' : f.startsWith('sky-r') ? '50% 52%' : ''; }
   }
   // 整頁的天色（real.css、epic.css 看 html[data-pano]）；天氣換了，頁首跟著換
   const sky = () => { try { const t = tod(); if (root.dataset.pano !== t) root.dataset.pano = t; } catch (e) { /* 算不出天色就用黃昏那張 */ } };
