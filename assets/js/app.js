@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261231-765';
+  const APP_VERSION = '20261231-766';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -5107,6 +5107,21 @@
     return watchParentLoading;
   }
   window.watchParentSet = (p) => { watchParent = p; };   // 測試用
+  /*
+   * 負責人是上市櫃老闆的提醒（版本 765；使用者 2026/12/31 自己加了兩家又刪掉，寫「負責人是上櫃公司…的老闆」→「好」）：
+   * 這份對照（上市櫃董事長名下的其他公司）系統挑每日新名單時早就在用（排最後），他自己從名單池加的時候卻看不到。
+   * 名單池的卡片、自己加進來的公司卡片與詳細頁標出來，加之前就看得到。只是提醒：不刪、不改狀態、不改排序。用董事長姓名對的，同名同姓會混，提示裡寫明。
+   */
+  const BOSS_LISTED_NOTE = '這家的負責人跟上市櫃公司的董事長同名（用姓名對的，同名同姓可能不是同一人）。只是提醒，要不要打你決定。';
+  const bossListedText = (ps) => `🏢 負責人是上市櫃老闆（${ps[0].name}${ps.length > 1 ? ` 等 ${ps.length} 家` : ''}）`;
+  const bossListedOf = (taxId) => { const ps = watchParent && watchParent.byTax.get(String(taxId || '').replace(/\D/g, '')); return ps && ps.length ? { text: bossListedText(ps), title: `${ps.slice(0, 5).map((x) => `${x.market}${x.name}（${x.code}）`).join('、')}。${BOSS_LISTED_NOTE}` } : null; };
+  let bossListedAsked = false;
+  // 名單上有自己加的公司才去載那份對照，載到了重畫一次
+  function bossListedWarm() {
+    if (bossListedAsked || watchParent) return;
+    bossListedAsked = true;
+    watchParentReady().then(() => afterIdle(render)).catch(() => {});
+  }
   /** 這家同董事長的上市櫃公司 [{ code, name, market, boss }]（資料還沒載回 []） */
   const watchParentsOf = (v) => (watchParent && watchParent.byTax.get(String(v.taxId || '').replace(/\D/g, ''))) || [];
   /** 這家在公開資料上看得到的全部事件 [{ key, date, label }]；date 是 'YYYY-MM-DD'、'YYYY-MM' 或空字串 */
@@ -6163,6 +6178,7 @@
     window.Exclusion ? window.Exclusion.ensureData().catch(() => null) : null,
     window.TaxInd ? window.TaxInd.ensureData().catch(() => null) : null,
     window.Fx ? window.Fx.ensureData().catch(() => null) : null,   // 版本 523：可談外幣
+    watchParentReady().catch(() => null),   // 版本 765：負責人是上市櫃老闆的提醒
     window.GovNews ? window.GovNews.ensureData().catch(() => null) : null,   // 版本 535：政府公告
     window.OpenFun ? window.OpenFun.ensureData().catch(() => null) : null,   // 版本 536：歐噴其他資料、公司變更歷程
     window.Lawsuit ? window.Lawsuit.ensureData().catch(() => null) : null,   // 版本 562：工程款訴訟
@@ -6386,6 +6402,7 @@
       const lenders = tax && window.Chattel.lenderCountOf ? window.Chattel.lenderCountOf(tax) : 0;
       if (lenders >= 2) c.signals.add(`動保 ${lenders} 家金主`);
       if (tax && window.Exclusion) window.Exclusion.labelsOf(tax).forEach((s) => c.signals.add(s));   // 版本 481：⚠ 拒絕往來廠商、⚠ 欠薪
+      if (tax) { const bl = bossListedOf(tax); if (bl) c.bossListed = bl; }   // 版本 765：只在卡片標出來，不是籤、不改排序
       if (tax && builderTax(tax)) c.builder = true;   // 版本 663：有營造牌（不是籤：不進「符合：」、不進訊號篩選，只在卡片標出來、每日新名單排最後）
       // 版本 523（使用者 12/08 要找有 OBU、外幣需求的客戶 →「請做」）：董監事有境外公司（薩摩亞、BVI…）的標「可談外幣」；只是籤，不改排序、不算需求證據
       if (tax && window.Fx) window.Fx.labelsOf(tax).forEach((s) => c.signals.add(s));
@@ -6517,7 +6534,7 @@
     window.mixOldHidden = all.filter(isOld).length;   // 合併頁底下寫「成立 15 年以上的 N 家不列」
     const mineOf = mixMineOf();
     return mapSoft(all, (c) => ({
-      old: isOld(c), key: c.key, name: c.name, builder: !!c.builder, news: newsTopicsOf({ code: c.indCode, trader: isTrader(c), builder: !!c.builder, sigs: [...c.signals] }), signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {}, found: c.found || null,
+      old: isOld(c), key: c.key, name: c.name, builder: !!c.builder, bossListed: c.bossListed || null, news: newsTopicsOf({ code: c.indCode, trader: isTrader(c), builder: !!c.builder, sigs: [...c.signals] }), signals: [...c.signals], buy: c.buy, mine: mineOf(c), industry: c.industry || '', sigSrc: c.sigSrc || {}, found: c.found || null,
       facts: srcs.filter((x) => c.recs[x.key]).map((x) => ({ key: x.key, tab: x.tab, label: x.label, ...(x.mod().cardFacts ? x.mod().cardFacts(c.recs[x.key]) : { name: c.name }) })),
     }));
   };
@@ -8335,6 +8352,7 @@
       r.referredBy ? el('span', { className: 'badge badge-opp badge-referred', textContent: `🤝 ${r.referredBy.company}介紹`, title: '轉介紹來的：有人背書，先打' }) : '',
       r.longTrack ? el('span', { className: 'badge badge-long', textContent: `⏳ ${LONG_REASONS[r.longTrack.reason][0]}`, title: `${r.longTrack.since ? `${dateLabel(r.longTrack.since)} ` : ''}記的沒成原因，長期追蹤中：照下次聯絡日排回來，有增資、遷址、得標等新動靜會提早提醒` }) : '',
       (r.opp || []).includes('referral') ? el('span', { className: 'badge badge-opp', textContent: '🤝 成交回訪', title: `${oppText(r, 'referral')}，滿 3 個月還沒回訪：問用得順不順、請他介紹同業或上下游` }) : '',
+      ...(() => { if (!selfAdded(r) || r.parentHint) return []; bossListedWarm(); const bl = bossListedOf(r.taxId); return bl ? [el('span', { className: 'badge badge-foreign badge-boss-listed', textContent: bl.text, title: bl.title })] : []; })(),
       r.parentHint ? el('span', { className: 'badge badge-foreign', textContent: parentHintLabel(r.parentHint), title: `董監事代表的公司：${r.parentHint.name || ''}（商工登記）。只是提醒，要不要打你決定` }) : '',
       r.foreignCorps.length ? el('span', { className: 'badge badge-foreign', textContent: r.havenCorps.length ? '🌏 境外控股' : '🌏 外國法人股東', title: `董監事裡的法人：${r.foreignCorps.join('、')}（商工登記）` }) : '',
       r.remindAt ? el('span', { className: `badge badge-remind ${r.remindAt <= Date.now() ? 'is-due' : ''}`, textContent: `⏰ ${whenLabel(r.remindAt)} 回撥` }) : '',
@@ -11014,7 +11032,7 @@
     const rows = [
       ['統一編號', r.taxId, r.taxId], ['負責人', r.owner],
       ['境外法人股東', r.foreignCorps.length ? `🌏 ${r.foreignCorps.join('、')}` : ''],
-      ['母公司', r.parentHint ? `${parentHintLabel(r.parentHint)}${r.parentHint.name ? `：${r.parentHint.name}` : ''}` : ''],
+      ['母公司', r.parentHint ? `${parentHintLabel(r.parentHint)}${r.parentHint.name ? `：${r.parentHint.name}` : ''}` : (selfAdded(r) && bossListedOf(r.taxId) ? `${bossListedOf(r.taxId).text}，用姓名對的，同名同姓可能不是同一人` : '')],
       ['營造牌', r.builder ? '🚧 有營造牌（登記有綜合營造業）：一般組不能做，除非老闆另有一家沒有營造牌的公司' : ''],
       ['KEYMAN', r.keyman ? `${r.keyman}${r.keymanFrom === 'notes' ? `　（${r.keymanInfo.reason}：「${r.keymanInfo.snippet}」）` : r.keymanFrom === 'owner' ? '　（訪談看不出 KEYMAN，先填負責人）' : ''}` : ''],
       ['產業別', r.industry ? `${r.industry}${r.industryFrom === 'notes' ? `　（${r.industryInfo.date ? `${Number(r.industryInfo.date.slice(5, 7))}/${Number(r.industryInfo.date.slice(8, 10))} ` : ''}紀錄寫的：「${r.industryInfo.snippet}」${r.industryFile ? `；名單原本寫「${r.industryFile}」` : ''}；不對按「編輯資料」改）` : ''}` : ''], ['成立時間', r.founded],
