@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261231-761';
+  const APP_VERSION = '20261231-763';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -4548,6 +4548,8 @@
       const already = sameAsListed(c);
       const self = !!already && already.id === r.id;
       const key = String(c.taxId || c.name);
+      // 版本 763：以前從名單刪掉過的（公司排除）。自己打統編來連就是要它回來，講清楚、按了就放回來再連
+      const wasGone = !already && !!window.deletedCompany(c.name, c.taxId);
       const bits = [
         c.taxId && `統編 ${c.taxId}`,
         c.owner && `負責人 ${c.owner}`,
@@ -4583,7 +4585,7 @@
        */
       const go = el('button', {
         className: 'btn btn-tiny btn-primary', type: 'button',
-        textContent: already ? '連結這一家' : '加入並連結',
+        textContent: already ? '連結這一家' : wasGone ? '放回來並連結' : '加入並連結',
       });
       go.onclick = async () => {
         if (go.disabled) return;
@@ -4592,6 +4594,7 @@
         go.textContent = '處理中…';
         if (already) picked.add(already.id); else newPicks.set(key, c);
         try {
+          if (wasGone) await window.liftCompany(c.name, c.taxId);
           await save.onclick();
         } finally {
           go.disabled = false;
@@ -4599,7 +4602,7 @@
         }
       };
       return el('div', { className: 'group-row is-action' }, [
-        info(already ? `已在名單（${already.source}）` : '名單裡沒有，會一起加進來'),
+        info(already ? `已在名單（${already.source}）` : wasGone ? '你之前從名單刪掉過這一家；按了會放回名單再連結' : '名單裡沒有，會一起加進來'),
         go,
       ]);
     };
@@ -4848,8 +4851,12 @@
           }
           gone.keep.forEach((x) => picked.add(x.id));
         }
-        if (gone.dropped.length) toast(`略過 ${gone.dropped.length} 家你先前刪掉的公司`);
         newPicks.clear();
+        if (gone.dropped.length) {
+          toast(`略過 ${gone.dropped.length} 家你先前刪掉的公司`);
+          // 版本 763：要連的都被略過、原本也沒連任何一家，就停在這裡——接下去只會跳「已解除連結」，看不出為什麼沒連上
+          if (!gone.keep.length && !picked.size && !members.length) return;
+        }
       }
       const ids = [r.id, ...picked];
       // 把原本同組但這次沒勾的移出去

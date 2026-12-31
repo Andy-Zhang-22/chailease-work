@@ -704,7 +704,8 @@
     if (taxId) {
       const res = await lookupByTaxId(taxId, opts);
       (res.attempts || []).forEach((a) => attempts.push({ ...a, label: `${a.label}／查統編 ${taxId}` }));
-      if (res.ok) return { ...res, companies: pickCompanies(res), attempts, used: taxId };
+      // 版本 763：鏡像用統編查回來的那一筆不一定帶統編欄；就是用這個統編查到的，補上去（不然加進名單沒有統編、也對不到刪掉過的）
+      if (res.ok) { const list = pickCompanies(res); return { ...res, companies: list.length === 1 && !list[0].taxId ? [{ ...list[0], taxId }] : list, attempts, used: taxId }; }
     }
 
     // 統編那段拿掉，剩下的才是公司名；順手把黏在頭尾的分隔符號去掉
