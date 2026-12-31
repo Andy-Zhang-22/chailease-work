@@ -34,7 +34,7 @@
 .meet-spot > .meet-place { flex: 1 1 200px; min-width: 0; min-height: 38px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 2px; background: var(--surface); color: var(--text); font: inherit; }
 .meet-spot > small { flex: 0 0 100%; font-size: 12px; line-height: 1.5; }
 @media (max-width: 480px) { .meet-spot > .meet-place { flex-basis: 100%; } }
-#editorBody .meet-times .meet-leg { white-space: normal; }
+#editorBody .meet-times .meet-leg, #editorBody .meet-times .meet-ride { white-space: normal; }
 .cal-row .cal-place, .depart-place { overflow-wrap: anywhere; }
 .logform .log-savebar { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 3; margin-top: 16px; }
 .logform .log-savebar::before { content: ""; position: absolute; inset: -14px -6px -10px; z-index: -1; border-radius: 16px; background: linear-gradient(180deg, rgba(250, 240, 246, 0), rgba(250, 240, 246, .94) 38%); pointer-events: none; }
