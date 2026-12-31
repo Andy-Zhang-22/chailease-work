@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const path = require('path');
 const A = require('../assets/js/area.js');
-test('北北桃 54 區＋基隆，每一區一個場景、不重複', () => {
-  assert.equal(Object.keys(A.NAME).length, 55); assert.equal(new Set(Object.values(A.NAME)).size, 55);
+test('北北桃 54 區＋基隆＋宜蘭 12 鄉鎮市，每一區一個場景', () => {
+  assert.equal(Object.keys(A.NAME).length, 67); assert.equal(new Set(Object.values(A.NAME)).size, 66);   // 宜蘭的大同跟臺北的大同同名
   Object.entries(A.NAME).forEach(([s]) => assert.match(s, /^[a-z]+$/));
 });
 test('縣市＋行政區找得到場景；同名的區要看縣市', () => {
