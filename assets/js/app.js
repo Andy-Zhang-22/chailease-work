@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261231-761';
+  const APP_VERSION = '20261231-762';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -7434,6 +7434,20 @@
       }
       rows.push(row);
     }
+    // 版本 762：照內容寫的鐘點設了回撥提醒 → 列出來，讀錯按「不對」拿掉（有原本的提醒就還原）
+    if (o.callback) {
+      const c = o.callback;
+      const no = el('button', { className: 'btn btn-tiny read-no', type: 'button', textContent: '不對' });
+      const row = el('div', { className: 'read-row read-callback' }, [el('span', { className: 'read-what' }, [el('b', { textContent: '⏰ 回撥 ' }), document.createTextNode(`「${c.say}」`),
+        el('span', { className: 'read-to', textContent: `→ ${whenLabel(c.ts)} 提醒你打` })]), no]);
+      no.onclick = async () => {
+        no.disabled = true;
+        const v = viewById(id);
+        if (v && v.remindAt === c.ts) await setReminder(id, c.prev && c.prev.at > Date.now() ? c.prev.at : null, c.prev ? c.prev.note : '');
+        row.classList.add('is-off'); no.textContent = '已拿掉';
+      };
+      rows.push(row);
+    }
     // 版本 698：剛約到拜訪 → 那天那一帶還沒約的有幾家，趁現在補滿同一趟（按了到行事曆那一列底下看名單與可以照念的話）
     const readN = rows.length;
     // 版本 725：寫到成交了 → 最上面問一句，按了才填成交日
@@ -11271,7 +11285,62 @@
       const far = spotIn.value.trim() && !spotOf(spotIn.value).district ? '；看不出在哪一區，車程可能不準' : '';
       spotNote.textContent = spotMine ? `${spotIn.value.trim() ? '照你改的' : '清空了，照公司地址算'}${far}` : spotKept ? `沿用原本約的地方，不對直接改${far}` : spotGot ? `照你寫的「${spotGot.say}」，不對直接改，清空就是去公司${far}` : '';
     };
-    const syncMeetTimes = () => { meetTimes.hidden = !booking(); if (booking()) { liveSpot(); meetLeg.refresh(); } };
+    /*
+     * 順訪的時間自己帶（版本 762；使用者 2026/12/31 打「下周一上午去（那天約好的另一家）拜訪前順訪留名片一下吧」，日期、留名片都帶好了，
+     * 出發、抵達卻是空的：「時間沒有自動帶」「請調整」）。內容沒寫鐘點、抵達那格還空著（或是上一次這裡帶的）才帶，自己填過的不動：
+     *   1. 那天行事曆上已經排了別家、而且有抵達時間：內容提到那一家（寫前面兩個字以上就認），或寫了順訪／順路／順便而那天只有一場
+     *      → 排在那一場「前面」：那場的抵達 − 這裡停留（拜訪 1 小時、庶務與留名片 15 分）− 開過去的車程 − 停車 10 分，取整到 5 分；
+     *        寫了「拜訪後／談完／結束後」→ 排在後面：那場的抵達 + 談 1 小時 + 車程 + 停車。
+     *   2. 對不到哪一場，但寫了上午／早上／下午 → 先帶 10:00／14:00，底下講明是照上午帶的。
+     * 出發時間照舊由車程那一行（legHint）接著帶。底下一行寫是照哪一場、怎麼算的。
+     */
+    const rideNote = el('small', { className: 'muted meet-ride', hidden: true });
+    meetTimes.append(rideNote);
+    let rideAuto = '';
+    const RIDE_STAY = 15;
+    const rideRead = () => {
+      const T = window.Travel; const day = nextInput.value; const text = memo.value;
+      if (!T || !booking() || !day || !text.trim()) return null;
+      if (window.Voice && window.Voice.parseWhen(text, todayISO()).time) return null;   // 寫了鐘點的照鐘點（版本 690）
+      const mine = new Set([r.id, ...groupMembers(r).map((m) => m.id)]);
+      const stops = (calEvents().get(day) || []).filter((x) => (x.kind === 'visit' || x.kind === 'errand') && !x.done && !mine.has(x.v.id) && T.toMin(x.arrive) != null);
+      const named = (x) => { const n = shortCo(x.v.company); return n.length >= 2 && text.includes(n.slice(0, 2)); };   // 紀錄裡常只寫公司名前面兩個字
+      const along = /順訪|順路|順便|順道|順帶/.test(text);
+      const hit = stops.filter(named);
+      const anchor = hit[0] || (along && stops.length === 1 ? stops[0] : null);
+      const floor5 = (n) => Math.floor(n / 5) * 5; const ceil5 = (n) => Math.ceil(n / 5) * 5;
+      if (anchor) {
+        const me = spotView(r, spotNow());
+        const after = /(?:拜訪|訪|談|開會|結束|那邊|那場)\s*(?:完|之後|以後|後)|(?:完|結束)\s*(?:再|後|之後)|回程/.test(text);
+        const a = T.toMin(anchor.arrive);
+        const ends = after ? [anchor.at, me] : [me, anchor.at];
+        const when = new Date(`${day}T${T.toHm(after ? a + T.MEETING : a - 30)}:00`).getTime();
+        const m = T.minutes(visitAddr(ends[0]), visitAddr(ends[1]), districtXY(ends[0]), districtXY(ends[1]), when) || { min: 20, src: 'est' };
+        const stay = meet.checked ? T.MEETING : RIDE_STAY;
+        const at = after ? ceil5(a + T.MEETING + m.min + T.BUFFER) : floor5(a - stay - m.min - T.BUFFER);
+        if (at < 6 * 60 || at > 22 * 60) return null;
+        const co = shortCo(anchor.v.company);
+        return { hm: T.toHm(at), note: after
+          ? `🧭 接在 ${anchor.arrive}「${co}」後面：談 1 小時、開過來約 ${m.min} 分${m.src === 'est' ? '（照區估）' : ''}，抵達帶 ${T.toHm(at)}，可以改`
+          : `🧭 排在 ${anchor.arrive}「${co}」前面：這裡留 ${stay} 分、開過去約 ${m.min} 分${m.src === 'est' ? '（照區估）' : ''}，抵達帶 ${T.toHm(at)}，可以改` };
+      }
+      const part = /上午|早上/.test(text) ? ['上午', '10:00'] : /下午|午後/.test(text) ? ['下午', '14:00'] : null;
+      if (part) return { hm: part[1], note: `🧭 只寫了${part[0]}，${along || stops.length ? '對不到那天哪一場有排時間的拜訪，' : ''}抵達先帶 ${part[1]}，可以改` };
+      return null;
+    };
+    const liveRide = () => {
+      const free = !arriveInput.value || arriveInput.value === rideAuto;
+      const got = free ? rideRead() : null;
+      const want = got ? got.hm : '';
+      if (free && arriveInput.value !== want) { arriveInput.value = want; rideAuto = want; arriveInput.dispatchEvent(new Event('change')); }
+      rideAuto = want;
+      rideNote.textContent = got ? got.note : '';
+      rideNote.hidden = !got || !booking();
+    };
+    arriveInput.addEventListener('input', () => { if (arriveInput.value !== rideAuto) { rideAuto = ''; rideNote.hidden = true; } });
+    const rideHook = () => { if (!rideNote.isConnected) { travelHooks.delete(rideHook); return; } liveRide(); };
+    travelHooks.add(rideHook);
+    const syncMeetTimes = () => { meetTimes.hidden = !booking(); if (booking()) { liveSpot(); liveRide(); meetLeg.refresh(); } };
     /*
      * 整組約了、還沒過也還沒去過的那次拜訪（版本 397；使用者 10/28：「我要你幫我修正到不管是到客戶那或關企紀錄拜訪內容都可以做修改」）。
      * 自己或同老闆連結的哪一家約的都算：記錄欄寫出來；勾「約到拜訪」就是改這次拜訪（日期、出發、抵達先帶入原本的），
@@ -11559,7 +11628,8 @@
     replyIn.addEventListener('input', writeDraft);
     outcomeSel.addEventListener('change', writeDraft);
     nextInput.addEventListener('change', writeDraft);
-    nextInput.addEventListener('change', () => { if (booking()) meetLeg.refresh(); });
+    nextInput.addEventListener('change', () => { if (booking()) { liveRide(); meetLeg.refresh(); } });
+    memo.addEventListener('input', () => { if (booking()) setTimeout(liveRide, 0); });   // 版本 762：等日期、地點那幾個先帶完
     // 整組已經約了：先帶入原本約的日期與時間（拜訪、庶務都一樣）
     const fillFromGroup = () => {
       if (!groupVisit) return;
@@ -11704,6 +11774,10 @@
       // 老闆幾點會在（版本 599）：有填就照那天回撥，蓋過自動排的日期（自己改過日期欄的照自己的）
       const boss = !noteOnly && !blocking && !bossRow.hidden ? bossWhen() : null;
       if (boss && !userPicked && !booking()) { picked = boss.iso; auto = null; parked = ''; cooled = ''; if (hinted) { hinted = false; hintWhy = '照老闆會在的時間排，沒動'; } }
+      // 內容寫了幾點再打（版本 762）：設成那個時間的回撥提醒，下次聯絡日照那天（自己選過日期、中租往來、約了拜訪、自己固定在之後的不動日期）
+      const cb = !noteOnly && !blocking && !boss ? cbRead() : null;
+      if (cb && !userPicked && !cbKeepDate()) { picked = cb.iso; auto = null; parked = ''; cooled = ''; if (hinted) { hinted = false; hintWhy = '照你寫的回撥時間排，沒動'; } }
+      const cbPrev = cb ? { at: r.remindAt || null, note: r.remindNote || '', next: r.nextDate || '' } : null;
       if (stale && !picked && cooled !== 'cold') picked = fieldVal;   // 沒有任何自動帶入：照舊留著原本的日期
       /*
        * 寫進去之後要讀回來確認。
@@ -11795,6 +11869,7 @@
           ...watchSeenPatch(r),   // 版本 572：盯時機的記了通話＝這些事件看過了
           // 版本 599：老闆幾點會在 → 那個時間的回撥提醒
           ...(boss ? { remindAt: boss.ts, remindNote: `老闆 ${bossTime.value} 會在（${who === 'fin' ? '財務' : '總機'}說）`, remindSetAt: Date.now() } : {}),
+          ...(cb ? { remindAt: cb.ts, remindNote: `紀錄寫：${cb.say}`, remindSetAt: Date.now() } : {}),
         });
       } catch (err) {
         fail(err, '紀錄已存好，但結果與下次聯絡日沒寫進去');
@@ -11812,7 +11887,7 @@
       const coolNote = cooled === 'cold' ? `；連續未接 ${streak} 次，移到冷名單、不再排日期（打通一次就解除）` : cooled === 'cool' ? `；連續未接 ${streak} 次，自動排到兩週後 ${dateLabel(picked)}`
         : parked ? `；這家打了 ${parkTries} 次還沒約到，下次排到三個月後 ${dateLabel(parked)}（要早點打就改日期）`
           : hinted ? `；照你寫的「${hint.say}」排 ${dateLabel(picked)} 回撥` : '';
-      const bossNote = boss ? `；老闆 ${whenLabel(boss.ts)} 會在，到時間跳到今天要打最上面` : '';
+      const bossNote = boss ? `；老闆 ${whenLabel(boss.ts)} 會在，到時間跳到今天要打最上面` : cb ? `；${whenLabel(cb.ts)} 回撥提醒設好了，到時間跳到今天要打最上面` : '';
       toast((blocking && !text ? `已標記禁止推廣${extra}` : auto ? autoNote : noteOnly ? `已記下備註（不算一通）${extra}` : `已儲存通話紀錄${extra}`) + coolNote + bossNote + (booking() ? `，${logTarget !== r.id ? `改了「${groupVisit.company}」的${errandAny() ? '行程' : '拜訪'}：` : errandAny() ? '排了 ' : '約到 '}${dateLabel(picked)} ${cardChk.checked ? '留名片／收件 🪪' : errandChk.checked ? '庶務處理 📋' : '拜訪 🚗'}${arriveInput.value ? ` ${departInput.value ? `${departInput.value} 出發、` : ''}${arriveInput.value} 到` : ''}` : ''));
       fxFire('call', { meeting: meet.checked, note: noteOnly, refused: !noteOnly && !meet.checked && result === 'no', who, ontime: onTime, cbLabel, company: shortCo(r.company),   // 版本 600：直通老闆、準時回撥
         count: statLogs().filter((l) => l && l.date === today && l.kind !== 'note').length,   // 版本 596：今天第幾通直接算，不靠三格海報
@@ -11827,7 +11902,7 @@
       // 版本 693：這則我讀到——存完馬上列出照字讀到的東西，讀錯當場按「不對」或改日期
       // 版本 698：這通約到拜訪（不是庶務、留名片）→ 同一張卡多一列「補滿這一趟」
       const fillFor = meet.checked && picked && picked >= today ? { iso: picked, id: logTarget } : null;
-      try { if (text || fillFor) showReadCard(r.id, { text: noteOnly ? '' : text, dealText: blocking ? '' : text, date: today, hint: noteOnly ? null : hint, hinted, hintWhy, due: hinted ? picked : '', fill: fillFor }); } catch (e) { console.error('這則我讀到', e); }
+      try { if (text || fillFor || cb) showReadCard(r.id, { text: noteOnly ? '' : text, dealText: blocking ? '' : text, date: today, hint: noteOnly ? null : hint, hinted, hintWhy, due: hinted ? picked : '', fill: fillFor, callback: cb ? { ts: cb.ts, say: cb.say, prev: cbPrev } : null }); } catch (e) { console.error('這則我讀到', e); }
     };
     /*
      * 用講的記（版本 608；使用者 12/22「拜訪後講話就記好」→「其他做」）：🎤 按了開始聽、再按停，講的話接在訪談內容後面；
@@ -11844,6 +11919,7 @@
       const V = window.Voice; if (!V) return;
       const w = V.parseWhen(memo.value, todayISO());
       const key = `${w.date}|${w.time}`;
+      if (cbRead()) { whenChip.hidden = true; return; }   // 版本 762：幾點再打已經自動設成回撥提醒，不用再出這顆
       if (!w.date || key === chipFor || (w.date === nextInput.value && (!w.time || arriveInput.value === w.time))) { if (!w.date || w.date === nextInput.value) whenChip.hidden = true; return; }
       /*
        * 版本 690：已經按了約到拜訪（或庶務、留名片），日期欄還是空的／是上一次自動帶的 → 直接帶進去，不用再點一下。
@@ -11877,11 +11953,45 @@
      */
     let liveIso = '';
     const liveNote = el('p', { className: 'muted live-hint', hidden: true });
+    /*
+     * 紀錄寫了幾點再打，就設成那個時間的回撥提醒（版本 762；使用者 2026/12/31 打了「…轉語音，今天下午一點在撥打」，貼圖說
+     * 「系統沒有判讀到自動回撥的設定」——以前只會出一顆「📅 聽到 … 13:00」要自己按，按了也只是帶進拜訪的抵達時間，回撥提醒要另外展開自己設）。
+     * 讀法在 voice.js callAt（今天下午一點再撥打、13:00 回撥、明天早上十點再聯絡、半小時後再打、老闆三點才會在；「再」打成「在」也認）。
+     * 打字的當下在內容框底下寫出會設幾點；存的時候寫進 remindAt（跟「老闆幾點會在」、詳細頁「回撥提醒」同一個），到時間在今天要打最上面變紅、跳通知。
+     * 那個鐘點今天已經過了、或那天放假 → 順延到下個上班日的同一個時間。下次聯絡日跟著改成那天；
+     * 自己選過日期、中租往來、約了拜訪、自己固定在之後某天的，日期不動，只設提醒。勾了約到拜訪／庶務／留名片、不是通話、禁止推廣、自己填了老闆幾點會在的不讀。
+     */
+    const cbNote = el('p', { className: 'muted live-cb', hidden: true });
+    const cbKeepDate = () => r.dealingKind === 'active' || visitBooked(r) || (r.pinDate && r.nextDate > todayISO() && !r.timeHint);
+    const cbRead = () => {
+      const V = window.Voice;
+      if (!V || !V.callAt || booking() || outcomeSel.value === 'blocked' || who === 'note' || offLimits(r) || (!bossRow.hidden && bossWhen())) return null;
+      const c = V.callAt(memo.value, todayISO(), Date.now());
+      if (!c) return null;
+      const [h, mi] = c.time.split(':').map(Number);
+      const at = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d, h, mi, 0, 0).getTime(); };
+      if (c.rel) return { ts: at(c.date), iso: c.date, time: c.time, say: c.say, moved: '' };   // 「半小時後」就是半小時後，不順延
+      const work = (iso) => (window.Holidays ? window.Holidays.nextWorkday(iso) : { iso, moved: false });
+      let got = work(c.date);
+      let moved = got.moved ? `${dShort(c.date)} 是${got.reason || '放假'}，順延到 ${dShort(got.iso)}` : '';
+      if (at(got.iso) <= Date.now()) { got = work(addDays(todayISO(), 1)); moved = `今天 ${c.time} 已經過了，排 ${dShort(got.iso)}`; }
+      return { ts: at(got.iso), iso: got.iso, time: c.time, say: c.say, moved };
+    };
     const liveHint = () => {
       const today = todayISO();
       const text = memo.value.trim();
       const cur = nextInput.value;
       const back = () => { if (liveIso && cur === liveIso) { nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); } liveIso = ''; liveNote.hidden = true; };
+      const cb = cbRead();
+      cbNote.hidden = !cb;
+      if (cb) {
+        liveNote.hidden = true;
+        const mine = !!cur && cur !== (r.nextDate || '') && cur !== liveIso && cur !== cb.iso;   // 自己在日期欄選了別天
+        if (!mine && !cbKeepDate()) { liveIso = cb.iso; if (cur !== cb.iso) { nextInput.value = cb.iso; nextInput.dispatchEvent(new Event('change')); } }
+        else if (liveIso && cur === liveIso) { liveIso = ''; nextInput.value = r.nextDate || ''; nextInput.dispatchEvent(new Event('change')); }
+        cbNote.textContent = `⏰ 照你寫的「${cb.say}」，存了就設 ${whenLabel(cb.ts)} 回撥提醒${cb.moved ? `（${cb.moved}）` : ''}，不對直接改這句`;
+        return;
+      }
       if (!text || booking() || outcomeSel.value === 'blocked' || who === 'note' || window.Normalize.findFollowUp(text, today)) { back(); return; }
       let h = whenOfLog(text, today, r.id);
       if (h && r.readSkip && r.readSkip.when === whenSig(today, h)) h = null;
@@ -11936,6 +12046,7 @@
     memo.addEventListener('input', liveHint);
     nextInput.addEventListener('change', () => { if (nextInput.value !== liveIso) { liveIso = ''; liveNote.hidden = true; } });
     [meet, errandChk, cardChk, outcomeSel].forEach((c) => c.addEventListener('change', liveHint));
+    [bossTime].forEach((c) => ['input', 'change'].forEach((ev) => c.addEventListener(ev, liveHint)));   // 版本 762：自己填了老闆幾點會在＝照那個，不讀內容的鐘點
     liveHint();
     [meet, errandChk, cardChk].forEach((c) => c.addEventListener('change', () => { if (c.checked) { chipFor = ''; suggestWhen(); } }));
     const paintVoice = () => { voiceBtn.textContent = stopVoice ? '⏹ 講完了' : '🎤 用講的'; voiceBtn.classList.toggle('is-on', !!stopVoice); };
@@ -11961,7 +12072,7 @@
      * 沒有加任何欄位或選項；儲存鈕搬到表單最後，捲動時黏在畫面最下面。
      */
     quick.classList.add('log-quick');
-    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, whoNote, liveNote, voiceRow, draftNote, saveErr, el('div', { className: 'row log-main' }, [
+    form.append(tripRow, whoRow, bossRow, deskBox, resRow, memo, whoNote, liveNote, cbNote, voiceRow, draftNote, saveErr, el('div', { className: 'row log-main' }, [
       el('span', { className: 'muted log-lab', textContent: '狀態' }), outcomeSel,
       el('span', { className: 'muted log-lab', textContent: '下次聯絡' }), withDateHint(nextInput, true), quick,
       el('div', { className: 'log-checks' }, [meetLabel, errandLabel, cardLabel, pinLabel]), meetTimes,

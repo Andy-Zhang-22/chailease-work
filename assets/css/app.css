@@ -1250,8 +1250,8 @@ input.revenue-wan.is-auto { border-style: dashed; }
 .depart-row.is-due .depart-time { color: var(--danger); }
 /* 車程（版本 592）：今天要拜訪、約拜訪那格底下一行小字 */
 .depart-leg { flex-basis: 100%; font-size: 12px; line-height: 1.5; }
-.meet-leg { flex-basis: 100%; display: block; font-size: 12px; line-height: 1.5; }
-.meet-leg[hidden] { display: none; }
+.meet-leg, .meet-ride { flex-basis: 100%; display: block; font-size: 12px; line-height: 1.5; }
+.meet-leg[hidden], .meet-ride[hidden] { display: none; }
 #editorBody .meet-times { flex-wrap: wrap; }
 .depart-name { background: none; border: 0; padding: 0; color: var(--primary); font-weight: 600; cursor: pointer; font-size: 14px; }
 
@@ -2451,7 +2451,7 @@ a.credit-link { text-decoration: none; display: inline-flex; align-items: center
 .read-when .read-what { flex-basis: 100%; }
 
 /* 版本 695：打字時照內容講的時間點帶進下次聯絡，底下一行說明 */
-.logform > .live-hint, .logform > .live-who { margin: 4px 0 6px; font-size: .86em; line-height: 1.5; }
+.logform > .live-hint, .logform > .live-cb, .logform > .live-who { margin: 4px 0 6px; font-size: .86em; line-height: 1.5; }
 /* 補滿同一趟（版本 698）：行事曆那一列底下的名單，每家一句可以照念的話 */
 .fill-row { align-items: center; }
 .fill-line { flex: 1 1 100%; margin: 2px 0 0; padding: 6px 10px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 0 6px 6px 0; font-size: 14px; line-height: 1.55; color: var(--ink, inherit); overflow-wrap: anywhere; }

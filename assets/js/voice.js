@@ -124,6 +124,80 @@
     return { date: last ? last.date : '', time, meet, said: last ? last.said : '' };
   }
 
+  /* ---------------- 紀錄寫的「幾點再打」→ 回撥提醒（版本 762） ---------------- */
+
+  // 再打的意思：再打／再撥／回撥／回電／打給…；「再」常被打成同音的「在」，撥常被打成播
+  const AGAIN_RE = /(?:再|在|才)\s*(?:撥打|播打|撥|播|打|聯絡|連絡|聯繫|連繫|致電|去電|回|call|試|找他|找她|找老闆|問|追)|回撥|回播|回電|回\s*call|打給|打過去|打回|來電|打來/i;
+  // 那個時間人才在：也是該回撥的時間
+  const THERE_RE = /(?:會|才|才會|應該)\s*(?:在|回來|回公司|進公司|進來|進辦公室|到公司|有空|方便|開完會|下班)|開完會|(?:之後|以後|後)\s*(?:會在|才在|在|比較有空|才有空|有空)|回來|進公司|在公司|在辦公室|有空|比較方便|方便接/;
+  // 不是在約回撥：叫我不要打、已經打過沒接、約的是過去拜訪
+  const NOT_RE = /不用|不要|不必|別再|勿|沒接|未接|沒人接|無人接|還是沒|打過|拜訪|見面|碰面|過去找|過去談|過來|來公司|到府/;
+  const DAYPART = '凌晨|清晨|早上|上午|中午|午後|下午|傍晚|晚上|晚間';
+  const ceil5 = (ts) => Math.ceil(ts / 300000) * 300000;
+
+  /**
+   * 紀錄裡寫了幾點再打（「今天下午一點再撥打」「13:00回撥」「明天早上十點再聯絡」「半小時後再打」「老闆三點才會在」）→ 那個時間。
+   * 一句裡要同時有鐘點和再打的意思才算；好幾句都有取最後一句。只有日期沒有鐘點的不歸這裡（下次聯絡日照舊由別處帶）。
+   * @param {string} text
+   * @param {string} today yyyy-mm-dd
+   * @param {number} nowTs 現在（傳進來，測試才好固定）
+   * @returns {{date:string, time:string, say:string, dateSaid:boolean, rel:boolean}|null}
+   */
+  function callAt(text, today, nowTs) {
+    const now = new Date(nowTs || Date.now());
+    const full = String(text || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/：/g, ':');
+    let got = null;
+    full.split(/[，,。；;！!？?\n]+/).forEach((raw) => {
+      const c = raw.trim();
+      if (!c || NOT_RE.test(c) || !(AGAIN_RE.test(c) || THERE_RE.test(c))) return;
+      const say = c.length > 30 ? `${c.slice(0, 30)}…` : c;
+      let m;
+      // 半小時後、一個半小時後、10 分鐘後、兩個小時後
+      m = new RegExp(`(半|${NUM})\\s*個?\\s*(半)?\\s*(小時|鐘頭|分鐘|分)\\s*(?:之|以)?後`).exec(c);
+      if (m) {
+        const n = (m[1] === '半' ? 0.5 : num(m[1])) + (m[2] ? 0.5 : 0);
+        const mins = /分/.test(m[3]) ? n : n * 60;
+        if (mins >= 5 && mins <= 12 * 60) {
+          const d = new Date(ceil5(now.getTime() + mins * 60000));
+          got = { date: iso(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}`, say, dateSaid: true, rel: true };
+          return;
+        }
+      }
+      const when = parseWhen(c, today);
+      const reT = new RegExp(`(${DAYPART})?\\s*(?:(${NUM})\\s*[-~～到至]\\s*)?(${NUM})\\s*(點|:)\\s*(半|整|${NUM})?\\s*(分)?`, 'g');
+      let best = null;
+      while ((m = reT.exec(c))) {
+        const tail = c.slice(m.index + m[0].length);
+        const [, dp, from, hr, sep, mm] = m;
+        if (best && /^\s*[-~～到至]\s*$/.test(c.slice(best.end, m.index))) continue;       // 「三點到三點半」取前面那個
+        if (sep === ':' && !/^\d{2}$/.test(mm || '')) continue;                        // 14:30 才是時間，「電話:5」不是
+        if (sep === ':' && /^\s*[:/]/.test(tail)) continue;
+        if (/^點/.test(tail)) continue;                                                  // 一點點
+        // 「四到五點再打」「4-5點」：從前面那個鐘點開始打
+        const src = from && sep === '點' && num(from) >= 0 && num(from) <= 23 ? from : hr;
+        let h = num(src);
+        for (let k = 1; !(h >= 0 && h <= 23) && k < src.length; k += 1) h = num(src.slice(k));   // 「週五三點」
+        const mi = src !== hr ? 0 : mm === '半' ? 30 : mm && mm !== '整' ? num(mm) : 0;
+        if (!(h >= 0 && h <= 23 && mi >= 0 && mi < 60)) continue;
+        // 「便宜一點再打」「晚一點在撥」的一點不是下午一點：沒講上下午、後面也沒有半／分的國字「一點」，前面要是日子才算
+        if (!dp && !from && hr === '一' && sep === '點' && !mm && !/^\s*(?:鐘|多|左右|前|整)/.test(tail)
+          && !/(?:今天|明天|後天|[一二三四五六日天]|號|日|\d)\s*$/.test(c.slice(0, m.index))) continue;
+        const part = dp || '';
+        if (/下午|午後|傍晚|晚上|晚間/.test(part) && h < 12) h += 12;
+        else if (part === '中午' && h < 6) h += 12;
+        else if (!part && h >= 1 && h <= 6) h += 12;                                      // 沒講上下午的一到六點：上班時間多半是下午
+        best = { h, mi, part, end: m.index + m[0].length };
+      }
+      if (!best) return;
+      const date = when.date || today;
+      let { h } = best;
+      // 今天、沒講上下午、那個鐘點已經過了：「八點再打」多半是晚上八點（最晚到八點，再晚就交給外面順延到下個上班日）
+      if (date === today && !best.part && h < 12 && h + 12 <= 20 && (h * 60 + best.mi) <= (now.getHours() * 60 + now.getMinutes())) h += 12;
+      got = { date, time: `${pad(h)}:${pad(best.mi)}`, say, dateSaid: !!when.date, rel: false };
+    });
+    return got;
+  }
+
   /* ---------------- 語音辨識 ---------------- */
 
   const Rec = () => global.SpeechRecognition || global.webkitSpeechRecognition || null;
@@ -163,5 +237,5 @@
     return () => { stopped = true; try { rec.stop(); } catch (e) { /* 已經停了 */ } };
   }
 
-  global.Voice = { num, parseWhen, supported, listen };
+  global.Voice = { num, parseWhen, callAt, supported, listen };
 })(window);
