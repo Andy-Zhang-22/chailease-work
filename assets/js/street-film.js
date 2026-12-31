@@ -86,6 +86,13 @@
     pingzhen: [0.63, 'Foxy1219（CC BY-SA 4.0，有修改）', 'Pingzhen_District_Scenery_2025-01-28.jpg'], 'pingzhen-night': [0.69, 'Foxy1219（CC BY-SA 4.0，有修改）', 'Longgang_Nightscene_2023-08-28_02.jpg'],
     luzhu: [0.66, '毛貓大少爺（CC BY-SA 2.0，有修改）', '桃園大竹重劃區20201220.jpg'], 'luzhu-night': [0.45, 'L. Chang（公有領域）', 'Nankan_Creek_Night.jpg'],
     keelung: [0.34, 'Taiwankengo（CC BY-SA 4.0，有修改）', '2022_Port_of_Keelung.jpg'],
+    /* 宜蘭 12 鄉鎮市（版本 761） */
+    suao: [0.48, 'Taiwankengo（CC BY-SA 4.0，有修改）', "2018_Nanfang'ao_Third_Fishing_Port_i.jpg"], luodong: [0.43, 'Bob Tan（CC BY 4.0，有修改）', 'Luodong_Township_Aerial_Panorama_facing_the_mountains.jpg'],
+    toucheng: [0.55, 'Chensiyuan（CC BY-SA 4.0，有修改）', '1_toucheng_wushigang_2017_aerial_pano.jpg'], jiaoxi: [0.4, 'Bob Tan（CC BY 4.0，有修改）', 'Jiaoxi_Township_with_Turtle_Island_龜山島_on_the_horizon.jpg'],
+    dongshan: [0.41, 'Bob Tan（CC BY-SA 4.0，有修改）', 'Dongshan_township,_Yilan_from_above.jpg'], zhuangwei: [0.4, 'Bob Tan（CC BY 4.0，有修改）', 'Yilan_County_in_Taiwan_from_above.jpg'],
+    yuanshan: [0.4, 'lienyuan lee（CC BY 3.0，有修改）', '逸仙村蓮田_Lotus_Fields_at_Yixian_Village_-_panoramio.jpg'], wujie: [0.64, '莊文生等／宜蘭縣政府文化局（CC BY 3.0 TW，有修改）', '茅仔寮.jpg'],
+    sanxing: [0.46, 'Outlookxp（CC BY-SA 4.0，有修改）', '三星蔥田.jpg'], ydatong: [0.41, 'Taiwankengo（CC BY-SA 4.0，有修改）', '2025_Leshui,_Datong_Township,_Yilan_M4.jpg'],
+    nanao: [0.56, 'Ken Marshall（CC BY 2.0，有修改）', "Electricity_pylons_on_green_paddy_fields_in_Nan'ao_with_blue_sky_and_clouds_in_the_background.jpg"], yilan: [0.43, 'mk_is_here（CC BY 2.0，有修改）', 'Side_view_of_Yilan_Bridge_on_2_December_2018.jpg'],
     // 版本 758：剩下的 22 區
     yingge: [0.36, 'lienyuan lee（CC BY 3.0，有修改）', '三鶯大橋_San-Ying_Bridge_-_panoramio.jpg'],
     shenkeng: [0.16, 'lienyuan lee（CC BY 3.0，有修改）', '深坑_Shen_Keng_-_panoramio.jpg'],
