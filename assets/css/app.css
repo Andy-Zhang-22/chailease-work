@@ -2416,6 +2416,32 @@ a.credit-link { text-decoration: none; display: inline-flex; align-items: center
   padding: 10px 12px; border: 1px solid var(--border); border-left: 5px solid var(--accent); border-radius: var(--radius);
   background: var(--surface); color: var(--ink, inherit); box-shadow: 0 10px 30px rgba(0, 0, 0, .28); font-size: 14px; line-height: 1.5;
 }
+/*
+ * 加入時問一句「為什麼挑這家」（版本 764）：跟「這則我讀到」同一種小卡，壓在剛打開的詳細頁上面、不擋操作；手機整寬貼底。
+ */
+.why-card {
+  position: fixed; z-index: 96; right: 16px; bottom: 76px; width: min(460px, calc(100vw - 24px));
+  padding: 10px 12px 12px; border: 1px solid var(--border); border-left: 5px solid var(--primary); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink, inherit); box-shadow: 0 10px 30px rgba(0, 0, 0, .28); font-size: 14px; line-height: 1.5;
+}
+.why-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.why-head strong { flex: none; }
+.why-co { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.why-row { display: flex; align-items: stretch; gap: 6px; }
+.why-input { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 4px 8px; font: inherit; font-size: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: inherit; }
+.why-input::placeholder { font-size: 13px; }
+.why-row .btn-tiny { flex: none; min-height: 36px; white-space: nowrap; }
+.why-recent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; }
+.why-chip { max-width: 100%; min-height: 30px; padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2, transparent); color: inherit; font: inherit; font-size: 13px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.why-chip:hover, .why-chip:focus-visible { border-color: var(--primary); color: var(--primary); }
+@media (max-width: 600px) {
+  .why-card { left: 12px; right: 12px; width: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .why-chip { min-height: 34px; }
+}
+.detail-brief .brief-mine { display: flex; align-items: baseline; gap: 8px; color: var(--text, inherit); font-size: 14px; }
+.detail-brief .brief-mine > span { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.brief-mine-btn { flex: none; border: 0; background: transparent; padding: 2px 0; color: var(--primary); font: inherit; font-size: 13px; cursor: pointer; }
+.brief-mine-btn.is-edit { text-decoration: underline; }
 .read-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .read-co { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .read-close { flex: none; width: 32px; height: 32px; border: 0; background: transparent; color: inherit; font-size: 16px; cursor: pointer; }
