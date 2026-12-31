@@ -9,7 +9,7 @@
    * 靜態主機會把 js/css 快取起來，沒有版本號的話使用者更新後還是拿到舊檔案。
    * index.html 的每個 assets 網址都帶 ?v=，改版時一起換掉這個字串即可。
    */
-  const APP_VERSION = '20261231-763';
+  const APP_VERSION = '20261231-764';
   const TAX_LABEL = { yes: '有統編', no: '無統編' };
   const PHONE_LABEL = { yes: '有電話', no: '無電話' };
   // 變更登記：商工登記查核時發現的異動。一家公司可以同時有好幾種（增資＋負責人異動）
@@ -3095,6 +3095,8 @@
     out.addChips = (mine && mine.addChips && Array.isArray(mine.addChips.chips)) ? mine.addChips : null;
     // 從找名單加入時，這家是因為哪一類被挑進來的（版本 547）：{ date, layer, layers, line }
     out.pickWhy = (mine && mine.pickWhy && mine.pickWhy.line) ? mine.pickWhy : null;
+    // 自己加入時打的那一句「為什麼挑這家」（版本 764）：{ date, text, at }
+    out.myWhy = (mine && mine.myWhy && mine.myWhy.text) ? mine.myWhy : null;
     // 營業額（萬，版本 479）：電話上問到的，詳細頁「往來情形」自己填；摘要檔拿來比對哪些公開線索最準
     out.revenueWan = Number(mine && mine.revenueWan) || 0;
     // 紀錄讀到的營業額不對、被他清掉的那個數字（仟元，版本 692）：同一個數字不再自動帶；紀錄之後寫了別的數字才會再帶
@@ -10271,16 +10273,23 @@
     const place = detailPlace(r);
     // 版本 547：先寫一句「為什麼打這家」（加入時記下的 pickWhy，或從挑它的原因算），全部原因收在底下
     const pw = pickWhyOf(r);
-    if (!what && !why && !place && !pw) return '';
+    // 版本 764：自己加入時打的那一句；沒打的（自己加的、兩週內）留一個小小的入口可以補
+    const mw = r.myWhy ? r.myWhy.text : '';
+    const mwAsk = !mw && selfAdded(r) && r.addedDate && -dayDiff(r.addedDate) <= 14;
+    const mwEdit = (text, cls, title) => { const b = el('button', { className: `brief-mine-btn ${cls}`, type: 'button', textContent: text, title }); b.onclick = () => askMyWhy(r.id); return b; };
+    const mine = mw ? el('p', { className: 'brief-why brief-mine' }, [el('span', { textContent: `我挑它：${mw}` }), mwEdit('改', 'is-edit', '改這一句')])
+      : mwAsk ? el('p', { className: 'brief-why brief-mine is-ask' }, [mwEdit('＋ 為什麼挑這家', 'is-add', '補一句當初為什麼挑它')]) : '';
+    if (!what && !why && !place && !pw && !mine) return '';
     const box = el('div', { className: 'detail-brief' }, [
       what ? el('p', { className: 'brief-what', textContent: what }) : '',
       place || '',
+      mine,
       pw && pw.line && !(opts && opts.whyShown) ? el('p', { className: 'brief-why brief-why-line', textContent: `為什麼打這家：${pw.line}` }) : '',
       why ? (pw && pw.line
         ? el('details', { className: 'brief-why brief-all' }, [el('summary', { textContent: '全部訊號' }), el('span', { textContent: `挑它的原因：${why}` })])
         : el('p', { className: 'brief-why', textContent: `挑它的原因：${why}` })) : '',
     ].filter(Boolean));
-    if (!what && !why && !pw && place.hidden) { box.hidden = true; place.addEventListener('place-ready', () => { box.hidden = false; }); }
+    if (!what && !why && !pw && !mine && place && place.hidden) { box.hidden = true; place.addEventListener('place-ready', () => { box.hidden = false; }); }
     return box;
   }
   /*
@@ -10574,6 +10583,8 @@
       }
     }
     const body = $('#drawerBody');
+    if (whyCardId && whyCardId !== id) hideWhyCard();   // 版本 764：開了別家，上一家那格「為什麼挑這家」就收掉
+    else if (whyCardId) requestAnimationFrame(placeWhyCard);
     if (!navHold && ($('#drawer').hidden || body.dataset.id !== id)) navFwd = [];   // 版本 702：開了別的公司（不是重畫同一家），往前的紀錄清掉
     body.textContent = '';
     body.dataset.id = id;
@@ -12441,6 +12452,7 @@
 
   function closeOverlays() {
     $('#drawer').hidden = true;
+    hideWhyCard();
     nearbyStack = []; nearbySeen = new Map(); if (!navHold) navFwd = [];   // 關掉詳細頁，「回到附近順訪名單」與「看過」都忘掉（版本 468）
     $('#importer').hidden = true;
     $('#syncSetup').hidden = true;
@@ -15169,6 +15181,82 @@ export default {
       await saveState(m.id, patch);
     } catch (err) { console.warn('加入時的籤記不下來', err); }
   };
+  /*
+   * 加入名單時問一句「為什麼挑這家」（版本 764；使用者 2026/12/31 對「要不要我在加入名單時自動跳一格讓你打這句？」回「好」）。
+   * 他手挑的約訪率比系統挑的高一倍，差別多半在公開資料看不到的事（查過中租本餘、看過公司實際在做什麼）；記下來，一個月後拿來改每日新名單的挑法。
+   * 只有自己從名單池一家一家加的才問（importLeadsFile 的「-1家.csv」）；整批加入、每日新名單、匯檔都不問。
+   * 不擋加入：是壓在畫面右下的小卡（跟「這則我讀到」同一種），不填按跳過、關掉詳細頁或開別家就收掉。
+   * 存在那一家的 myWhy { date, text, at }，跟著同步檔走；最近打過的幾句列在下面，點一下就記（不用再打一次）。摘要檔 myWhy 給覆盤算。
+   */
+  const MY_WHY_MAX = 60;
+  let whyCardId = '';
+  function hideWhyCard() { whyCardId = ''; const c = $('#whyCard'); if (c) { c.hidden = true; c.textContent = ''; c.style.left = ''; c.style.right = ''; } }
+  /*
+   * 電腦上詳細頁是兩欄（左邊公司資料、右邊記錄這通電話）：小卡靠詳細頁的左下，不要壓到右邊的「儲存紀錄」。
+   * 詳細頁沒開、或窄到只有一欄（手機）就照 CSS 的位置。
+   */
+  function placeWhyCard() {
+    const c = $('#whyCard'); const p = $('#drawer .drawer-panel');
+    if (!c || c.hidden) return;
+    const box = p && !$('#drawer').hidden ? p.getBoundingClientRect() : null;
+    if (box && box.width >= 900 && window.innerWidth > 600) { c.style.left = `${Math.round(box.left + 24)}px`; c.style.right = 'auto'; } else { c.style.left = ''; c.style.right = ''; }
+  }
+  /** 最近打過的幾句（不重複、新的在前），整份名單裡找，所以換一台裝置也有 */
+  function myWhyRecent(n, skipId) {
+    const seen = new Set(); const out = [];
+    allViews().filter((v) => v.myWhy && v.id !== skipId).sort((a, b) => (b.myWhy.at || 0) - (a.myWhy.at || 0) || String(b.myWhy.date).localeCompare(String(a.myWhy.date)))
+      .forEach((v) => { const t = String(v.myWhy.text).trim(); if (t && !seen.has(t) && out.length < n) { seen.add(t); out.push(t); } });
+    return out;
+  }
+  async function saveMyWhy(id, text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, MY_WHY_MAX);
+    const had = (viewById(id) || {}).myWhy;
+    if (!t && !had) return false;
+    await saveState(id, { myWhy: t ? { date: (had && had.date) || todayISO(), text: t, at: Date.now() } : null });
+    scheduleSync();
+    return true;
+  }
+  function askMyWhy(id) {
+    const card = $('#whyCard');
+    const r = viewById(id) || (() => { const raw = state.records.find((x) => x.id === id); return raw ? view(raw) : null; })();
+    if (BACKEND_RUN || !card || !r) return;
+    hideWhyCard();
+    whyCardId = id;
+    const had = r.myWhy ? r.myWhy.text : '';
+    const input = el('input', { className: 'why-input', type: 'text', maxLength: MY_WHY_MAX, value: had, placeholder: '一句就好，例如：剛買廠房、同業介紹、查過沒本餘', enterKeyHint: 'done', autocomplete: 'off' });
+    input.setAttribute('aria-label', '為什麼挑這家');
+    const done = async (text) => {
+      if (whyCardId !== id) return;
+      hideWhyCard();
+      try {
+        if (await saveMyWhy(id, text)) {
+          toast(String(text || '').trim() ? '記下來了' : '拿掉了');
+          if (!$('#drawer').hidden && $('#drawerBody').dataset.id === id) openDetail(id);
+        }
+      } catch (err) { console.warn('為什麼挑這家記不下來', err); toast('沒記到，再試一次'); }
+    };
+    const save = el('button', { className: 'btn btn-tiny btn-primary why-save', type: 'button', textContent: '記下來' });
+    save.onclick = () => done(input.value);
+    const skip = el('button', { className: 'btn btn-tiny why-skip', type: 'button', textContent: had ? '不改' : '跳過' });
+    skip.onclick = hideWhyCard;
+    input.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;   // 注音選字中的 Enter 不算
+      if (e.key === 'Enter') { e.preventDefault(); done(input.value); }
+      if (e.key === 'Escape') hideWhyCard();   // 不攔：Esc 照舊也關掉詳細頁（關詳細頁本來就會收這張）
+    });
+    const recent = myWhyRecent(4, id).filter((t) => t !== had);
+    card.append(
+      el('div', { className: 'why-head' }, [el('strong', { textContent: '✍️ 為什麼挑這家？' }), el('span', { className: 'why-co', textContent: shortCo(r.company) })]),
+      el('div', { className: 'why-row' }, [input, save, skip]),
+      recent.length ? el('div', { className: 'why-recent' }, [el('span', { className: 'muted', textContent: '最近打過：' }),
+        ...recent.map((t) => { const b = el('button', { className: 'why-chip', type: 'button', textContent: t, title: '點一下就記這一句' }); b.onclick = () => done(t); return b; })]) : '',
+    );
+    card.hidden = false;
+    placeWhyCard();
+    // 電腦直接可以打字；手機不搶焦點（鍵盤跳出來會蓋住剛打開的詳細頁，要打再點）
+    try { if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) input.focus({ preventScroll: true }); } catch (e) { /* 不能自動點進去就算了 */ }
+  }
+  window.askMyWhy = askMyWhy;   // 測試用
   function countUsage(e) {
     logChip(e);
     try {
@@ -15430,12 +15518,23 @@ export default {
         if (v.dealWon) t.won += 1;
       });
     });
+    /*
+     * 自己加入時打的「為什麼挑這家」（版本 764）：一家一列——哪天加的、那一句、從哪一頁加的，後來打了沒、講到話沒、約到沒、成交沒。
+     * 不帶公司名與統編；累積一個月後拿來看哪種理由約得到，再改每日新名單的挑法。
+     */
+    const myWhy = views.filter((v) => v.myWhy).sort((a, b) => String(a.myWhy.date).localeCompare(String(b.myWhy.date))).slice(-400).map((v) => ({
+      date: v.myWhy.date, text: v.myWhy.text, from: String(v.source || '').replace(/-\d{4}-\d{2}-\d{2}.*$/, ''),
+      called: !!(v.blocked || (v.outcome && v.outcome !== 'new')), reached: v.outcome === 'contacted', chance: v.chance === 'yes', blocked: !!v.blocked, meeting: met.has(v.id), won: !!v.dealWon,
+    }));
+    const selfAddedByMonth = {};
+    views.forEach((v) => { if (!selfAdded(v)) return; const mo = month(v.addedDate) || '日期不明'; const t = selfAddedByMonth[mo] || (selfAddedByMonth[mo] = { n: 0, why: 0 }); t.n += 1; if (v.myWhy) t.why += 1; });
     const recent = (o) => Object.fromEntries(Object.keys(o).sort().slice(-6).map((k) => [k, o[k]]));
     return {
       generatedAt: new Date().toISOString(), version: APP_VERSION, device: deviceLabel(),
       customers: views.length, settings: { mainCap: mainCap(), newQuota: newQuota() },
       funnel: f, deals, channels, longTrack, watching, objections: { byKey: objections.byKey, byMonth: recent(objections.byMonth) }, deletes: delStats, askRefByMonth: recent(askRefByMonth), freshByMonth: recent(freshByMonth), logsByMonth: recent(logsByMonth), callsByMonth: recent(callsByMonth), byList, meetByMonth: recent(meetByMonth), visitsByMonth: recent(visitsByMonth),
       byChip, chipsByDay: chipLogLoad(), byLayer: recent(byLayer),
+      myWhy, selfAddedByMonth: recent(selfAddedByMonth),
       usage: Object.fromEntries(Object.entries(usageLoad()).map(([m, o]) => [m, Object.fromEntries(Object.entries(o).filter(([k]) => usageKeyOk(k)))])),
     };
   }
@@ -15778,6 +15877,11 @@ export default {
       // 版本 409：以前只有清冊、動保、商行那幾頁的檔名才補，新設工廠、產業名單、標案、上市櫃那幾頁加的就漏了
       // （使用者 11/06 截圖：標案頁有這家的手機，名單裡那筆卻空的：「他的手機怎麼沒有自動貼上」）。改成每一份匯入都補。
       tradePhones(file.name).catch((e) => console.error('公開資料補電話失敗', e));
+      // 版本 764：自己一家一家加的，問一句為什麼挑它（整批加的、每日新名單不問；不填不擋）
+      if (SELF_ADDED_RE.test(file.name)) {
+        const added = state.records.filter((r) => r.source === file.name);
+        if (added.length === 1) askMyWhy(added[0].id);
+      }
     };
     /*
      * 動產擔保名單分頁（chattel.js）要知道哪些公司已經在名單上、以及點一下打開那一筆。
