@@ -134,3 +134,4 @@ html.is-lite .sf-still-sky::before { animation: none !important; }
 .sf-sky-old { position: absolute; inset: 0; z-index: 1; background: #8fa3c8 50% 50% / cover no-repeat; animation: sf-out 1.6s ease both; pointer-events: none; }
 @media (max-width: 720px) { .sf-still-sky + .s3d-veil { background: linear-gradient(180deg, rgba(22, 18, 52, calc(.36 + var(--sky-dim, 0))), rgba(22, 18, 52, calc(.14 + var(--sky-dim, 0) * .7)) 62%, rgba(22, 18, 52, .06)); } }
 html:not(.is-lite) .sfilm.is-real .sf-box > :is(canvas:first-child, .sf-vid), html:not(.is-lite) .sf-still-sky { filter: var(--grade, none); }   /* 統一調色；公司電腦省電模式不套 */
+html.is-still .sf-old, html.is-still .sf-sky-old { animation-duration: .01s; }   /* 詳細頁打開整頁停住時，換場的溶接直接收掉 */
