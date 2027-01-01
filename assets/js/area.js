@@ -26,11 +26,13 @@
     const v = (list || []).filter((x) => x && x.kind === 'visit'); const x = v.find((e) => !e.done) || v[v.length - 1]; if (!x || !x.at) return '';
     return of(x.at.city, x.at.district);
   }
+  /** 今天還沒去的下一場在哪一區（版本 767：風景跟著行程走——還有沒去的拜訪就放下一站，都去完才回到人在哪裡）；沒有就空字串 */
+  function next(list) { const x = (list || []).find((e) => e && e.kind === 'visit' && !e.done); return x && x.at ? of(x.at.city, x.at.district) : ''; }
   const SEA = { sanzhi: [0, 0.6], shimen: [0, 0.62], jinshan: [0, 1], gongliao: [0, 0.5] };   // 看得到大海的：帆船、鯨魚、海豚可以出現的左右範圍
   const COAST = [...Object.keys(SEA), 'wanli', 'tamsui', 'bali'];   // 水面夠寬，帆船開得過去的
   /* 空拍開場、收工升空沒有各區自己的（使用者同意「每區只換首頁的風景」）：播最像的那個場景，再淡到那一區 */
   const LIKE = { sea: 'tamsui bali sanchong xinzhuang wugu songshan yonghe xindian pingzhen luzhu longtan keelung jinshan zhongshan suao toucheng', palms: 'sanzhi shimen wanli gongliao guanyin', hills: 'taishan shilin beitou neihu wenshan ruifang shenkeng shiding pinglin wulai shuangxi pingxi yangmei daxi fuxing shulin tucheng sanxia ydatong nanao yuanshan', road: 'sanxing wujie dongshan jiaoxi zhuangwei linkou zhongli dayuan xinwu guishan datong yingge' };
   const like = (s) => Object.keys(LIKE).find((k) => LIKE[k].split(' ').includes(s)) || 'city';
-  const api = { of, today, has, like, NAME, SEA, COAST };
+  const api = { of, today, next, has, like, NAME, SEA, COAST };
   root.Area = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

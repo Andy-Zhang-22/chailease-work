@@ -36,9 +36,14 @@ let fail = 0; const chk = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
   { const { ctx, pg } = await open(PC, false, '09:00', go, '', /cg\/(r-)?beitou-/); chk(await is(pg, '^(city|sea|palms|hills|isles|drive|road)-day-'), `那一區的圖載不到：照平常的場景（${await src(pg)}）`); chk(!pg.errs.length, `沒有錯誤 ${pg.errs}`); await ctx.close(); }
   { const { ctx, pg } = await open(PC, false, '21:00', go, "window.__season='newyear';"); await pg.waitForTimeout(2500); chk(!/beitou/.test(await src(pg)), `晚上遇到節慶：節慶優先（${await src(pg)}）`); await ctx.close(); }
   // 版本 759：人在哪一區就是哪一區（真的定位或自己選的）；先後＝人在哪裡 → 今天拜訪的區 → 平常
-  { const { ctx, pg } = await open(PC, false, '09:00', go); await is(pg, '^beitou-day-'); const wx = (o) => pg.evaluate(async (v) => { localStorage.removeItem('weather-place'); localStorage.setItem('weather-now', JSON.stringify({ at: Date.now(), kind: 'clear', ...v })); await window.Weather.refresh(); }, o);
-    await wx({ near: true, area: '新北市板橋區' }); chk(await is(pg, '^banqiao-day-'), `人在板橋：換成板橋，不是今天要去的北投（${await src(pg)}）`);
+  { const { ctx, pg } = await open(PC, false, '09:00', go); await is(pg, '^beitou-day-'); const wx0 = (o) => pg.evaluate(async (v) => { localStorage.removeItem('weather-place'); localStorage.setItem('weather-now', JSON.stringify({ at: Date.now(), kind: 'clear', ...v })); await window.Weather.refresh(); }, o);
+    await wx0({ near: true, area: '新北市板橋區' }); await pg.waitForTimeout(600); chk(await is(pg, '^beitou-day-') && await pg.evaluate(() => window.StreetFilm.area()) === 'beitou', `版本 767：今天還有沒去的拜訪（北投），人在板橋也先放下一站（${await src(pg)}）`);
+    await pg.evaluate(() => { window.Area.next = () => ''; window.StreetFilm.area('beitou', ''); });   // 下面照「今天的拜訪都去完了」來看：人在哪裡就放哪裡
+    const wx = (o) => pg.evaluate(async (v) => { localStorage.removeItem('weather-place'); localStorage.setItem('weather-now', JSON.stringify({ at: Date.now(), kind: 'clear', ...v })); await window.Weather.refresh(); }, o);
+    await wx({ near: true, area: '新北市板橋區' }); chk(await is(pg, '^banqiao-day-'), `拜訪都去完、人在板橋：換成板橋（${await src(pg)}）`);
     for (const [ar, k] of [['宜蘭縣蘇澳鎮', 'suao'], ['宜蘭縣大同鄉', 'ydatong'], ['宜蘭縣宜蘭市', 'yilan'], ['宜蘭縣頭城鎮', 'toucheng']]) { await wx({ near: true, area: ar }); chk(await is(pg, `^${k}-day-`), `版本 761：人在${ar}就放那個鄉鎮（${await src(pg)}）`); const hs = await pg.evaluate(() => (document.querySelector('.sf-still-sky') || { dataset: {} }).dataset.src || ''); chk(hs.startsWith(`r-${k}-day`), `版本 766：頁首也換成那個鄉鎮（${hs}）`); }
+    await wx({ near: true, area: '宜蘭縣五結鄉' }); chk(await is(pg, '^luodong-day-'), `版本 767：五結的照片普通，改放隔壁羅東的（${await src(pg)}）`);
+    { const st = await pg.evaluate(() => { const v = document.querySelector('.sf-still-sky'); return [v.style.backgroundPosition, getComputedStyle(v, '::before').animationName, v.parentNode.style.getPropertyValue('--sky-dim') !== '', getComputedStyle(v).filter].join('|'); }); chk(/^50% \d+%\|sky-push\|/.test(st), `版本 767：頁首照天際線裁、極慢推近（${st}）`); }
     await wx({ near: true, area: '基隆市仁愛區' }); chk(await is(pg, '^keelung-day-'), `移動到基隆：跟著換（${await src(pg)}）`);
     chk(/^\d+\|keelung$/.test(await pg.evaluate(() => localStorage.getItem('sf-here'))), '這台裝置只記區的代號，沒有座標');
     await wx({ why: 'timeout' }); chk(await pg.evaluate(() => window.StreetFilm.area()) === 'keelung', '這次等不到定位：先照上一次的');

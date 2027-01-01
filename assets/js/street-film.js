@@ -90,7 +90,7 @@
     suao: [0.48, 'Taiwankengo（CC BY-SA 4.0，有修改）', "2018_Nanfang'ao_Third_Fishing_Port_i.jpg"], luodong: [0.43, 'Bob Tan（CC BY 4.0，有修改）', 'Luodong_Township_Aerial_Panorama_facing_the_mountains.jpg'],
     toucheng: [0.55, 'Chensiyuan（CC BY-SA 4.0，有修改）', '1_toucheng_wushigang_2017_aerial_pano.jpg'], jiaoxi: [0.4, 'Bob Tan（CC BY 4.0，有修改）', 'Jiaoxi_Township_with_Turtle_Island_龜山島_on_the_horizon.jpg'],
     dongshan: [0.41, 'Bob Tan（CC BY-SA 4.0，有修改）', 'Dongshan_township,_Yilan_from_above.jpg'], zhuangwei: [0.4, 'Bob Tan（CC BY 4.0，有修改）', 'Yilan_County_in_Taiwan_from_above.jpg'],
-    yuanshan: [0.4, 'lienyuan lee（CC BY 3.0，有修改）', '逸仙村蓮田_Lotus_Fields_at_Yixian_Village_-_panoramio.jpg'], wujie: [0.64, '莊文生等／宜蘭縣政府文化局（CC BY 3.0 TW，有修改）', '茅仔寮.jpg'],
+    yuanshan: [0.4, 'lienyuan lee（CC BY 3.0，有修改）', '逸仙村蓮田_Lotus_Fields_at_Yixian_Village_-_panoramio.jpg'],
     sanxing: [0.46, 'Outlookxp（CC BY-SA 4.0，有修改）', '三星蔥田.jpg'], ydatong: [0.41, 'Taiwankengo（CC BY-SA 4.0，有修改）', '2025_Leshui,_Datong_Township,_Yilan_M4.jpg'],
     nanao: [0.56, 'Ken Marshall（CC BY 2.0，有修改）', "Electricity_pylons_on_green_paddy_fields_in_Nan'ao_with_blue_sky_and_clouds_in_the_background.jpg"], yilan: [0.43, 'mk_is_here（CC BY 2.0，有修改）', 'Side_view_of_Yilan_Bridge_on_2_December_2018.jpg'],
     // 版本 758：剩下的 22 區
@@ -130,6 +130,7 @@
     const has = SHOT[sc] && !se.fest && !se.fw && (isArea(sc) || !navigator.webdriver || window.__shots);   // 自動化瀏覽器平常照舊放算好的圖（鯨魚、車燈那些的測試要用），要測實拍就設 window.__shots
     const k = ny || (se.real ? (wet && (se.fest === 'qixi' || se.fest === 'zhongqiu') ? 'r-palm-night-rain' : `r-f-${se.fest}-${t}${wet}`) : has ? `r-${clipOf(sc, t, se.wet)}${wet}` : ''); return bad.has(k) ? '' : k;
   };
+  const gradeOf = (k) => { const g = k && window.FilmGrade && window.FilmGrade[k]; return g ? `brightness(${g[0]}) saturate(${g[1]})` : 'none'; };   // 版本 767：統一調色
   const REALN = { m: { real: 1, w: 972, h: 922, hor: 0.5 }, d: { real: 1, w: 1600, h: 500, hor: 0.52 }, w: { real: 1, w: 2160, h: 506, hor: 0.5 } };   // 跨年晚上（版本 760）：手機是臺北 101 近景，電腦是象山看出去的整片夜景
   const realJ = (k, sc, t, fmt) => (k.startsWith('ny-night') ? REALN[fmt] : k.startsWith('ny-') ? REAL[fmt] : { real: 1, w: 1600, h: 900, hor: CLIP[k.replace(/^r-|-rain$/g, '')] || 0.4 });
 
@@ -290,7 +291,7 @@
       F.root.dataset.src = key; const fk = se.real ? se.fest : ''; const kk = se.gale && F.calmed !== sc && !isArea(sc) ? '-gale' : se.fest ? `-${se.fest}` : '';
       (real ? img(real).then((b) => [b, realJ(real, sc, t, rf)]) : Promise.all([img(key), info(`${sc}-${fmt}`), img(`${sc}-${fmt}-k${kk}`).catch(() => null), se.wet && !se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : se.fw ? img(`${sc}-${fmt}-fw`).catch(() => null) : null, se.fw && TREES.includes(sc) ? img(`${sc}-${fmt}-f`).catch(() => null) : null, se.wet && se.fw ? img(`${sc}-${fmt}-wet`).catch(() => null) : null])).then(([base, J, mask, extra, front, pool]) => {
         if (!F || F.dead || ask !== F.ask) return;
-        if (F.root.classList.contains('is-ready')) { const old = document.createElement('canvas'); old.className = 'sf-old'; old.width = F.cv.width; old.height = F.cv.height; old.getContext('2d').drawImage(F.cv, 0, 0); old.style.cssText = F.box.style.cssText; F.cam.append(old); setTimeout(() => old.remove(), 750); }
+        if (F.root.classList.contains('is-ready')) { const old = document.createElement('canvas'); old.className = 'sf-old'; old.width = F.cv.width; old.height = F.cv.height; old.getContext('2d').drawImage(F.cv, 0, 0); old.style.cssText = F.box.style.cssText; F.cam.append(old); setTimeout(() => old.remove(), 1650); }
         F.J = J; F.on = sc; F.root.dataset.real = real; F.root.classList.toggle('is-real', !!real); reel(real); misty(); F.im = { real, base, mask, key, extra, front, pool }; stop();
         const front2 = TREES.includes(sc) ? `url("${url(`${sc}-${fmt}-f${kk === '-gale' ? kk : ''}`)}")` : 'none'; [F.life, F.life.previousSibling].forEach((e) => { e.style.webkitMaskImage = e.style.maskImage = front2; });
         F.life.querySelectorAll('.sf-ev').forEach((e) => { if (e.classList.contains('boat') || e.classList.contains('balloon')) e.style.backgroundImage = `url("${url(`o-${e.classList.contains('boat') ? 'boat' : 'balloon'}-${t}`)}")`; else if (e.classList.contains('gulls')) e.firstChild.style.backgroundImage = `url("${url(`o-gulls-${t}`)}")`; });
@@ -301,7 +302,7 @@
         if (F && ask === F.ask && se.gale && F.calmed !== sc) { F.calmed = sc; F.sc = ''; paint(); return; } if (F && ask === F.ask && !F.root.classList.contains('is-ready')) { console.error('場景的圖', e); F.miss = (F.miss || 0) + 1; F.sc = ''; if (F.miss > 2) fail(); else setTimeout(() => { if (F && !F.dead) { F.scene = FOOTS.find((x) => x !== sc && x !== 'road') || 'sea'; paint(); } }, 1500); } });
     }
     /* 真實影片：換成哪一支（空的＝收掉）；看得到、該動的時候才載、才播 */
-    function reel(k) { const v = F.vid; if ((v.dataset.src || '') !== k) { v.dataset.src = k; v.classList.remove('is-in'); v.pause(); if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } } roll(); }
+    function reel(k) { const v = F.vid; F.box.style.setProperty('--grade', gradeOf(k)); if ((v.dataset.src || '') !== k) { v.dataset.src = k; v.classList.remove('is-in'); v.pause(); if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } } roll(); }
     function roll() { const v = F.vid; const k = v.dataset.src; if (!k || !running()) { if (!v.paused) v.pause(); return; } if (!v.getAttribute('src')) v.src = url(k, 'mp4'); if (v.paused && !v.error) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } }
     function fail() {
       if (!F) return;
@@ -576,23 +577,24 @@
    * 今天去哪一區拜訪，三格後面就固定是那一區（版本 747；area.js）：app.js 每次重畫名單頁時給場景名字，沒有就是空的。
    * 晚上遇到節慶（煙火那些）讓給節慶；那一區的圖載不到就照平常換場景。版本 753 起只放有實拍影片的區（SHOT）。自動化瀏覽器預設不換（測試要就設 window.__areas）。
    */
-  let areaNow = ''; const noArea = new Set();
+  let areaNow = ''; let areaNext = false; let hereMine = false; const noArea = new Set();
   /*
    * 版本 759（使用者 2026/12/30「另外我想要首頁的風景跟著我的定位來換」）：人在北北基桃哪一區，後面就是哪一區；移動了就跟著換。
    * 位置是天氣那邊問到的（weather.js place()：真的定位、或他自己選的那一區；猜不準、沒拿到、預設的新莊都不算），不另外問一次。
    * 先後：人在哪裡 → 今天要去拜訪的那一區 → 平常換場景。只記區的代號在這台裝置兩小時（一打開就先放那一區，不用等定位），不存座標、不送出去。
    */
   const HERE = 'sf-here'; const HERE_MS = 2 * 60 * 60 * 1000; let hereNow = ''; let hereAt = 0;
-  try { const [t, k] = (localStorage.getItem(HERE) || '').split('|'); if (Date.now() - Number(t) < HERE_MS && Date.now() >= Number(t) && isArea(k)) { hereNow = k; hereAt = Number(t); } } catch (e) { /* 無痕 */ }
+  try { const [t, k, m] = (localStorage.getItem(HERE) || '').split('|'); if (Date.now() - Number(t) < HERE_MS && Date.now() >= Number(t) && isArea(k)) { hereNow = k; hereAt = Number(t); hereMine = m === '1'; } } catch (e) { /* 無痕 */ }
   /** p＝weather.js place()：{ city, district }；null＝這次等不到（兩小時內照用上一次的）；''＝沒有位置可用 */
   function here(p) {
-    if (p === null) { if (hereNow && Date.now() - hereAt > HERE_MS) hereNow = ''; else return areaOn(); } else { const k = p && window.Area ? window.Area.of(p.city, p.district) : ''; hereNow = isArea(k) ? k : ''; hereAt = Date.now(); }
-    try { if (hereNow) localStorage.setItem(HERE, `${hereAt}|${hereNow}`); else localStorage.removeItem(HERE); } catch (e) { /* 無痕 */ }
+    if (p === null) { if (hereNow && Date.now() - hereAt > HERE_MS) hereNow = ''; else return areaOn(); } else { const k = p && window.Area ? window.Area.of(p.city, p.district) : ''; hereNow = isArea(k) ? (ALIAS[k] || k) : ''; hereAt = Date.now(); hereMine = !!(hereNow && p && p.picked); }
+    try { if (hereNow) localStorage.setItem(HERE, `${hereAt}|${hereNow}${hereMine ? '|1' : ''}`); else localStorage.removeItem(HERE); } catch (e) { /* 無痕 */ }
     return area();
   }
-  const areaKey = () => (hereNow && (SHOT[hereNow] || window.__areas) && !noArea.has(hereNow) ? hereNow : areaNow);
+  const okArea = (k) => !!(k && (SHOT[k] || window.__areas) && !noArea.has(k));
+  const areaKey = () => (areaNext && okArea(areaNow) && !hereMine ? areaNow : okArea(hereNow) ? hereNow : areaNow);   // 版本 767：今天還有沒去的拜訪 → 下一站；都去完或沒排 → 人在哪裡 → 今天最後一站
   const areaOn = () => (areaKey() && (SHOT[areaKey()] || window.__areas) && !noArea.has(areaKey()) && !(navigator.webdriver && !window.__areas) && !(tod() === 'night' && window.Season && window.Season.FEST[window.Season.pick()]) ? areaKey() : '');
-  function area(k) { if (k !== undefined) { areaNow = isArea(k) ? k : ''; try { localStorage.setItem('sf-area', `${new Date().toDateString()}|${areaNow}`); } catch (e) { /* 無痕 */ } } const on = areaOn(); if (on) { if (HUD.sceneNow !== on) { HUD.scene(on); credit(); } } else if (isArea(HUD.sceneNow)) hudNext(true); stills.forEach((v) => { if (v.dataset.name === 'sky' && v.isConnected) paintStill(v); }); credit(); return on; }
+  function area(k, nx) { if (k !== undefined) { areaNow = isArea(k) ? (ALIAS[k] || k) : ''; areaNext = !!nx && (ALIAS[nx] || nx) === areaNow; try { localStorage.setItem('sf-area', `${new Date().toDateString()}|${areaNow}`); } catch (e) { /* 無痕 */ } } const on = areaOn(); if (on) { if (HUD.sceneNow !== on) { HUD.scene(on); credit(); } } else if (isArea(HUD.sceneNow)) hudNext(true); stills.forEach((v) => { if (v.dataset.name === 'sky' && v.isConnected) paintStill(v); }); credit(); return on; }
   function hud(k) { if (isArea(k) || FOOTS.includes(k)) HUD.scene(k); return HUD.sceneNow; }
   let hudBegan = false;   // 跨年只有打開後的第一張固定放城市（接開場影片），之後照換
   /* 剛打開、三格還沒掛上去時先決定第一張是哪個場景，開場影片（epic.js）才能馬上載；三格出來就用這一張。今天要去的那一區：同一天前一次打開時記過就先用 */
@@ -665,19 +667,35 @@
     a.dataset.k = k; a.href = `https://commons.wikimedia.org/wiki/File:${FROM[k][1]}`; a.textContent = `${k === 'ny' ? '照片' : '頁首照片'}：${FROM[k][0]}`;
   }
   function footLive(host) { if (host && want()) { footHost = host; footSync(); } }
+  /* 版本 767：各區白天那張照片的天際線在多高（tools/real-art/footage/skyline.py 算的），頁首那一條照這個裁——手機、公司電腦、Mac 都看得到天際線，不會只剩天空或地面 */
+  const SKYLINE = {bade:0.43,bali:0.77,banqiao:0.77,beitou:0.43,cape:0.52,coast:0.2,daan:0.61,datong:0.44,daxi:0.38,dayuan:0.23,dongshan:0.44,drive:0.36,fuxing:0.53,gongliao:0.4,guanyin:0.21,guishan:0.49,gulls:0.44,jiaoxi:0.44,jinshan:0.43,keelung:0.31,lagoon:0.13,linkou:0.5,longtan:0.19,luodong:0.44,luzhou:0.58,luzhu:0.59,nanao:0.54,nangang:0.48,neihu:0.77,ocean:0.46,pinglin:0.51,pingxi:0.36,pingzhen:0.63,ruifang:0.72,sanchong:0.23,sanxia:0.44,sanxing:0.44,sanzhi:0.24,shenkeng:0.26,shiding:0.64,shilin:0.52,shimen:0.58,shuangxi:0.26,shulin:0.31,songshan:0.69,suao:0.3,taipei:0.59,taishan:0.57,tamsui:0.61,taoyuan:0.57,toucheng:0.26,tucheng:0.46,wanhua:0.32,wanli:0.49,wenshan:0.54,wugu:0.47,wulai:0.17,xindian:0.1,xinwu:0.5,xinzhuang:0.57,xizhi:0.7,yangmei:0.38,ydatong:0.4,yilan:0.37,yingge:0.39,yonghe:0.46,yuanshan:0.16,zhonghe:0.24,zhongli:0.74,zhongshan:0.64,zhongzheng:0.67,zhuangwei:0.13};
+  const ALIAS = { wujie: 'luodong' };   // 照片拍得普通的鄉鎮改放隔壁最好的那一支（五結 → 羅東）
+  /* 頁首的字在左邊：照片那一塊越亮，字後面調得越深（不是黑底，只是把那一塊風景壓暗一點） */
+  function skyPos(v) {   // 天際線放在那一條的六成高（手機那條比較高，放五成五）
+    const w = v.clientWidth || innerWidth; const h = v.clientHeight || 64; const ih = Math.max(h + 1, w * 9 / 16); const r = Number(v.dataset.hz) || 0.45;
+    return Math.round(Math.max(0, Math.min(1, (r * ih - (w < 720 ? 0.55 : 0.6) * h) / (ih - h))) * 100);
+  }
+  function skyDim(v, src) {
+    const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = 16; c.height = 9; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 16, 9); const hz = Number(v.dataset.hz) || 0.5; const y0 = Math.max(0, Math.min(6, Math.round(hz * 9) - 2)); const d = x.getImageData(0, y0, 8, 3).data; let L = 0; for (let i = 0; i < d.length; i += 4) L += (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255; L /= d.length / 4;
+      if (v.parentNode) v.parentNode.style.setProperty('--sky-dim', Math.max(0, Math.min(0.34, (L - 0.38) * 0.75)).toFixed(2)); } catch (e) { /* 讀不到就用預設 */ } }; im.src = src;
+  }
   function paintStill(v) {
     const t = tod(); v.dataset.tod = t; let f;
     if (v.dataset.name === 'sky') {
       const wx = root.dataset.weather; const pk = window.Season ? window.Season.pick() : ''; const nyr = pk === 'newyear' && realOf('city', 'night', 'd').startsWith('ny-night'); const ny = pk === 'newyear' && !nyr; const fe = pk !== 'newyear' && pk !== 'rain' && window.Season && window.Season.FEST[pk] && !window.Season.real(pk) && (!window.Season.DAYLONG.includes(pk) || (t === window.Season.FEST[pk][1] && !window.Season.wet())) ? pk : ''; v.classList.toggle('is-fest', !!fe); f = ny ? `sky-night${window.Season.wet() ? '-rain' : ''}` : fe ? `sky-${fe}` : t !== 'night' && window.Season && window.Season.of('city').ny ? `sky-ny-${t}${window.Season.wet() ? '-rain' : ''}` : `sky-r-${t}${wx === 'rain' || wx === 'storm' ? '-rain' : wx === 'cloud' ? '-cloud' : ''}`;
       const ar = areaOn(); const af = ar ? realOf(ar, t, 'd') : ''; const here = af.startsWith('r-'); if (here) f = af;   // 人在哪一區（或今天去哪一區），頁首也放那一區（版本 762）
-      v.dataset.hz = here ? String(CLIP[af.slice(2).replace(/-rain$/, '')] || CLIP[`${ar}-${t}`] || 0.45) : '';
+      v.dataset.hz = here ? String((!AREAS[`${ar}-${t}`] && SKYLINE[ar]) || Math.max(0.1, (CLIP[af.slice(2).replace(/-rain$/, '')] || CLIP[`${ar}-${t}`] || 0.45) - 0.15)) : '';
       v.classList.toggle('is-newyear', ny && !here); let b = v.querySelector('.sky-fw');   // 跨年：頁首換夜空，大樓後面放小煙火（cg.css）
       if (ny && !here && !b) { b = document.createElement('i'); b.className = 'sky-fw'; for (let i = 0; i < 6; i += 1) b.append(document.createElement('b')); v.append(b); } else if ((!ny || here) && b) b.remove();
     } else {
       if (v.dataset.name === 'shore') { if (!footNow) { footNow = one(FOOTS.filter((x) => x !== early)); try { hudNext(); } catch (e) { console.error('三格的場景', e); } } v.dataset.scene = footNow; }
       const sc = v.dataset.name === 'shore' ? footNow : STILL[v.dataset.name]; const fm = fmtOf(v.clientWidth || 390, v.clientHeight || 150); f = realOf(sc, t, fm) || `${sc}-${t}-${fm}`;
     }
-    if (v.dataset.src !== f) { v.dataset.src = f; v.style.backgroundImage = `url("${url(f)}")`; v.style.backgroundPosition = v.dataset.hz ? `50% ${Math.round(Math.max(0.08, Number(v.dataset.hz) - 0.2) * 100)}%` : f.startsWith('sky-ny') ? '50% 86%' : f.startsWith('sky-r-night') ? '50% 92%' : f.startsWith('sky-r') ? '50% 52%' : ''; }
+    if (v.dataset.src !== f) {
+      if (v.dataset.name === 'sky' && v.dataset.src && v.isConnected && !document.hidden) { const o = document.createElement('i'); o.className = 'sf-sky-old'; o.style.backgroundImage = v.style.backgroundImage; o.style.backgroundPosition = v.style.backgroundPosition; v.append(o); setTimeout(() => o.remove(), 1650); }   // 版本 767：頁首換圖慢慢溶過去
+      if (v.dataset.name === 'sky') { skyDim(v, url(f)); v.style.setProperty('--grade', gradeOf(f)); }
+      v.dataset.src = f; v.style.backgroundImage = `url("${url(f)}")`; v.style.backgroundPosition = v.dataset.hz ? `50% ${skyPos(v)}%` : f.startsWith('sky-ny') ? '50% 86%' : f.startsWith('sky-r-night') ? '50% 92%' : f.startsWith('sky-r') ? '50% 52%' : '';
+    }
   }
   // 整頁的天色（real.css、epic.css 看 html[data-pano]）；天氣換了，頁首跟著換
   const sky = () => { try { const t = tod(); if (root.dataset.pano !== t) root.dataset.pano = t; } catch (e) { /* 算不出天色就用黃昏那張 */ } };
