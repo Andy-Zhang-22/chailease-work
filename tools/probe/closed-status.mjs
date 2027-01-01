@@ -54,3 +54,24 @@ for (const r of odd) {
   console.log('  歐噴：', of ? JSON.stringify(safe(of)) : '沒有', of ? `欄位：${Object.keys(of).join(',')}` : '');
   if (of) { const m = Registry.mapRow(of); console.log(`  歐噴 mapRow：現況=${m.status} 異動=${m.regChanged}`); }
 }
+
+// 第二段：模擬正式跑的情況（三線同時問官方），看同一家重複查 40 次各回什麼
+console.log('\n—— 三線同時、重複查 ——');
+const multi = odd.filter((r) => true);
+const tally = new Map();
+const jobs = [];
+for (let k = 0; k < 40; k += 1) multi.forEach((r, i) => jobs.push({ r, i }));
+const lane = async () => {
+  while (jobs.length) {
+    const { r, i } = jobs.shift();
+    const st = states.get(r.id) || {};
+    const id = String(({ ...r, ...(st.edits || {}) }).taxId || '').replace(/\D/g, '');
+    const res = await Registry.lookupCompany({ taxId: id, name: r.company }, { useMirror: true });
+    const why = (res.attempts || []).map((a) => `${String(a.label).replace(/\d{8}/g, '#')}:${String(a.reason).slice(0, 40)}`).join('；');
+    const key = `#${i + 1} ok=${res.ok} 來源=${res.label || ''} 現況=${res.ok ? res.data.status : ''}${why ? `｜途中：${why}` : ''}`;
+    tally.set(key, (tally.get(key) || 0) + 1);
+    await new Promise((d) => setTimeout(d, 300));
+  }
+};
+await Promise.all([lane(), lane(), lane()]);
+[...tally.entries()].sort().forEach(([k, v]) => console.log(`${v} 次　${k}`));
