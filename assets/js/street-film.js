@@ -59,7 +59,7 @@
   /* 沒有實拍影片的區用真的照片做成會動的（版本 755，live.py）：區 → [天際線高度, 誰拍的, 維基共享的檔名]。三個時段同一支名字，照片要寫出處 */
   const AREAS = {
     xinzhuang: [0.5, '新北市政府', 'Xinzhuang_Sub-city_Center_Skyline.jpg'], luzhou: [0.68, 'Taiwankengo（CC BY-SA 4.0，有修改）', 'Loochow_District_Banner.jpg'], bali: [0.8, 'Ludovic Lubeigt（CC BY-SA 2.0，有修改）', 'Cityscape_Bali_(New_Taipei_City,_Taiwan)_20160207.jpg'],
-    wugu: [0.22, 'bryan...（CC BY-SA 2.0，有修改）', 'Wugu,_New_Taipei_City,_Taiwan.jpg'], tamsui: [0.64, 'Ludovic Lubeigt（CC BY-SA 2.0，有修改）', 'Tamsui_skyline,_New_Taipei,_Taiwan_20160213.jpg'], linkou: [0.62, '寺人孟子（CC BY-SA 4.0，有修改）', '新北市林口區南勢埔.jpg'],
+    wugu: [0.22, 'bryan...（CC BY-SA 2.0，有修改）', 'Wugu,_New_Taipei_City,_Taiwan.jpg'], tamsui: [0.655, 'pang yu liu（CC BY-SA 2.0，有修改）', 'Tamsui_Skyline_2013-11-30.jpg'], linkou: [0.62, '寺人孟子（CC BY-SA 4.0，有修改）', '新北市林口區南勢埔.jpg'],
     shulin: [0.13, '新北市政府', 'Cityscape_of_Shulin,_New_Taipei_City.jpg'], taishan: [0.46, 'lienyuan lee（CC BY 3.0，有修改）', 'Taishan_泰山_-_panoramio.jpg'],
     'taishan-night': [0.3, 'Yi-Ting Chen（CC BY-SA 2.0，有修改）', 'Taishan_Toll_Station_with_traffic_light_trail_20040902b.jpg'],
     // 版本 757：新北其他區、臺北、桃園、基隆（信義用臺北 101 的實拍影片，見 SHOT）
@@ -107,7 +107,7 @@
     shuangxi: [0.34, 'lienyuan lee（CC BY 3.0，有修改）', 'Mudan_Village_牡丹_-_panoramio.jpg'],
     pingxi: [0.16, 'lumoplank（CC0，有修改）', 'Shifen_-_Shifen4812.jpg'],
     zhongzheng: [0.92, 'Lord Koxinga（CC BY-SA 3.0，有修改）', '2010_07_23420_7019_Zhongzheng_District,_Taipei,_Streets_in_Taipei,_Traffic_signals,_Road_signs,_Taiwan.JPG'],
-    bade: [0.92, 'Casiocasio（CC BY-SA 4.0，有修改）', '2019八德擴大都計.jpg'], 'bade-dusk': [0.33, 'pang yu liu（CC BY-SA 2.0，有修改）', '2017-08-05_八德擴大重劃區.jpg'],
+    bade: [0.585, '林煒舒／桃園市政府（CC BY 3.0 TW，有修改）', '茄苳里埤塘公園.jpg'], 'bade-dusk': [0.33, 'pang yu liu（CC BY-SA 2.0，有修改）', '2017-08-05_八德擴大重劃區.jpg'],
     yangmei: [0.44, 'Foxy1219（CC BY-SA 4.0，有修改）', 'Flower_meadows_Yangmei_Shanghu_Village_01.jpg'], 'yangmei-night': [0.42, 'Junyu-K（CC BY-SA 4.0，有修改）', '202407楊梅區東森山莊夜景_f7_38mm焦距.jpg'],
     daxi: [0.27, 'lienyuan lee（CC BY 3.0，有修改）', '大溪橋_Daxi_Bridge_-_panoramio_(6).jpg'],
     longtan: [0.17, 'Ken Marshall（CC BY 2.0，有修改）', 'Shimen_Dam_Overlook.jpg'], 'longtan-dusk': [0.56, 'Foxy Who（CC BY-SA 3.0，有修改）', 'Sunset_-_panoramio_-_Foxy_Who_-(^∀^)-.jpg'],
@@ -668,7 +668,7 @@
   }
   function footLive(host) { if (host && want()) { footHost = host; footSync(); } }
   /* 版本 768：各區白天那張照片的天際線在多高（tools/real-art/footage/skyline.py 算的），頁首那一條照這個裁——手機、公司電腦、Mac 都看得到天際線，不會只剩天空或地面 */
-  const SKYLINE = {bade:0.43,bali:0.77,banqiao:0.77,beitou:0.43,cape:0.52,coast:0.2,daan:0.61,datong:0.44,daxi:0.38,dayuan:0.23,dongshan:0.44,drive:0.36,fuxing:0.53,gongliao:0.4,guanyin:0.21,guishan:0.49,gulls:0.44,jiaoxi:0.44,jinshan:0.43,keelung:0.31,lagoon:0.13,linkou:0.5,longtan:0.19,luodong:0.44,luzhou:0.58,luzhu:0.59,nanao:0.54,nangang:0.48,neihu:0.77,ocean:0.46,pinglin:0.51,pingxi:0.36,pingzhen:0.63,ruifang:0.72,sanchong:0.23,sanxia:0.44,sanxing:0.44,sanzhi:0.24,shenkeng:0.26,shiding:0.64,shilin:0.52,shimen:0.58,shuangxi:0.26,shulin:0.31,songshan:0.69,suao:0.3,taipei:0.59,taishan:0.57,tamsui:0.61,taoyuan:0.57,toucheng:0.26,tucheng:0.46,wanhua:0.32,wanli:0.49,wenshan:0.54,wugu:0.47,wulai:0.17,xindian:0.1,xinwu:0.5,xinzhuang:0.57,xizhi:0.7,yangmei:0.38,ydatong:0.4,yilan:0.37,yingge:0.39,yonghe:0.46,yuanshan:0.16,zhonghe:0.24,zhongli:0.74,zhongshan:0.64,zhongzheng:0.67,zhuangwei:0.13};
+  const SKYLINE = {bade:0.51,bali:0.77,banqiao:0.77,beitou:0.43,cape:0.52,coast:0.2,daan:0.61,datong:0.44,daxi:0.38,dayuan:0.23,dongshan:0.44,drive:0.36,fuxing:0.53,gongliao:0.4,guanyin:0.21,guishan:0.49,gulls:0.44,jiaoxi:0.44,jinshan:0.43,keelung:0.31,lagoon:0.13,linkou:0.5,longtan:0.19,luodong:0.44,luzhou:0.58,luzhu:0.59,nanao:0.54,nangang:0.48,neihu:0.77,ocean:0.46,pinglin:0.51,pingxi:0.36,pingzhen:0.63,ruifang:0.72,sanchong:0.23,sanxia:0.44,sanxing:0.44,sanzhi:0.24,shenkeng:0.26,shiding:0.64,shilin:0.52,shimen:0.58,shuangxi:0.26,shulin:0.31,songshan:0.69,suao:0.3,taipei:0.59,taishan:0.57,tamsui:0.55,taoyuan:0.57,toucheng:0.26,tucheng:0.46,wanhua:0.32,wanli:0.49,wenshan:0.54,wugu:0.47,wulai:0.17,xindian:0.1,xinwu:0.5,xinzhuang:0.57,xizhi:0.7,yangmei:0.38,ydatong:0.4,yilan:0.37,yingge:0.39,yonghe:0.46,yuanshan:0.16,zhonghe:0.24,zhongli:0.74,zhongshan:0.64,zhongzheng:0.67,zhuangwei:0.13};
   const ALIAS = { wujie: 'luodong' };   // 照片拍得普通的鄉鎮改放隔壁最好的那一支（五結 → 羅東）
   /* 頁首的字在左邊：照片那一塊越亮，字後面調得越深（不是黑底，只是把那一塊風景壓暗一點） */
   function skyPos(v) {   // 天際線放在那一條的六成高（手機那條比較高，放五成五）
