@@ -16,6 +16,7 @@ test('今天看下一場還沒去的；都去完了留在最後一場；庶務�
   assert.equal(A.today([x('errand', false, '板橋區'), x('visit', false, '三重區'), x('visit', false, '林口區')]), 'sanchong');
   assert.equal(A.today([x('visit', true, '三重區'), x('visit', false, '林口區')]), 'linkou');
   assert.equal(A.today([x('visit', true, '三重區'), x('visit', true, '林口區')]), 'linkou');
+  assert.equal(A.next([x('visit', true, '三重區'), x('visit', false, '林口區')]), 'linkou'); assert.equal(A.next([x('visit', true, '三重區'), x('visit', true, '林口區')]), ''); assert.equal(A.next([x('errand', false, '板橋區')]), ''); assert.equal(A.next(undefined), '');   // 版本 768
   assert.equal(A.today([x('stood', false, '三重區')]), ''); assert.equal(A.today([x('visit', false, '竹北市', '新竹縣')]), '');
 });
 test('每一區都有白天、黃昏、晚上 × 晴、雨 × 電腦、手機的圖', () => {

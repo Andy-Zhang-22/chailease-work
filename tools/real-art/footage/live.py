@@ -209,6 +209,7 @@ if 'fall' in A: FM = np.zeros((H2, W2), np.uint8); cv2.fillPoly(FM, [np.array([(
 RAIN = None; BRI = sm(150, 235, bl(g, .8)) * .10 * (1 - AL) * sm(hz, hz + .03, v); BPH = (np.kron(np.random.RandomState(4).rand(H2 // 9 + 1, W2 // 9 + 1), np.ones((9, 9)))[:H2, :W2] * 6.283).astype(np.float32)
 if WET: RAIN = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', SK + 'rain.mkv', '-f', 'rawvideo', '-pix_fmt', 'gray', '-vf', f'scale={W}:{H}', '-'], stdout=subprocess.PIPE)
 dep = (.25 + .95 * near ** 1.1).astype(np.float32); ox, oy = (W2 - W) / 2, (H2 - H) / 2; Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
+SWAY = float(os.environ.get('SWAY', '.5'))   # 版本 768：鏡頭晃動減半（原本是 1）
 def frame(i):
     t = i / N; S = skyat(i); S = S * (1 - MIST) + HOR * MIST; q = GD
     if (A.get('real') or A.get('keep') and TOD == 'day') and not WET:   # 照片自己的天空：雲慢慢飄
@@ -225,7 +226,7 @@ def frame(i):
         r = rip(t) * np.clip((pw - .03) / .12, 0, 1); my = np.clip(2 * wy - yy + r * 15 * pw, 0, H2 - 1); a = AL[..., None]; comp = q * (1 - a) + S * a; rf = RM(bl(comp, 2.2), xx + r * 10 * pw, my.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
         sh = RM(q, xx + r * 3.4 * pw, yy + r * 1.6 * pw, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); k = A.get('rf', 1) * {'day': .30, 'dusk': .62, 'night': .70}[TOD]; wt = (sh * (1 - k) + rf * k * (.92 if TOD != 'night' else .85)) * (1 + .10 * r)[..., None]; q = q * (1 - WM[..., None]) + wt * WM[..., None]
     q = q * (1 - AL[..., None]) + S * AL[..., None]; s, c = np.sin(2 * np.pi * t), (1 - np.cos(2 * np.pi * t)) / 2   # 鏡頭：左右飄一點、往前推一點，近的動得多
-    z = 1 - .022 * c; ux, uy = (X - W / 2) * z + W / 2 + ox, (Y - H * hz) * z + H * hz + oy; dp = RM(dep, ux, uy, cv2.INTER_LINEAR); o = RM(q, ux + 13 * s * dp, uy - 5 * c * dp, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+    z = 1 - .022 * SWAY * c; ux, uy = (X - W / 2) * z + W / 2 + ox, (Y - H * hz) * z + H * hz + oy; dp = RM(dep, ux, uy, cv2.INTER_LINEAR); o = RM(q, ux + 13 * SWAY * s * dp, uy - 5 * SWAY * c * dp, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
     if WET:
         b = RAIN.stdout.read(W * H); m = np.frombuffer(b, np.uint8).reshape(H, W, 1).astype(np.float32) * {'day': .55, 'dusk': .42, 'night': .34}[TOD] if len(b) == W * H else 0; hc = np.array({'day': [176, 170, 162], 'dusk': [118, 108, 102], 'night': [48, 38, 34]}[TOD], np.float32); o = bl(o, .6); o = o * .87 + hc * .13; o = 255 - (255 - o) * (255 - m) / 255
     return np.clip(o + (o - bl(o, 1.2)) * .22, 0, 255).astype(np.uint8)

@@ -11,7 +11,7 @@
 .sf-cv, .sf-gl { left: 0; top: 0; width: 100%; height: 100%; display: block; }
 .sf-gl { opacity: 0; transition: opacity .6s ease; }
 .sf-gl.is-on { opacity: 1; }
-.sf-old { z-index: 5; animation: sf-out .7s ease both; }   /* 換場景：原本那張淡出 */
+.sf-old { z-index: 5; animation: sf-out 1.6s ease both; }   /* 換場景：原本那張淡出 */
 @keyframes sf-out { to { opacity: 0; } }
 .sf-glow, .sf-win, .sf-bcn, .sf-life, .sf-road { inset: 0; }
 /* 窗燈＝今天打了幾通；樓頂紅燈慢慢亮、慢慢暗，每顆錯開；路燈的光暈（黃昏、晚上，達標與收工時白天也亮） */
@@ -22,7 +22,7 @@
 @keyframes sf-bcn { 0%, 100% { opacity: .1; } 45%, 60% { opacity: 1; } }
 /* 白天、黃昏的跨年裝飾：很慢地上下飄一點點（只動位置，不重畫） */
 /* 跨年白天的真實影片（版本 752）：影片蓋在不會動的那張上面，載好才淡進來；算出來的那些小東西（船、車、看板、路燈）都收起來 */
-.sf-vid { inset: 0; width: 100%; height: 100%; object-fit: fill; opacity: 0; transition: opacity .6s ease; }
+.sf-vid { inset: 0; width: 100%; height: 100%; object-fit: fill; opacity: 0; transition: opacity 1.4s ease; }
 .sf-vid.is-in { opacity: 1; }
 .sfilm.is-real :is(.sf-gl, .sf-site, .sf-deco, .sf-mist, .sf-glow, .sf-win, .sf-bcn, .sf-storm, .sf-life, .sf-bill, .sf-road), .sfilm.is-real > .sf-pic, .sfilm:not(.is-real) .sf-vid { display: none; }
 .sf-credit { pointer-events: auto; position: absolute; right: 10px; bottom: 6px; z-index: 3; font-size: 11px; line-height: 1.4; color: rgba(255, 255, 255, .86); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); text-decoration: none; }
@@ -122,3 +122,16 @@ html.no-motion .sf-ev, html.no-motion .sf-lane { display: none; }
 html.is-still .sky-fw > b { animation-play-state: paused; }
 html.no-motion .sky-fw > b:nth-child(-n+2) { animation: none; opacity: .9; }
 @media (prefers-reduced-motion: reduce) { .sky-fw > b { animation: none; } .sky-fw > b:nth-child(-n+2) { opacity: .9; } }
+
+/* 版本 768：頁首風景——字後面調暗（看照片有多亮自動調，--sky-dim 由 street-film.js 算）、極慢推近、換圖慢慢溶過去 */
+.sf-still-sky + .s3d-veil { background: linear-gradient(90deg, rgba(22, 18, 52, calc(.42 + var(--sky-dim, 0))), rgba(22, 18, 52, calc(.24 + var(--sky-dim, 0) * .8)) 26%, rgba(22, 18, 52, .04) 52%, rgba(22, 18, 52, calc(.12 + var(--sky-dim, 0) * .5))); }
+html.has-3d-sky .topbar .brand :is(h1, p, small, span, button) { text-shadow: 0 1px 2px rgba(14, 10, 40, .75), 0 0 10px rgba(14, 10, 40, .45); }
+.sf-still-sky:not(.is-newyear)::before { content: ""; position: absolute; inset: 0; background: inherit; transform-origin: 50% 60%; animation: sky-push 70s ease-in-out infinite alternate; will-change: transform; }
+@keyframes sky-push { from { transform: scale(1); } to { transform: scale(1.07); } }
+html.is-still .sf-still-sky::before, html.no-motion .sf-still-sky::before, html.is-auto .sf-still-sky:not(.is-live *)::before { animation-play-state: paused; }
+html.is-lite .sf-still-sky::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .sf-still-sky::before { animation: none !important; } }
+.sf-sky-old { position: absolute; inset: 0; z-index: 1; background: #8fa3c8 50% 50% / cover no-repeat; animation: sf-out 1.6s ease both; pointer-events: none; }
+@media (max-width: 720px) { .sf-still-sky + .s3d-veil { background: linear-gradient(180deg, rgba(22, 18, 52, calc(.36 + var(--sky-dim, 0))), rgba(22, 18, 52, calc(.14 + var(--sky-dim, 0) * .7)) 62%, rgba(22, 18, 52, .06)); } }
+html:not(.is-lite) .sfilm.is-real .sf-box > :is(canvas:first-child, .sf-vid), html:not(.is-lite) .sf-still-sky { filter: var(--grade, none); }   /* 統一調色；公司電腦省電模式不套 */
+html.is-still .sf-old, html.is-still .sf-sky-old { animation-duration: .01s; }   /* 詳細頁打開整頁停住時，換場的溶接直接收掉 */
