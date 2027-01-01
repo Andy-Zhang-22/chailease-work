@@ -1,4 +1,4 @@
-# 統一調色（版本 767）：量每支影片封面圖的亮度與飽和度，往同一時段（白天／黃昏／晚上 × 晴雨）的中間值靠一半，寫成 assets/js/film-grade.js。
+# 統一調色（版本 768）：量每支影片封面圖的亮度與飽和度，往同一時段（白天／黃昏／晚上 × 晴雨）的中間值靠一半，寫成 assets/js/film-grade.js。
 # 新增或重算影片後跑一次：python3 tools/real-art/footage/grade.py
 import glob, json, os, statistics as st
 import numpy as np
@@ -13,5 +13,5 @@ out = {}
 for k, (g, L, S) in rows.items():
     b = min(1.12, max(0.9, (tg[g][0] / L) ** 0.5)); s = min(1.18, max(0.86, (tg[g][1] / max(S, .02)) ** 0.5))   # 只靠一半、有上下限，拉滿會失真
     if abs(b - 1) >= 0.03 or abs(s - 1) >= 0.04: out[k] = [round(b, 2), round(s, 2)]
-open('assets/js/film-grade.js', 'w', encoding='utf8').write('/* 版本 767：統一調色。每支實拍、照片影片的亮度與飽和度往同一時段的中間值靠一半（tools/real-art/footage/grade.py 量封面圖算的）：[亮度, 飽和度] */\nwindow.FilmGrade = ' + json.dumps(out, separators=(',', ':')) + ';\n')
+open('assets/js/film-grade.js', 'w', encoding='utf8').write('/* 版本 768：統一調色。每支實拍、照片影片的亮度與飽和度往同一時段的中間值靠一半（tools/real-art/footage/grade.py 量封面圖算的）：[亮度, 飽和度] */\nwindow.FilmGrade = ' + json.dumps(out, separators=(',', ':')) + ';\n')
 print(len(out), '支')

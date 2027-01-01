@@ -192,6 +192,61 @@ test('lookupCompany：商行先查商業登記，遷過縣市的取最近異動�
   assert.ok(calls.every((c) => !/5F64D864|236EE382/.test(c.url)), '商行不用先繞公司的資料集');
 });
 
+// 版本 767：舊縣市那邊還留著一列「停業」／「遷他縣市」，現在登記的縣市是「核准設立」（探路實際回的樣子；名稱、統編、地址是假的）
+const movedBiz = (oldStatus, oldCode, oldDate = '1100322') => ({
+  agencies: [{ President_No: '12345675', Agency: '376410000A' }, { President_No: '12345675', Agency: '376570000A' }],
+  detail: {
+    '376410000A': { President_No: '12345675', Business_Name: '測試範例企業社', Business_Current_Status: '01', Business_Current_Status_Desc: '核准設立', Business_Register_Funds: 200000, Responsible_Name: '王O明', Agency: '376410000A', Business_Address: '新北市中和區範例路2號', Business_Setup_Approve_Date: '1100322', Business_Last_Change_Date: '1141014' },
+    '376570000A': { President_No: '12345675', Business_Name: '測試範例企業社', Business_Current_Status: oldCode, Business_Current_Status_Desc: oldStatus, Business_Register_Funds: 200000, Responsible_Name: '王O明', Agency: '376570000A', Business_Address: '基隆市信義區測試路1號', Business_Setup_Approve_Date: '1100322', Business_Last_Change_Date: oldDate },
+  },
+});
+const bizFetch = ({ agencies, detail }, fail = () => false) => (url) => {
+  const u = decodeURIComponent(url);
+  if (/426D5542/.test(u)) return fakeResponse(JSON.stringify(agencies));
+  const m = u.match(/7E6AFA72.*President_No eq 12345675 and Agency eq (\w+)/);
+  if (m) return fail(m[1]) ? fakeResponse('') : fakeResponse(JSON.stringify([detail[m[1]]]));
+  return fakeResponse('');
+};
+
+test('lookupCompany：現在登記的機關沒回，不把舊縣市的「停業」當成現況（版本 767）', async () => {
+  const { Registry: R, calls } = loadWithFetch(bizFetch(movedBiz('停業', '02'), (ag) => ag === '376410000A'));
+  const res = await R.lookupCompany({ taxId: '12345675', name: '測試範例企業社' }, { retryWait: 0 });
+  assert.equal(res.ok, false, '機關沒回齊就整筆不採用');
+  assert.equal(res.incomplete, true);
+  assert.match(res.reason, /2 個登記機關，1 個沒回應/);
+  assert.equal(calls.filter((c) => /376410000A/.test(decodeURIComponent(c.url))).length, 2, '沒回的機關再問一次');
+  assert.ok(calls.every((c) => !/5F64D864|236EE382|g0v/.test(c.url)), '不往別的來源猜');
+});
+
+test('lookupCompany：沒回的機關第二次回了就照常用（版本 767）', async () => {
+  let n = 0;
+  const { Registry: R } = loadWithFetch(bizFetch(movedBiz('停業', '02'), (ag) => ag === '376410000A' && (n += 1) === 1));
+  const res = await R.lookupCompany({ taxId: '12345675', name: '測試範例企業社' }, { retryWait: 0 });
+  assert.equal(res.ok, true);
+  assert.equal(res.data.status, '核准設立');
+  assert.equal(res.data.address, '新北市中和區範例路2號');
+});
+
+test('lookupCompany：舊縣市「遷他縣市」那列日期比較新也不算（版本 767）', async () => {
+  const { Registry: R } = loadWithFetch(bizFetch(movedBiz('遷他縣市', '05', '1141020')));
+  const res = await R.lookupCompany({ taxId: '12345675', name: '測試範例企業社' }, { retryWait: 0 });
+  assert.equal(res.ok, true);
+  assert.equal(res.data.status, '核准設立');
+  assert.equal(res.data.regChanged, '2025/10/14');
+});
+
+test('lookupCompany：兩列同一天異動，取核准設立的那列；只有一個機關且真的停業照實回（版本 767）', async () => {
+  const { Registry: R } = loadWithFetch(bizFetch(movedBiz('停業', '02', '1141014')));
+  const res = await R.lookupCompany({ taxId: '12345675', name: '測試範例企業社' }, { retryWait: 0 });
+  assert.equal(res.data.status, '核准設立');
+  const one = movedBiz('停業', '02');
+  one.agencies = [one.agencies[1]];
+  const { Registry: R2 } = loadWithFetch(bizFetch(one));
+  const res2 = await R2.lookupCompany({ taxId: '12345675', name: '測試範例企業社' }, { retryWait: 0 });
+  assert.equal(res2.ok, true);
+  assert.equal(res2.data.status, '停業', '真的停業的照樣提醒');
+});
+
 test('lookupCompany：名稱是公司的照舊走公司資料集，查不到才試商業登記', async () => {
   const { Registry: R, calls } = loadWithFetch((url) => {
     if (/426D5542/.test(url)) return fakeResponse('');

@@ -209,7 +209,7 @@ if 'fall' in A: FM = np.zeros((H2, W2), np.uint8); cv2.fillPoly(FM, [np.array([(
 RAIN = None; BRI = sm(150, 235, bl(g, .8)) * .10 * (1 - AL) * sm(hz, hz + .03, v); BPH = (np.kron(np.random.RandomState(4).rand(H2 // 9 + 1, W2 // 9 + 1), np.ones((9, 9)))[:H2, :W2] * 6.283).astype(np.float32)
 if WET: RAIN = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', SK + 'rain.mkv', '-f', 'rawvideo', '-pix_fmt', 'gray', '-vf', f'scale={W}:{H}', '-'], stdout=subprocess.PIPE)
 dep = (.25 + .95 * near ** 1.1).astype(np.float32); ox, oy = (W2 - W) / 2, (H2 - H) / 2; Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
-SWAY = float(os.environ.get('SWAY', '.5'))   # 版本 767：鏡頭晃動減半（原本是 1）
+SWAY = float(os.environ.get('SWAY', '.5'))   # 版本 768：鏡頭晃動減半（原本是 1）
 def frame(i):
     t = i / N; S = skyat(i); S = S * (1 - MIST) + HOR * MIST; q = GD
     if (A.get('real') or A.get('keep') and TOD == 'day') and not WET:   # 照片自己的天空：雲慢慢飄

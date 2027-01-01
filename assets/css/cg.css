@@ -123,7 +123,7 @@ html.is-still .sky-fw > b { animation-play-state: paused; }
 html.no-motion .sky-fw > b:nth-child(-n+2) { animation: none; opacity: .9; }
 @media (prefers-reduced-motion: reduce) { .sky-fw > b { animation: none; } .sky-fw > b:nth-child(-n+2) { opacity: .9; } }
 
-/* 版本 767：頁首風景——字後面調暗（看照片有多亮自動調，--sky-dim 由 street-film.js 算）、極慢推近、換圖慢慢溶過去 */
+/* 版本 768：頁首風景——字後面調暗（看照片有多亮自動調，--sky-dim 由 street-film.js 算）、極慢推近、換圖慢慢溶過去 */
 .sf-still-sky + .s3d-veil { background: linear-gradient(90deg, rgba(22, 18, 52, calc(.42 + var(--sky-dim, 0))), rgba(22, 18, 52, calc(.24 + var(--sky-dim, 0) * .8)) 26%, rgba(22, 18, 52, .04) 52%, rgba(22, 18, 52, calc(.12 + var(--sky-dim, 0) * .5))); }
 html.has-3d-sky .topbar .brand :is(h1, p, small, span, button) { text-shadow: 0 1px 2px rgba(14, 10, 40, .75), 0 0 10px rgba(14, 10, 40, .45); }
 .sf-still-sky:not(.is-newyear)::before { content: ""; position: absolute; inset: 0; background: inherit; transform-origin: 50% 60%; animation: sky-push 70s ease-in-out infinite alternate; will-change: transform; }

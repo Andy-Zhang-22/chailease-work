@@ -26,7 +26,7 @@
     const v = (list || []).filter((x) => x && x.kind === 'visit'); const x = v.find((e) => !e.done) || v[v.length - 1]; if (!x || !x.at) return '';
     return of(x.at.city, x.at.district);
   }
-  /** 今天還沒去的下一場在哪一區（版本 767：風景跟著行程走——還有沒去的拜訪就放下一站，都去完才回到人在哪裡）；沒有就空字串 */
+  /** 今天還沒去的下一場在哪一區（版本 768：風景跟著行程走——還有沒去的拜訪就放下一站，都去完才回到人在哪裡）；沒有就空字串 */
   function next(list) { const x = (list || []).find((e) => e && e.kind === 'visit' && !e.done); return x && x.at ? of(x.at.city, x.at.district) : ''; }
   const SEA = { sanzhi: [0, 0.6], shimen: [0, 0.62], jinshan: [0, 1], gongliao: [0, 0.5] };   // 看得到大海的：帆船、鯨魚、海豚可以出現的左右範圍
   const COAST = [...Object.keys(SEA), 'wanli', 'tamsui', 'bali'];   // 水面夠寬，帆船開得過去的

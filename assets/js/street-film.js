@@ -130,7 +130,7 @@
     const has = SHOT[sc] && !se.fest && !se.fw && (isArea(sc) || !navigator.webdriver || window.__shots);   // 自動化瀏覽器平常照舊放算好的圖（鯨魚、車燈那些的測試要用），要測實拍就設 window.__shots
     const k = ny || (se.real ? (wet && (se.fest === 'qixi' || se.fest === 'zhongqiu') ? 'r-palm-night-rain' : `r-f-${se.fest}-${t}${wet}`) : has ? `r-${clipOf(sc, t, se.wet)}${wet}` : ''); return bad.has(k) ? '' : k;
   };
-  const gradeOf = (k) => { const g = k && window.FilmGrade && window.FilmGrade[k]; return g ? `brightness(${g[0]}) saturate(${g[1]})` : 'none'; };   // 版本 767：統一調色
+  const gradeOf = (k) => { const g = k && window.FilmGrade && window.FilmGrade[k]; return g ? `brightness(${g[0]}) saturate(${g[1]})` : 'none'; };   // 版本 768：統一調色
   const REALN = { m: { real: 1, w: 972, h: 922, hor: 0.5 }, d: { real: 1, w: 1600, h: 500, hor: 0.52 }, w: { real: 1, w: 2160, h: 506, hor: 0.5 } };   // 跨年晚上（版本 760）：手機是臺北 101 近景，電腦是象山看出去的整片夜景
   const realJ = (k, sc, t, fmt) => (k.startsWith('ny-night') ? REALN[fmt] : k.startsWith('ny-') ? REAL[fmt] : { real: 1, w: 1600, h: 900, hor: CLIP[k.replace(/^r-|-rain$/g, '')] || 0.4 });
 
@@ -592,7 +592,7 @@
     return area();
   }
   const okArea = (k) => !!(k && (SHOT[k] || window.__areas) && !noArea.has(k));
-  const areaKey = () => (areaNext && okArea(areaNow) && !hereMine ? areaNow : okArea(hereNow) ? hereNow : areaNow);   // 版本 767：今天還有沒去的拜訪 → 下一站；都去完或沒排 → 人在哪裡 → 今天最後一站
+  const areaKey = () => (areaNext && okArea(areaNow) && !hereMine ? areaNow : okArea(hereNow) ? hereNow : areaNow);   // 版本 768：今天還有沒去的拜訪 → 下一站；都去完或沒排 → 人在哪裡 → 今天最後一站
   const areaOn = () => (areaKey() && (SHOT[areaKey()] || window.__areas) && !noArea.has(areaKey()) && !(navigator.webdriver && !window.__areas) && !(tod() === 'night' && window.Season && window.Season.FEST[window.Season.pick()]) ? areaKey() : '');
   function area(k, nx) { if (k !== undefined) { areaNow = isArea(k) ? (ALIAS[k] || k) : ''; areaNext = !!nx && (ALIAS[nx] || nx) === areaNow; try { localStorage.setItem('sf-area', `${new Date().toDateString()}|${areaNow}`); } catch (e) { /* 無痕 */ } } const on = areaOn(); if (on) { if (HUD.sceneNow !== on) { HUD.scene(on); credit(); } } else if (isArea(HUD.sceneNow)) hudNext(true); stills.forEach((v) => { if (v.dataset.name === 'sky' && v.isConnected) paintStill(v); }); credit(); return on; }
   function hud(k) { if (isArea(k) || FOOTS.includes(k)) HUD.scene(k); return HUD.sceneNow; }
@@ -667,7 +667,7 @@
     a.dataset.k = k; a.href = `https://commons.wikimedia.org/wiki/File:${FROM[k][1]}`; a.textContent = `${k === 'ny' ? '照片' : '頁首照片'}：${FROM[k][0]}`;
   }
   function footLive(host) { if (host && want()) { footHost = host; footSync(); } }
-  /* 版本 767：各區白天那張照片的天際線在多高（tools/real-art/footage/skyline.py 算的），頁首那一條照這個裁——手機、公司電腦、Mac 都看得到天際線，不會只剩天空或地面 */
+  /* 版本 768：各區白天那張照片的天際線在多高（tools/real-art/footage/skyline.py 算的），頁首那一條照這個裁——手機、公司電腦、Mac 都看得到天際線，不會只剩天空或地面 */
   const SKYLINE = {bade:0.43,bali:0.77,banqiao:0.77,beitou:0.43,cape:0.52,coast:0.2,daan:0.61,datong:0.44,daxi:0.38,dayuan:0.23,dongshan:0.44,drive:0.36,fuxing:0.53,gongliao:0.4,guanyin:0.21,guishan:0.49,gulls:0.44,jiaoxi:0.44,jinshan:0.43,keelung:0.31,lagoon:0.13,linkou:0.5,longtan:0.19,luodong:0.44,luzhou:0.58,luzhu:0.59,nanao:0.54,nangang:0.48,neihu:0.77,ocean:0.46,pinglin:0.51,pingxi:0.36,pingzhen:0.63,ruifang:0.72,sanchong:0.23,sanxia:0.44,sanxing:0.44,sanzhi:0.24,shenkeng:0.26,shiding:0.64,shilin:0.52,shimen:0.58,shuangxi:0.26,shulin:0.31,songshan:0.69,suao:0.3,taipei:0.59,taishan:0.57,tamsui:0.61,taoyuan:0.57,toucheng:0.26,tucheng:0.46,wanhua:0.32,wanli:0.49,wenshan:0.54,wugu:0.47,wulai:0.17,xindian:0.1,xinwu:0.5,xinzhuang:0.57,xizhi:0.7,yangmei:0.38,ydatong:0.4,yilan:0.37,yingge:0.39,yonghe:0.46,yuanshan:0.16,zhonghe:0.24,zhongli:0.74,zhongshan:0.64,zhongzheng:0.67,zhuangwei:0.13};
   const ALIAS = { wujie: 'luodong' };   // 照片拍得普通的鄉鎮改放隔壁最好的那一支（五結 → 羅東）
   /* 頁首的字在左邊：照片那一塊越亮，字後面調得越深（不是黑底，只是把那一塊風景壓暗一點） */
@@ -692,7 +692,7 @@
       const sc = v.dataset.name === 'shore' ? footNow : STILL[v.dataset.name]; const fm = fmtOf(v.clientWidth || 390, v.clientHeight || 150); f = realOf(sc, t, fm) || `${sc}-${t}-${fm}`;
     }
     if (v.dataset.src !== f) {
-      if (v.dataset.name === 'sky' && v.dataset.src && v.isConnected && !document.hidden) { const o = document.createElement('i'); o.className = 'sf-sky-old'; o.style.backgroundImage = v.style.backgroundImage; o.style.backgroundPosition = v.style.backgroundPosition; v.append(o); setTimeout(() => o.remove(), 1650); }   // 版本 767：頁首換圖慢慢溶過去
+      if (v.dataset.name === 'sky' && v.dataset.src && v.isConnected && !document.hidden) { const o = document.createElement('i'); o.className = 'sf-sky-old'; o.style.backgroundImage = v.style.backgroundImage; o.style.backgroundPosition = v.style.backgroundPosition; v.append(o); setTimeout(() => o.remove(), 1650); }   // 版本 768：頁首換圖慢慢溶過去
       if (v.dataset.name === 'sky') { skyDim(v, url(f)); v.style.setProperty('--grade', gradeOf(f)); }
       v.dataset.src = f; v.style.backgroundImage = `url("${url(f)}")`; v.style.backgroundPosition = v.dataset.hz ? `50% ${skyPos(v)}%` : f.startsWith('sky-ny') ? '50% 86%' : f.startsWith('sky-r-night') ? '50% 92%' : f.startsWith('sky-r') ? '50% 52%' : '';
     }

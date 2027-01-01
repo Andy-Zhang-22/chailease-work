@@ -789,6 +789,28 @@
   const BIZ_AGENCY_BASE = 'https://data.gcis.nat.gov.tw/od/data/api/426D5542-5F05-43EB-83F9-F1300F14E1F1';
   const BIZ_DETAIL_BASE = 'https://data.gcis.nat.gov.tw/od/data/api/7E6AFA72-AD6A-46D3-8681-ED77951D912D';
   const bizDay = (raw) => { const d = String(raw || '').replace(/\D/g, ''); return d ? Number(d.length === 7 ? `${+d.slice(0, 3) + 1911}${d.slice(3)}` : d) : 0; };
+  /*
+   * 遷過縣市的商業挑哪一列（版本 767；使用者 2027/01/01 看到一家在往來的企業社被標「停業」：「這個沒有停業啊，請重新確認」）：
+   * 同一個統編在舊縣市那邊還留著一列（現況寫「遷他縣市」，也有停在「停業」的），現在登記的縣市才是另一列。
+   * 以前是「哪幾個機關有回就從裡面挑最近異動的」——現在登記的那個機關剛好沒回（逾時、空白），就把舊縣市那列當成現況，
+   * 名單上方跳出「登記現況：停業」。所以：
+   *   1. 沒回的機關等一下再問一次；
+   *   2. 還是有機關沒回，就整筆不採用（回查不到，名單上原本的不動，下次再查），不拿不完整的來猜；
+   *   3. 都回了：別的機關還有列的時候，「遷他縣市」那列不算；剩下的取最近異動日期最新的，同一天的取不是停業／歇業的。
+   */
+  const BIZ_RETRY_WAIT = 1500;
+  const bizMoved = (row) => String(row.Business_Current_Status || '') === '05' || /遷他縣市/.test(String(row.Business_Current_Status_Desc || ''));
+  const bizActive = (row) => String(row.Business_Current_Status || '') === '01' || /核准設立/.test(String(row.Business_Current_Status_Desc || ''));
+  function pickBizRow(found) {
+    const stay = found.filter((f) => !bizMoved(f.row));
+    const pool = stay.length ? stay : found;
+    return pool.reduce((best, f) => {
+      if (!best) return f;
+      const a = bizDay(f.row.Business_Last_Change_Date); const b = bizDay(best.row.Business_Last_Change_Date);
+      if (a !== b) return a > b ? f : best;
+      return bizActive(f.row) && !bizActive(best.row) ? f : best;
+    }, null);
+  }
   async function lookupBusiness(taxId, opts) {
     const id = String(taxId || '').replace(/\D/g, '');
     if (id.length !== 8) return { ok: false, reason: '統一編號不是 8 碼', attempts: [] };
@@ -802,18 +824,29 @@
     } catch (err) {
       attempts.push({ source: 'official', label: '商業登記基本資料（應用三）', reason: explain(err, 'official'), body: err.body });
     }
-    let best = null;
+    const found = []; const lost = [];
+    const wait = opts && opts.retryWait !== undefined ? opts.retryWait : BIZ_RETRY_WAIT;
     for (const ag of agencies) {
       const url = odata(BIZ_DETAIL_BASE, `President_No eq ${id} and Agency eq ${ag}`, 1);
-      try {
-        const rows = await request(wrap(url));
-        const row = rows[0];
-        if (!row) { attempts.push({ source: 'official', label: `商業登記基本資料（${ag}）`, reason: '查無資料', body: rows.info, url }); continue; }
-        if (!best || bizDay(row.Business_Last_Change_Date) > bizDay(best.row.Business_Last_Change_Date)) best = { row, url };
-      } catch (err) {
-        attempts.push({ source: 'official', label: `商業登記基本資料（${ag}）`, reason: explain(err, 'official'), body: err.body, url });
+      let row = null;
+      for (let i = 0; i < 2 && !row; i++) {
+        if (i) await new Promise((done) => setTimeout(done, wait));
+        try {
+          const rows = await request(wrap(url));
+          [row] = rows;
+          if (!row) attempts.push({ source: 'official', label: `商業登記基本資料（${ag}）`, reason: '查無資料', body: rows.info, url });
+        } catch (err) {
+          attempts.push({ source: 'official', label: `商業登記基本資料（${ag}）`, reason: explain(err, 'official'), body: err.body, url });
+        }
       }
+      if (row) found.push({ row, url }); else lost.push(ag);
     }
+    if (found.length && lost.length) {
+      const reason = `商業登記有 ${agencies.length} 個登記機關，${lost.length} 個沒回應，這次不採用（怕拿到舊縣市那一筆）`;
+      attempts.push({ source: 'official', label: '商業登記基本資料', reason });
+      return { ok: false, attempts, reason, incomplete: true };
+    }
+    const best = pickBizRow(found);
     if (!best) return { ok: false, attempts, reason: attempts.map((a) => `${a.label}：${a.reason}`).join('\n') || '商業登記查無資料' };
     const data = mapRow(best.row);
     return { ok: true, source: 'official', label: '商業登記基本資料', url: best.url, data, candidates: [data], raw: best.row, attempts, business: true };
@@ -825,7 +858,7 @@
     // 名稱不是「…公司」的（商行、企業社、工作室…）先查商業登記；查不到再照公司的路走
     if (id.length === 8 && clean && !/公司$/.test(clean)) {
       const biz = await lookupBusiness(id, opts);
-      if (biz.ok) return biz;
+      if (biz.ok || biz.incomplete) return biz;   // 機關沒回齊的不往下猜（版本 767）
     }
     const lacking = (d) => !d || !(d.capital && d.owner && d.address);
     let res = id.length === 8 ? await lookupByTaxId(id, opts) : null;

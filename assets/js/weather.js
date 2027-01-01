@@ -132,7 +132,7 @@
   /* 版本 759：首頁風景跟著人在哪一區（street-film.js here()）。只有真的定位到、或他自己選的那一區才算；電腦猜不準、不允許、預設的新莊回 ''，這次剛好等不到回 null */
   function place() {
     const m = /^(.{2}[縣市])(.+)$/.exec(nearMe ? area : '');
-    if (m) return { city: m[1], district: m[2], picked: !!picked() };   // picked＝他自己選的區（版本 767：比今天的行程優先）
+    if (m) return { city: m[1], district: m[2], picked: !!picked() };   // picked＝他自己選的區（版本 768：比今天的行程優先）
     return !nearMe && (why === 'timeout' || why === 'fail') ? null : '';
   }
   const AUTO = typeof navigator !== 'undefined' && navigator.webdriver && !window.__forceMotion;
